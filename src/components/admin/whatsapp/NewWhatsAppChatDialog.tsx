@@ -228,11 +228,11 @@ export function NewWhatsAppChatDialog({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       title="Iniciar conversación por WhatsApp"
-      subtitle={`Para escribir por primera vez desde ${studioName}, Meta requiere una plantilla aprobada.`}
+      subtitle={`Para escribir por primera vez desde ${studioName}, elige un mensaje preaprobado.`}
       width="min(36rem, 96vw)"
       submitFooter={{
         formId,
-        submitLabel: 'Enviar plantilla',
+        submitLabel: 'Enviar mensaje',
         submitIcon: <Send size={14} aria-hidden="true" />,
         isSubmitDisabled: !hasValidPhone || quotaReached,
       }}
@@ -250,12 +250,12 @@ export function NewWhatsAppChatDialog({
               <Banner
                 status="warning"
                 role="status"
-                title="Cuota mensual de WhatsApp alcanzada"
-                description="No es posible iniciar conversaciones automáticas este mes. Puedes escribir directamente desde wa.me."
+                title="Límite mensual de WhatsApp alcanzado"
+                description="Ya no puedes enviar mensajes automáticos este mes. Puedes escribir directamente desde tu WhatsApp."
                 endContent={
                   directWaMeUrl ? (
                     <Button
-                      label="Abrir en wa.me"
+                      label="Abrir en WhatsApp"
                       variant="primary"
                       size="sm"
                       icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -271,7 +271,7 @@ export function NewWhatsAppChatDialog({
             {fallbackWaMeUrl ? (
               <HStack justify="end">
                 <Button
-                  label="Continuar en wa.me"
+                  label="Continuar en WhatsApp"
                   variant="secondary"
                   size="sm"
                   icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -302,8 +302,18 @@ export function NewWhatsAppChatDialog({
                 placeholder="+52 222 000 0000"
                 description={
                   hasValidPhone
-                    ? `Formato internacional: ${canonicalPhone}`
-                    : 'Ingresa 10 dígitos de México o incluye código de país.'
+                    ? `Número listo: ${canonicalPhone}`
+                    : phoneInput.trim().length === 0
+                      ? 'Escribe un WhatsApp de 10 dígitos para habilitar el envío.'
+                      : undefined
+                }
+                status={
+                  phoneInput.trim().length > 0 && !hasValidPhone
+                    ? {
+                        type: 'error',
+                        message: 'Escribe un WhatsApp válido de 10 dígitos para enviar.',
+                      }
+                    : undefined
                 }
                 value={phoneInput}
                 onChange={setPhoneInput}
@@ -319,7 +329,7 @@ export function NewWhatsAppChatDialog({
             </Grid>
 
             <Selector
-              label="Plantilla oficial de Meta"
+              label="Mensaje preaprobado"
               value={triggerKey}
               options={templateOptions}
               onChange={handleTemplateChange}
@@ -344,10 +354,7 @@ export function NewWhatsAppChatDialog({
                 <Text type="supporting" color="secondary" weight="semibold">
                   Vista previa en WhatsApp
                 </Text>
-                <Token
-                  size="sm"
-                  label={resolveConfiguredTemplateName(triggerKey, configuredTemplates)}
-                />
+                <Token size="sm" label={activeSpec.friendlyTitle} />
               </HStack>
               <Text size="sm" textWrap="pretty">
                 {previewText}

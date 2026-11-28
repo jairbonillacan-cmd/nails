@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
@@ -252,6 +253,11 @@ export function AddonsManagerSection({
               />
             </Grid>
             <Divider />
+            {addonName.trim().length < 2 ? (
+              <Text type="supporting" color="secondary" role="status">
+                Escribe el nombre del extra (mínimo 2 letras) para poder guardarlo.
+              </Text>
+            ) : null}
             <Button
               type="submit"
               label={

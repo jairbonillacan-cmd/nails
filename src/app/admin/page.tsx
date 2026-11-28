@@ -50,6 +50,7 @@ export default function AdminOverviewPage() {
   const [period, setPeriod] = useState<DashboardPeriod>(urlPeriod);
   const [confirmingBookingId, setConfirmingBookingId] = useState<string | null>(null);
   const [rejectingBookingId, setRejectingBookingId] = useState<string | null>(null);
+  const [notifyingWaitlistId, setNotifyingWaitlistId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const savedNotice = useEphemeralMessage(3200);
 
@@ -193,6 +194,35 @@ export default function AdminOverviewPage() {
     }
   };
 
+  const handleNotifyWaitlist = async (
+    waitlistId: string,
+    clientName: string,
+  ): Promise<boolean> => {
+    if (notifyingWaitlistId === waitlistId) return false;
+    setNotifyingWaitlistId(waitlistId);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'waitlist', id: waitlistId, status: 'notified' }),
+      });
+      if (!res.ok) {
+        setErrorMessage(
+          res.error || 'No se pudo marcar a la clienta como avisada en la lista de espera.',
+        );
+        return false;
+      }
+      invalidateAdminDomain('bookings');
+      savedNotice.show(`${clientName} marcada como avisada`);
+      void refresh();
+      return true;
+    } finally {
+      setNotifyingWaitlistId(null);
+    }
+  };
+
   const statusMeta = (
     <>
       {data.integration.mode === 'demo' ? (
@@ -282,8 +312,10 @@ export default function AdminOverviewPage() {
           metrics={metrics}
           confirmingBookingId={confirmingBookingId}
           rejectingBookingId={rejectingBookingId}
+          notifyingWaitlistId={notifyingWaitlistId}
           onConfirmDeposit={handleConfirmDeposit}
           onRejectDeposit={handleRejectDeposit}
+          onNotifyWaitlist={handleNotifyWaitlist}
         />
       </VStack>
 

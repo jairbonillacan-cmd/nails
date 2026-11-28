@@ -332,7 +332,7 @@ export async function recordCajaCashEntry(
   }
   invalidateAdminDomain('cash');
   const message = isInventorySale
-    ? `Venta de ${input.productName ?? 'producto'} registrada y stock actualizado.`
+    ? `Venta de ${input.productName ?? 'producto'} registrada e inventario actualizado.`
     : input.entryType === 'expense'
       ? 'Gasto registrado en caja.'
       : input.entryType === 'product_sale'

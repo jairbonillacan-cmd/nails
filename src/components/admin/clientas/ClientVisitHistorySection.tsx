@@ -12,6 +12,7 @@ import {
   formatCurrency,
   formatDateShortInTimezone,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
 import type { BookingWithRelations } from '@/lib/types';
 import { ActionRow, BookingStatusTag, SurfaceCard } from '@/components/ui';
@@ -108,7 +109,10 @@ export function ClientVisitHistorySection({
                     variant="ghost"
                     size="sm"
                     icon={<ExternalLink size={13} aria-hidden="true" />}
-                    href={agendaHref({ q: visit.bookingCode })}
+                    href={agendaHref({
+                      date: getDateKeyInTimezone(new Date(visit.startAt), tz),
+                      q: visit.bookingCode,
+                    })}
                   />
                 }
               />

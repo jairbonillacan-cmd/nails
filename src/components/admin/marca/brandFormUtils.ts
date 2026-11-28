@@ -2,6 +2,15 @@ import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { resolveLandingContent } from '@/lib/landing-config';
 import type { LandingContent, LoyaltyProgram, SalonSettings, Service } from '@/lib/types';
 
+const CLABE_ERROR_MESSAGE =
+  'La CLABE debe tener 18 dígitos. Revísala en tu app bancaria.';
+
+export function validateDepositClabe(rawClabe: string): string | null {
+  const compact = rawClabe.replace(/\s+/g, '');
+  if (!compact) return null;
+  return /^\d{18}$/.test(compact) ? null : CLABE_ERROR_MESSAGE;
+}
+
 export const DEFAULT_LOYALTY_PROGRAM: LoyaltyProgram = {
   id: 'loy-laikona-default',
   isActive: true,

@@ -7,7 +7,7 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { ArrowRight, CheckCircle2, Play, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
 import {
   MetricGrid,
   SkeletonBlock,
@@ -83,7 +83,7 @@ export function WhatsAppRemindersTab({
         title="No pudimos cargar los recordatorios"
         description={
           errorMessage ||
-          'Revisa tu conexión e intenta cargar la cola de automatizaciones de nuevo.'
+          'Revisa tu conexión e intenta cargar los recordatorios de nuevo.'
         }
       >
         <HStack justify="start" paddingBlockStart={2}>
@@ -109,7 +109,7 @@ export function WhatsAppRemindersTab({
       id: 'wa-rem-pending',
       label: 'Programados',
       value: String(metrics.pendingCount),
-      sub: 'Próximos avisos en cola',
+      sub: 'Próximos avisos automáticos',
     },
     {
       id: 'wa-rem-sent',
@@ -120,16 +120,16 @@ export function WhatsAppRemindersTab({
     },
     {
       id: 'wa-rem-failed',
-      label: 'Con fallos',
+      label: 'Sin enviar',
       value: String(metrics.failedCount),
       sub: metrics.failedCount > 0 ? 'Listos para reintentar en 1 clic' : 'Sin errores activos',
       tone: metrics.failedCount > 0 ? 'warning' : 'default',
     },
     {
       id: 'wa-rem-cascade',
-      label: 'Ahorro en cascada',
+      label: 'Mensajes ahorrados',
       value: String(metrics.skippedCascadeCount),
-      sub: 'WhatsApps evitados al confirmar antes',
+      sub: 'Recordatorios evitados al confirmar antes',
       tone: 'accent',
     },
   ];
@@ -153,29 +153,15 @@ export function WhatsAppRemindersTab({
           status="warning"
           role="status"
           title={`${metrics.bookingsWithoutRemindersCount} ${metrics.bookingsWithoutRemindersCount === 1 ? 'cita próxima sin recordatorio programado' : 'citas próximas sin recordatorio programado'}`}
-          description="Revisa tus citas activas o activa los flujos de 24 h y 2 h para asegurar la asistencia."
+          description="Revisa tus citas activas o activa los recordatorios de 24 h y 2 h para asegurar la asistencia."
           endContent={
-            <HStack gap={2} wrap="wrap">
-              {isOwner ? (
-                <Button
-                  type="button"
-                  label={runningDue ? 'Ejecutando…' : 'Ejecutar pendientes'}
-                  variant="primary"
-                  size="sm"
-                  icon={<Play size={13} aria-hidden="true" />}
-                  isLoading={runningDue}
-                  isDisabled={runningDue || isSubmitting}
-                  onClick={() => void handleRunDueNow()}
-                />
-              ) : null}
-              <Button
-                label="Ver en Agenda"
-                variant="secondary"
-                size="sm"
-                href="/admin/citas"
-                icon={<ArrowRight size={14} aria-hidden="true" />}
-              />
-            </HStack>
+            <Button
+              label="Ver en Agenda"
+              variant="secondary"
+              size="sm"
+              href="/admin/citas"
+              icon={<ArrowRight size={14} aria-hidden="true" />}
+            />
           }
         />
       ) : (
@@ -187,7 +173,7 @@ export function WhatsAppRemindersTab({
                 Todas las citas próximas tienen recordatorio cubierto
               </Text>
               <Text type="supporting" color="secondary">
-                Cascada inteligente activa: si una clienta confirma por correo o pago, omitimos el WhatsApp duplicado.
+                Ahorro automático activo: si una clienta ya confirmó su cita, no le repetimos el recordatorio.
               </Text>
             </VStack>
           </HStack>
@@ -207,15 +193,15 @@ export function WhatsAppRemindersTab({
           role={outboxSummary.failedCount > 0 ? 'alert' : 'status'}
           title={
             outboxSummary.failedCount > 0
-              ? `Cola de eventos (Outbox) con ${outboxSummary.failedCount} ${outboxSummary.failedCount === 1 ? 'evento fallido' : 'eventos fallidos'}`
-              : `Cola de eventos (Outbox): ${outboxSummary.pendingCount} ${outboxSummary.pendingCount === 1 ? 'evento pendiente' : 'eventos pendientes'}`
+              ? `Envíos automáticos con error (${outboxSummary.failedCount})`
+              : `Envíos automáticos en espera (${outboxSummary.pendingCount})`
           }
-          description={`Pendientes: ${outboxSummary.pendingCount} · En proceso: ${outboxSummary.processingCount} · Fallidos: ${outboxSummary.failedCount} · Procesados: ${outboxSummary.processedCount}.`}
+          description={`En espera: ${outboxSummary.pendingCount} · Enviando: ${outboxSummary.processingCount} · Con error: ${outboxSummary.failedCount} · Enviados: ${outboxSummary.processedCount}.`}
           endContent={
-            isOwner ? (
+            isOwner && outboxSummary.failedCount > 0 ? (
               <Button
                 type="button"
-                label={runningDue ? 'Procesando…' : 'Procesar cola ahora'}
+                label={runningDue ? 'Reintentando…' : 'Reintentar envíos ahora'}
                 variant="secondary"
                 size="sm"
                 isLoading={runningDue}

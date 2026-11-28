@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { StatusDot, type StatusDotVariant } from '@astryxdesign/core/StatusDot';
+import { getBookingStatusLabel } from '@/lib/format';
 import type { BookingStatus, ClientPackage, WaitlistEntry } from '@/lib/types';
 
 export type StatusTagTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
@@ -76,30 +77,23 @@ const PACKAGE_STATUS_META: Record<
   canceled: { label: 'Cancelado', tone: 'danger' },
 };
 
+const BOOKING_STATUS_TONE: Record<BookingStatus, StatusTagTone> = {
+  confirmed: 'success',
+  pending_confirmation: 'warning',
+  pending_payment: 'warning',
+  completed: 'neutral',
+  canceled: 'danger',
+  no_show: 'danger',
+};
+
 function resolveBookingStatusMeta(
   status: BookingStatus,
   hasPaymentProof: boolean,
 ): { label: string; tone: StatusTagTone } {
-  switch (status) {
-    case 'confirmed':
-      return { label: 'Confirmada', tone: 'success' };
-    case 'pending_confirmation':
-      return {
-        label: hasPaymentProof ? 'Comprobante en revisión' : 'Por confirmar',
-        tone: 'warning',
-      };
-    case 'pending_payment':
-      return {
-        label: hasPaymentProof ? 'Comprobante en revisión' : 'Falta anticipo',
-        tone: 'warning',
-      };
-    case 'completed':
-      return { label: 'Completada', tone: 'neutral' };
-    case 'canceled':
-      return { label: 'Cancelada', tone: 'danger' };
-    case 'no_show':
-      return { label: 'No llegó', tone: 'danger' };
-  }
+  return {
+    label: getBookingStatusLabel(status, hasPaymentProof),
+    tone: BOOKING_STATUS_TONE[status],
+  };
 }
 
 export function StatusTag({

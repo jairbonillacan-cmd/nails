@@ -137,12 +137,12 @@ export function WhatsAppThreadList({
       },
       {
         value: 'window_open',
-        label: 'Ventana 24 h',
+        label: 'Listos para responder',
         count: counts.windowOpen > 0 ? counts.windowOpen : undefined,
       },
       {
         value: 'failed',
-        label: 'Con fallos',
+        label: 'Sin enviar',
         count: counts.failed > 0 ? counts.failed : undefined,
       },
     ],
@@ -389,8 +389,8 @@ export function WhatsAppThreadList({
                           {thread.hasFailedMessages ? (
                             <StatusDot
                               variant="error"
-                              label="Mensaje fallido en esta conversación"
-                              tooltip="Contiene envíos fallidos"
+                              label="Mensaje sin enviar en esta conversación"
+                              tooltip="Tiene mensajes sin enviar"
                             />
                           ) : windowMeta.isOpen ? (
                             <StatusDot

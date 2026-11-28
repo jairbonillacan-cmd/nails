@@ -76,7 +76,7 @@ export function CalendarSlotActionDialog({
                   type="button"
                   className="ad-surface fx-press"
                   data-padded="true"
-                  aria-label="Reserva manual — Agendar una cita en este horario"
+                  aria-label="Nueva cita — Agendar una cita en este horario"
                   style={{
                     width: '100%',
                     textAlign: 'start',
@@ -98,7 +98,7 @@ export function CalendarSlotActionDialog({
                         <CalendarPlus size={18} />
                       </VStack>
                       <VStack gap={0.5} style={{ minWidth: 0 }}>
-                        <Text weight="semibold">Reserva manual</Text>
+                        <Text weight="semibold">Nueva cita</Text>
                         <Text type="supporting" color="secondary">
                           Agenda una cita con servicio, clienta y profesional en esta hora.
                         </Text>

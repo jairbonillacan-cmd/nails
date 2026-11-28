@@ -89,7 +89,7 @@ export function validatePaymentSplits(
     return {
       ok: false,
       code: 'INVALID_BOOKING_TOTAL',
-      message: 'El total de la cita debe ser un entero mayor o igual a cero.',
+      message: 'El total de la cita debe ser un monto válido mayor o igual a $0.',
     };
   }
 
@@ -118,7 +118,7 @@ export function validatePaymentSplits(
       return {
         ok: false,
         code: 'NEGATIVE_AMOUNT',
-        message: 'Los montos de cobro no pueden ser negativos ni decimales.',
+        message: 'Escribe montos de cobro válidos sin números negativos.',
       };
     }
 
@@ -127,7 +127,7 @@ export function validatePaymentSplits(
       return {
         ok: false,
         code: 'NEGATIVE_TIP',
-        message: 'Las propinas no pueden ser negativas ni decimales.',
+        message: 'Escribe propinas válidas sin números negativos.',
       };
     }
 

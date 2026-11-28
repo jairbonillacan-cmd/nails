@@ -34,8 +34,8 @@ export function WhatsAppSection({
     <SurfaceCard
       id="whatsapp-reminders-heading"
       icon={<MessageCircle size={18} aria-hidden="true" />}
-      title="WhatsApp Business y recordatorios"
-      subtitle="Administra conversaciones, avisos automáticos, plantillas de Meta y simulador desde el panel dedicado."
+      title="WhatsApp y recordatorios"
+      subtitle="Administra conversaciones, avisos automáticos y mensajes preaprobados desde el panel de WhatsApp."
       badge={
         <StatusTag
           tone={
@@ -97,7 +97,7 @@ export function WhatsAppSection({
               <StatusTag
                 tone={integration.whatsappCoexistenceEnabled ? 'success' : 'neutral'}
                 showDot={integration.whatsappCoexistenceEnabled}
-                label={integration.whatsappCoexistenceEnabled ? 'Coexistence activo' : 'Sin activar'}
+                label={integration.whatsappCoexistenceEnabled ? 'Conectado con tu celular' : 'Sin activar'}
               />
             </HStack>
           </VStack>

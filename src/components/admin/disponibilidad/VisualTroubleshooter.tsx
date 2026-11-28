@@ -24,7 +24,7 @@ import {
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { SlotDiagnosis } from '@/lib/availability/engine';
-import { formatTimeHHMM12h } from '@/lib/format';
+import { formatDateKeyDisplay, formatTimeHHMM12h } from '@/lib/format';
 import type { Service, StaffMember } from '@/lib/types';
 import {
   addDaysToYmd,
@@ -32,16 +32,20 @@ import {
   groupDiagnosticSlotsByPeriod,
 } from './scheduleConstants';
 
+function formatSpanishDateHeading(dateKey: string): string {
+  const formatted = formatDateKeyDisplay(dateKey, 'long');
+  if (!formatted) return dateKey;
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
 interface VisualTroubleshooterProps {
   staffId: string;
   staffMembers: StaffMember[];
   services: Service[];
-  isSpecialistOnly: boolean;
   todayKey: string;
   initialDate?: string | null;
   initialServiceId?: string | null;
   timezone: string;
-  onSelectStaff: (nextStaffId: string) => void;
 }
 
 type AvailabilityFilter = 'all' | 'available' | 'blocked';
@@ -55,11 +59,9 @@ export function VisualTroubleshooter({
   staffId,
   staffMembers,
   services,
-  isSpecialistOnly,
   todayKey,
   initialDate,
   initialServiceId,
-  onSelectStaff,
 }: VisualTroubleshooterProps) {
   const [selectedDate, setSelectedDate] = useState<string>(initialDate || todayKey);
   const [serviceIdInput, setServiceIdInput] = useState<string | null>(initialServiceId ?? null);
@@ -140,7 +142,7 @@ export function VisualTroubleshooter({
     <VStack className="ad-split ad-split-troubleshooter" gap={5}>
       <SurfaceCard
         id="slot-help-results-heading"
-        title={`${selectedDate} · ${selectedStaff?.name ?? 'Profesional'}`}
+        title={`${formatSpanishDateHeading(selectedDate)} · ${selectedStaff?.name ?? 'Profesional'}`}
         subtitle={
           selectedService
             ? `Viendo horarios para ${selectedService.name}. Toca cualquier hora para ver el motivo.`
@@ -346,32 +348,17 @@ export function VisualTroubleshooter({
         padded
       >
         <VStack gap={4} style={{ minWidth: 0 }}>
-          <Grid columns={{ minWidth: 176, max: 2 }} gap={3}>
-            <Selector
-              label="Servicio"
-              value={serviceId}
-              onChange={(v) => {
-                if (v) {
-                  setServiceIdInput(v);
-                  setInspectedTime(null);
-                }
-              }}
-              options={services.map((s) => ({ value: s.id, label: s.name }))}
-            />
-            {!isSpecialistOnly ? (
-              <Selector
-                label="Profesional"
-                value={staffId}
-                onChange={(v) => {
-                  if (v) {
-                    onSelectStaff(v);
-                    setInspectedTime(null);
-                  }
-                }}
-                options={staffMembers.map((s) => ({ value: s.id, label: s.name }))}
-              />
-            ) : null}
-          </Grid>
+          <Selector
+            label="Servicio"
+            value={serviceId}
+            onChange={(v) => {
+              if (v) {
+                setServiceIdInput(v);
+                setInspectedTime(null);
+              }
+            }}
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
 
           <FilterPillBar<string>
             ariaLabel="Fechas rápidas"

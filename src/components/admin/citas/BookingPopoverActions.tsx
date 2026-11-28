@@ -149,7 +149,7 @@ export function BookingPopoverActions({
             onClick={onCheckIn}
           />
         ) : null}
-        {canMarkCompleted ? (
+        {canMarkCompleted && !canCollect ? (
           <Button
             type="button"
             label={busyStatus === 'completed' ? 'Guardando…' : 'Terminada'}
@@ -251,13 +251,25 @@ export function BookingPopoverActions({
         {canRemind ? (
           <Button
             type="button"
-            label={isRequestingReschedule ? 'Generando…' : 'Reagendar'}
+            label={isRequestingReschedule ? 'Generando…' : 'Enviar enlace para reagendar'}
             variant="secondary"
             size="sm"
             icon={<CalendarClock size={14} aria-hidden="true" />}
             isLoading={isRequestingReschedule}
             isDisabled={isBusy || isRequestingReschedule}
             onClick={onReschedule}
+          />
+        ) : null}
+        {canMarkCompleted && canCollect ? (
+          <Button
+            type="button"
+            label={busyStatus === 'completed' ? 'Guardando…' : 'Terminar sin cobrar'}
+            variant="secondary"
+            size="sm"
+            icon={<CheckCircle2 size={14} aria-hidden="true" />}
+            isLoading={busyStatus === 'completed'}
+            isDisabled={isBusy}
+            onClick={onComplete}
           />
         ) : null}
         {canViewClients ? (

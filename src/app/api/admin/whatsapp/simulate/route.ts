@@ -8,6 +8,11 @@ import { normalizePhoneE164 } from '@/lib/format';
 import { executeWhatsAppBookingFlow } from '@/lib/integrations/whatsapp-booking';
 import { processWhatsAppWebhookPayload } from '@/lib/integrations/whatsapp-processor';
 import { canonicalizeWhatsAppPhoneE164 } from '@/lib/notifications/whatsapp-inbox';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { getRepository } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
@@ -35,8 +40,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: authenticated
-          ? 'No tienes permisos para usar el simulador de WhatsApp.'
-          : 'No autorizado',
+          ? 'No tienes permisos para usar el simulador de pruebas.'
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
   if (isSupabaseEnabled() && session.user.role !== 'owner') {
     return NextResponse.json(
       {
-        error: 'Solo la dueña puede ejecutar el simulador cuando Supabase está activo.',
+        error: 'Solo la dueña puede usar el simulador de pruebas.',
       },
       { status: 403, headers: PRIVATE_NO_STORE },
     );
@@ -80,20 +85,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: PRIVATE_NO_STORE },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsedResult = WhatsAppSimulateEventSchema.safeParse(rawBody);
+  const parsedResult = WhatsAppSimulateEventSchema.safeParse(parsedBody.data);
   if (!parsedResult.success) {
     return NextResponse.json(
-      { error: parsedResult.error.issues[0]?.message || 'Evento de simulación inválido.' },
+      {
+        error: formatAdminValidationError(
+          parsedResult.error,
+          'Revisa los datos de la prueba e intenta de nuevo.',
+        ),
+      },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }

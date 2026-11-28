@@ -13,6 +13,7 @@ import {
   formatDateShortInTimezone,
   formatTimeInTimezone,
   formatUnitCount,
+  getDateKeyInTimezone,
 } from '../format';
 import type {
   InventoryItem,
@@ -167,6 +168,7 @@ export function buildActionQueueItems(
   for (const row of input.uncollectedBookings) {
     const dateLabel = formatDateShortInTimezone(row.startAt, tz);
     const endTime = formatTimeInTimezone(row.endAt, tz);
+    const dateKey = getDateKeyInTimezone(new Date(row.startAt), tz);
     items.push({
       id: `pay-${row.bookingId}`,
       kind: 'uncollected_booking',
@@ -175,7 +177,7 @@ export function buildActionQueueItems(
       title: `Cita terminada sin cobrar · ${formatCurrency(row.remainingCents, currency)}`,
       subtitle: `${row.clientName} · ${row.serviceName} con ${row.staffName} · ${dateLabel} ${endTime}`,
       primaryLabel: `Cobrar ${formatCurrency(row.remainingCents, currency)}`,
-      primaryHref: agendaHref({ collect: row.bookingId }),
+      primaryHref: agendaHref({ date: dateKey, collect: row.bookingId }),
       secondaryLabel: 'Ver por cobrar',
       secondaryHref: agendaHref({ status: 'uncollected' }),
       bookingId: row.bookingId,
@@ -239,9 +241,9 @@ export function buildActionQueueItems(
         kind: 'whatsapp_failed_reminders',
         priority: 5,
         tone: 'warning',
-        title: `${failedReminders} recordatorio${failedReminders === 1 ? '' : 's'} de WhatsApp con fallo`,
-        subtitle: 'Revisa los envíos fallidos y reinténtalos en un clic.',
-        primaryLabel: 'Revisar envíos',
+        title: `${failedReminders} recordatorio${failedReminders === 1 ? '' : 's'} de WhatsApp con error`,
+        subtitle: 'Revisa los envíos con error y reinténtalos en un clic.',
+        primaryLabel: 'Ver errores',
         primaryHref: whatsappHref({ tab: 'recordatorios', filter: 'failed' }),
       });
     } else if (failedMessages > 0) {
@@ -250,9 +252,9 @@ export function buildActionQueueItems(
         kind: 'whatsapp_failed_messages',
         priority: 5,
         tone: 'warning',
-        title: `${failedMessages} mensaje${failedMessages === 1 ? '' : 's'} de WhatsApp sin entregar`,
+        title: `${failedMessages} mensaje${failedMessages === 1 ? '' : 's'} de WhatsApp sin enviar`,
         subtitle: 'Revisa los mensajes con error de entrega en tu bandeja.',
-        primaryLabel: 'Ver fallos',
+        primaryLabel: 'Ver errores',
         primaryHref: whatsappHref({ tab: 'mensajes', filter: 'failed' }),
       });
     }

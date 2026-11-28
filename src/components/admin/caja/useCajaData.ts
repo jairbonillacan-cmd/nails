@@ -268,7 +268,7 @@ export function useCajaData(
           value: formatCurrency(activeSummary.collectedCents, currency),
           sub:
             activeSummary.ticketCount > 0
-              ? `Neto ${formatCurrency(activeSummary.netCents, currency)} · Ticket prom. ${formatCurrency(activeSummary.averageTicketCents, currency)}`
+              ? `Neto ${formatCurrency(activeSummary.netCents, currency)} · Cobro promedio ${formatCurrency(activeSummary.averageTicketCents, currency)}`
               : `Neto ${formatCurrency(activeSummary.netCents, currency)} · Gastos ${formatCurrency(activeSummary.expensesCents, currency)}`,
         },
         {

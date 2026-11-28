@@ -15,6 +15,7 @@ import {
   formatTimeInTimezone,
   collapseDoublePeriods,
 } from '../format';
+import { humanizeExternalProviderError } from '../http/admin-errors';
 import { generateBookingIcs } from '../ics';
 import { logError, logWarn } from '../logger';
 import { inferReminderTriggerKey } from '../notifications/whatsapp-inbox';
@@ -996,7 +997,7 @@ export async function dispatchWhatsAppNotification(
         providerMessageId: null,
         errorCode: 'QUOTA_EXCEEDED',
         errorMessage:
-          'Cuota mensual de WhatsApp alcanzada; usa el enlace directo wa.me o correo electrónico.',
+          'Alcanzaste tu límite de mensajes automáticos de este mes. Usa WhatsApp directo o correo electrónico.',
         deliveryMode: 'fallback_email_wame',
         fallbackWaMeUrl: waMeUrl,
       };
@@ -1015,7 +1016,7 @@ export async function dispatchWhatsAppNotification(
         providerMessageId: null,
         errorCode: 'WINDOW_CLOSED',
         errorMessage:
-          'Fuera de la ventana de 24 h se requiere una plantilla oficial aprobada.',
+          'Pasaron más de 24 horas desde el último mensaje de la clienta. Usa un mensaje preaprobado o abre WhatsApp directo.',
         deliveryMode: 'fallback_email_wame',
         fallbackWaMeUrl: waMeUrl,
       };
@@ -1143,8 +1144,8 @@ export async function dispatchWhatsAppNotification(
           : 'WINDOW_CLOSED',
       errorMessage:
         resolved.quotaAlertLevel === 'limit_100'
-          ? 'Cuota mensual de WhatsApp alcanzada; usa el enlace directo wa.me o correo electrónico.'
-          : 'Fuera de la ventana de 24 h se requiere una plantilla oficial aprobada.',
+          ? 'Se alcanzó el límite mensual de mensajes de WhatsApp; envía el aviso manualmente o por correo.'
+          : 'Pasaron más de 24 horas desde el último mensaje de la clienta; usa una plantilla aprobada para volver a escribirle.',
       deliveryMode,
       fallbackWaMeUrl: waMeUrl,
     };
@@ -1250,7 +1251,10 @@ export async function dispatchWhatsAppNotification(
         status: 'failed',
         providerMessageId: null,
         errorCode: data.error?.code ? String(data.error.code) : String(res.status),
-        errorMessage: data.error?.message || `WhatsApp API HTTP ${res.status}`,
+        errorMessage: humanizeExternalProviderError(
+          data.error?.message || `HTTP ${res.status}`,
+          'whatsapp',
+        ),
         deliveryMode,
         fallbackWaMeUrl: waMeUrl,
       };
@@ -1356,7 +1360,10 @@ export async function dispatchSmsNotification(params: {
       return {
         status: 'failed',
         providerMessageId: null,
-        errorMessage: data.message || `Twilio HTTP ${res.status}`,
+        errorMessage: humanizeExternalProviderError(
+          data.message || `HTTP ${res.status}`,
+          'sms',
+        ),
       };
     }
 

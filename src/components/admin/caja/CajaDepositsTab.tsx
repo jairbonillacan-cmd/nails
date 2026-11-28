@@ -14,6 +14,7 @@ import {
   formatDateShortInTimezone,
   formatPhoneDisplay,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
 import {
   ActionRow,
@@ -264,7 +265,10 @@ export function CajaDepositsTab({
                           variant="ghost"
                           size="sm"
                           className="ad-caja-touch-btn"
-                          href={agendaHref({ q: dep.bookingCode })}
+                          href={agendaHref({
+                            q: dep.bookingCode,
+                            date: getDateKeyInTimezone(new Date(dep.startAt), tz),
+                          })}
                         />
                       </HStack>
                     }
@@ -284,7 +288,13 @@ export function CajaDepositsTab({
         isRejecting={Boolean(previewDeposit && rejectingId === previewDeposit.bookingId)}
         secondaryLink={
           previewDeposit
-            ? { label: 'Ver cita', href: agendaHref({ q: previewDeposit.bookingCode }) }
+            ? {
+                label: 'Ver cita',
+                href: agendaHref({
+                  q: previewDeposit.bookingCode,
+                  date: getDateKeyInTimezone(new Date(previewDeposit.startAt), tz),
+                }),
+              }
             : undefined
         }
         onClose={() => setPreviewDeposit(null)}

@@ -23,6 +23,7 @@ import {
   postOnboardingJson,
   submitOnboardingStep,
 } from '@/components/admin/onboarding/onboardingActions';
+import { validateDepositClabe } from '@/components/admin/marca/brandFormUtils';
 import { OnboardingStepAlerts } from '@/components/admin/onboarding/OnboardingStepAlerts';
 import { parseOnboardingParams, resumenHref } from '@/lib/admin-links';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
@@ -123,6 +124,13 @@ export default function AdminOnboardingPage() {
   const handleStepSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    if (stepIndex === 1 && depositEnabled) {
+      const clabeError = validateDepositClabe(depositClabe);
+      if (clabeError) {
+        setErrorMessage(clabeError);
+        return;
+      }
+    }
     setErrorMessage(null);
     setSaving(true);
     try {

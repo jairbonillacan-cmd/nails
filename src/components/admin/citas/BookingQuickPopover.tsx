@@ -92,7 +92,7 @@ interface BookingQuickPopoverProps {
   onRejectDeposit?: (bookingId: string, bookingCode: string, reason?: string) => Promise<boolean>;
   onOpenCheckout: (booking: BookingWithRelations) => void;
   onScheduleRetouch?: (booking: BookingWithRelations) => void;
-  onSendReminder: (bookingId: string) => void;
+  onSendReminder: (bookingId: string) => Promise<boolean> | void;
   onRequestReschedule: (bookingId: string) => void;
 }
 
@@ -290,6 +290,27 @@ export function BookingQuickPopover({
     }
   };
 
+  const handleRemindAction = async () => {
+    if (isBusy || isReminding) return;
+    setActionError(null);
+    try {
+      const ok = await onSendReminder(booking.id);
+      if (ok !== false) {
+        handleClose();
+        return;
+      }
+      setActionError({
+        bookingId: booking.id,
+        message: 'No se pudo preparar el recordatorio. Intenta de nuevo.',
+      });
+    } catch {
+      setActionError({
+        bookingId: booking.id,
+        message: 'Error de conexión al preparar el recordatorio.',
+      });
+    }
+  };
+
   const handleRejectDepositAction = async (reason?: string): Promise<boolean> => {
     if (isBusy || !onRejectDeposit) return false;
     setActionError(null);
@@ -378,7 +399,7 @@ export function BookingQuickPopover({
       onRequestReschedule(booking.id);
       handleClose();
     },
-    onRemind: () => onSendReminder(booking.id),
+    onRemind: () => void handleRemindAction(),
     onRequestNoShow: () => setPendingConfirm('no_show'),
     onRequestCancel: () => setPendingConfirm('canceled'),
   };

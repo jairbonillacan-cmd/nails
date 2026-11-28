@@ -114,7 +114,11 @@ export async function fetchAdminJson<T>(url: string, signal?: AbortSignal): Prom
         ? (res.data as { code?: unknown }).code
         : null;
     const code = typeof rawCode === 'string' && rawCode.trim() ? rawCode.trim() : null;
-    throw new AdminFetchError(res.error || `Error HTTP ${res.status}`, res.status, code);
+    throw new AdminFetchError(
+      res.error || 'No pudimos cargar esta información. Intenta actualizar la vista.',
+      res.status,
+      code,
+    );
   }
   return res.data;
 }

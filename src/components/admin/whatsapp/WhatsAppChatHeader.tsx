@@ -26,6 +26,7 @@ import {
   formatDateShortInTimezone,
   formatPhoneDisplay,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
 import { BookingStatusTag, StatusTag } from '@/components/ui';
 import {
@@ -61,7 +62,13 @@ export function WhatsAppChatHeader({
   const attendanceBadge = nextBooking
     ? getWhatsAppAttendanceBadge(nextBooking.attendanceStatus)
     : null;
-  const clientProfileHref = clientasHref({ q: thread.phoneE164 });
+  const clientProfileHref = clientasHref({
+    clientId: client?.id ?? thread.clientId ?? undefined,
+    q: thread.phoneE164,
+  });
+  const nextBookingDateKey = nextBooking
+    ? getDateKeyInTimezone(new Date(nextBooking.startAt), timezone)
+    : undefined;
 
   return (
     <VStack as="header" gap={0} style={{ flex: '0 0 auto', minWidth: 0 }}>
@@ -120,7 +127,7 @@ export function WhatsAppChatHeader({
               href={clientProfileHref}
             />
             <Button
-              label="wa.me"
+              label="Abrir en WhatsApp"
               variant="ghost"
               size="sm"
               icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -166,14 +173,20 @@ export function WhatsAppChatHeader({
                   variant="primary"
                   size="sm"
                   icon={<CreditCard size={14} aria-hidden="true" />}
-                  href={agendaHref({ collect: nextBooking.bookingId })}
+                  href={agendaHref({
+                    collect: nextBooking.bookingId,
+                    date: nextBookingDateKey,
+                  })}
                 />
               ) : null}
               <Button
                 label="Abrir en Agenda"
                 variant="secondary"
                 size="sm"
-                href={agendaHref({ q: nextBooking.bookingCode })}
+                href={agendaHref({
+                  q: nextBooking.bookingCode,
+                  date: nextBookingDateKey,
+                })}
               />
             </HStack>
           </>
@@ -187,7 +200,12 @@ export function WhatsAppChatHeader({
               variant="ghost"
               size="sm"
               icon={<CalendarPlus size={14} aria-hidden="true" />}
-              href={agendaHref({ new: true })}
+              href={agendaHref({
+                new: true,
+                clientName: thread.contactName,
+                clientPhone: thread.phoneE164,
+                clientInstagram: instagramHandle ?? undefined,
+              })}
             />
           </>
         )}

@@ -501,8 +501,8 @@ export default function AdminCashPage() {
               />
               <IconButton
                 type="button"
-                label="Exportar a Excel (CSV)"
-                tooltip="Exportar a Excel"
+                label="Descargar para Excel"
+                tooltip="Descargar para Excel"
                 variant="ghost"
                 size="md"
                 icon={<Download size={16} aria-hidden="true" />}
@@ -755,7 +755,7 @@ export default function AdminCashPage() {
             setCsvPinOpen(open);
             if (!open) setCsvPinError(null);
           }}
-          title="Autorizar descarga en Excel (CSV)"
+          title="Autorizar descarga para Excel"
           description="Para descargar el archivo de caja necesitas ingresar el PIN de dueña."
           actionLabel="Autorizar y descargar"
           isSubmitting={exportingCsv}

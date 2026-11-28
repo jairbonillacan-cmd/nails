@@ -109,7 +109,7 @@ describe('formSubmitResultFromFetch', () => {
     ).toEqual({
       ok: false,
       error:
-        'Este registro cambió o ya existe un conflicto. Actualiza la vista e intenta de nuevo.',
+        'Alguien más actualizó estos datos o ya existe un registro igual. Actualiza la página e intenta de nuevo.',
     });
     expect(formSubmitResultFromFetch({ ok: true }, 'No se pudo')).toEqual(FORM_SUBMIT_OK);
   });

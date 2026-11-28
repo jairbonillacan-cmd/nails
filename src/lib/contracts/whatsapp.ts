@@ -171,7 +171,7 @@ export const WhatsAppSimulateEventSchema = z.discriminatedUnion('event', [
     .refine(
       (val) => Boolean(val.providerMessageId || val.messageId),
       {
-        message: 'Indica providerMessageId o messageId para simular el estado.',
+        message: 'Elige un mensaje enviado para probar su estado de entrega.',
         path: ['messageId'],
       },
     ),

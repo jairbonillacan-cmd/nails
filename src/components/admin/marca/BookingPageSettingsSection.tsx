@@ -40,7 +40,7 @@ export function BookingPageSettingsSection({
       id="brand-booking-page-heading"
       icon={<QrCode size={16} aria-hidden="true" />}
       title="Página de tu cita"
-      subtitle="Indicaciones al llegar, código QR y sugerencia de retoque que ven tus clientas en su enlace de cita (/cita)."
+      subtitle="Indicaciones al llegar, código QR y sugerencia de retoque que ven tus clientas en su página de cita."
       badge={
         <StatusTag
           tone={showBookingQr ? 'success' : 'neutral'}
@@ -52,7 +52,7 @@ export function BookingPageSettingsSection({
       <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
         <TextArea
           label="Indicaciones al llegar"
-          description="Tu clienta las ve en su página de cita (/cita) junto a la ubicación del salón y en su recordatorio de calendario."
+          description="Tu clienta las ve en su página de cita junto a la ubicación del salón y en su recordatorio de calendario."
           placeholder="Ej. Llega 5 minutos antes, sin acompañantes ni esmalte previo."
           value={draft.bookingInstructionsText}
           onChange={(v) => onUpdateDraft({ bookingInstructionsText: v })}
@@ -63,7 +63,7 @@ export function BookingPageSettingsSection({
 
         <Switch
           label="Mostrar código QR en la cita"
-          description="Tus clientas lo usan para reabrir su cita rápido y hacer check-in al llegar al estudio."
+          description="Tus clientas lo usan para reabrir su cita rápido y registrar su llegada al estudio."
           value={showBookingQr}
           onChange={(checked) => patchLandingContent({ showBookingQr: checked })}
         />

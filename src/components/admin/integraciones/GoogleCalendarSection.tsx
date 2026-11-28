@@ -63,7 +63,7 @@ export function GoogleCalendarSection({
             status="info"
             role="status"
             title="Google Calendar está listo para activarse"
-            description="Falta agregar las credenciales de Google (Client ID y Secret) en el entorno de producción para vincular las cuentas reales."
+            description="Pide a soporte activar la conexión con Google Calendar en tu cuenta para vincular los calendarios de tu equipo."
           />
         ) : null}
 

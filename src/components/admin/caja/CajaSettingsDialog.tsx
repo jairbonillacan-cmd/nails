@@ -72,7 +72,7 @@ export function CajaSettingsDialog({
       isOpen
       onOpenChange={onOpenChange}
       title="Personalizar caja"
-      subtitle="Ajustes del arqueo, gastos rápidos, comisión de productos y resumen del corte."
+      subtitle="Ajustes del conteo de efectivo, gastos rápidos, comisión de productos y resumen del corte."
       width="min(34rem, 96vw)"
       submitFooter={{
         formId: SETTINGS_FORM_ID,
@@ -105,7 +105,7 @@ export function CajaSettingsDialog({
         >
           <VStack gap={5}>
             <VStack gap={2}>
-              <Text weight="semibold">Arqueo diario</Text>
+              <Text weight="semibold">Conteo diario de efectivo</Text>
               <NumberInput
                 label={`Fondo inicial de caja (${currency})`}
                 description="Efectivo con el que abres el cajón cada día. Se suma al efectivo esperado del corte."

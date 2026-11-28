@@ -11,6 +11,11 @@ import {
   formatPaymentMethodLabel,
 } from '@/lib/format';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -39,7 +44,11 @@ export async function GET(request: NextRequest) {
   if (!session) {
     const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      { error: authenticated ? 'Permisos insuficientes' : 'No autorizado' },
+      {
+        error: authenticated
+          ? ADMIN_ERROR_MESSAGES.forbidden
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
+      },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -144,20 +153,14 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = AdminOperationsPostSchema.parse(rawBody);
@@ -168,7 +171,7 @@ export async function POST(request: NextRequest) {
         (!session.user.staffMemberId || parsed.staffId !== session.user.staffMemberId)
       ) {
         return NextResponse.json(
-          { error: 'Permisos insuficientes' },
+          { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
       }
@@ -183,7 +186,7 @@ export async function POST(request: NextRequest) {
 
     if (session.user.role !== 'owner' && session.user.role !== 'admin') {
       return NextResponse.json(
-        { error: 'Permisos insuficientes' },
+        { error: ADMIN_ERROR_MESSAGES.forbidden },
         { status: 403, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -244,7 +247,7 @@ export async function POST(request: NextRequest) {
 
     if (session.user.role !== 'owner') {
       return NextResponse.json(
-        { error: 'Solo la Dueña puede editar workflows de automatización.' },
+        { error: 'Solo la dueña del salón puede editar los recordatorios automáticos.' },
         { status: 403, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -269,7 +272,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos de operación inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos ingresados e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -277,7 +280,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error procesando operación.' },
+      { error: 'No pudimos guardar el movimiento. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -288,20 +291,18 @@ export async function PATCH(request: NextRequest) {
   if (!session) {
     const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      { error: authenticated ? 'Permisos insuficientes' : 'No autorizado' },
+      {
+        error: authenticated
+          ? ADMIN_ERROR_MESSAGES.forbidden
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
+      },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = AdminOperationsPatchSchema.parse(rawBody);
@@ -317,7 +318,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos de movimiento inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del movimiento e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -336,7 +337,11 @@ export async function DELETE(request: NextRequest) {
   if (!session) {
     const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      { error: authenticated ? 'Permisos insuficientes' : 'No autorizado' },
+      {
+        error: authenticated
+          ? ADMIN_ERROR_MESSAGES.forbidden
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
+      },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -379,7 +384,7 @@ export async function DELETE(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Parámetros de eliminación inválidos.' },
+        { error: formatAdminValidationError(err, 'No pudimos identificar el registro a eliminar. Actualiza la vista e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }

@@ -135,7 +135,7 @@ describe('fetchJsonWithTimeout', () => {
     expect(bare409.ok).toBe(false);
     if (!bare409.ok) {
       expect(bare409.status).toBe(409);
-      expect(bare409.error).toContain('conflicto');
+      expect(bare409.error).toContain('Actualiza la página');
     }
 
     vi.stubGlobal(
@@ -163,7 +163,7 @@ describe('fetchJsonWithTimeout', () => {
     expect(blob409.ok).toBe(false);
     if (!blob409.ok) {
       expect(blob409.status).toBe(409);
-      expect(blob409.error).toContain('conflicto');
+      expect(blob409.error).toContain('Actualiza la página');
     }
   });
 
@@ -184,7 +184,8 @@ describe('fetchJsonWithTimeout', () => {
       expect(html524.status).toBe(524);
       expect(html524.reason).toBe('invalid_json');
       expect(html524.data).toBeNull();
-      expect(html524.error).toContain('524');
+      expect(html524.error).not.toMatch(/\b524\b/);
+      expect(html524.error).toContain('servicio tardó en responder');
     }
 
     vi.stubGlobal(
@@ -202,7 +203,7 @@ describe('fetchJsonWithTimeout', () => {
     if (!html200.ok) {
       expect(html200.status).toBe(200);
       expect(html200.reason).toBe('invalid_json');
-      expect(html200.error).toContain('inesperada');
+      expect(html200.error).toContain('Intenta de nuevo');
     }
   });
 

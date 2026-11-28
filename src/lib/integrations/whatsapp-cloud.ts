@@ -1,5 +1,6 @@
 import { isWhatsAppCoexistenceEnabled } from '../env';
 import { normalizePhoneE164 } from '../format';
+import { humanizeExternalProviderError } from '../http/admin-errors';
 import { logWarn } from '../logger';
 import type { WhatsAppTemplateConfig, WhatsAppTemplateTriggerKey } from '../types';
 import { dispatchWhatsAppNotification, type NotificationDispatchResult } from './notifications';
@@ -147,16 +148,29 @@ async function fetchMetaTemplatesList(
       error?: { message?: string };
     };
     if (!res.ok) {
+      logWarn('whatsapp_meta_templates_fetch_failed', {
+        status: res.status,
+        error: json.error?.message,
+      });
       return {
         rows: [],
-        error: json.error?.message || `Meta Graph API HTTP ${res.status}`,
+        error: humanizeExternalProviderError(
+          json.error?.message || `HTTP ${res.status}`,
+          'meta',
+        ),
       };
     }
     return { rows: json.data ?? [], error: null };
   } catch (err) {
+    logWarn('whatsapp_meta_templates_fetch_exception', {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return {
       rows: [],
-      error: err instanceof Error ? err.message : 'No se pudo consultar Meta Graph API.',
+      error: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'meta',
+      ),
     };
   }
 }
@@ -177,7 +191,8 @@ export async function fetchMetaWhatsAppStatus(params: {
       checkedAt,
       phone: null,
       templates: [],
-      error: 'Faltan WHATSAPP_ACCESS_TOKEN o WHATSAPP_PHONE_NUMBER_ID para comprobar la conexión.',
+      error:
+        'Todavía falta completar la conexión de WhatsApp del salón. Pide a soporte revisar las credenciales.',
     };
   }
 
@@ -202,7 +217,14 @@ export async function fetchMetaWhatsAppStatus(params: {
       error?: { message?: string };
     };
     if (!phoneRes.ok) {
-      phoneError = phoneJson.error?.message || `Meta Graph API HTTP ${phoneRes.status}`;
+      logWarn('whatsapp_meta_phone_health_failed', {
+        status: phoneRes.status,
+        error: phoneJson.error?.message,
+      });
+      phoneError = humanizeExternalProviderError(
+        phoneJson.error?.message || `HTTP ${phoneRes.status}`,
+        'meta',
+      );
     } else {
       phone = {
         displayPhoneNumber: phoneJson.display_phone_number ?? null,
@@ -212,7 +234,13 @@ export async function fetchMetaWhatsAppStatus(params: {
       };
     }
   } catch (err) {
-    phoneError = err instanceof Error ? err.message : 'No se pudo conectar con Meta.';
+    logWarn('whatsapp_meta_phone_health_exception', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    phoneError = humanizeExternalProviderError(
+      err instanceof Error ? err.message : null,
+      'meta',
+    );
   }
 
   const remoteByName = new Map<string, RawMetaTemplateRow>();
@@ -353,16 +381,20 @@ export async function syncOfficialTemplatesToMeta(params: {
         error?: { message?: string; error_user_msg?: string };
       };
       if (!res.ok) {
-        const msg =
+        const rawMsg =
           json.error?.error_user_msg ||
           json.error?.message ||
-          `Meta Graph API HTTP ${res.status}`;
+          `HTTP ${res.status}`;
         logWarn('whatsapp_meta_template_create_failed', {
           triggerKey: spec.triggerKey,
           templateName: targetName,
-          error: msg,
+          error: rawMsg,
         });
-        failed.push({ triggerKey: spec.triggerKey, templateName: targetName, error: msg });
+        failed.push({
+          triggerKey: spec.triggerKey,
+          templateName: targetName,
+          error: humanizeExternalProviderError(rawMsg, 'meta'),
+        });
       } else {
         created.push({
           triggerKey: spec.triggerKey,
@@ -371,10 +403,18 @@ export async function syncOfficialTemplatesToMeta(params: {
         });
       }
     } catch (err) {
+      logWarn('whatsapp_meta_template_create_exception', {
+        triggerKey: spec.triggerKey,
+        templateName: targetName,
+        error: err instanceof Error ? err.message : String(err),
+      });
       failed.push({
         triggerKey: spec.triggerKey,
         templateName: targetName,
-        error: err instanceof Error ? err.message : 'Error de red enviando plantilla a Meta.',
+        error: humanizeExternalProviderError(
+          err instanceof Error ? err.message : null,
+          'meta',
+        ),
       });
     }
   }
@@ -384,7 +424,10 @@ export async function syncOfficialTemplatesToMeta(params: {
     created,
     existing,
     failed,
-    error: failed.length > 0 ? `${failed.length} plantilla(s) no se pudieron crear en Meta.` : null,
+    error:
+      failed.length > 0
+        ? `${failed.length} mensaje(s) preaprobado(s) no se pudieron sincronizar con WhatsApp.`
+        : null,
   };
 }
 

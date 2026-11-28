@@ -559,6 +559,141 @@ function isAdminApiRouteFile(rel) {
   );
 }
 
+const ADMIN_ERROR_JARGON_PATTERNS = [
+  { re: /solicitud\s+json\s+inv[aá]lida/i, label: 'Solicitud JSON inválida' },
+  { re: /\bsupabase\b/i, label: 'Supabase' },
+  { re: /\(owner\)/i, label: '(Owner)' },
+  { re: /\bcloud\s+api\b/i, label: 'Cloud API' },
+  { re: /\berror\s+http\b/i, label: 'Error HTTP' },
+  { re: /\bworkflow\b/i, label: 'Workflow' },
+  { re: /\bwa\.me\b/i, label: 'wa.me' },
+  { re: /\binactiveDays\b/, label: 'inactiveDays' },
+  { re: /\bARCO\b/, label: 'ARCO' },
+  { re: /\bno-show\b/i, label: 'no-show' },
+  { re: /\bgift\s+card\b/i, label: 'Gift Card' },
+  { re: /\bmeta\s+graph\s+api\b/i, label: 'Meta Graph API' },
+  { re: /\bWHATSAPP_ACCESS_TOKEN\b/, label: 'WHATSAPP_ACCESS_TOKEN' },
+  { re: /^\s*no\s+autorizado\.?\s*$/i, label: 'No autorizado' },
+  { re: /^\s*no\s+autenticado\.?\s*$/i, label: 'No autenticado' },
+  { re: /^\s*permisos\s+insuficientes\.?\s*$/i, label: 'Permisos insuficientes' },
+];
+
+const LOGGER_CALLEE_NAMES = new Set(['logError', 'logWarn', 'logInfo', 'error', 'warn', 'info']);
+
+function isLoggerCallExpression(node) {
+  if (!ts.isCallExpression(node)) return false;
+  const callee = unwrapExpression(node.expression);
+  if (ts.isIdentifier(callee) && LOGGER_CALLEE_NAMES.has(callee.text)) return true;
+  if (ts.isPropertyAccessExpression(callee) && LOGGER_CALLEE_NAMES.has(callee.name.text)) {
+    return true;
+  }
+  return false;
+}
+
+function checkAdminHumanErrors(rel, sf, addViolation) {
+  function inspectErrorText(node, text) {
+    for (const { re, label } of ADMIN_ERROR_JARGON_PATTERNS) {
+      if (re.test(text)) {
+        const { line, col } = getLineCol(sf, node.getStart(sf));
+        addViolation(
+          rel,
+          line,
+          col,
+          'admin-human-errors',
+          `Mensaje de error técnico o jerga ("${label}") prohibido en API admin. Usa español natural y accionable o ADMIN_ERROR_MESSAGES / formatAdminValidationError.`,
+        );
+        return;
+      }
+    }
+  }
+
+  function inspectErrorExpr(expr) {
+    if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+      inspectErrorText(expr, expr.text);
+      return;
+    }
+    if (ts.isTemplateExpression(expr)) {
+      const staticText =
+        expr.head.text + expr.templateSpans.map((s) => ` ${s.literal.text}`).join('');
+      inspectErrorText(expr, staticText);
+      for (const span of expr.templateSpans) {
+        inspectErrorExpr(span.expression);
+      }
+      return;
+    }
+    ts.forEachChild(expr, inspectErrorExpr);
+  }
+
+  function visit(node, inLogger) {
+    const nextInLogger = inLogger || isLoggerCallExpression(node);
+
+    if (ts.isPropertyAccessExpression(node) && node.name.text === 'message') {
+      const target = unwrapExpression(node.expression);
+      if (ts.isElementAccessExpression(target)) {
+        const listExpr = unwrapExpression(target.expression);
+        if (ts.isPropertyAccessExpression(listExpr) && listExpr.name.text === 'issues') {
+          const { line, col } = getLineCol(sf, node.getStart(sf));
+          addViolation(
+            rel,
+            line,
+            col,
+            'admin-human-errors',
+            'Prohibido exponer .issues[0]?.message crudo de Zod en API admin. Usa formatAdminValidationError(err, fallback) de @/lib/http/admin-errors.',
+          );
+        }
+      }
+    }
+
+    if (ts.isPropertyAssignment(node)) {
+      const propName = getPropertyNameText(node.name);
+      if (propName === 'error' && !nextInLogger) {
+        inspectErrorExpr(node.initializer);
+      }
+    }
+
+    if (ts.isCallExpression(node)) {
+      const callee = unwrapExpression(node.expression);
+      if (ts.isIdentifier(callee) && callee.text === 'formatAdminValidationError') {
+        for (const arg of node.arguments.slice(1)) {
+          inspectErrorExpr(arg);
+        }
+      }
+    }
+
+    ts.forEachChild(node, (child) => visit(child, nextInLogger));
+  }
+
+  visit(sf, false);
+}
+
+function checkNoRawHttpErrorString(rel, sf, addViolation) {
+  function checkText(node, text) {
+    if (/\berror\s+http\b/i.test(text)) {
+      const { line, col } = getLineCol(sf, node.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'admin-human-errors',
+        'Prohibido mostrar "Error HTTP ..." al usuario final. Usa español natural sin códigos numéricos HTTP.',
+      );
+    }
+  }
+
+  function visit(node) {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      checkText(node, node.text);
+    } else if (ts.isTemplateExpression(node)) {
+      const staticText =
+        node.head.text + node.templateSpans.map((s) => ` ${s.literal.text}`).join('');
+      checkText(node, staticText);
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+}
+
 function isClientFetchGuardFile(rel) {
   if (isTestFile(rel)) return false;
   if (rel === 'src/lib/http/client-fetch.ts') return false;
@@ -1841,6 +1976,14 @@ export function checkSourceText(rawRel, text) {
 
   if (isAdminApiRouteFile(rel)) {
     checkAdminApiNoStore(rel, sf, addViolation);
+    checkAdminHumanErrors(rel, sf, addViolation);
+  }
+
+  if (
+    !testFile &&
+    (rel.startsWith('src/lib/http/') || rel.startsWith('src/lib/hooks/'))
+  ) {
+    checkNoRawHttpErrorString(rel, sf, addViolation);
   }
 
   if (isApiRoute) {

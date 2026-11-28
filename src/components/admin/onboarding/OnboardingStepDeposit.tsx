@@ -10,6 +10,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Wallet } from 'lucide-react';
+import { validateDepositClabe } from '@/components/admin/marca/brandFormUtils';
 import { ajustesHref } from '@/lib/admin-links';
 
 interface OnboardingStepDepositProps {
@@ -41,6 +42,8 @@ export function OnboardingStepDeposit({
   onChangeDepositClabe,
   onChangeInstagramHandle,
 }: OnboardingStepDepositProps) {
+  const clabeError = depositEnabled ? validateDepositClabe(depositClabe) : null;
+
   return (
     <VStack gap={4}>
       <VStack gap={1}>
@@ -91,8 +94,11 @@ export function OnboardingStepDeposit({
           <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
             <TextInput
               label="Cuenta CLABE"
+              description="18 dígitos sin guiones (los espacios no afectan)."
               placeholder="7229 6901 3959 779869"
+              inputMode="numeric"
               value={depositClabe}
+              status={clabeError ? { type: 'error', message: clabeError } : undefined}
               onChange={onChangeDepositClabe}
             />
             <TextInput

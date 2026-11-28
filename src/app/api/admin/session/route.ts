@@ -8,6 +8,7 @@ import {
   isLocalDemoAuthEnabled,
 } from '@/lib/auth/admin-session';
 import { DemoLoginSchema, SupabaseLoginSchema } from '@/lib/contracts';
+import { parseAdminJsonBody } from '@/lib/http/admin-errors';
 import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
@@ -83,21 +84,15 @@ export async function POST(request: NextRequest) {
     'X-RateLimit-Remaining': String(rate.remaining),
   });
 
-  let body: unknown;
-  try {
-    body = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud inválida.' },
-      { status: 400, headers: rateHeaders },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request, rateHeaders);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
 
   if (isSupabaseEnabled()) {
     const parsed = SupabaseLoginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Correo y contraseña válidos son requeridos.' },
+        { error: 'Escribe tu correo y contraseña para entrar al panel.' },
         { status: 400, headers: rateHeaders },
       );
     }
@@ -121,7 +116,7 @@ export async function POST(request: NextRequest) {
 
       if (error || !data.user) {
         return NextResponse.json(
-          { error: 'Credenciales inválidas.' },
+          { error: 'El correo o la contraseña no coinciden. Revísalos e intenta de nuevo.' },
           { status: 401, headers: rateHeaders },
         );
       }
@@ -132,12 +127,18 @@ export async function POST(request: NextRequest) {
           await supabase.auth.signOut();
         } catch {
           return NextResponse.json(
-            { error: 'Usuario sin permisos de administrador activo.' },
+            {
+              error:
+                'Tu cuenta no tiene acceso activo al panel del salón. Pide a la dueña activarla en Equipo.',
+            },
             { status: 401, headers: rateHeaders },
           );
         }
         return NextResponse.json(
-          { error: 'Usuario sin permisos de administrador activo.' },
+          {
+            error:
+              'Tu cuenta no tiene acceso activo al panel del salón. Pide a la dueña activarla en Equipo.',
+          },
           { status: 401, headers: rateHeaders },
         );
       }
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest) {
       return response;
     } catch {
       return NextResponse.json(
-        { error: 'No se pudo autenticar con Supabase.' },
+        { error: 'No pudimos verificar tu correo y contraseña. Intenta de nuevo en unos segundos.' },
         { status: 401, headers: rateHeaders },
       );
     }
@@ -162,7 +163,7 @@ export async function POST(request: NextRequest) {
 
   if (!isLocalDemoAuthEnabled()) {
     return NextResponse.json(
-      { error: 'El inicio de sesión demo sin contraseña está deshabilitado en este entorno.' },
+      { error: 'Este salón requiere iniciar sesión con tu correo y contraseña.' },
       { status: 503, headers: rateHeaders },
     );
   }
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
   const parsed = DemoLoginSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Correo electrónico inválido.' },
+      { error: 'Escribe un correo electrónico válido.' },
       { status: 400, headers: rateHeaders },
     );
   }
@@ -180,7 +181,10 @@ export async function POST(request: NextRequest) {
   const user = activeAdmins.find((u) => u.email.toLowerCase() === email && u.isActive);
   if (!user) {
     return NextResponse.json(
-      { error: 'Correo no registrado como administrador activo.' },
+      {
+        error:
+          'Este correo no tiene acceso activo al panel del salón. Pide a la dueña activarlo en Equipo.',
+      },
       { status: 401, headers: rateHeaders },
     );
   }
@@ -188,7 +192,10 @@ export async function POST(request: NextRequest) {
   const token = createAdminSessionToken(user);
   if (!token) {
     return NextResponse.json(
-      { error: 'Secreto de sesión no configurado.' },
+      {
+        error:
+          'El inicio de sesión no está disponible en este momento. Intenta más tarde o avisa a soporte.',
+      },
       { status: 503, headers: rateHeaders },
     );
   }

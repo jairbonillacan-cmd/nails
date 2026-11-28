@@ -65,10 +65,30 @@ const NewInventoryItemSchema = z
   })
   .strict();
 
+const UpdateInventoryItemSchema = z
+  .object({
+    id: NonEmptyIdSchema,
+    sku: z.string().trim().min(1).max(60).optional(),
+    name: z.string().trim().min(2, 'Escribe un nombre para el producto').max(120),
+    category: InventoryCategorySchema,
+    unit: z.string().trim().min(1).max(40),
+    minStockAlert: z.number().min(0).max(100_000),
+    costCents: CentsNonNegativeSchema.max(100_000_000),
+    retailPriceCents: CentsNonNegativeSchema.max(100_000_000),
+    isForRetail: z.boolean(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
 const InventoryActionDataSchema = z.union([
   z
     .object({
       newItem: NewInventoryItemSchema,
+    })
+    .strict(),
+  z
+    .object({
+      updateItem: UpdateInventoryItemSchema,
     })
     .strict(),
   z

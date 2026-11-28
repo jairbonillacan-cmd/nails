@@ -13,18 +13,15 @@ import {
   AtSign,
   CalendarClock,
   Check,
-  CheckCircle2,
   DollarSign,
   MessageCircle,
   UserRound,
-  UserX,
 } from 'lucide-react';
 import { clientasHref, whatsappHref } from '@/lib/admin-links';
 import {
   computeBookingBalance,
   isPendingDepositStatus,
 } from '@/lib/booking/balance';
-import { canTransitionBookingStatus } from '@/lib/booking/state-machine';
 import { roleCanAccess } from '@/lib/rbac';
 import type {
   BookingStatus,
@@ -131,8 +128,6 @@ export const BookingCard = memo(function BookingCard({
     b.status === 'confirmed' ||
     (b.status === 'completed' && balance.isUncollected) ||
     isPastUnclosed;
-  const canMarkCompleted = canTransitionBookingStatus(b.status, 'completed');
-  const canMarkNoShow = canTransitionBookingStatus(b.status, 'no_show');
 
   const waInboxHref = whatsappHref({
     phone: b.client.phoneE164,
@@ -315,30 +310,6 @@ export const BookingCard = memo(function BookingCard({
                   onClick={() => onOpenCheckout(b)}
                 />
               ) : null}
-              {canMarkCompleted ? (
-                <Button
-                  type="button"
-                  label={busyStatus === 'completed' ? 'Guardando…' : 'Terminada'}
-                  variant="secondary"
-                  size="sm"
-                  icon={<CheckCircle2 size={14} aria-hidden="true" />}
-                  isLoading={busyStatus === 'completed'}
-                  isDisabled={isBusy}
-                  onClick={() => onUpdateStatus(b.id, 'completed')}
-                />
-              ) : null}
-              {canMarkNoShow ? (
-                <Button
-                  type="button"
-                  label={busyStatus === 'no_show' ? 'Marcando…' : 'No llegó'}
-                  variant="ghost"
-                  size="sm"
-                  icon={<UserX size={14} aria-hidden="true" />}
-                  isLoading={busyStatus === 'no_show'}
-                  isDisabled={isBusy}
-                  onClick={() => onUpdateStatus(b.id, 'no_show')}
-                />
-              ) : null}
               {isPending ? (
                 <Button
                   type="button"
@@ -410,29 +381,31 @@ export const BookingCard = memo(function BookingCard({
           ) : null}
         </HStack>
 
-        <HStack gap={1.5} wrap="wrap">
-          {canReschedule && onRequestReschedule ? (
-            <Button
-              type="button"
-              label={isRequestingReschedule ? 'Generando…' : 'Reagendar'}
-              variant="ghost"
-              size="sm"
-              icon={<CalendarClock size={14} />}
-              isLoading={isRequestingReschedule}
-              isDisabled={isBusy || isRequestingReschedule}
-              onClick={() => onRequestReschedule(b.id)}
-            />
-          ) : null}
-          {canViewClients ? (
-            <Button
-              label="Ver clienta"
-              variant="ghost"
-              size="sm"
-              icon={<UserRound size={14} />}
-              href={clientasHref({ clientId: b.clientId, q: b.client.phoneE164 })}
-            />
-          ) : null}
-        </HStack>
+        {!isPastUnclosed ? (
+          <HStack gap={1.5} wrap="wrap">
+            {canReschedule && onRequestReschedule ? (
+              <Button
+                type="button"
+                label={isRequestingReschedule ? 'Generando…' : 'Enviar enlace para reagendar'}
+                variant="ghost"
+                size="sm"
+                icon={<CalendarClock size={14} />}
+                isLoading={isRequestingReschedule}
+                isDisabled={isBusy || isRequestingReschedule}
+                onClick={() => onRequestReschedule(b.id)}
+              />
+            ) : null}
+            {canViewClients ? (
+              <Button
+                label="Ver clienta"
+                variant="ghost"
+                size="sm"
+                icon={<UserRound size={14} />}
+                href={clientasHref({ clientId: b.clientId, q: b.client.phoneE164 })}
+              />
+            ) : null}
+          </HStack>
+        ) : null}
       </HStack>
     </VStack>
   );

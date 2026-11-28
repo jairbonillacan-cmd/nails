@@ -16,6 +16,7 @@ import {
   normalizeWhatsAppActionResult,
   prefillWhatsAppTemplateParameters,
   resolveWhatsAppBubbleDirection,
+  resolveWhatsAppTemplateFriendlyTitle,
 } from './whatsappUiHelpers';
 
 const TZ = 'America/Mexico_City';
@@ -106,7 +107,7 @@ describe('whatsappUiHelpers', () => {
     const openMeta = formatWhatsAppWindowBadge(openWindow, baseMs);
     expect(openMeta.isOpen).toBe(true);
     expect(openMeta.tone).toBe('success');
-    expect(openMeta.label).toBe('Ventana 24 h · 19 h 15 min');
+    expect(openMeta.label).toBe('Puedes responder · 19 h 15 min');
 
     const expiringMeta = formatWhatsAppWindowBadge(
       openWindow,
@@ -114,7 +115,7 @@ describe('whatsappUiHelpers', () => {
     );
     expect(expiringMeta.isOpen).toBe(true);
     expect(expiringMeta.tone).toBe('warning');
-    expect(expiringMeta.label).toBe('Ventana 24 h · 1 h 15 min');
+    expect(expiringMeta.label).toBe('Puedes responder · 1 h 15 min');
 
     const closedMeta = formatWhatsAppWindowBadge(
       openWindow,
@@ -122,7 +123,7 @@ describe('whatsappUiHelpers', () => {
     );
     expect(closedMeta.isOpen).toBe(false);
     expect(closedMeta.tone).toBe('warning');
-    expect(closedMeta.label).toBe('Ventana cerrada · Solo plantilla');
+    expect(closedMeta.label).toBe('Pasaron más de 24 h · Mensaje preaprobado');
   });
 
   it('maps bubble directions, thread snippet prefixes, delivery labels, and attendance tags', () => {
@@ -173,7 +174,13 @@ describe('whatsappUiHelpers', () => {
         lastMessageDirection: 'outbound',
         lastSenderKind: 'automation',
       }),
-    ).toBe('Bot: ');
+    ).toBe('Automático: ');
+    expect(
+      resolveWhatsAppTemplateFriendlyTitle('reminder_24h', 'laikona_recordatorio_24h'),
+    ).toMatch(/Recordatorio/i);
+    expect(resolveWhatsAppTemplateFriendlyTitle(null, 'unknown_slug')).toBe(
+      'Mensaje preaprobado',
+    );
     expect(
       getWhatsAppThreadSnippetPrefix({
         lastMessageDirection: 'echo',

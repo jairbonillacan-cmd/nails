@@ -238,7 +238,7 @@ export function PaymentSplitsEditor({
 
       <SurfaceCard tone="subtle" padded>
         <Switch
-          label="Dividir en varios métodos"
+          label="Cobrar con varios métodos"
           description="Úsalo si paga con dos métodos, tarjeta de regalo o quieres anotar un folio."
           size="sm"
           value={isSplitMode}

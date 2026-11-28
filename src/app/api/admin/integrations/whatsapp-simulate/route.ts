@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { executeWhatsAppBookingFlow } from '@/lib/integrations/whatsapp-booking';
 import { getRepository } from '@/lib/repositories/db';
@@ -21,8 +26,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: authenticated
-          ? 'Solo la dueña puede ejecutar el simulador de WhatsApp.'
-          : 'No autorizado',
+          ? 'Solo la dueña puede usar el simulador de pruebas.'
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
@@ -35,20 +40,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud inválida' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsed = simulateSchema.safeParse(rawBody);
+  const parsed = simulateSchema.safeParse(parsedBody.data);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'Datos inválidos' },
+      { error: formatAdminValidationError(parsed.error, 'Revisa los datos de prueba e intenta de nuevo.') },
       { status: 400, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

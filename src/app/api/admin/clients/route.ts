@@ -4,6 +4,11 @@ import { requireAdmin } from '@/lib/auth/admin-session';
 import { CreateClientSchema, PatchClientSchema } from '@/lib/contracts';
 import { DeleteClientQuerySchema } from '@/lib/contracts/clients';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -24,13 +29,13 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -49,7 +54,7 @@ export async function GET(request: NextRequest) {
         {
           code: 'RATE_LIMITED',
           error:
-            'Demasiadas exportaciones ARCO. Espera unos minutos antes de volver a descargar.',
+            'Demasiadas descargas de datos seguidas. Espera unos minutos antes de volver a descargar.',
         },
         {
           status: 429,
@@ -83,7 +88,7 @@ export async function GET(request: NextRequest) {
     const parsedDays = Number(inactiveDaysParam);
     if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 3650) {
       return NextResponse.json(
-        { error: 'inactiveDays debe ser un entero entre 1 y 3650.' },
+        { error: 'Los días sin visita deben ser un número entre 1 y 3650.' },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -118,26 +123,20 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = CreateClientSchema.parse(rawBody);
@@ -163,7 +162,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos de la clienta.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de la clienta e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -181,26 +180,20 @@ export async function PATCH(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = PatchClientSchema.parse(rawBody);
@@ -229,7 +222,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos de la clienta.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de la clienta e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -237,7 +230,7 @@ export async function PATCH(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error actualizando clienta.' },
+      { error: 'No pudimos guardar los cambios de la clienta. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -247,13 +240,13 @@ export async function DELETE(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -309,7 +302,7 @@ export async function DELETE(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'ID de clienta inválido.' },
+        { error: formatAdminValidationError(err, 'No pudimos identificar a esta clienta. Actualiza la lista e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -317,7 +310,7 @@ export async function DELETE(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error eliminando clienta.' },
+      { error: 'No pudimos eliminar la clienta. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

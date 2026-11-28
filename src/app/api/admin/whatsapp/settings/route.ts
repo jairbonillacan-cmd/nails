@@ -14,6 +14,12 @@ import {
 } from '@/lib/integrations/whatsapp-cloud';
 import { getWhatsAppMonthKey } from '@/lib/integrations/whatsapp-templates';
 import { WHATSAPP_TEMPLATE_CATALOG } from '@/lib/notifications/whatsapp-inbox';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  humanizeExternalProviderError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import { toAdminSettingsDTO } from '@/lib/public-dto';
@@ -44,7 +50,7 @@ export async function GET(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para consultar la configuración de WhatsApp.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -97,7 +103,7 @@ export async function POST(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para administrar WhatsApp Business.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -122,20 +128,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: PRIVATE_NO_STORE },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsedResult = WhatsAppSettingsActionSchema.safeParse(rawBody);
+  const parsedResult = WhatsAppSettingsActionSchema.safeParse(parsedBody.data);
   if (!parsedResult.success) {
     return NextResponse.json(
-      { error: parsedResult.error.issues[0]?.message || 'Datos inválidos.' },
+      {
+        error: formatAdminValidationError(
+          parsedResult.error,
+          'Revisa los datos de configuración e intenta de nuevo.',
+        ),
+      },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }
@@ -259,7 +263,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           ok: false,
-          error: result.errorMessage || 'No se pudo enviar el mensaje de prueba.',
+          error: humanizeExternalProviderError(result.errorMessage, 'whatsapp'),
           deliveryMode: result.deliveryMode,
           fallbackWaMeUrl: result.fallbackWaMeUrl,
         },
@@ -280,7 +284,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de configuración e intenta de nuevo.') },
         { status: 400, headers: PRIVATE_NO_STORE },
       );
     }

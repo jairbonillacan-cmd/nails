@@ -10,7 +10,8 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Divider } from '@astryxdesign/core/Divider';
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { ExternalLink, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui';
 import type { SalonSettings } from '@/lib/types';
 
@@ -74,22 +75,14 @@ export function BookingPoliciesCard({
 
         <Divider />
 
-        <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
-          <NumberInput
-            label="Máximo de citas activas por clienta (1 a 10)"
-            value={maxActiveBookingsPerClient}
-            min={1}
-            max={10}
-            isIntegerOnly
-            onChange={(v) => onUpdateDraft({ maxActiveBookingsPerClient: v })}
-          />
-          <TextInput
-            label="Versión del Aviso de Privacidad"
-            value={privacyPolicyVersion}
-            onChange={(v) => onUpdateDraft({ privacyPolicyVersion: v })}
-            placeholder="2026-11"
-          />
-        </Grid>
+        <NumberInput
+          label="Máximo de citas activas por clienta (1 a 10)"
+          value={maxActiveBookingsPerClient}
+          min={1}
+          max={10}
+          isIntegerOnly
+          onChange={(v) => onUpdateDraft({ maxActiveBookingsPerClient: v })}
+        />
         <Switch
           label="Proteger citas pasadas contra cambios"
           description="Solo la Dueña podrá editar o cancelar citas que ya pasaron."
@@ -116,6 +109,28 @@ export function BookingPoliciesCard({
             rel="noopener noreferrer"
           />
         </HStack>
+        <Collapsible
+          className="ad-disclosure"
+          defaultIsOpen={false}
+          trigger={
+            <HStack gap={2} align="center">
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <Text weight="semibold" size="sm">
+                Opciones avanzadas
+              </Text>
+            </HStack>
+          }
+        >
+          <VStack gap={2} paddingBlockStart={3}>
+            <TextInput
+              label="Versión del Aviso de Privacidad"
+              description="Se registra cuando una clienta acepta tu aviso al agendar."
+              value={privacyPolicyVersion}
+              onChange={(v) => onUpdateDraft({ privacyPolicyVersion: v })}
+              placeholder="2026-11"
+            />
+          </VStack>
+        </Collapsible>
       </VStack>
     </SurfaceCard>
   );

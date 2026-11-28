@@ -196,8 +196,8 @@ export function useCitasBookingActions({
     }
   };
 
-  const sendReminder = async (bookingId: string) => {
-    if (remindingId === bookingId) return;
+  const sendReminder = async (bookingId: string): Promise<boolean> => {
+    if (remindingId === bookingId) return false;
     setRemindingId(bookingId);
     setFeedback(null);
     try {
@@ -223,17 +223,18 @@ export function useCitasBookingActions({
           waMeUrl: res.data.waMeUrl,
         });
         void refresh();
-      } else {
-        setFeedback({
-          status: 'error',
-          title:
-            res.reason === 'timeout'
-              ? 'El recordatorio tardó demasiado. Intenta de nuevo.'
-              : res.reason === 'network'
-                ? 'Error de conexión al enviar el recordatorio.'
-                : res.error || 'No se pudo enviar el recordatorio.',
-        });
+        return true;
       }
+      setFeedback({
+        status: 'error',
+        title:
+          res.reason === 'timeout'
+            ? 'El recordatorio tardó demasiado. Intenta de nuevo.'
+            : res.reason === 'network'
+              ? 'Error de conexión al enviar el recordatorio.'
+              : res.error || 'No se pudo enviar el recordatorio.',
+      });
+      return false;
     } finally {
       setRemindingId(null);
     }

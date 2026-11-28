@@ -91,7 +91,7 @@ export function WhatsAppChatPane({
           framed={false}
           icon={<MessageCircle size={24} aria-hidden="true" />}
           title="Selecciona una conversación"
-          description="Elige una clienta de la lista para ver sus mensajes, estado de ventana de 24 horas y próxima cita."
+          description="Elige una clienta de la lista para ver sus mensajes y su próxima cita."
           actions={
             <Button
               type="button"

@@ -40,7 +40,7 @@ export function ServiceLivePreview({
       padded
       title="Vista previa en vivo"
       subtitle="Así lo verá tu clienta al elegir su servicio."
-      badge={<StatusDot variant="success" label="Vista previa activa" isPulsing />}
+      badge={<StatusDot variant="success" label="Vista previa activa" />}
     >
       <VStack gap={3} paddingBlockStart={2}>
         <HStack justify="between" align="start" gap={3}>
@@ -88,7 +88,7 @@ export function ServiceLivePreview({
             <StatusTag
               tone="accent"
               icon={<Lock size={12} aria-hidden="true" />}
-              label="Solo link privado"
+              label="Solo enlace privado"
             />
           ) : null}
         </HStack>
@@ -101,12 +101,13 @@ export function ServiceLivePreview({
 
         {directUrl ? (
           <CopyableField
-            label="Link directo del servicio"
+            label="Enlace web del servicio"
             value={directUrl}
             displayValue={`/reservar/${draft.slug}`}
-            copyLabel="Copiar link"
-            copiedLabel="Link copiado"
-            feedbackMessage={`Link directo copiado: /reservar/${draft.slug}`}
+            copyLabel="Copiar enlace"
+            copiedLabel="Enlace copiado"
+            feedbackMessage={`Enlace web copiado: /reservar/${draft.slug}`}
+            layout="stacked"
             monospace
           />
         ) : null}

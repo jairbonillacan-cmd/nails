@@ -210,7 +210,7 @@ export function ScheduleDayView({
                     ? `Cerrado · ${closedOverride.reason || 'Día bloqueado'}`
                     : fixedTimes.length > 0
                       ? fixedTimes.map(formatTimeHHMM12h).join(' · ')
-                      : st.roleTitle.trim() || 'Nail Artist'}
+                      : st.roleTitle.trim() || 'Especialista'}
                 </Text>
               </VStack>
               <Button

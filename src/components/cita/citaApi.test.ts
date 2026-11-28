@@ -58,7 +58,8 @@ describe('citaApi resilience', () => {
     expect(html524.ok).toBe(false);
     if (!html524.ok) {
       expect(html524.aborted).toBe(false);
-      expect(html524.error).toContain('524');
+      expect(html524.error).not.toMatch(/\b524\b/);
+      expect(html524.error).toContain('servicio tardó en responder');
     }
   });
 
@@ -79,7 +80,8 @@ describe('citaApi resilience', () => {
     });
     expect(patchHtml.ok).toBe(false);
     expect(patchHtml.status).toBe(502);
-    expect(patchHtml.data.error).toContain('502');
+    expect(patchHtml.data.error).not.toMatch(/\b502\b/);
+    expect(patchHtml.data.error).toContain('servicio tardó en responder');
 
     vi.stubGlobal(
       'fetch',

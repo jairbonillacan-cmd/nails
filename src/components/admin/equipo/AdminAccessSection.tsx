@@ -151,6 +151,11 @@ function AccessFormBody({
             ]}
           />
         ) : null}
+        {!aName.trim() || !aEmail.trim() ? (
+          <Text type="supporting" color="secondary" role="status">
+            Escribe el nombre y el correo electrónico para poder dar acceso.
+          </Text>
+        ) : null}
         <HStack gap={2} justify="end" wrap="wrap">
           <Button
             type="button"

@@ -26,7 +26,7 @@ type QrPlacement = 'qr_mostrador' | 'qr_mesa' | 'ig_qr';
 
 const QR_TARGET_OPTIONS = [
   { value: 'reservar' as const, label: 'Agenda de citas' },
-  { value: 'links' as const, label: 'Links de Instagram' },
+  { value: 'links' as const, label: 'Enlaces de Instagram' },
 ];
 
 const QR_PLACEMENT_OPTIONS = [
@@ -136,7 +136,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
     <SurfaceCard
       id="qr-share-heading"
       icon={<QrCode size={16} aria-hidden="true" />}
-      title="Link de reservas y QR para el mostrador"
+      title="Enlace de reservas y QR para el mostrador"
       subtitle="Compártelo por Instagram o imprímelo para tu espejo, mesa o tarjetas."
       badge={
         <StatusTag
@@ -194,11 +194,12 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
           </VStack>
 
           <CopyableField
-            label="Link para compartir"
+            label="Enlace para compartir"
             value={targetUrl}
-            copyLabel="Copiar link"
-            copiedLabel="Link copiado"
-            feedbackMessage="Link de reservas copiado."
+            copyLabel="Copiar enlace"
+            copiedLabel="Enlace copiado"
+            feedbackMessage="Enlace de reservas copiado."
+            layout="stacked"
             monospace
           />
         </VStack>

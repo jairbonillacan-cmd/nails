@@ -1476,7 +1476,7 @@ function validateCouponInDb(
   if (coupon.kind === 'gift_card') {
     const balance = getEffectiveGiftCardBalance(db, coupon);
     if (balance <= 0) {
-      return { valid: false as const, error: 'Esta Gift Card ya no tiene saldo disponible.' };
+      return { valid: false as const, error: 'Esta tarjeta de regalo ya no tiene saldo disponible.' };
     }
     discountCents = Math.min(subtotalCents, balance);
   } else if (coupon.discountType === 'percent') {
@@ -3026,7 +3026,7 @@ export async function recordBookingCheckoutAtomic(params: {
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'INVALID_STATE',
-        'No se puede registrar cobro en una cita cancelada o no-show.',
+        'No se puede registrar cobro en una cita cancelada o a la que la clienta no llegó.',
       );
     }
 
@@ -3263,7 +3263,7 @@ export async function recordBookingCheckoutAtomic(params: {
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'INVALID_STATE',
-        'No se puede registrar cobro en una cita cancelada o no-show.',
+        'No se puede registrar cobro en una cita cancelada o a la que la clienta no llegó.',
       );
     }
 
@@ -4259,7 +4259,7 @@ export async function sendManualBookingReminder(params: {
       if (channel === 'email') {
         throw new PolicyError(
           'CLIENT_NO_EMAIL',
-          'La clienta no tiene correo registrado para enviar recordatorio por email.',
+          'La clienta no tiene correo registrado para enviarle recordatorio.',
         );
       }
     } else {
@@ -6247,6 +6247,18 @@ export async function deleteCoupon(id: string): Promise<Coupon> {
 export async function adjustInventoryItem(params: {
   itemId?: string;
   newItem?: Omit<InventoryItem, 'id' | 'updatedAt'>;
+  updateItem?: {
+    id: string;
+    sku?: string;
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minStockAlert: number;
+    costCents: number;
+    retailPriceCents: number;
+    isForRetail: boolean;
+    isActive?: boolean;
+  };
   delta?: number;
   reason?: 'restock' | 'service_usage' | 'retail_sale' | 'adjustment';
   notes?: string;
@@ -6267,6 +6279,23 @@ export async function adjustInventoryItem(params: {
       };
       db.inventory.unshift(created);
       return created;
+    }
+
+    if (params.updateItem) {
+      const patch = params.updateItem;
+      const target = db.inventory.find((i) => i.id === patch.id);
+      if (!target) throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
+      if (patch.sku !== undefined) target.sku = patch.sku;
+      target.name = patch.name;
+      target.category = patch.category;
+      target.unit = patch.unit;
+      target.minStockAlert = patch.minStockAlert;
+      target.costCents = patch.costCents;
+      target.retailPriceCents = patch.retailPriceCents;
+      target.isForRetail = patch.isForRetail;
+      if (patch.isActive !== undefined) target.isActive = patch.isActive;
+      target.updatedAt = nowIso;
+      return target;
     }
 
     const item = db.inventory.find((i) => i.id === params.itemId);
@@ -6394,7 +6423,7 @@ export async function updateWorkflow(
   }
   return withWriteLock((db) => {
     const wf = db.workflows.find((w) => w.id === id);
-    if (!wf) throw new PolicyError('WORKFLOW_NOT_FOUND', 'Workflow no encontrado.');
+    if (!wf) throw new PolicyError('WORKFLOW_NOT_FOUND', 'Recordatorio automático no encontrado.');
     Object.assign(wf, patch);
     return wf;
   });
@@ -9765,7 +9794,7 @@ export async function checkInBookingAdmin(params: {
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'INVALID_STATE',
-        'No se puede registrar llegada en una cita cancelada o no-show.',
+        'No se puede registrar llegada en una cita cancelada o a la que la clienta no llegó.',
       );
     }
     if (booking.attendanceStatus === 'confirmed' && booking.attendanceConfirmedAt) {
@@ -9782,7 +9811,10 @@ export async function checkInBookingAdmin(params: {
       })
       .eq('id', booking.id);
     if (error) {
-      throw new PolicyError('CHECK_IN_FAILED', error.message);
+      throw new PolicyError(
+        'CHECK_IN_FAILED',
+        'No pudimos registrar la llegada de la clienta. Intenta de nuevo.',
+      );
     }
     const hydrated: BookingWithRelations = {
       ...booking,
@@ -9807,7 +9839,7 @@ export async function checkInBookingAdmin(params: {
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'INVALID_STATE',
-        'No se puede registrar llegada en una cita cancelada o no-show.',
+        'No se puede registrar llegada en una cita cancelada o a la que la clienta no llegó.',
       );
     }
     if (booking.attendanceStatus === 'confirmed' && booking.attendanceConfirmedAt) {

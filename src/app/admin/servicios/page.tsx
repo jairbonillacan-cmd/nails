@@ -334,6 +334,14 @@ export default function AdminServicesPage() {
   const canViewLoyalty = roleCanAccess(data.session.user.role, 'loyalty');
   const canViewInventory = roleCanAccess(data.session.user.role, 'inventory');
 
+  const isServiceNameValid = (activeDraft.name ?? '').trim().length >= 2;
+  const serviceSubmitDisabled = !isServiceDirty || !isServiceNameValid;
+  const serviceSubmitHint = !isServiceNameValid
+    ? 'Escribe el nombre del servicio (mínimo 2 letras) para poder guardarlo.'
+    : !isServiceDirty
+      ? 'Haz un cambio en el servicio para activar el botón de guardar.'
+      : null;
+
   return (
     <AdminAccessGuard role={data.session.user.role} section="services" sectionLabel="Servicios">
       <VStack className="ad-page">
@@ -484,7 +492,7 @@ export default function AdminServicesPage() {
             formId: SERVICE_EDITOR_FORM_ID,
             submitLabel: activeDraft.id ? 'Guardar cambios' : 'Crear servicio',
             submitIcon: <Save size={15} aria-hidden="true" />,
-            isSubmitDisabled: !isServiceDirty,
+            isSubmitDisabled: serviceSubmitDisabled,
             secondaryAction: isServiceDirty ? (
               <StatusTag label="Sin guardar" tone="warning" className="fx-pop" />
             ) : undefined,
@@ -512,6 +520,7 @@ export default function AdminServicesPage() {
                 canViewReports={canViewReports}
                 canViewLoyalty={canViewLoyalty}
                 canViewInventory={canViewInventory}
+                submitDisabledHint={serviceSubmitHint}
                 onChangeMenuPosition={setMenuPosition}
                 onChangeDraft={setEditing}
                 onToggleCleanupTime={(checked) => {
@@ -527,7 +536,7 @@ export default function AdminServicesPage() {
                 }}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!isServiceDirty) return;
+                  if (serviceSubmitDisabled) return;
                   controls.submit(saveService);
                 }}
               />

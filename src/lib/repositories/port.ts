@@ -402,6 +402,18 @@ export interface SubmitReviewInput {
 export interface AdjustInventoryInput {
   itemId?: string;
   newItem?: Omit<InventoryItem, 'id' | 'updatedAt'>;
+  updateItem?: {
+    id: string;
+    sku?: string;
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minStockAlert: number;
+    costCents: number;
+    retailPriceCents: number;
+    isForRetail: boolean;
+    isActive?: boolean;
+  };
   delta?: number;
   reason?: 'restock' | 'service_usage' | 'retail_sale' | 'adjustment';
   notes?: string;

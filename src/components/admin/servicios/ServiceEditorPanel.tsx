@@ -51,6 +51,7 @@ interface ServiceEditorPanelProps {
   canViewReports?: boolean;
   canViewLoyalty?: boolean;
   canViewInventory?: boolean;
+  submitDisabledHint?: string | null;
   onChangeMenuPosition: (position: number) => void;
   onChangeDraft: (next: Partial<Service>) => void;
   onToggleCleanupTime: (checked: boolean) => void;
@@ -71,6 +72,7 @@ export function ServiceEditorPanel({
   canViewReports = true,
   canViewLoyalty = true,
   canViewInventory = true,
+  submitDisabledHint = null,
   onChangeMenuPosition,
   onChangeDraft,
   onToggleCleanupTime,
@@ -371,6 +373,11 @@ export function ServiceEditorPanel({
                 </HStack>
               </VStack>
             </>
+          ) : null}
+          {submitDisabledHint ? (
+            <Text type="supporting" color="secondary" role="status">
+              {submitDisabledHint}
+            </Text>
           ) : null}
         </VStack>
       </form>

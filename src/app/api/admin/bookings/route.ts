@@ -12,6 +12,11 @@ import {
   SendReminderSchema,
 } from '@/lib/contracts';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -72,13 +77,13 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (!roleCanAccess(session.user.role, 'bookings')) {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -95,7 +100,12 @@ export async function GET(request: NextRequest) {
   });
   if (!parsedQuery.success) {
     return NextResponse.json(
-      { error: parsedQuery.error.issues[0]?.message || 'Parámetros de rango inválidos.' },
+      {
+        error: formatAdminValidationError(
+          parsedQuery.error,
+          'Revisa las fechas del rango e intenta de nuevo.',
+        ),
+      },
       { status: 400, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -240,20 +250,14 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(['owner', 'admin', 'specialist'], request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = AdminCreateBookingSchema.parse(rawBody);
@@ -357,7 +361,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos ingresados' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de la cita e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -365,7 +369,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'No se pudo registrar la cita' },
+      { error: 'No pudimos registrar la cita. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -375,7 +379,7 @@ export async function PATCH(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -387,15 +391,9 @@ export async function PATCH(request: NextRequest) {
     fullName: session.user.fullName,
   };
 
-  let raw: unknown;
-  try {
-    raw = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedPatchBody = await parseAdminJsonBody(request);
+  if (!parsedPatchBody.ok) return parsedPatchBody.response;
+  const raw = parsedPatchBody.data;
 
   try {
     const rawAction =
@@ -641,7 +639,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos enviados' },
+        { error: formatAdminValidationError(err, 'Revisa los cambios de la cita e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -649,7 +647,7 @@ export async function PATCH(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error actualizando cita' },
+      { error: 'No pudimos actualizar la cita. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

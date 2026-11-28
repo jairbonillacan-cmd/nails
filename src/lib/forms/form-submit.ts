@@ -33,7 +33,7 @@ export function formSubmitResultFromFetch(
   }
   if (result.status === 409) {
     return formSubmitError(
-      'Este registro cambió o ya existe un conflicto. Actualiza la vista e intenta de nuevo.',
+      'Alguien más actualizó estos datos o ya existe un registro igual. Actualiza la página e intenta de nuevo.',
     );
   }
   return formSubmitError(fallbackError);

@@ -16,6 +16,12 @@ import {
   canonicalizeWhatsAppPhoneE164,
   renderWhatsAppTemplatePreview,
 } from '@/lib/notifications/whatsapp-inbox';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  humanizeExternalProviderError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import { getRepository } from '@/lib/repositories/db';
@@ -34,7 +40,7 @@ export async function POST(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para enviar mensajes por WhatsApp.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -59,20 +65,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: PRIVATE_NO_STORE },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsedResult = WhatsAppSendMessageSchema.safeParse(rawBody);
+  const parsedResult = WhatsAppSendMessageSchema.safeParse(parsedBody.data);
   if (!parsedResult.success) {
     return NextResponse.json(
-      { error: parsedResult.error.issues[0]?.message || 'Datos de envío inválidos.' },
+      {
+        error: formatAdminValidationError(
+          parsedResult.error,
+          'Revisa el mensaje y el número antes de enviar.',
+        ),
+      },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }
@@ -153,7 +157,7 @@ export async function POST(request: NextRequest) {
             ok: false,
             code: 'WINDOW_CLOSED',
             error:
-              'La ventana de atención de 24 horas de Meta está cerrada. Envía una plantilla oficial aprobada o continúa en wa.me.',
+              'Pasaron más de 24 horas desde el último mensaje de la clienta. Para volver a escribirle por aquí, elige un mensaje preaprobado o abre WhatsApp directo.',
             fallbackWaMeUrl,
             quota,
             serviceWindow,
@@ -245,9 +249,7 @@ export async function POST(request: NextRequest) {
         quota: updatedQuota,
         ...(dispatchRes.status !== 'sent'
           ? {
-              error:
-                dispatchRes.errorMessage ||
-                'No se pudo enviar el mensaje por WhatsApp Cloud API.',
+              error: humanizeExternalProviderError(dispatchRes.errorMessage, 'whatsapp'),
               code: dispatchRes.errorCode ?? 'DELIVERY_FAILED',
             }
           : {}),
@@ -265,7 +267,7 @@ export async function POST(request: NextRequest) {
         {
           ok: false,
           code: 'INVALID_TEMPLATE_PARAMS',
-          error: `La plantilla "${spec.friendlyTitle}" requiere exactamente ${spec.parameterLabels.length} parámetro(s).`,
+          error: `Completa los ${spec.parameterLabels.length} datos que pide el mensaje "${spec.friendlyTitle}" antes de enviarlo.`,
         },
         { status: 400, headers: PRIVATE_NO_STORE },
       );
@@ -283,7 +285,7 @@ export async function POST(request: NextRequest) {
           ok: false,
           code: 'QUOTA_EXCEEDED',
           error:
-            'Se alcanzó el límite mensual de WhatsApp Business (100 %). Usa el enlace directo wa.me para continuar sin cargos.',
+            'Alcanzaste tu límite de mensajes automáticos de este mes. Aún puedes abrir WhatsApp directo para seguir escribiendo sin costo.',
           fallbackWaMeUrl,
           quota,
         },
@@ -390,9 +392,7 @@ export async function POST(request: NextRequest) {
       quota: updatedQuota,
       ...(dispatchRes.status !== 'sent'
         ? {
-            error:
-              dispatchRes.errorMessage ||
-              'No se pudo enviar la plantilla por WhatsApp Cloud API.',
+            error: humanizeExternalProviderError(dispatchRes.errorMessage, 'whatsapp'),
             code: dispatchRes.errorCode ?? 'DELIVERY_FAILED',
           }
         : {}),
@@ -405,7 +405,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del mensaje e intenta de nuevo.') },
         { status: 400, headers: PRIVATE_NO_STORE },
       );
     }

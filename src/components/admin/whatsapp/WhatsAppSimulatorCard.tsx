@@ -80,7 +80,7 @@ const PRESET_CLIENTS: readonly PresetClientOption[] = [
   },
   {
     id: 'valeria',
-    label: 'Valeria Mendoza · 222 771 1223 (Ventana cerrada)',
+    label: 'Valeria Mendoza · 222 771 1223 (Más de 24 h sin escribir)',
     name: 'Valeria Mendoza',
     phone: '+522227711223',
     sampleMessageId: 'wmsg-valeria-1',
@@ -93,6 +93,23 @@ const PRESET_CLIENTS: readonly PresetClientOption[] = [
     sampleMessageId: 'wmsg-sofia-2',
   },
 ];
+
+function formatSimulationEventLabel(event: string): string {
+  switch (event) {
+    case 'inbound_text':
+      return 'Mensaje de clienta';
+    case 'inbound_button':
+      return 'Respuesta rápida';
+    case 'booking_flow':
+      return 'Cita por WhatsApp';
+    case 'coexistence_echo':
+      return 'Mensaje desde celular';
+    case 'delivery_status':
+      return 'Estado de entrega';
+    default:
+      return 'Prueba ejecutada';
+  }
+}
 
 export function WhatsAppSimulatorCard({
   simulatorAllowed,
@@ -167,8 +184,8 @@ export function WhatsAppSimulatorCard({
     <SurfaceCard
       id="wa-simulator-heading"
       icon={<FlaskConical size={17} aria-hidden="true" />}
-      title="Simulador interactivo de WhatsApp"
-      subtitle="Prueba mensajes entrantes, respuestas automáticas, ecos desde celular (Coexistence) y estados de entrega."
+      title="Simulador de pruebas de WhatsApp"
+      subtitle="Prueba mensajes entrantes, respuestas automáticas, mensajes desde tu celular y estados de entrega."
       badge={
         <StatusTag
           tone={simulatorAllowed ? 'accent' : 'neutral'}
@@ -177,7 +194,7 @@ export function WhatsAppSimulatorCard({
             !simulatorAllowed
               ? 'Desactivado en producción'
               : mode === 'demo'
-                ? 'Modo demo activo'
+                ? 'Modo de prueba activo'
                 : 'Pruebas habilitadas'
           }
         />
@@ -317,7 +334,7 @@ export function WhatsAppSimulatorCard({
                 />
                 <Button
                   type="button"
-                  label="Eco desde celular"
+                  label="Mensaje desde celular"
                   variant="secondary"
                   size="sm"
                   icon={<Smartphone size={14} aria-hidden="true" />}
@@ -335,7 +352,7 @@ export function WhatsAppSimulatorCard({
                 />
                 <Button
                   type="button"
-                  label="Simular fallo de entrega"
+                  label="Simular error de entrega"
                   variant="ghost"
                   size="sm"
                   icon={<AlertTriangle size={14} aria-hidden="true" />}
@@ -348,7 +365,7 @@ export function WhatsAppSimulatorCard({
                       status: 'failed',
                       errorCode: '131047',
                       errorMessage:
-                        'Ventana de 24 h cerrada (simulado); reintenta con una plantilla aprobada.',
+                        'Pasaron más de 24 horas desde el último mensaje de la clienta (simulado); usa un mensaje preaprobado.',
                     })
                   }
                 />
@@ -360,6 +377,11 @@ export function WhatsAppSimulatorCard({
                 <TextInput
                   label="Mensaje libre entrante de la clienta"
                   placeholder="Ej. Hola, ¿tienen lugar hoy a las 4:00 p.m. para Rubber?"
+                  description={
+                    !customText.trim()
+                      ? 'Escribe un texto arriba para probar la respuesta automática.'
+                      : undefined
+                  }
                   value={customText}
                   onChange={setCustomText}
                   isDisabled={isSimulating}
@@ -384,9 +406,9 @@ export function WhatsAppSimulatorCard({
                     <StatusTag
                       tone={simulationResult.ok ? 'success' : 'warning'}
                       showDot
-                      label={simulationResult.ok ? 'Simulación ejecutada' : 'Sin cambios'}
+                      label={simulationResult.ok ? 'Prueba completada' : 'Sin cambios'}
                     />
-                    <Token size="sm" label={simulationResult.event} />
+                    <Token size="sm" label={formatSimulationEventLabel(simulationResult.event)} />
                     {simulationResult.bookingCode ? (
                       <Token size="sm" color="green" label={`Cita ${simulationResult.bookingCode}`} />
                     ) : null}
@@ -437,7 +459,7 @@ export function WhatsAppSimulatorCard({
                     <StatusTag
                       tone="info"
                       hasTabularNumbers
-                      label={`${simulationResult.processed.echoes} eco Coexistence`}
+                      label={`${simulationResult.processed.echoes} enviado desde celular`}
                     />
                   ) : null}
                   {simulationResult.processed.statuses > 0 ? (

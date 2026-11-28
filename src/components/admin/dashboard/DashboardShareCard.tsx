@@ -42,8 +42,8 @@ export function DashboardShareCard({
   const handleCopyBookingLink = () => {
     void copy(
       qrTargetUrl,
-      '¡Link de reservas copiado!',
-      'Copia manualmente /reservar',
+      '¡Enlace de reservas copiado!',
+      'Copia manualmente tu enlace de reservas',
     );
   };
 
@@ -60,8 +60,8 @@ export function DashboardShareCard({
     }
     await copy(
       `${text} ${qrTargetUrl}`,
-      '¡Enlace listo para WhatsApp o IG!',
-      'Abre /reservar para compartir',
+      '¡Enlace listo para WhatsApp o Instagram!',
+      'Abre tu página de reservas para compartir',
     );
   };
 
@@ -72,7 +72,7 @@ export function DashboardShareCard({
       <VStack as="section" className="ad-cherry-card" aria-labelledby="ad-pg" gap={3}>
         <VStack gap={1.5} className="ad-cherry-layer">
           <Text color="inherit" weight="semibold" className="ad-live-label">
-            RESERVAS ONLINE
+            RESERVAS EN LÍNEA
           </Text>
           <Heading level={2} id="ad-pg" className="lk-serif ad-cherry-title">
             Tu página de reservas
@@ -127,7 +127,7 @@ export function DashboardShareCard({
             rel="noopener noreferrer"
             className="ad-cherry-chip fx-press"
           >
-            Link para IG
+            Enlace para Instagram
           </NextLink>
           <button
             type="button"

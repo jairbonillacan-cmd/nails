@@ -7,6 +7,12 @@ import {
 } from '@/lib/contracts';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { normalizePhoneE164 } from '@/lib/format';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  humanizeExternalProviderError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import {
   buildBookingTemplateParameters,
@@ -153,7 +159,7 @@ export async function GET(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para consultar recordatorios.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -188,7 +194,7 @@ export async function POST(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para administrar recordatorios.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -213,20 +219,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: PRIVATE_NO_STORE },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
-  const parsedResult = WhatsAppRemindersActionSchema.safeParse(rawBody);
+  const parsedResult = WhatsAppRemindersActionSchema.safeParse(parsedBody.data);
   if (!parsedResult.success) {
     return NextResponse.json(
-      { error: parsedResult.error.issues[0]?.message || 'Acción inválida.' },
+      {
+        error: formatAdminValidationError(
+          parsedResult.error,
+          'Revisa los datos del recordatorio e intenta de nuevo.',
+        ),
+      },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }
@@ -392,7 +396,9 @@ export async function POST(request: NextRequest) {
           notification: updated,
           deliveryMode: res.deliveryMode,
           fallbackWaMeUrl: res.fallbackWaMeUrl,
-          ...(res.errorMessage ? { error: res.errorMessage } : {}),
+          ...(res.errorMessage
+            ? { error: humanizeExternalProviderError(res.errorMessage, 'whatsapp') }
+            : {}),
         },
         { status: res.status === 'sent' ? 200 : 502, headers: PRIVATE_NO_STORE },
       );
@@ -401,7 +407,7 @@ export async function POST(request: NextRequest) {
     if (input.action === 'run_due_now') {
       if (session.user.role !== 'owner') {
         return NextResponse.json(
-          { error: 'Solo la dueña puede ejecutar el lote de recordatorios pendientes.' },
+          { error: 'Solo la dueña puede enviar ahora los recordatorios pendientes.' },
           { status: 403, headers: PRIVATE_NO_STORE },
         );
       }
@@ -580,7 +586,9 @@ export async function POST(request: NextRequest) {
         deliveryMode: dispatchRes.deliveryMode,
         providerMessageId: dispatchRes.providerMessageId,
         fallbackWaMeUrl: dispatchRes.fallbackWaMeUrl,
-        ...(dispatchRes.errorMessage ? { error: dispatchRes.errorMessage } : {}),
+        ...(dispatchRes.errorMessage
+          ? { error: humanizeExternalProviderError(dispatchRes.errorMessage, 'whatsapp') }
+          : {}),
       },
       { status: dispatchRes.status === 'sent' ? 200 : 502, headers: PRIVATE_NO_STORE },
     );
@@ -597,7 +605,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del recordatorio e intenta de nuevo.') },
         { status: 400, headers: PRIVATE_NO_STORE },
       );
     }

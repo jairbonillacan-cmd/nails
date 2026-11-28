@@ -15,12 +15,9 @@ import {
   SurfaceCard,
   WaitlistStatusTag,
 } from '@/components/ui';
-import { whatsappHref } from '@/lib/admin-links';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { Service, WaitlistEntry } from '@/lib/types';
 import { buildWhatsAppLink, formatDateKeyDisplay, formatPhoneDisplay } from '@/lib/format';
-import { roleCanAccess } from '@/lib/rbac';
-import { useAdminData } from '../AdminProvider';
 
 const WAITLIST_WINDOW_LABELS: Record<WaitlistEntry['preferredWindow'], string> = {
   morning: 'Mañana',
@@ -45,10 +42,6 @@ export function WaitlistPanel({
   onStatusUpdated,
   onBookEntry,
 }: WaitlistPanelProps) {
-  const { data: adminData } = useAdminData();
-  const canOpenWhatsAppInbox = Boolean(
-    adminData && roleCanAccess(adminData.session.user.role, 'whatsapp'),
-  );
   const [busyEntry, setBusyEntry] = useState<{
     id: string;
     status: WaitlistEntry['status'];
@@ -178,15 +171,6 @@ export function WaitlistPanel({
                             )
                           }
                         />
-                        {canOpenWhatsAppInbox ? (
-                          <Button
-                            label="Abrir chat"
-                            variant="secondary"
-                            size="sm"
-                            icon={<MessageCircle size={14} aria-hidden="true" />}
-                            href={whatsappHref({ phone: w.clientPhoneE164 })}
-                          />
-                        ) : null}
                         <Button
                           type="button"
                           label="Ya agendó"

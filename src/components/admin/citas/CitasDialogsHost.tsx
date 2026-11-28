@@ -106,7 +106,7 @@ interface CitasDialogHandlers {
   onUpdateStatus: (bookingId: string, status: BookingStatus, pin?: string) => Promise<boolean>;
   onCheckIn: (bookingId: string) => Promise<boolean>;
   onRejectDeposit: (bookingId: string, bookingCode: string, reason?: string) => Promise<boolean>;
-  onSendReminder: (bookingId: string) => void;
+  onSendReminder: (bookingId: string) => Promise<boolean>;
   onRequestReschedule: (bookingId: string) => void;
   onRefresh: () => Promise<void>;
   onShowNotice: (text: string) => void;

@@ -104,8 +104,29 @@ function formatRateLimitError(
 function formatConflictError(serverError: string | null): string {
   return (
     serverError ||
-    'Este registro cambió o ya existe un conflicto. Actualiza la vista e intenta de nuevo.'
+    'Alguien más actualizó estos datos o ya existe un registro igual. Actualiza la página e intenta de nuevo.'
   );
+}
+
+function formatHttpFallbackError(
+  status: number,
+  action: 'request' | 'download',
+): string {
+  if (status === 401) {
+    return 'Tu sesión se cerró por seguridad. Inicia sesión nuevamente para continuar.';
+  }
+  if (status === 403) {
+    return 'Esta acción no está disponible para tu perfil. Si la necesitas, pídela a la dueña del salón.';
+  }
+  if (status === 404) {
+    return 'No encontramos ese registro; es posible que ya se haya eliminado.';
+  }
+  if (status >= 500) {
+    return 'El servicio tardó en responder. Espera unos segundos e intenta de nuevo.';
+  }
+  return action === 'download'
+    ? 'No pudimos completar la descarga. Intenta de nuevo en unos segundos.'
+    : 'No pudimos completar la solicitud. Revisa los datos e intenta de nuevo.';
 }
 
 function buildCombinedSignal(
@@ -246,10 +267,7 @@ export async function fetchJsonWithTimeout<T = unknown>(
         ? formatRateLimitError(serverError, retryAfterSeconds)
         : response.status === 409
           ? formatConflictError(serverError)
-          : hasValidJson
-            ? (serverError ??
-              `No pudimos completar la solicitud (error ${response.status}). Intenta de nuevo.`)
-            : `El servidor tardó demasiado o no pudo responder (error ${response.status}). Intenta de nuevo en unos segundos.`;
+          : serverError ?? formatHttpFallbackError(response.status, 'request');
 
     return {
       ok: false,
@@ -267,7 +285,7 @@ export async function fetchJsonWithTimeout<T = unknown>(
       ok: false,
       status: response.status,
       data: null,
-      error: 'El servidor devolvió una respuesta inesperada. Intenta de nuevo en unos segundos.',
+      error: 'Hubo un problema momentáneo al comunicar con el panel. Intenta de nuevo en unos segundos.',
       reason: 'invalid_json',
       aborted: false,
     };
@@ -341,10 +359,7 @@ export async function fetchBlobWithTimeout(
         ? formatRateLimitError(serverError, retryAfterSeconds)
         : response.status === 409
           ? formatConflictError(serverError)
-          : hasValidJson
-            ? (serverError ??
-              `No pudimos completar la descarga (error ${response.status}). Intenta de nuevo.`)
-            : `El servidor tardó demasiado o no pudo responder (error ${response.status}). Intenta de nuevo en unos segundos.`;
+          : serverError ?? formatHttpFallbackError(response.status, 'download');
 
     return {
       ok: false,

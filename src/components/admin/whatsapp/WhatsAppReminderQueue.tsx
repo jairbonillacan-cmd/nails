@@ -72,7 +72,7 @@ function deliveryStatusMeta(item: WhatsAppReminderItemDTO): {
 } {
   if (item.status === 'canceled') return { label: 'Cancelado', tone: 'neutral' };
   if (item.status === 'failed' || item.deliveryStatus === 'failed') {
-    return { label: 'Fallido', tone: 'danger' };
+    return { label: 'Sin enviar', tone: 'danger' };
   }
   if (item.deliveryStatus === 'read') return { label: 'Leído', tone: 'success' };
   if (item.deliveryStatus === 'delivered') return { label: 'Entregado', tone: 'success' };
@@ -109,7 +109,7 @@ function emptyStateCopy(filter: QueueFilterStatus): { title: string; description
       };
     case 'failed':
       return {
-        title: 'Sin envíos fallidos',
+        title: 'Sin envíos con error',
         description: 'Todos los avisos recientes se entregaron correctamente sin errores pendientes.',
       };
     case 'canceled':
@@ -154,7 +154,7 @@ export function WhatsAppReminderQueue({
   const filterOptions: FilterPillOption<QueueFilterStatus>[] = [
     { value: 'pending', label: 'Programados', count: metrics.pendingCount },
     { value: 'sent', label: 'Enviados', count: metrics.sentCount },
-    { value: 'failed', label: 'Fallidos', count: metrics.failedCount },
+    { value: 'failed', label: 'Sin enviar', count: metrics.failedCount },
     { value: 'canceled', label: 'Cancelados', count: metrics.canceledCount },
   ];
 
@@ -222,15 +222,15 @@ export function WhatsAppReminderQueue({
       <SurfaceCard
         id="wa-reminders-queue-heading"
         icon={<Bell size={17} aria-hidden="true" />}
-        title="Cola programada e historial de envíos"
-        subtitle="Revisa qué recordatorios están por salir, confirma entregas o reintenta fallos en 1 clic."
+        title="Recordatorios programados e historial"
+        subtitle="Los avisos salen solos a su hora. Aquí puedes revisar entregas o reintentar si alguno no salió."
         count={filteredRows.length}
         actions={
           <HStack gap={2} align="center" wrap="wrap">
             {isOwner ? (
               <Button
                 type="button"
-                label={runningDue ? 'Ejecutando…' : 'Ejecutar pendientes ahora'}
+                label={runningDue ? 'Enviando…' : 'Enviar pendientes ahora'}
                 variant="primary"
                 size="sm"
                 icon={<Play size={13} aria-hidden="true" />}
@@ -253,7 +253,7 @@ export function WhatsAppReminderQueue({
       >
         <HStack className="ad-toolbar" justify="between" align="center" wrap="wrap" gap={3}>
           <FilterPillBar
-            ariaLabel="Filtrar cola de recordatorios"
+            ariaLabel="Filtrar recordatorios"
             mode="pills"
             size="sm"
             value={activeFilter}
@@ -264,7 +264,7 @@ export function WhatsAppReminderQueue({
             type="search"
             label="Buscar en recordatorios"
             isLabelHidden
-            placeholder="Buscar clienta, teléfono o código NL-…"
+            placeholder="Buscar clienta, teléfono o folio…"
             startIcon={<Search size={14} aria-hidden="true" />}
             size="sm"
             width="min(18rem, 100%)"

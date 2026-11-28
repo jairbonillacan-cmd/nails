@@ -384,7 +384,7 @@ describe('Unified Metrics Engine (src/lib/metrics/)', () => {
       'low_stock',
     ]);
     expect(items[0]?.primaryHref).toBe('/admin/caja?tab=anticipos');
-    expect(items[2]?.primaryHref).toBe('/admin/citas?collect=bk-uncol');
+    expect(items[2]?.primaryHref).toBe('/admin/citas?date=2026-11-27&collect=bk-uncol');
     expect(items[2]?.secondaryHref).toBe('/admin/citas?status=uncollected');
     expect(items[3]?.secondaryHref).toBe('/admin/citas?panel=waitlist');
     expect(items[4]?.primaryHref).toBe('/admin/whatsapp?tab=mensajes&filter=unread');

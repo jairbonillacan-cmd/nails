@@ -563,7 +563,7 @@ export default function AdminBookingsPage() {
           onUpdateStatus: actions.updateStatus,
           onCheckIn: actions.checkInBooking,
           onRejectDeposit: actions.rejectDeposit,
-          onSendReminder: (id) => void actions.sendReminder(id),
+          onSendReminder: actions.sendReminder,
           onRequestReschedule: (id) => void actions.requestReschedule(id),
           onRefresh: ws.refresh,
           onShowNotice: actions.inlineNotice.show,

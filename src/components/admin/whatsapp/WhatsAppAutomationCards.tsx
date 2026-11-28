@@ -11,7 +11,6 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Token } from '@astryxdesign/core/Token';
 import {
   Bell,
   CalendarCheck2,
@@ -42,7 +41,6 @@ import {
 } from '@/lib/notifications/template-preview';
 import {
   canonicalizeWhatsAppPhoneE164,
-  getWhatsAppTemplateCatalogItem,
   inferReminderTriggerKey,
 } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole, NotificationChannel, NotificationWorkflow } from '@/lib/types';
@@ -68,6 +66,16 @@ interface WorkflowPresentation {
 
 const WORKFLOW_EDIT_FORM_ID = 'wa-workflow-edit-form';
 const WORKFLOW_TEST_FORM_ID = 'wa-workflow-test-form';
+
+const MESSAGE_VARIABLE_CHIPS: ReadonlyArray<{ label: string; token: string }> = [
+  { label: 'Clienta', token: '{{client_name}}' },
+  { label: 'Servicio', token: '{{service_name}}' },
+  { label: 'Profesional', token: '{{staff_name}}' },
+  { label: 'Fecha', token: '{{date_label}}' },
+  { label: 'Hora', token: '{{time_label}}' },
+  { label: 'Dirección', token: '{{address}}' },
+  { label: 'Enlace de cita', token: '{{manage_url}}' },
+];
 
 function formatOffsetBadge(minutes: number, direction: 'before' | 'after'): string {
   const abs = Math.max(1, Math.abs(minutes));
@@ -109,7 +117,7 @@ function getWorkflowPresentation(wf: NotificationWorkflow): WorkflowPresentation
           order: 3,
           title: 'Recordatorio 24 h (asistencia)',
           description: 'Recuerda la cita un día antes con botones rápidos de Confirmo o Reagendar.',
-          ruleLabel: `${formatOffsetBadge(wf.offsetMinutes, 'before')} · Cascada`,
+          ruleLabel: formatOffsetBadge(wf.offsetMinutes, 'before'),
           ruleTone: 'accent',
           icon: <Bell size={16} aria-hidden="true" />,
         };
@@ -118,7 +126,7 @@ function getWorkflowPresentation(wf: NotificationWorkflow): WorkflowPresentation
         order: 4,
         title: 'Recordatorio 2 h antes',
         description: 'Envía ubicación y tolerancia de 15 min (se omite si ya confirmó antes).',
-        ruleLabel: `${formatOffsetBadge(wf.offsetMinutes, 'before')} · Ahorro`,
+        ruleLabel: `${formatOffsetBadge(wf.offsetMinutes, 'before')} · Ahorro automático`,
         ruleTone: 'accent',
         icon: <Clock size={16} aria-hidden="true" />,
       };
@@ -209,7 +217,8 @@ export function WhatsAppAutomationCards({
   const [editingWorkflow, setEditingWorkflow] = useState<NotificationWorkflow | null>(null);
   const [subjectDraft, setSubjectDraft] = useState('');
   const [messageDraft, setMessageDraft] = useState('');
-  const [offsetHoursDraft, setOffsetHoursDraft] = useState(24);
+  const [offsetUnit, setOffsetUnit] = useState<'hours' | 'days'>('hours');
+  const [offsetValueDraft, setOffsetValueDraft] = useState(24);
   const [channelsDraft, setChannelsDraft] = useState<NotificationChannel[]>(['whatsapp']);
 
   const [testingWorkflow, setTestingWorkflow] = useState<NotificationWorkflow | null>(null);
@@ -264,10 +273,16 @@ export function WhatsAppAutomationCards({
   };
 
   const openEditor = (wf: NotificationWorkflow) => {
+    const usesDays = wf.triggerEvent === 'after_booking' && wf.offsetMinutes >= 1440;
     setEditingWorkflow(wf);
     setSubjectDraft(wf.subjectTemplate);
     setMessageDraft(wf.messageTemplate);
-    setOffsetHoursDraft(Math.max(1, Math.round((wf.offsetMinutes || 60) / 60)));
+    setOffsetUnit(usesDays ? 'days' : 'hours');
+    setOffsetValueDraft(
+      usesDays
+        ? Math.max(1, Math.round(wf.offsetMinutes / 1440))
+        : Math.max(1, Math.round((wf.offsetMinutes || 60) / 60)),
+    );
     setChannelsDraft(wf.channels.length > 0 ? [...wf.channels] : ['whatsapp']);
   };
 
@@ -291,6 +306,8 @@ export function WhatsAppAutomationCards({
         address: studioAddress,
       })
     : [];
+  const testPhoneDigits = testPhoneDraft.replace(/\D/g, '').length;
+  const hasValidTestPhone = testPhoneDigits >= 10;
 
   return (
     <>
@@ -324,12 +341,6 @@ export function WhatsAppAutomationCards({
             {sortedWorkflows.map((wf) => {
               const meta = getWorkflowPresentation(wf);
               const isBusy = busyWorkflowId === wf.id;
-              const triggerKey = inferReminderTriggerKey(wf, {
-                triggerKey: null,
-                subject: wf.subjectTemplate,
-                scheduledFor: '',
-              });
-              const templateSpec = triggerKey ? getWhatsAppTemplateCatalogItem(triggerKey) : null;
               const previewSegments = buildTemplatePreview(wf.messageTemplate, {
                 salonName: studioName,
                 address: studioAddress,
@@ -381,78 +392,76 @@ export function WhatsAppAutomationCards({
                         tone={wf.isEnabled ? 'success' : 'neutral'}
                         label={wf.isEnabled ? 'Activa' : 'Pausada'}
                       />
-                      {templateSpec ? (
-                        <Token size="sm" label={templateSpec.defaultTemplateName} />
-                      ) : null}
                     </HStack>
 
                     {renderPreviewSegments(previewSegments)}
 
-                    <HStack
-                      justify="between"
-                      align="center"
-                      gap={2}
-                      wrap="wrap"
-                      style={{ marginTop: 'auto' }}
-                    >
-                      {isOwner ? (
-                        <HStack gap={3} align="center" wrap="wrap">
-                          <CheckboxInput
-                            size="sm"
-                            label="WhatsApp"
-                            value={wf.channels.includes('whatsapp')}
-                            isDisabled={
-                              isBusy ||
-                              isSubmitting ||
-                              (wf.channels.length === 1 && wf.channels.includes('whatsapp'))
-                            }
-                            onChange={(checked) =>
-                              void handleToggleChannel(wf, 'whatsapp', checked)
-                            }
-                          />
-                          <CheckboxInput
-                            size="sm"
-                            label="Correo"
-                            value={wf.channels.includes('email')}
-                            isDisabled={
-                              isBusy ||
-                              isSubmitting ||
-                              (wf.channels.length === 1 && wf.channels.includes('email'))
-                            }
-                            onChange={(checked) => void handleToggleChannel(wf, 'email', checked)}
-                          />
-                        </HStack>
-                      ) : (
-                        <HStack gap={1.5} align="center" wrap="wrap">
-                          {wf.channels.map((ch) => (
-                            <StatusTag key={ch} tone="neutral" label={channelLabel(ch)} />
-                          ))}
-                        </HStack>
-                      )}
-
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <Button
-                          type="button"
-                          label="Probar envío"
-                          variant="secondary"
-                          size="sm"
-                          icon={<Send size={13} aria-hidden="true" />}
-                          isDisabled={isBusy || isSubmitting}
-                          onClick={() => openTestDialog(wf)}
-                        />
+                    <VStack gap={1.5} style={{ marginTop: 'auto' }}>
+                      <HStack justify="between" align="center" gap={2} wrap="wrap">
                         {isOwner ? (
+                          <HStack gap={3} align="center" wrap="wrap">
+                            <CheckboxInput
+                              size="sm"
+                              label="WhatsApp"
+                              value={wf.channels.includes('whatsapp')}
+                              isDisabled={
+                                isBusy ||
+                                isSubmitting ||
+                                (wf.channels.length === 1 && wf.channels.includes('whatsapp'))
+                              }
+                              onChange={(checked) =>
+                                void handleToggleChannel(wf, 'whatsapp', checked)
+                              }
+                            />
+                            <CheckboxInput
+                              size="sm"
+                              label="Correo"
+                              value={wf.channels.includes('email')}
+                              isDisabled={
+                                isBusy ||
+                                isSubmitting ||
+                                (wf.channels.length === 1 && wf.channels.includes('email'))
+                              }
+                              onChange={(checked) => void handleToggleChannel(wf, 'email', checked)}
+                            />
+                          </HStack>
+                        ) : (
+                          <HStack gap={1.5} align="center" wrap="wrap">
+                            {wf.channels.map((ch) => (
+                              <StatusTag key={ch} tone="neutral" label={channelLabel(ch)} />
+                            ))}
+                          </HStack>
+                        )}
+
+                        <HStack gap={1.5} align="center" wrap="wrap">
                           <Button
                             type="button"
-                            label="Editar"
-                            variant="ghost"
+                            label="Probar envío"
+                            variant="secondary"
                             size="sm"
-                            icon={<Pencil size={13} aria-hidden="true" />}
+                            icon={<Send size={13} aria-hidden="true" />}
                             isDisabled={isBusy || isSubmitting}
-                            onClick={() => openEditor(wf)}
+                            onClick={() => openTestDialog(wf)}
                           />
-                        ) : null}
+                          {isOwner ? (
+                            <Button
+                              type="button"
+                              label="Editar"
+                              variant="ghost"
+                              size="sm"
+                              icon={<Pencil size={13} aria-hidden="true" />}
+                              isDisabled={isBusy || isSubmitting}
+                              onClick={() => openEditor(wf)}
+                            />
+                          ) : null}
+                        </HStack>
                       </HStack>
-                    </HStack>
+                      {isOwner && wf.channels.length === 1 ? (
+                        <Text type="supporting" color="secondary" size="sm">
+                          Debe quedar al menos un canal activo.
+                        </Text>
+                      ) : null}
+                    </VStack>
                   </VStack>
                 </SurfaceCard>
               );
@@ -505,12 +514,17 @@ export function WhatsAppAutomationCards({
                     messageTemplate: messageDraft.trim(),
                     channels: channelsDraft,
                     ...(hasOffset
-                      ? { offsetMinutes: Math.max(15, Math.round(offsetHoursDraft * 60)) }
+                      ? {
+                          offsetMinutes:
+                            offsetUnit === 'days'
+                              ? Math.max(1440, Math.round(offsetValueDraft * 1440))
+                              : Math.max(15, Math.round(offsetValueDraft * 60)),
+                        }
                       : {}),
                   },
                 });
                 if (!ok) {
-                  return formSubmitError('No se pudo guardar la automatización. Intenta de nuevo.');
+                  return formSubmitError('No se pudo guardar el aviso automático. Intenta de nuevo.');
                 }
                 setEditingWorkflow(null);
                 return FORM_SUBMIT_OK;
@@ -528,19 +542,31 @@ export function WhatsAppAutomationCards({
               {editingWorkflow &&
               (editingWorkflow.triggerEvent === 'before_booking' ||
                 editingWorkflow.triggerEvent === 'after_booking') ? (
-                <NumberInput
-                  label={
-                    editingWorkflow.triggerEvent === 'before_booking'
-                      ? 'Horas antes de la cita'
-                      : 'Horas después de la cita'
-                  }
-                  description="Ejemplo: 24 h = 1 día antes · 432 h = 18 días después"
-                  value={offsetHoursDraft}
-                  min={1}
-                  max={720}
-                  isIntegerOnly
-                  onChange={(value) => setOffsetHoursDraft(value || 1)}
-                />
+                offsetUnit === 'days' ? (
+                  <NumberInput
+                    label="Días después de la cita"
+                    description="Ejemplo: 18 días después para invitar a su retoque."
+                    value={offsetValueDraft}
+                    min={1}
+                    max={30}
+                    isIntegerOnly
+                    onChange={(value) => setOffsetValueDraft(value || 1)}
+                  />
+                ) : (
+                  <NumberInput
+                    label={
+                      editingWorkflow.triggerEvent === 'before_booking'
+                        ? 'Horas antes de la cita'
+                        : 'Horas después de la cita'
+                    }
+                    description="Ejemplo: 24 h = un día antes · 2 h = dos horas antes."
+                    value={offsetValueDraft}
+                    min={1}
+                    max={720}
+                    isIntegerOnly
+                    onChange={(value) => setOffsetValueDraft(value || 1)}
+                  />
+                )
               ) : null}
 
               <VStack gap={1.5}>
@@ -565,16 +591,49 @@ export function WhatsAppAutomationCards({
                     onChange={(checked) => toggleDraftChannel('email', checked)}
                   />
                 </HStack>
+                {channelsDraft.length === 1 ? (
+                  <Text type="supporting" color="secondary" size="sm">
+                    Debe quedar al menos un canal activo.
+                  </Text>
+                ) : null}
               </VStack>
 
-              <TextArea
-                label="Texto del mensaje"
-                description="Variables: {{client_name}}, {{service_name}}, {{staff_name}}, {{date_label}}, {{time_label}}, {{address}}, {{manage_url}}"
-                value={messageDraft}
-                onChange={setMessageDraft}
-                rows={4}
-                isRequired
-              />
+              <VStack gap={2}>
+                <TextArea
+                  label="Texto del mensaje"
+                  description="Escribe el texto como quieras que lo reciba tu clienta."
+                  status={
+                    !messageDraft.trim()
+                      ? { type: 'error', message: 'Escribe el texto del mensaje para poder guardar.' }
+                      : undefined
+                  }
+                  value={messageDraft}
+                  onChange={setMessageDraft}
+                  rows={4}
+                  isRequired
+                />
+                <VStack gap={1}>
+                  <Text type="supporting" color="secondary" size="sm">
+                    Toca para insertar datos que se llenan solos:
+                  </Text>
+                  <HStack gap={1.5} wrap="wrap">
+                    {MESSAGE_VARIABLE_CHIPS.map((chip) => (
+                      <Button
+                        key={chip.token}
+                        type="button"
+                        label={chip.label}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setMessageDraft((prev) =>
+                            `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${chip.token}`,
+                          )
+                        }
+                      />
+                    ))}
+                  </HStack>
+                </VStack>
+              </VStack>
 
               <VStack gap={1}>
                 <Text type="supporting" color="secondary" weight="semibold">
@@ -608,7 +667,7 @@ export function WhatsAppAutomationCards({
           formId: WORKFLOW_TEST_FORM_ID,
           submitLabel: 'Enviar prueba',
           submitIcon: <Send size={14} aria-hidden="true" />,
-          isSubmitDisabled: testPhoneDraft.replace(/\D/g, '').length < 8,
+          isSubmitDisabled: !hasValidTestPhone,
         }}
       >
         {(controls) => (
@@ -646,7 +705,21 @@ export function WhatsAppAutomationCards({
               <TextInput
                 label="WhatsApp de destino"
                 placeholder="+52 222 000 0000"
-                description="En modo demo se registrará de inmediato en Mensajes y en el historial."
+                description={
+                  testPhoneDraft.trim().length === 0
+                    ? 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.'
+                    : hasValidTestPhone
+                      ? 'En modo de prueba se guardará de inmediato en Mensajes y en el historial.'
+                      : undefined
+                }
+                status={
+                  testPhoneDraft.trim().length > 0 && !hasValidTestPhone
+                    ? {
+                        type: 'error',
+                        message: 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.',
+                      }
+                    : undefined
+                }
                 value={testPhoneDraft}
                 onChange={setTestPhoneDraft}
                 isRequired

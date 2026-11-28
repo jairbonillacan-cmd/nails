@@ -232,8 +232,8 @@ export function formatWhatsAppWindowBadge(
   if (!computed.isOpen || computed.remainingMinutes <= 0) {
     return {
       isOpen: false,
-      label: 'Ventana cerrada · Solo plantilla',
-      shortLabel: 'Solo plantilla',
+      label: 'Pasaron más de 24 h · Mensaje preaprobado',
+      shortLabel: 'Mensaje preaprobado',
       tone: 'warning',
       remainingMinutes: 0,
     };
@@ -251,8 +251,8 @@ export function formatWhatsAppWindowBadge(
 
   return {
     isOpen: true,
-    label: `Ventana 24 h · ${timePart}`,
-    shortLabel: `24 h · ${timePart}`,
+    label: `Puedes responder · ${timePart}`,
+    shortLabel: `Libre · ${timePart}`,
     tone: totalMinutes <= 120 ? 'warning' : 'success',
     remainingMinutes: totalMinutes,
   };
@@ -280,7 +280,7 @@ export function getWhatsAppThreadSnippetPrefix(
     return 'Celular: ';
   }
   if (thread.lastMessageDirection === 'outbound') {
-    return thread.lastSenderKind === 'automation' ? 'Bot: ' : 'Tú: ';
+    return thread.lastSenderKind === 'automation' ? 'Automático: ' : 'Tú: ';
   }
   return '';
 }
@@ -338,6 +338,25 @@ export function resolveConfiguredTemplateName(
     return matched.templateName.trim();
   }
   return getWhatsAppTemplateCatalogItem(triggerKey).defaultTemplateName;
+}
+
+export function resolveWhatsAppTemplateFriendlyTitle(
+  triggerKey: WhatsAppTemplateTriggerKey | null | undefined,
+  templateName: string | null | undefined,
+): string {
+  if (triggerKey) {
+    return getWhatsAppTemplateCatalogItem(triggerKey).friendlyTitle;
+  }
+  const normalized = (templateName ?? '').trim().toLowerCase();
+  if (normalized) {
+    const matched = WHATSAPP_TEMPLATE_CATALOG.find(
+      (item) =>
+        item.defaultTemplateName.toLowerCase() === normalized ||
+        item.triggerKey.toLowerCase() === normalized,
+    );
+    if (matched) return matched.friendlyTitle;
+  }
+  return 'Mensaje preaprobado';
 }
 
 export function prefillWhatsAppTemplateParameters(

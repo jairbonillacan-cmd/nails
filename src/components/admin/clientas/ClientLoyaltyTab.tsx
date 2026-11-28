@@ -265,8 +265,9 @@ export function ClientLoyaltyTab({
             <VStack padding={4}>
               <Banner
                 status="info"
-                title="Paquetes de sesiones no disponibles en este entorno"
-                description="Esta sección requiere las tablas de paquetes en Supabase; mientras tanto tus tarjetas de sellos, cupones y campañas siguen operando con normalidad."
+                collapsible={false}
+                title="Paquetes de sesiones aún no activados"
+                description="Pide a soporte activar los paquetes de sesiones en tu salón. Mientras tanto tus tarjetas de sellos, cupones y campañas siguen funcionando con normalidad."
               />
             </VStack>
           ) : packagesLoading && clientPackages.length === 0 ? (
@@ -439,7 +440,7 @@ export function ClientLoyaltyTab({
                   onChange={(v) => v && setAssignPackageId(v)}
                   options={activeCatalogPackages.map((p) => ({
                     value: p.id,
-                    label: `${p.name} (${p.totalSessions} ses. · ${formatCurrency(p.priceCents, currency)})`,
+                    label: `${p.name} (${p.totalSessions} sesiones · ${formatCurrency(p.priceCents, currency)})`,
                   }))}
                 />
                 <TextInput
@@ -461,6 +462,13 @@ export function ClientLoyaltyTab({
                     assigningPkg || !effectiveAssignClientId || !effectiveAssignPackageId
                   }
                 />
+                {!effectiveAssignPackageId || !effectiveAssignClientId ? (
+                  <Text type="supporting" color="secondary" role="status">
+                    {!effectiveAssignPackageId
+                      ? 'Primero crea o activa un paquete en el catálogo de arriba.'
+                      : 'Elige una clienta de la lista para poder asignarle el paquete.'}
+                  </Text>
+                ) : null}
               </VStack>
             </form>
           </SurfaceCard>

@@ -322,7 +322,7 @@ export function CajaCommissionsTab({
       {splitSummaryByMethod.length > 0 ? (
         <SurfaceCard
           title="Propinas y cobros por forma de pago"
-          subtitle="Totales recibidos en pagos divididos junto con las propinas registradas."
+          subtitle="Totales recibidos en pagos combinados junto con las propinas registradas."
           headingLevel={3}
           padded
         >

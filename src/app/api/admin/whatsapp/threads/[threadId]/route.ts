@@ -8,6 +8,7 @@ import {
   buildWhatsAppQuickReplies,
   WHATSAPP_TEMPLATE_CATALOG,
 } from '@/lib/notifications/whatsapp-inbox';
+import { ADMIN_ERROR_MESSAGES } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { getRepository } from '@/lib/repositories/db';
 
@@ -26,7 +27,7 @@ export async function GET(
       {
         error: authenticated
           ? 'No tienes permisos para ver conversaciones de WhatsApp.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );

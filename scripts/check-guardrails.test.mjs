@@ -1274,3 +1274,63 @@ test('pure-domain: src/lib/attribution.ts cannot import React, Next, Supabase, o
   ].join('\n');
   assert.deepEqual(rulesOf('src/lib/attribution.ts', badDomain), ['dependency-graph']);
 });
+
+test('admin-human-errors: blocks raw Zod issues[0].message and technical jargon in admin API routes and Error HTTP in client helpers', () => {
+  const badAdminRoute = [
+    'import { NextResponse } from "next/server";',
+    'import { requireAdmin } from "@/lib/auth/admin-session";',
+    'import { ADMIN_PRIVATE_HEADERS } from "@/lib/http/admin-headers";',
+    'export async function POST(err: { issues: { message: string }[] }) {',
+    '  await requireAdmin();',
+    '  if (!err) {',
+    '    return NextResponse.json({ error: "Solicitud JSON inválida." }, { status: 400, headers: ADMIN_PRIVATE_HEADERS });',
+    '  }',
+    '  if (err.issues.length === 1) {',
+    '    return NextResponse.json({ error: "No disponible en Supabase para (Owner)." }, { status: 403, headers: ADMIN_PRIVATE_HEADERS });',
+    '  }',
+    '  if (err.issues.length === 2) {',
+    '    return NextResponse.json({ error: "Error en Cloud API y Workflow" }, { status: 500, headers: ADMIN_PRIVATE_HEADERS });',
+    '  }',
+    '  return NextResponse.json({ error: err.issues[0]?.message ?? "Permisos insuficientes" }, { status: 400, headers: ADMIN_PRIVATE_HEADERS });',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/api/admin/brand/route.ts', badAdminRoute), [
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+  ]);
+
+  const goodAdminRoute = [
+    'import { NextResponse } from "next/server";',
+    'import { requireAdmin } from "@/lib/auth/admin-session";',
+    'import { ADMIN_PRIVATE_HEADERS } from "@/lib/http/admin-headers";',
+    'import { ADMIN_ERROR_MESSAGES, formatAdminValidationError } from "@/lib/http/admin-errors";',
+    'import { logError } from "@/lib/logger";',
+    'export async function POST(err: unknown) {',
+    '  await requireAdmin();',
+    '  logError("supabase_workflow_error", { error: "Supabase Cloud API failed" });',
+    '  if (!err) {',
+    '    return NextResponse.json({ mode: "supabase", error: ADMIN_ERROR_MESSAGES.forbidden }, { status: 403, headers: ADMIN_PRIVATE_HEADERS });',
+    '  }',
+    '  return NextResponse.json({ error: formatAdminValidationError(err, "Revisa los datos e intenta de nuevo.") }, { status: 400, headers: ADMIN_PRIVATE_HEADERS });',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/api/admin/brand/route.ts', goodAdminRoute), []);
+
+  const badClientHelper = [
+    'export function buildErr(status: number): string {',
+    '  return `Error HTTP ${status}`;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(rulesOf('src/lib/hooks/useAdminCache.ts', badClientHelper), [
+    'admin-human-errors',
+  ]);
+  assert.deepEqual(rulesOf('src/lib/http/client-fetch.ts', badClientHelper), [
+    'admin-human-errors',
+  ]);
+  assert.deepEqual(rulesOf('src/lib/http/client-fetch.test.ts', badClientHelper), []);
+});

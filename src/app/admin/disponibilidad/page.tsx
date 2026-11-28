@@ -360,12 +360,10 @@ export default function AdminAvailabilityPage() {
             staffId={staffId}
             staffMembers={data.staff}
             services={data.services}
-            isSpecialistOnly={isSpecialistOnly}
             todayKey={data.serverTodayKey}
             initialDate={parsedParams.date ?? null}
             initialServiceId={parsedParams.serviceId ?? null}
             timezone={data.settings.timezone}
-            onSelectStaff={handleSelectStaff}
           />
         </VStack>
       )}

@@ -9,6 +9,10 @@ import {
   isWhatsAppCoexistenceEnabled,
 } from '@/lib/env';
 import { getWhatsAppMonthKey } from '@/lib/integrations/whatsapp-templates';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { getRepository } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
@@ -25,7 +29,7 @@ export async function GET(request: NextRequest) {
       {
         error: authenticated
           ? 'No tienes permisos para acceder a la bandeja de WhatsApp.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -42,7 +46,12 @@ export async function GET(request: NextRequest) {
 
   if (!parsedQuery.success) {
     return NextResponse.json(
-      { error: parsedQuery.error.issues[0]?.message || 'Parámetros de búsqueda inválidos.' },
+      {
+        error: formatAdminValidationError(
+          parsedQuery.error,
+          'Revisa los filtros de búsqueda e intenta de nuevo.',
+        ),
+      },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }

@@ -169,7 +169,10 @@ export function CheckoutDrawerDialog({
     rows,
     tipMxn,
   });
-  const payButtonTotalLabel = formatCurrency(draft.draftChargeCents + draft.draftTipCents, currency);
+  const payTotalCents = draft.draftChargeCents + draft.draftTipCents;
+  const payButtonTotalLabel = formatCurrency(payTotalCents, currency);
+  const hasPartialSplitBalanceDue =
+    isSplitMode && !selectedPackage && draft.combinedSummary.remainingCents > 0;
 
   const syncSingleSplitAmount = (nextMxn: number) => {
     if (isSplitMode && rows.length === 1) {
@@ -450,6 +453,15 @@ export function CheckoutDrawerDialog({
                     onChangeRedeemLoyalty={setRedeemLoyaltyReward}
                   />
 
+                  {hasPartialSplitBalanceDue ? (
+                    <Banner
+                      status="warning"
+                      role="status"
+                      title={`Quedarán ${formatCurrency(draft.combinedSummary.remainingCents, currency)} pendientes por cobrar`}
+                      description="Si continúas con este monto, la cita se marcará como terminada y el saldo restante aparecerá en Por cobrar."
+                    />
+                  ) : null}
+
                   <Divider />
 
                   <HStack justify="between" align="center" wrap="wrap" gap={2}>
@@ -481,7 +493,15 @@ export function CheckoutDrawerDialog({
                   <Button
                     type="submit"
                     form="checkout-split-form"
-                    label={submitting ? 'Registrando cobro…' : `Cobrar ${payButtonTotalLabel}`}
+                    label={
+                      submitting
+                        ? payTotalCents === 0
+                          ? 'Completando cita…'
+                          : 'Registrando cobro…'
+                        : payTotalCents === 0
+                          ? `Completar cita (${payButtonTotalLabel})`
+                          : `Cobrar ${payButtonTotalLabel}`
+                    }
                     variant="primary"
                     isLoading={submitting}
                     isDisabled={submitting}

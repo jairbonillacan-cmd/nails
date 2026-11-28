@@ -8,7 +8,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ArrowRight, BarChart3, Bell, Save } from 'lucide-react';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { ArrowRight, BarChart3, Bell, Save, SlidersHorizontal } from 'lucide-react';
 import {
   ActionRow,
   CopyableField,
@@ -232,8 +233,8 @@ export function TechnicalSettingsSection({
 
         <SurfaceCard
           id="technical-links-heading"
-          title="Enlaces para soporte"
-          subtitle="Webhooks para Google Calendar y Mercado Pago. El webhook y simulador de WhatsApp viven en WhatsApp."
+          title="Para soporte técnico"
+          subtitle="Solo necesitas estos enlaces si soporte te los pide para conectar Google Calendar o Mercado Pago."
           actions={
             <Button
               label="Conexión de WhatsApp"
@@ -245,18 +246,35 @@ export function TechnicalSettingsSection({
           }
         >
           <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
-            <CopyableField
-              label="Enlace de conexión para Google Calendar"
-              value={googleCalendarTechUrl}
-              feedbackMessage="Enlace de Google Calendar copiado."
-              monospace
-            />
-            <CopyableField
-              label="Enlace de conexión para Mercado Pago"
-              value={mercadoPagoTechUrl}
-              feedbackMessage="Enlace de Mercado Pago copiado."
-              monospace
-            />
+            <Collapsible
+              className="ad-disclosure"
+              defaultIsOpen={false}
+              trigger={
+                <HStack gap={2} align="center">
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  <Text weight="semibold" size="sm">
+                    Ver enlaces para soporte técnico
+                  </Text>
+                </HStack>
+              }
+            >
+              <VStack gap={3} paddingBlockStart={3}>
+                <CopyableField
+                  label="Enlace de conexión para Google Calendar"
+                  value={googleCalendarTechUrl}
+                  feedbackMessage="Enlace de Google Calendar copiado."
+                  layout="stacked"
+                  monospace
+                />
+                <CopyableField
+                  label="Enlace de conexión para Mercado Pago"
+                  value={mercadoPagoTechUrl}
+                  feedbackMessage="Enlace de Mercado Pago copiado."
+                  layout="stacked"
+                  monospace
+                />
+              </VStack>
+            </Collapsible>
           </VStack>
         </SurfaceCard>
       </VStack>

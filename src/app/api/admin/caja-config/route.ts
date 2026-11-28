@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { CajaConfigSchema } from '@/lib/contracts/brand';
 import { normalizeExpenseCategories, resolveCajaConfig } from '@/lib/caja/caja-config';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import { PolicyError, updateSalonSettings } from '@/lib/repositories/db';
@@ -11,7 +16,7 @@ export async function PUT(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -22,9 +27,11 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
   try {
-    const body: unknown = await request.json();
-    const raw = z.object({ cajaConfig: z.unknown() }).strict().parse(body);
+    const raw = z.object({ cajaConfig: z.unknown() }).strict().parse(parsedBody.data);
     const candidate = CajaConfigSchema.parse(raw.cajaConfig);
     const cajaConfig = {
       ...candidate,
@@ -46,7 +53,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json(
         {
           code: 'INVALID_CAJA_CONFIG',
-          error: err.issues[0]?.message || 'Revisa la configuración de caja.',
+          error: formatAdminValidationError(err, 'Revisa la configuración de caja e intenta de nuevo.'),
         },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
@@ -55,7 +62,7 @@ export async function PUT(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'No se pudo guardar la configuración de caja.' },
+      { error: 'No pudimos guardar la configuración de caja. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

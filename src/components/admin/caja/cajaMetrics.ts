@@ -469,7 +469,7 @@ export function buildCashAdjustmentDraft(
   if (reconciliation.status === 'balanced') return null;
   const cleanNote = note.replace(/\s+/g, ' ').trim().slice(0, 120);
   const label = reconciliation.status === 'short' ? 'Faltante' : 'Sobrante';
-  const base = `Ajuste de arqueo · ${label} (${todayKey})`;
+  const base = `Ajuste de corte · ${label} (${todayKey})`;
   return {
     entryType: reconciliation.status === 'short' ? 'expense' : 'service_income',
     description: cleanNote ? `${base} · ${cleanNote}` : base,
@@ -567,7 +567,7 @@ export function formatCashCloseWhatsAppSummary(params: {
     `• Gastos: ${money(todaySummary.expensesCents)}`,
     `• Neto del día: ${money(todaySummary.netCents)}`,
     '',
-    '*Arqueo de efectivo*',
+    '*Conteo de efectivo*',
   );
   if (drawer && drawer.openingFloatCents > 0) {
     lines.push(`• Fondo inicial: ${money(drawer.openingFloatCents)}`);

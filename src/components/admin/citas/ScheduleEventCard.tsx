@@ -223,7 +223,7 @@ export function ScheduleEventCard({
                 <Button
                   type="button"
                   data-no-drag="true"
-                  label={busyBookingId === booking.id && busyStatus === 'completed' ? '…' : 'Terminada'}
+                  label={busyBookingId === booking.id && busyStatus === 'completed' ? '…' : 'Terminar sin cobrar'}
                   size="sm"
                   variant="secondary"
                   icon={<CheckCircle2 size={12} aria-hidden="true" />}

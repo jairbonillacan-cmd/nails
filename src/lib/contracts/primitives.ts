@@ -8,11 +8,11 @@ const SAFE_INTERNAL_MEDIA_FILE_RE = /^[a-zA-Z0-9_-]+\.(?:png|jpg|webp)$/;
 
 export const DateKeySchema = z
   .string()
-  .regex(DATE_KEY_RE, 'Fecha inválida (YYYY-MM-DD)');
+  .regex(DATE_KEY_RE, 'Elige una fecha válida.');
 
 export const TimeHHMMSchema = z
   .string()
-  .regex(TIME_HHMM_RE, 'Hora inválida (HH:mm)');
+  .regex(TIME_HHMM_RE, 'Elige una hora válida (por ejemplo: 10:00).');
 
 export const NonEmptyIdSchema = z.string().min(1).max(128);
 

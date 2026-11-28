@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { CatalogMutationSchema } from '@/lib/contracts';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import {
@@ -16,26 +21,20 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let raw: { kind?: unknown; data?: unknown };
-  try {
-    raw = (await request.json()) as { kind?: unknown; data?: unknown };
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const raw = parsedBody.data as { kind?: unknown; data?: unknown };
 
   try {
     const normalized =
@@ -67,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos del catálogo' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del servicio e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -75,7 +74,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error guardando catálogo' },
+      { error: 'No pudimos guardar el servicio. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

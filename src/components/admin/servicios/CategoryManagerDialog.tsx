@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Save } from 'lucide-react';
@@ -113,6 +114,11 @@ export function CategoryManagerDialog({
               isOptional
               isDisabled={controls.isSubmitting}
             />
+            {!canSave ? (
+              <Text type="supporting" color="secondary" role="status">
+                Cambia un nombre o escribe una nueva categoría (mínimo 2 letras) para guardar.
+              </Text>
+            ) : null}
             <HStack gap={2} justify="end" wrap="wrap">
               <Button
                 type="button"

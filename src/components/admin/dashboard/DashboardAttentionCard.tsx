@@ -44,8 +44,10 @@ interface DashboardAttentionCardProps {
   metrics: DashboardMetrics;
   confirmingBookingId: string | null;
   rejectingBookingId?: string | null;
+  notifyingWaitlistId?: string | null;
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
   onRejectDeposit?: (bookingId: string, clientName: string, reason?: string) => Promise<boolean>;
+  onNotifyWaitlist?: (waitlistId: string, clientName: string) => Promise<boolean>;
   maxVisible?: number;
 }
 
@@ -73,8 +75,10 @@ export function DashboardAttentionCard({
   metrics,
   confirmingBookingId,
   rejectingBookingId = null,
+  notifyingWaitlistId = null,
   onConfirmDeposit,
   onRejectDeposit,
+  onNotifyWaitlist,
   maxVisible = 6,
 }: DashboardAttentionCardProps) {
   const [previewDeposit, setPreviewDeposit] = useState<DepositProofReviewItem | null>(null);
@@ -173,7 +177,10 @@ export function DashboardAttentionCard({
                   : null;
               const isConfirming = Boolean(deposit && confirmingBookingId === deposit.bookingId);
               const isRejecting = Boolean(deposit && rejectingBookingId === deposit.bookingId);
-              const isBusy = isConfirming || isRejecting;
+              const isNotifying = Boolean(
+                item.kind === 'waitlist' && item.waitlistId && notifyingWaitlistId === item.waitlistId,
+              );
+              const isBusy = isConfirming || isRejecting || isNotifying;
 
               return (
                 <ActionRow
@@ -241,7 +248,7 @@ export function DashboardAttentionCard({
                         />
                       ) : (
                         <Button
-                          label={item.primaryLabel}
+                          label={isNotifying ? 'Marcando…' : item.primaryLabel}
                           variant="primary"
                           size="sm"
                           icon={
@@ -249,9 +256,20 @@ export function DashboardAttentionCard({
                               <MessageCircle size={14} aria-hidden="true" />
                             ) : undefined
                           }
+                          isLoading={isNotifying}
+                          isDisabled={isBusy}
                           href={item.primaryHref}
                           target={item.primaryExternal ? '_blank' : undefined}
                           rel={item.primaryExternal ? 'noopener noreferrer' : undefined}
+                          onClick={
+                            item.kind === 'waitlist' && item.waitlistId && onNotifyWaitlist
+                              ? () =>
+                                  void onNotifyWaitlist(
+                                    item.waitlistId!,
+                                    item.clientName || 'La clienta',
+                                  )
+                              : undefined
+                          }
                         />
                       )}
                     </HStack>

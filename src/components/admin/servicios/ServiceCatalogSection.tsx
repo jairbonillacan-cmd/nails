@@ -63,7 +63,7 @@ export function ServiceCatalogSection({
       ? [
           {
             value: 'vip',
-            label: 'Solo link',
+            label: 'Solo enlace',
             count: privateServicesCount,
             icon: <Lock size={12} aria-hidden="true" />,
           },
@@ -108,7 +108,7 @@ export function ServiceCatalogSection({
     <SurfaceCard
       id="services-catalog-heading"
       title="Menú de servicios"
-      subtitle="Toca un servicio para editarlo o copia su link directo para enviarlo por mensaje."
+      subtitle="Toca un servicio para editarlo o copia su enlace directo para enviarlo por mensaje."
       count={filteredServices.length}
     >
       <Text
@@ -194,7 +194,7 @@ export function ServiceCatalogSection({
                       </Text>
                       {srv.isPrivate ? (
                         <StatusTag
-                          label="Solo link privado"
+                          label="Solo enlace privado"
                           tone="accent"
                           icon={<Lock size={11} aria-hidden="true" />}
                         />
@@ -222,7 +222,7 @@ export function ServiceCatalogSection({
                       />
                       <Button
                         type="button"
-                        label={isCopiedRow ? 'Copiado' : 'Copiar link'}
+                        label={isCopiedRow ? 'Copiado' : 'Copiar enlace'}
                         variant="ghost"
                         size="sm"
                         icon={

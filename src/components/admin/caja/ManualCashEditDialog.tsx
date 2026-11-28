@@ -13,7 +13,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Check, Trash2 } from 'lucide-react';
 import { formatDateShortInTimezone, formatTimeInTimezone } from '@/lib/format';
 import type { CashRegisterEntry, PaymentMethod, StaffMember } from '@/lib/types';
-import type { FormSubmitResult } from '@/lib/forms/form-submit';
+import { formSubmitError, type FormSubmitResult } from '@/lib/forms/form-submit';
 import { FilterPillBar, type FilterPillOption } from '@/components/ui';
 import { FormDialog, type FormDialogControls } from '@/components/ui/FormDialog';
 import type { UpdateCajaCashEntryInput } from './cajaActions';
@@ -99,9 +99,23 @@ function ManualCashEditFormBody({
     [staff, entry.staffId],
   );
 
+  const hasDescription = description.trim().length > 0;
+  const hasValidAmount = Number.isFinite(amountMxn) && amountMxn > 0;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim() || amountMxn <= 0) return;
+    if (!hasDescription) {
+      controls.submit(async () =>
+        formSubmitError('Escribe un concepto para este movimiento antes de guardar.'),
+      );
+      return;
+    }
+    if (!hasValidAmount) {
+      controls.submit(async () =>
+        formSubmitError('El monto debe ser mayor a $0 para guardar el movimiento.'),
+      );
+      return;
+    }
     controls.submit(() =>
       onUpdateEntry(entry.id, {
         entryType,
@@ -148,11 +162,22 @@ function ManualCashEditFormBody({
           </HStack>
         ) : null}
 
-        <TextInput label="Concepto" value={description} onChange={setDescription} isRequired />
+        <TextInput
+          label="Concepto"
+          value={description}
+          onChange={setDescription}
+          status={
+            !hasDescription
+              ? { type: 'error', message: 'Escribe un concepto para este movimiento.' }
+              : undefined
+          }
+          isRequired
+        />
 
         <Grid columns={{ minWidth: 130, max: 2 }} gap={3}>
           <NumberInput
             label={`Monto (${currency})`}
+            description={!hasValidAmount ? 'Debe ser mayor a $0.' : undefined}
             value={amountMxn}
             min={0}
             onChange={setAmountMxn}

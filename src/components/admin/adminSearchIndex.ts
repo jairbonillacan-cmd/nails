@@ -298,7 +298,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
     },
     {
       label: 'Ajustes del salón',
-      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y auditoría',
+      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y cambios',
       href: '/admin/ajustes',
       keywords: 'ajustes configuracion cobro anticipo clabe politicas cancelacion noshow pin duena seguridad auditoria',
       visible: roleCanAccess(role, 'settings'),
@@ -311,7 +311,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: role === 'owner',
     },
     {
-      label: 'Portal de clientas (/mis-citas)',
+      label: 'Portal de clientas',
       description: 'Página donde tus clientas consultan sus citas y sellos',
       href: '/mis-citas',
       keywords: 'mis citas portal clientas historial sellos paquetes',

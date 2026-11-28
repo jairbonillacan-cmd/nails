@@ -251,7 +251,7 @@ export default function AdminWhatsAppPage() {
               {summary.windowOpenCount}
             </Text>
             <Text type="supporting" color="secondary">
-              Ventanas 24 h
+              Listos para responder
             </Text>
           </button>
 
@@ -268,7 +268,7 @@ export default function AdminWhatsAppPage() {
               {pendingRemindersCount} / {failedItemsCount}
             </Text>
             <Text type="supporting" color="secondary">
-              Pendientes / fallidos
+              Programados / sin enviar
             </Text>
           </button>
 
@@ -278,7 +278,7 @@ export default function AdminWhatsAppPage() {
             onClick={() => workspace.setActiveTab('conexion')}
           >
             <Text type="supporting" color="secondary">
-              Cuota
+              Usados este mes
             </Text>
             <Text
               className="lk-serif ad-cal-strip-num"
@@ -299,7 +299,7 @@ export default function AdminWhatsAppPage() {
             endContent={
               workspace.banner.fallbackWaMeUrl ? (
                 <Button
-                  label="Abrir en wa.me"
+                  label="Abrir en WhatsApp"
                   variant="secondary"
                   size="sm"
                   icon={<ExternalLink size={14} aria-hidden="true" />}

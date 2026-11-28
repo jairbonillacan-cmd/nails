@@ -84,7 +84,7 @@ export function StaffEditorSection({
   const [highlightedStaffId, setHighlightedStaffId] = useState<string | null>(focusStaffId);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [sName, setSName] = useState('');
-  const [sRoleTitle, setSRoleTitle] = useState('Nail Artist');
+  const [sRoleTitle, setSRoleTitle] = useState('Especialista');
   const [sBio, setSBio] = useState('');
   const [sCommission, setSCommission] = useState(defaultCommissionPercent || 35);
   const [sServiceIds, setSServiceIds] = useState<string[] | null>(null);
@@ -167,7 +167,7 @@ export function StaffEditorSection({
     setIsEditorOpen(false);
     setEditingStaffId(null);
     setSName('');
-    setSRoleTitle('Nail Artist');
+    setSRoleTitle('Especialista');
     setSBio('');
     setSCommission(defaultCommissionPercent || 35);
     setSServiceIds(null);
@@ -232,7 +232,7 @@ export function StaffEditorSection({
             ? { id: existing.id, isActive: existing.isActive }
             : { displayOrder: orderedStaff.length }),
           name: sName.trim(),
-          roleTitle: sRoleTitle.trim() || 'Nail Artist',
+          roleTitle: sRoleTitle.trim() || 'Especialista',
           bio: sBio.trim(),
           avatarUrl: sAvatarUrl,
           commissionPercent: sCommission,
@@ -322,12 +322,20 @@ export function StaffEditorSection({
                         <StatusTag tone="neutral" label={`${st.serviceIds.length} servicios`} hasTabularNumbers />
                       </HStack>
                     }
-                    subtitle={`${st.roleTitle.trim() || 'Nail Artist'}${st.bio.trim() ? ` · ${st.bio.trim()}` : ''}`}
+                    subtitle={`${st.roleTitle.trim() || 'Especialista'}${st.bio.trim() ? ` · ${st.bio.trim()}` : ''}`}
                     isSelected={isEditingThis || highlightedStaffId === st.id}
                     isMuted={!st.isActive}
                     onClick={() => startEditingStaff(st)}
                     actions={
                       <HStack gap={1.5} align="center" wrap="wrap">
+                        <Button
+                          type="button"
+                          label="Editar perfil"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Pencil size={13} aria-hidden="true" />}
+                          onClick={() => startEditingStaff(st)}
+                        />
                         <Button
                           label="Agenda"
                           variant="ghost"
@@ -361,7 +369,7 @@ export function StaffEditorSection({
                         ) : null}
                         <Button
                           type="button"
-                          label={isCopied ? 'Link copiado' : 'Copiar link'}
+                          label={isCopied ? 'Enlace copiado' : 'Copiar enlace'}
                           variant={isCopied ? 'primary' : 'secondary'}
                           size="sm"
                           icon={isCopied ? <Check size={13} aria-hidden="true" className="fx-pop" /> : <Copy size={13} aria-hidden="true" />}
@@ -418,12 +426,13 @@ export function StaffEditorSection({
               {editingStaff ? (
                 <VStack gap={2}>
                   <CopyableField
-                    label="Link directo de citas"
+                    label="Enlace directo de citas"
                     value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
                     displayValue={`/reservar?staff=${editingStaff.bookingSlug}`}
-                    copyLabel="Copiar link"
-                    copiedLabel="Link copiado"
-                    feedbackMessage={`Link directo de ${editingStaff.name} copiado.`}
+                    copyLabel="Copiar enlace"
+                    copiedLabel="Enlace copiado"
+                    feedbackMessage={`Enlace directo de ${editingStaff.name} copiado.`}
+                    layout="stacked"
                     monospace
                   />
                   <HStack gap={1.5} align="center" wrap="wrap">
@@ -466,7 +475,7 @@ export function StaffEditorSection({
                   />
                   <TextInput
                     label="Puesto"
-                    placeholder="Ejemplo: Nail Artist"
+                    placeholder="Ejemplo: Especialista en uñas"
                     value={sRoleTitle}
                     onChange={setSRoleTitle}
                   />
@@ -589,6 +598,11 @@ export function StaffEditorSection({
                     </VStack>
                   </VStack>
                 </>
+              ) : null}
+              {sName.trim().length < 2 ? (
+                <Text type="supporting" color="secondary" role="status">
+                  Escribe el nombre de la profesional (mínimo 2 letras) para poder guardar.
+                </Text>
               ) : null}
             </VStack>
           </form>

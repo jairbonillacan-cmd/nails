@@ -12,6 +12,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Wallet } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import type { PaymentMode, SalonSettings } from '@/lib/types';
+import { validateDepositClabe } from './brandFormUtils';
 
 interface DepositSettingsSectionProps {
   draft: SalonSettings;
@@ -60,6 +61,8 @@ export function DepositSettingsSection({
       label: 'Sin anticipo: apartan sin pagar',
     },
   ];
+
+  const clabeError = isDepositEnabled ? validateDepositClabe(draft.depositClabe) : null;
 
   const modeBadgeLabel =
     draft.paymentMode === 'mercadopago'
@@ -162,13 +165,16 @@ export function DepositSettingsSection({
             />
             <TextInput
               label="Cuenta CLABE"
+              description="18 dígitos sin guiones (los espacios no afectan)."
               placeholder="7229 6901 3959 779869"
+              inputMode="numeric"
               value={draft.depositClabe}
+              status={clabeError ? { type: 'error', message: clabeError } : undefined}
               onChange={(v) => onUpdateDraft({ depositClabe: v })}
             />
             <TextArea
               label="Indicaciones para enviar el comprobante"
-              description="Se muestra directamente en la sección de anticipo de la página de cita de tu clienta (/cita)."
+              description="Se muestra directamente en la sección de anticipo en su página de cita."
               value={draft.depositInstructions}
               onChange={(v) => onUpdateDraft({ depositInstructions: v })}
               rows={2}

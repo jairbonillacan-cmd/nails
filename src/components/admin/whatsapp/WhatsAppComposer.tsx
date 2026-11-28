@@ -231,12 +231,12 @@ export function WhatsAppComposer({
         templateName: resolveConfiguredTemplateName(selectedTrigger, templates),
         parameters: sanitizedParams,
       }),
-      'No se pudo enviar la plantilla de WhatsApp.',
+      'No se pudo enviar el mensaje preaprobado de WhatsApp.',
     );
 
     if (!outcome.ok) {
       setSendError({
-        message: outcome.error ?? 'No se pudo enviar la plantilla.',
+        message: outcome.error ?? 'No se pudo enviar el mensaje preaprobado.',
         fallbackWaMeUrl: outcome.fallbackWaMeUrl,
       });
     }
@@ -249,10 +249,10 @@ export function WhatsAppComposer({
           status="warning"
           role="status"
           title="Límite mensual de WhatsApp alcanzado (100%)"
-          description="Para evitar cobros extra en Meta, continúa esta conversación directamente desde wa.me."
+          description="Para evitar cobros extra, continúa esta conversación directamente desde tu WhatsApp."
           endContent={
             <Button
-              label="Abrir en wa.me"
+              label="Abrir en WhatsApp"
               variant="primary"
               size="sm"
               icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -266,8 +266,8 @@ export function WhatsAppComposer({
         <Banner
           status="warning"
           role="status"
-          title={`Has usado el ${quotaPercent}% de tu cuota mensual de WhatsApp`}
-          description="Usa respuestas dentro de la ventana de 24 h cuando sea posible para aprovechar tus envíos."
+          title={`Has usado el ${quotaPercent}% de tu límite mensual de WhatsApp`}
+          description="Responde dentro de las primeras 24 horas desde el último mensaje de la clienta para ahorrar envíos."
         />
       ) : null}
 
@@ -281,7 +281,7 @@ export function WhatsAppComposer({
           endContent={
             sendError.fallbackWaMeUrl ? (
               <Button
-                label="Abrir en wa.me"
+                label="Abrir en WhatsApp"
                 variant="secondary"
                 size="sm"
                 icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -302,13 +302,13 @@ export function WhatsAppComposer({
           onChange={handleModeChange}
         >
           <SegmentedControlItem value="text" label="Texto libre" />
-          <SegmentedControlItem value="template" label="Plantilla Meta" />
+          <SegmentedControlItem value="template" label="Mensaje preaprobado" />
         </SegmentedControl>
 
         <Text type="supporting" color="secondary">
           {composerMode === 'text' && isWindowOpen
             ? 'Enter envía · Shift+Enter salto de línea'
-            : 'Plantilla oficial aprobada por Meta'}
+            : 'Mensaje preaprobado para escribir después de 24 h'}
         </Text>
       </HStack>
 
@@ -317,20 +317,20 @@ export function WhatsAppComposer({
           <Banner
             status="info"
             role="status"
-            title="Ventana de 24 horas cerrada"
-            description="Meta solo permite texto libre durante las 24 horas posteriores al último mensaje de la clienta. Usa una plantilla aprobada o continúa en wa.me."
+            title="Pasaron más de 24 horas desde su último mensaje"
+            description="Por reglas de WhatsApp, para volver a escribirle elige un mensaje preaprobado o abre tu WhatsApp."
             endContent={
               <HStack gap={1.5} wrap="wrap">
                 <Button
                   type="button"
-                  label="Usar plantilla Meta"
+                  label="Usar mensaje preaprobado"
                   variant="primary"
                   size="sm"
                   icon={<FileText size={14} aria-hidden="true" />}
                   onClick={() => setModeChoice('template')}
                 />
                 <Button
-                  label="Abrir en wa.me"
+                  label="Abrir en WhatsApp"
                   variant="secondary"
                   size="sm"
                   icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -380,7 +380,7 @@ export function WhatsAppComposer({
                 />
                 <HStack justify="between" align="center" gap={2} wrap="wrap">
                   <Button
-                    label="Abrir en wa.me"
+                    label="Abrir en WhatsApp"
                     variant="ghost"
                     size="sm"
                     icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -406,7 +406,7 @@ export function WhatsAppComposer({
         <form onSubmit={(e) => void handleTemplateFormSubmit(e)}>
           <VStack gap={3}>
             <Selector
-              label="Plantilla aprobada por Meta"
+              label="Mensaje preaprobado"
               size="sm"
               value={selectedTrigger}
               options={templateOptions}
@@ -433,10 +433,7 @@ export function WhatsAppComposer({
                 <Text type="supporting" color="secondary" weight="semibold">
                   Vista previa
                 </Text>
-                <Token
-                  size="sm"
-                  label={resolveConfiguredTemplateName(selectedTrigger, templates)}
-                />
+                <Token size="sm" label={activeSpec.friendlyTitle} />
               </HStack>
               <Text size="sm" textWrap="pretty">
                 {previewText}
@@ -452,7 +449,7 @@ export function WhatsAppComposer({
 
             <HStack justify="between" align="center" gap={2} wrap="wrap">
               <Button
-                label="Abrir en wa.me"
+                label="Abrir en WhatsApp"
                 variant="secondary"
                 size="sm"
                 icon={<ExternalLink size={14} aria-hidden="true" />}
@@ -462,7 +459,7 @@ export function WhatsAppComposer({
               />
               <Button
                 type="submit"
-                label={isSending ? 'Enviando plantilla…' : 'Enviar plantilla'}
+                label={isSending ? 'Enviando…' : 'Enviar mensaje'}
                 variant="primary"
                 size="sm"
                 icon={<Send size={14} aria-hidden="true" />}

@@ -204,7 +204,7 @@ export function ClientDirectoryTab({
                 <StatusTag
                   tone="accent"
                   hasTabularNumbers
-                  label={`${remainingPkgSessions} ses. paquete`}
+                  label={`${remainingPkgSessions} ${remainingPkgSessions === 1 ? 'sesión en paquete' : 'sesiones en paquete'}`}
                 />
               ) : null}
               {effectiveNoShows > 0 ? (
@@ -261,7 +261,7 @@ export function ClientDirectoryTab({
               variant="ghost"
               className="ad-cl-touch-btn"
               icon={<MessageCircle size={14} aria-hidden="true" />}
-              href={whatsappHref({ phone: c.phoneE164 })}
+              href={whatsappHref({ phone: c.phoneE164, clientId: c.id })}
             />
           </HStack>
         }

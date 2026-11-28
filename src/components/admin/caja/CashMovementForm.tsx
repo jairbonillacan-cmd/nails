@@ -112,13 +112,13 @@ export function CashMovementDialog({
         description:
           item.stockQuantity > 0
             ? `${formatCurrency(item.retailPriceCents, currency)} · Quedan ${formatUnitCount(item.stockQuantity, item.unit)}`
-            : `${formatCurrency(item.retailPriceCents, currency)} · Sin stock`,
+            : `${formatCurrency(item.retailPriceCents, currency)} · Agotado`,
         disabled: item.stockQuantity <= 0,
       })),
       {
         value: CUSTOM_PRODUCT_VALUE,
         label: 'Otro producto (sin inventario)',
-        description: 'Escribes el concepto y el monto; no descuenta stock',
+        description: 'Escribes el concepto y el monto; no descuenta inventario',
       },
     ],
     [sellableProducts, currency],
@@ -193,7 +193,7 @@ export function CashMovementDialog({
     }
     if (entryType === 'product_sale' && assignedStaffName && impactCents > 0) {
       impactLines.push(
-        `Comisión retail ${retailCommissionPercent}% para ${assignedStaffName}: ${formatCurrency(Math.round((impactCents * retailCommissionPercent) / 100), currency)}.`,
+        `Comisión por productos ${retailCommissionPercent}% para ${assignedStaffName}: ${formatCurrency(Math.round((impactCents * retailCommissionPercent) / 100), currency)}.`,
       );
     }
   }
@@ -402,6 +402,18 @@ export function CashMovementDialog({
                   </Text>
                 ))}
               </VStack>
+
+              {!canSubmit ? (
+                <Text type="supporting" color="secondary" role="status">
+                  {selectedProduct
+                    ? 'No hay suficientes existencias disponibles para esta cantidad.'
+                    : !desc.trim() && manualAmountCents <= 0
+                      ? 'Escribe un concepto y un monto mayor a $0 para guardar.'
+                      : !desc.trim()
+                        ? 'Escribe el concepto para habilitar Guardar.'
+                        : 'Escribe un monto mayor a $0 para habilitar Guardar.'}
+                </Text>
+              ) : null}
             </VStack>
           </form>
         );

@@ -12,6 +12,7 @@ import { Token } from '@astryxdesign/core/Token';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { CheckCircle2, CloudCog, Eye, Pencil, Save } from 'lucide-react';
 import { StatusTag, SurfaceCard, type StatusTagTone } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -64,22 +65,22 @@ function categoryMeta(category: MergedTemplateRow['category']): {
   label: string;
   tone: StatusTagTone;
 } {
-  if (category === 'AUTHENTICATION') return { label: 'Autenticación', tone: 'info' };
+  if (category === 'AUTHENTICATION') return { label: 'Código de acceso', tone: 'info' };
   if (category === 'MARKETING') return { label: 'Seguimiento', tone: 'accent' };
-  return { label: 'Utilidad', tone: 'neutral' };
+  return { label: 'Aviso de cita', tone: 'neutral' };
 }
 
 function metaStatusBadge(
   status: LiveMetaTemplateRow['status'] | null,
   cloudReady: boolean,
 ): { label: string; tone: StatusTagTone } {
-  if (!cloudReady) return { label: 'Lista para Meta', tone: 'neutral' };
+  if (!cloudReady) return { label: 'Listo para usar', tone: 'neutral' };
   if (!status) return { label: 'Sin comprobar', tone: 'neutral' };
-  if (status === 'APPROVED') return { label: 'Aprobada', tone: 'success' };
+  if (status === 'APPROVED') return { label: 'Aprobado', tone: 'success' };
   if (status === 'PENDING') return { label: 'En revisión', tone: 'warning' };
-  if (status === 'REJECTED') return { label: 'Rechazada', tone: 'danger' };
-  if (status === 'PAUSED') return { label: 'Pausada', tone: 'warning' };
-  if (status === 'MISSING') return { label: 'Falta crear', tone: 'warning' };
+  if (status === 'REJECTED') return { label: 'Rechazado', tone: 'danger' };
+  if (status === 'PAUSED') return { label: 'Pausado', tone: 'warning' };
+  if (status === 'MISSING') return { label: 'Falta activar', tone: 'warning' };
   return { label: 'Sin comprobar', tone: 'neutral' };
 }
 
@@ -168,13 +169,13 @@ export function WhatsAppTemplatesTable({
       <SurfaceCard
         id="wa-templates-heading"
         icon={<CheckCircle2 size={17} aria-hidden="true" />}
-        title="Plantillas oficiales de Meta"
-        subtitle="Las 9 plantillas en español (es_MX) usadas fuera de la ventana de 24 h."
+        title="Mensajes preaprobados de WhatsApp"
+        subtitle="Los 9 mensajes listos en español para avisar a tus clientas aunque hayan pasado más de 24 horas."
         count={rows.length}
         badge={
           <StatusTag
             tone="success"
-            label={`${activeCount} de ${rows.length} activas`}
+            label={`${activeCount} de ${rows.length} activos`}
             hasTabularNumbers
           />
         }
@@ -182,7 +183,7 @@ export function WhatsAppTemplatesTable({
           isOwner ? (
             <Button
               type="button"
-              label={syncingMeta ? 'Sincronizando…' : 'Sincronizar con Meta'}
+              label={syncingMeta ? 'Sincronizando…' : 'Sincronizar mensajes'}
               variant="secondary"
               size="sm"
               icon={<CloudCog size={14} aria-hidden="true" />}
@@ -193,6 +194,13 @@ export function WhatsAppTemplatesTable({
           ) : undefined
         }
       >
+        {isOwner && !managementReady ? (
+          <VStack paddingInline={5} paddingBlockStart={3} gap={0}>
+            <Text type="supporting" color="secondary" size="sm">
+              Sincronizar mensajes se habilita automáticamente cuando tu número oficial de WhatsApp esté conectado.
+            </Text>
+          </VStack>
+        ) : null}
         <VStack className="ad-table-scroll" gap={0}>
           <Table
             idKey="triggerKey"
@@ -201,7 +209,7 @@ export function WhatsAppTemplatesTable({
             columns={[
               {
                 key: 'template',
-                header: 'Plantilla',
+                header: 'Mensaje',
                 renderCell: (row) => (
                   <VStack gap={0.5} style={{ maxWidth: '24rem' }}>
                     <Text weight="semibold" size="sm">
@@ -210,20 +218,12 @@ export function WhatsAppTemplatesTable({
                     <Text type="supporting" color="secondary" size="sm" maxLines={2}>
                       {row.description}
                     </Text>
-                    <HStack gap={1.5} align="center" wrap="wrap">
-                      <Text type="code" color="secondary" size="sm">
-                        {row.templateName}
-                      </Text>
-                      <Text type="supporting" color="secondary" size="sm">
-                        · {row.languageCode}
-                      </Text>
-                    </HStack>
                   </VStack>
                 ),
               },
               {
                 key: 'category',
-                header: 'Categoría',
+                header: 'Tipo',
                 renderCell: (row) => {
                   const cat = categoryMeta(row.category);
                   return <StatusTag tone={cat.tone} label={cat.label} />;
@@ -231,7 +231,7 @@ export function WhatsAppTemplatesTable({
               },
               {
                 key: 'metaStatus',
-                header: 'Estado Meta',
+                header: 'Estado',
                 renderCell: (row) => {
                   const badge = metaStatusBadge(row.remoteStatus, cloudReady);
                   return (
@@ -252,12 +252,12 @@ export function WhatsAppTemplatesTable({
               },
               {
                 key: 'isActive',
-                header: 'Activa',
+                header: 'Activo',
                 renderCell: (row) => {
                   const isBusy = busyTriggerKey === row.triggerKey;
                   return (
                     <Switch
-                      label={`Activar plantilla ${row.friendlyTitle}`}
+                      label={`Activar mensaje ${row.friendlyTitle}`}
                       isLabelHidden
                       size="sm"
                       value={row.isActive}
@@ -289,7 +289,7 @@ export function WhatsAppTemplatesTable({
                     {isOwner ? (
                       <Button
                         type="button"
-                        label="Editar nombre"
+                        label="Código técnico"
                         variant="ghost"
                         size="sm"
                         icon={<Pencil size={13} aria-hidden="true" />}
@@ -318,12 +318,8 @@ export function WhatsAppTemplatesTable({
         <Layout
           header={
             <DialogHeader
-              title={previewRow ? previewRow.friendlyTitle : 'Vista previa de plantilla'}
-              subtitle={
-                previewRow
-                  ? `Slug en Meta: ${previewRow.templateName} · Idioma: ${previewRow.languageCode}`
-                  : undefined
-              }
+              title={previewRow ? previewRow.friendlyTitle : 'Vista previa del mensaje'}
+              subtitle={previewRow ? previewRow.description : undefined}
               hasDivider
               onOpenChange={(open) => {
                 if (!open) setPreviewRow(null);
@@ -366,18 +362,34 @@ export function WhatsAppTemplatesTable({
 
                   <VStack gap={1.5}>
                     <Text type="supporting" color="secondary" weight="semibold">
-                      Variables incluidas ({previewRow.parameterLabels.length})
+                      Datos que se llenan solos ({previewRow.parameterLabels.length})
                     </Text>
                     <HStack gap={1.5} wrap="wrap">
-                      {previewRow.parameterLabels.map((label, idx) => (
+                      {previewRow.parameterLabels.map((label) => (
                         <Token
                           key={`${previewRow.triggerKey}-${label}`}
                           size="sm"
-                          label={`{{${idx + 1}}} ${label}`}
+                          label={label}
                         />
                       ))}
                     </HStack>
                   </VStack>
+
+                  <Collapsible
+                    className="ad-disclosure"
+                    defaultIsOpen={false}
+                    trigger={
+                      <Text type="supporting" color="secondary" weight="semibold">
+                        Detalles técnicos (soporte)
+                      </Text>
+                    }
+                  >
+                    <VStack gap={1} paddingBlockStart={2}>
+                      <Text type="code" color="secondary" size="sm">
+                        {previewRow.templateName} · {previewRow.languageCode}
+                      </Text>
+                    </VStack>
+                  </Collapsible>
                 </VStack>
               ) : null}
             </LayoutContent>
@@ -390,8 +402,8 @@ export function WhatsAppTemplatesTable({
         onOpenChange={(open) => {
           if (!open) setEditingRow(null);
         }}
-        title="Editar nombre de plantilla en Meta"
-        subtitle="Modifícalo solo si Meta aprobó esta plantilla con un slug distinto."
+        title="Código técnico del mensaje"
+        subtitle="Cámbialo solo si soporte te indicó un código distinto en tu cuenta de WhatsApp Business."
         width="min(30rem, 96vw)"
       >
         {(controls) => (
@@ -412,7 +424,7 @@ export function WhatsAppTemplatesTable({
                   templateName: cleaned,
                 });
                 if (!ok) {
-                  return formSubmitError('No se pudo actualizar el nombre de la plantilla.');
+                  return formSubmitError('No se pudo actualizar el código del mensaje.');
                 }
                 setEditingRow(null);
                 return FORM_SUBMIT_OK;
@@ -421,9 +433,13 @@ export function WhatsAppTemplatesTable({
           >
             <VStack gap={3}>
               <TextInput
-                label="Nombre en Meta (slug)"
-                placeholder="laikona_recordatorio_24h"
-                description="Solo minúsculas, números y guion bajo (_)."
+                label="Código técnico del mensaje"
+                placeholder="ejemplo_recordatorio_24h"
+                description={
+                  nameDraft.trim().length < 2
+                    ? 'Escribe al menos 2 caracteres (solo minúsculas, números y guion bajo).'
+                    : 'Solo minúsculas, números y guion bajo (_).'
+                }
                 value={nameDraft}
                 onChange={setNameDraft}
                 isRequired
@@ -438,7 +454,7 @@ export function WhatsAppTemplatesTable({
                 />
                 <Button
                   type="submit"
-                  label={controls.isSubmitting ? 'Guardando…' : 'Guardar nombre'}
+                  label={controls.isSubmitting ? 'Guardando…' : 'Guardar código'}
                   variant="primary"
                   icon={<Save size={14} aria-hidden="true" />}
                   isLoading={controls.isSubmitting}

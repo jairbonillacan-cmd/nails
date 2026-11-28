@@ -117,7 +117,7 @@ export function SpecialistOccupancyCard({
                       {row.staffName}
                     </Text>
                     <Text type="supporting" color="secondary" size="sm">
-                      {row.roleTitle.trim() || 'Nail Artist'}
+                      {row.roleTitle.trim() || 'Especialista'}
                     </Text>
                   </VStack>
                 ),

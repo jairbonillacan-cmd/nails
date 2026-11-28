@@ -203,6 +203,15 @@ export function ClientProfileDialog({
   }, [client, metrics, clientVisits, clientPackages, loyalty, noShowStats, noShowThreshold]);
 
   const hasHistory = clientVisits.length > 0 || clientPackages.length > 0;
+  const trimmedNameDraft = fullNameDraft.trim();
+  const phoneDigitsDraft = extractMxPhoneDigits(phoneDraft.trim());
+  const isNameDraftValid = trimmedNameDraft.length >= 2;
+  const isPhoneDraftValid = phoneDigitsDraft.length === 10;
+  const profileSaveHint = !isNameDraftValid
+    ? 'Escribe el nombre completo (mínimo 2 letras) para poder guardar.'
+    : !isPhoneDraftValid
+      ? 'Escribe un número de WhatsApp válido de 10 dígitos para poder guardar.'
+      : null;
   const headerTechBadges = resolvedMetrics
     ? formatNailTechBadges(resolvedMetrics.techProfile)
     : [];
@@ -366,10 +375,10 @@ export function ClientProfileDialog({
                         variant="primary"
                         size="md"
                         icon={<MessageCircle size={14} aria-hidden="true" />}
-                        href={whatsappHref({ phone: client.phoneE164 })}
+                        href={whatsappHref({ phone: client.phoneE164, clientId: client.id })}
                       />
                       <Button
-                        label="wa.me"
+                        label="WhatsApp directo"
                         variant="ghost"
                         size="md"
                         icon={<ExternalLink size={13} aria-hidden="true" />}
@@ -437,7 +446,7 @@ export function ClientProfileDialog({
                     </VStack>
                     <VStack gap={0.5} className="ad-client-kpi-cell">
                       <Text type="supporting" color="secondary">
-                        Ticket promedio
+                        Gasto promedio por visita
                       </Text>
                       <Text weight="semibold" size="sm" hasTabularNumbers>
                         {resolvedMetrics.completedVisits > 0
@@ -536,8 +545,8 @@ export function ClientProfileDialog({
                       <Banner
                         status="info"
                         collapsible={false}
-                        title="Paquetes en preparación para Supabase"
-                        description="El catálogo y canje de paquetes se activará en producción al habilitar las tablas de paquetes en Supabase."
+                        title="Paquetes de sesiones aún no activados"
+                        description="Pide a soporte activar los paquetes de sesiones en tu salón."
                       />
                     </SurfaceCard>
                   )}
@@ -566,6 +575,14 @@ export function ClientProfileDialog({
                           label="WhatsApp"
                           type="tel"
                           value={phoneDraft}
+                          status={
+                            canManageClients && phoneDraft.trim().length > 0 && !isPhoneDraftValid
+                              ? {
+                                  type: 'error',
+                                  message: 'Escribe un número de WhatsApp válido de 10 dígitos.',
+                                }
+                              : undefined
+                          }
                           onChange={(value) => {
                             setSaveSuccess(false);
                             setPhoneDraft(value);
@@ -634,6 +651,12 @@ export function ClientProfileDialog({
                         isDisabled={!canManageClients}
                         rows={3}
                       />
+
+                      {canManageClients && profileSaveHint ? (
+                        <Text type="supporting" color="secondary" role="status">
+                          {profileSaveHint}
+                        </Text>
+                      ) : null}
                     </VStack>
                   </form>
 
@@ -653,12 +676,12 @@ export function ClientProfileDialog({
                       <VStack gap={3} paddingBlockStart={2}>
                         <VStack gap={1.5}>
                           <Text type="supporting" color="secondary">
-                            Descarga una copia del expediente de esta clienta con sus datos y
-                            citas (sin tus notas privadas del salón).
+                            Descarga una copia con los datos y citas de esta clienta (sin tus notas
+                            internas del salón).
                           </Text>
                           <HStack justify="start">
                             <Button
-                              label="Descargar expediente (ARCO)"
+                              label="Descargar copia de sus datos"
                               variant="secondary"
                               size="sm"
                               icon={<Download size={14} aria-hidden="true" />}
@@ -680,7 +703,7 @@ export function ClientProfileDialog({
                             ) : null}
                             <Text type="supporting" color="secondary">
                               {hasHistory
-                                ? 'Esta clienta tiene citas o paquetes registrados; solo se pueden eliminar fichas sin historial.'
+                                ? 'No se puede eliminar porque tiene citas o paquetes registrados en el historial del salón.'
                                 : 'Elimina permanentemente esta ficha si fue creada por error y no tiene citas ni paquetes.'}
                             </Text>
                             <HStack justify="start">
@@ -690,8 +713,9 @@ export function ClientProfileDialog({
                                 variant="destructive"
                                 size="sm"
                                 icon={<Trash2 size={14} aria-hidden="true" />}
-                                isDisabled={savingEdit || deletingClient}
+                                isDisabled={hasHistory || savingEdit || deletingClient}
                                 onClick={() => {
+                                  if (hasHistory) return;
                                   setDeleteError(null);
                                   setConfirmDeleteOpen(true);
                                 }}
@@ -737,8 +761,8 @@ export function ClientProfileDialog({
                         isDisabled={
                           savingEdit ||
                           deletingClient ||
-                          !fullNameDraft.trim() ||
-                          !phoneDraft.trim()
+                          !isNameDraftValid ||
+                          !isPhoneDraftValid
                         }
                       />
                     ) : null}

@@ -86,7 +86,7 @@ export function DashboardQrDialog({
                 monospace
                 copyLabel="Copiar enlace"
                 copiedLabel="¡Copiado!"
-                feedbackMessage="¡Link de reservas copiado!"
+                feedbackMessage="¡Enlace de reservas copiado!"
               />
             </VStack>
           </LayoutContent>

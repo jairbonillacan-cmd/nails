@@ -5,6 +5,10 @@ import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { buildWhatsAppLink } from '@/lib/format';
 import { dispatchWhatsAppNotification } from '@/lib/integrations/notifications';
 import { getWhatsAppMonthKey } from '@/lib/integrations/whatsapp-templates';
+import {
+  ADMIN_ERROR_MESSAGES,
+  humanizeExternalProviderError,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { getRepository } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
@@ -25,7 +29,7 @@ export async function POST(
       {
         error: authenticated
           ? 'No tienes permisos para reintentar mensajes de WhatsApp.'
-          : 'No autorizado',
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
     );
@@ -102,7 +106,7 @@ export async function POST(
           ok: false,
           code: 'QUOTA_EXCEEDED',
           error:
-            'Se alcanzó la cuota mensual de WhatsApp Business (100 %). Usa wa.me para continuar.',
+            'Alcanzaste tu límite de mensajes automáticos de este mes. Aún puedes abrir WhatsApp directo para seguir escribiendo sin costo.',
           fallbackWaMeUrl,
           quota,
         },
@@ -115,7 +119,7 @@ export async function POST(
         ok: false,
         code: 'WINDOW_CLOSED',
         error:
-          'La ventana de 24 h está cerrada para reenviar texto libre. Envía una plantilla oficial o usa wa.me.',
+          'Pasaron más de 24 horas desde el último mensaje de la clienta. Elige un mensaje preaprobado o abre WhatsApp directo.',
         fallbackWaMeUrl,
         quota,
         serviceWindow,
@@ -221,9 +225,7 @@ export async function POST(
     quota: updatedQuota,
     ...(dispatchRes.status !== 'sent'
       ? {
-          error:
-            dispatchRes.errorMessage ||
-            'No se pudo reenviar el mensaje por WhatsApp.',
+          error: humanizeExternalProviderError(dispatchRes.errorMessage, 'whatsapp'),
           code: dispatchRes.errorCode ?? 'DELIVERY_FAILED',
         }
       : {}),

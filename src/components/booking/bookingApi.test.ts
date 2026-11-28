@@ -384,7 +384,8 @@ describe('validateCouponCode resilience', () => {
     const html502 = await validateCouponCode('BIENVENIDA', 60000);
     expect(html502.valid).toBe(false);
     if (!html502.valid) {
-      expect(html502.error).toContain('502');
+      expect(html502.error).not.toMatch(/\b502\b/);
+      expect(html502.error).toContain('servicio tardó en responder');
     }
 
     const timeoutErr = new Error('Timed out');

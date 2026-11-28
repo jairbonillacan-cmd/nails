@@ -148,6 +148,22 @@ const LoyaltyProgramPatchSchema = z
   })
   .optional();
 
+const CLABE_VALIDATION_ERROR =
+  'La CLABE debe tener 18 dígitos. Revísala en tu app bancaria.';
+
+function isValidOptionalMexicanClabe(value: string): boolean {
+  const digitsOnly = value.replace(/\s+/g, '');
+  if (!digitsOnly) return true;
+  return /^\d{18}$/.test(digitsOnly);
+}
+
+const DepositClabeSchema = z
+  .string()
+  .max(40, CLABE_VALIDATION_ERROR)
+  .refine(isValidOptionalMexicanClabe, {
+    message: CLABE_VALIDATION_ERROR,
+  });
+
 export const BrandPatchSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -190,7 +206,7 @@ export const BrandPatchSchema = z
     depositBankName: z.string().max(120),
     depositAccountHolder: z.string().max(160),
     depositBeneficiary: z.string().max(160),
-    depositClabe: z.string().max(40),
+    depositClabe: DepositClabeSchema,
     depositAmountCents: CentsNonNegativeSchema.max(10_000_000),
     depositInstructions: z.string().max(1000),
     currency: CurrencySchema,

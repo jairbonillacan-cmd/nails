@@ -6,6 +6,11 @@ import {
   CreateServicePackageSchema,
   PatchClientPackageSchema,
 } from '@/lib/contracts';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import {
@@ -23,14 +28,14 @@ import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
 
 const PACKAGES_UNSUPPORTED_PAYLOAD = {
   code: 'NOT_SUPPORTED',
-  error: 'Los paquetes aún no están disponibles con almacenamiento persistente en Supabase.',
+  error: ADMIN_ERROR_MESSAGES.packagesUnavailable,
 } as const;
 
 export async function GET(request: NextRequest) {
   const session = await requireAdmin(['owner', 'admin', 'specialist'], request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -96,13 +101,13 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes para gestionar paquetes.' },
+      { error: 'Solo dueña o recepción pueden administrar paquetes de sesiones.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -113,15 +118,9 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  let raw: unknown;
-  try {
-    raw = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const raw = parsedBody.data;
 
   try {
     const rawKind =
@@ -168,7 +167,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos de paquete.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del paquete e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -176,7 +175,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error creando paquete.' },
+      { error: 'No pudimos guardar el paquete. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -186,13 +185,13 @@ export async function PATCH(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner' && session.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'Permisos insuficientes para modificar paquetes.' },
+      { error: 'Solo dueña o recepción pueden modificar paquetes de sesiones.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -203,15 +202,9 @@ export async function PATCH(request: NextRequest) {
     });
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = PatchClientPackageSchema.parse(rawBody);
@@ -246,7 +239,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del paquete e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -254,7 +247,7 @@ export async function PATCH(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error actualizando paquete.' },
+      { error: 'No pudimos actualizar el paquete. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { AdminTeamPostSchema } from '@/lib/contracts';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -19,20 +24,14 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = AdminTeamPostSchema.parse(rawBody);
@@ -42,7 +41,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'Solo la Dueña (Owner) puede invitar o cambiar roles de administradores.',
+              'Solo la dueña del salón puede invitar o cambiar permisos de acceso.',
           },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
@@ -74,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     if (session.user.role !== 'owner' && session.user.role !== 'admin') {
       return NextResponse.json(
-        { error: 'Permisos insuficientes' },
+        { error: ADMIN_ERROR_MESSAGES.forbidden },
         { status: 403, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -95,7 +94,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos del equipo.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del equipo e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }

@@ -88,21 +88,21 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
               </VStack>
               <VStack gap={0.5} className="ad-dash-stat-box">
                 <Text type="supporting" color="secondary">
-                  Por cobrar
+                  {metrics.periodMetrics.period === 'today'
+                    ? 'Gastos de hoy'
+                    : `Gastos · ${metrics.periodMetrics.periodLabel}`}
                 </Text>
-                <Text
-                  className="ad-sub-figure fx-tabular"
-                  data-tone={metrics.uncollectedTotalCents > 0 ? 'warning' : 'default'}
-                  hasTabularNumbers
-                >
-                  {formatCurrency(metrics.uncollectedTotalCents, currency)}
+                <Text className="ad-sub-figure fx-tabular" hasTabularNumbers>
+                  {formatCurrency(metrics.cash.expensesCents, currency)}
                 </Text>
               </VStack>
             </VStack>
 
             <VStack gap={1.5}>
               <Text type="supporting" color="secondary" className="ad-sub-kicker">
-                Ingresos últimos 7 días
+                {metrics.periodMetrics.period === '7d'
+                  ? 'Ingresos por día (últimos 7 días)'
+                  : 'Ritmo diario (últimos 7 días)'}
               </Text>
               <HStack
                 className="ad-mini-bars"
@@ -175,7 +175,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
         className="ad-card"
         footer={
           roleCanAccess(role, 'clients') ? (
-            <NextLink href="/admin/clientas" className="ad-inline-link">
+            <NextLink href={clientasHref({ filter: 'near_reward' })} className="ad-inline-link">
               Ver clientas ›
             </NextLink>
           ) : undefined
@@ -220,7 +220,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
                 return (
                   <NextLink
                     key={client.clientId}
-                    href={clientasHref({ q: client.phoneE164 })}
+                    href={clientasHref({ clientId: client.clientId, q: client.phoneE164 })}
                     className="ad-loyalty-link"
                   >
                     {content}

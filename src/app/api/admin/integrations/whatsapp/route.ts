@@ -4,6 +4,12 @@ import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
 import { AdminWhatsAppActionSchema } from '@/lib/contracts';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  humanizeExternalProviderError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -32,8 +38,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         error: authenticated
-          ? 'Solo la dueña puede administrar WhatsApp Business.'
-          : 'No autorizado',
+          ? 'Solo la dueña puede administrar la conexión de WhatsApp.'
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
@@ -72,8 +78,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: authenticated
-          ? 'Solo la dueña puede administrar WhatsApp Business.'
-          : 'No autorizado',
+          ? 'Solo la dueña puede administrar la conexión de WhatsApp.'
+          : ADMIN_ERROR_MESSAGES.unauthenticated,
       },
       { status: authenticated ? 403 : 401, headers: ADMIN_PRIVATE_HEADERS },
     );
@@ -97,15 +103,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = AdminWhatsAppActionSchema.parse(rawBody);
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           ok: false,
-          error: result.errorMessage || 'No se pudo enviar el mensaje de prueba.',
+          error: humanizeExternalProviderError(result.errorMessage, 'whatsapp'),
           deliveryMode: result.deliveryMode,
           fallbackWaMeUrl: result.fallbackWaMeUrl,
         },
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de WhatsApp e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'No se pudo completar la operación de WhatsApp.' },
+      { error: 'No pudimos completar esta acción de WhatsApp. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

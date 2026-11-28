@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { BrandPatchSchema, GalleryItemInputSchema } from '@/lib/contracts';
 import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
+import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
@@ -25,26 +30,20 @@ export async function PATCH(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner') {
     return NextResponse.json(
-      { error: 'Solo la Dueña (Owner) puede modificar la marca y configuración global.' },
+      { error: 'Solo la dueña del salón puede modificar los ajustes y la página del estudio.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = BrandPatchSchema.parse(rawBody);
@@ -159,7 +158,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa la configuración ingresada.' },
+        { error: formatAdminValidationError(err, 'Revisa los ajustes ingresados e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -167,7 +166,7 @@ export async function PATCH(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error actualizando configuración' },
+      { error: 'No pudimos guardar los cambios. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -177,26 +176,20 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner') {
     return NextResponse.json(
-      { error: 'Solo la Dueña (Owner) puede modificar la galería de marca.' },
+      { error: 'Solo la dueña del salón puede modificar la galería de fotos.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = GalleryItemInputSchema.parse(rawBody);
@@ -221,7 +214,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos de galería inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos de la imagen e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -229,7 +222,7 @@ export async function POST(request: NextRequest) {
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { error: 'Error guardando imagen' },
+      { error: 'No pudimos guardar la imagen. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -239,13 +232,13 @@ export async function DELETE(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
   if (session.user.role !== 'owner') {
     return NextResponse.json(
-      { error: 'Solo la Dueña (Owner) puede modificar la galería de marca.' },
+      { error: 'Solo la dueña del salón puede modificar la galería de fotos.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }

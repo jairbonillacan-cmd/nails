@@ -9,6 +9,11 @@ import {
   PutScheduleSchema,
   ToggleRecurringBlockSchema,
 } from '@/lib/contracts';
+import {
+  ADMIN_ERROR_MESSAGES,
+  formatAdminValidationError,
+  parseAdminJsonBody,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import {
@@ -31,7 +36,7 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -58,7 +63,7 @@ export async function GET(request: NextRequest) {
 
   if (mode !== 'diagnose') {
     return NextResponse.json(
-      { error: 'Modo no soportado' },
+      { error: 'Esa consulta de horarios no está disponible.' },
       { status: 400, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -113,20 +118,14 @@ export async function PUT(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const rawBody = parsedBody.data;
 
   try {
     const parsed = PutScheduleSchema.parse(rawBody);
@@ -160,7 +159,7 @@ export async function PUT(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Reglas de horario inválidas.' },
+        { error: formatAdminValidationError(err, 'Revisa los horarios ingresados e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -178,20 +177,14 @@ export async function POST(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
-  let raw: unknown;
-  try {
-    raw = (await request.json()) as unknown;
-  } catch {
-    return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
-      { status: 400, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
+  const parsedBody = await parseAdminJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const raw = parsedBody.data;
 
   try {
     const rawKind =
@@ -204,7 +197,7 @@ export async function POST(request: NextRequest) {
       if (session.user.role === 'specialist') {
         if (!session.user.staffMemberId || parsed.staffId !== session.user.staffMemberId) {
           return NextResponse.json(
-            { error: 'Permisos insuficientes' },
+            { error: ADMIN_ERROR_MESSAGES.forbidden },
             { status: 403, headers: ADMIN_PRIVATE_HEADERS },
           );
         }
@@ -212,7 +205,7 @@ export async function POST(request: NextRequest) {
           const ownerStaffId = await getRecurringBlockStaffOwnerAsync(parsed.id);
           if (!ownerStaffId || ownerStaffId !== session.user.staffMemberId) {
             return NextResponse.json(
-              { error: 'Permisos insuficientes' },
+              { error: ADMIN_ERROR_MESSAGES.forbidden },
               { status: 403, headers: ADMIN_PRIVATE_HEADERS },
             );
           }
@@ -246,7 +239,7 @@ export async function POST(request: NextRequest) {
           ownerStaffId !== session.user.staffMemberId
         ) {
           return NextResponse.json(
-            { error: 'Permisos insuficientes' },
+            { error: ADMIN_ERROR_MESSAGES.forbidden },
             { status: 403, headers: ADMIN_PRIVATE_HEADERS },
           );
         }
@@ -262,7 +255,7 @@ export async function POST(request: NextRequest) {
         (!session.user.staffMemberId || parsed.staffId !== session.user.staffMemberId)
       ) {
         return NextResponse.json(
-          { error: 'Permisos insuficientes' },
+          { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
       }
@@ -291,7 +284,7 @@ export async function POST(request: NextRequest) {
         (!session.user.staffMemberId || parsed.staffId !== session.user.staffMemberId)
       ) {
         return NextResponse.json(
-          { error: 'Permisos insuficientes' },
+          { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
       }
@@ -310,7 +303,7 @@ export async function POST(request: NextRequest) {
       (!session.user.staffMemberId || body.staffId !== session.user.staffMemberId)
     ) {
       return NextResponse.json(
-        { error: 'Permisos insuficientes' },
+        { error: ADMIN_ERROR_MESSAGES.forbidden },
         { status: 403, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -337,7 +330,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos de bloqueo inválidos.' },
+        { error: formatAdminValidationError(err, 'Revisa los datos del bloqueo e intenta de nuevo.') },
         { status: 400, headers: ADMIN_PRIVATE_HEADERS },
       );
     }
@@ -355,7 +348,7 @@ export async function DELETE(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -371,7 +364,7 @@ export async function DELETE(request: NextRequest) {
         ownerStaffId !== session.user.staffMemberId
       ) {
         return NextResponse.json(
-          { error: 'Permisos insuficientes' },
+          { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
       }
@@ -390,7 +383,7 @@ export async function DELETE(request: NextRequest) {
         ownerStaffId !== session.user.staffMemberId
       ) {
         return NextResponse.json(
-          { error: 'Permisos insuficientes' },
+          { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
         );
       }

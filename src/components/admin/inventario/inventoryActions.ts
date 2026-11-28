@@ -1,5 +1,8 @@
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { NewInventoryItemInput } from './InventoryItemForm';
+import type {
+  NewInventoryItemInput,
+  UpdateInventoryItemInput,
+} from './InventoryItemForm';
 
 export function applyDeltaMap(
   prev: Record<string, number>,
@@ -61,4 +64,18 @@ export async function createInventoryItemRequest(
     return { status: 'success', text: 'Producto agregado a tu inventario.' };
   }
   return { status: 'error', text: result.error || 'No se pudo guardar el producto.' };
+}
+
+export async function updateInventoryItemRequest(
+  updateItem: UpdateInventoryItemInput,
+): Promise<{ status: 'success' | 'error'; text: string }> {
+  const result = await fetchJsonWithTimeout('/api/admin/operations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'inventory', data: { updateItem } }),
+  });
+  if (result.ok) {
+    return { status: 'success', text: 'Cambios guardados en tu inventario.' };
+  }
+  return { status: 'error', text: result.error || 'No se pudieron guardar los cambios.' };
 }

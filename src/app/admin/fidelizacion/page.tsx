@@ -78,6 +78,7 @@ import {
   type FidelizacionTabParam,
 } from '@/lib/admin-links';
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
+import { findUpcomingBirthdayClients } from '@/lib/campaigns/retention';
 import { formatCurrency, formatPhoneDisplay } from '@/lib/format';
 import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import {
@@ -221,7 +222,7 @@ export default function AdminLoyaltyPage() {
     canManage ? ADMIN_CACHE_KEYS.campaigns : null,
     fetchCampaigns,
     {
-      enabled: canManage && activeTab === 'campanas',
+      enabled: canManage,
       staleTimeMs: 10_000,
       revalidateKey: campaignsSeq,
     },
@@ -333,8 +334,15 @@ export default function AdminLoyaltyPage() {
         ).includes(normalizedUrlQuery),
       )
     : rawInactiveClients;
-  const comebackCount =
-    rawInactiveClients.length + (campaignsQuery.data?.birthdays.length ?? 0);
+  const eagerUpcomingBirthdaysCount = findUpcomingBirthdayClients(
+    data.clients,
+    data.serverTodayKey,
+    7,
+  ).length;
+  const upcomingBirthdaysCount = campaignsQuery.data
+    ? campaignsQuery.data.birthdays.length
+    : eagerUpcomingBirthdaysCount;
+  const comebackCount = rawInactiveClients.length + upcomingBirthdaysCount;
 
   const handleChangeTab = (nextTab: FidelizacionTabParam) => {
     setActiveTab(nextTab);
@@ -903,7 +911,10 @@ export default function AdminLoyaltyPage() {
                               variant="primary"
                               className="ad-cl-touch-btn"
                               icon={<MessageCircle size={14} aria-hidden="true" />}
-                              href={whatsappHref({ phone: entry.phoneE164 })}
+                              href={whatsappHref({
+                                phone: entry.phoneE164,
+                                clientId: entry.clientId,
+                              })}
                             />
                           </HStack>
                         }

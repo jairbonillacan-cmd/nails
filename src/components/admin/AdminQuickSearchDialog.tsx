@@ -143,7 +143,7 @@ export function AdminQuickSearchDialog({
       <Layout
         header={
           <DialogHeader
-            title="Búsqueda y comandos"
+            title="Buscar en tu salón"
             subtitle="Escribe un nombre, un teléfono o una fecha como «mañana» o «15 dic»."
             hasDivider
             onOpenChange={onOpenChange}
@@ -158,8 +158,8 @@ export function AdminQuickSearchDialog({
                 isLabelHidden
                 placeholder={
                   canViewClients
-                    ? 'Clienta, teléfono, servicio, código NL-…, fecha (mañana, 15 dic) o sección…'
-                    : 'Cita, servicio, código NL-…, fecha (mañana, 15 dic) o sección…'
+                    ? 'Clienta, teléfono, servicio, folio, fecha (mañana, 15 dic) o sección…'
+                    : 'Cita, servicio, folio, fecha (mañana, 15 dic) o sección…'
                 }
                 value={query}
                 onChange={handleQueryChange}

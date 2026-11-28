@@ -3,6 +3,7 @@ import { buildExecutiveReport, type ReportPeriod } from '@/lib/analytics/reports
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { ReportPeriodSchema } from '@/lib/contracts';
 import { getDateKeyInTimezone } from '@/lib/format';
+import { ADMIN_ERROR_MESSAGES } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { isMetricDateKey, resolveMetricPeriodRange } from '@/lib/metrics';
 import { roleCanAccess } from '@/lib/rbac';
@@ -14,14 +15,14 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autenticado' },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
   if (!roleCanAccess(session.user.role, 'reports')) {
     return NextResponse.json(
-      { error: 'Permisos insuficientes' },
+      { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Período inválido. Usa today, 7d, 30d, 90d, month, last_month, custom o all.',
+          'El período elegido no es válido. Selecciona Hoy, 7 días, 30 días, Este mes o Todo.',
       },
       { status: 400, headers: ADMIN_PRIVATE_HEADERS },
     );

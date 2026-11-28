@@ -284,21 +284,12 @@ export function prefetchAdminRoute(
     void prefetchAdminData(ADMIN_CACHE_KEYS.clients, (signal) =>
       fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.clients, signal),
     );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.packages, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.packages, signal),
-    );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.campaigns, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.campaigns, signal),
-    );
     return;
   }
 
   if (routeId === 'cash' && roleCanAccess(currentRole, 'cash')) {
     void prefetchAdminData(ADMIN_CACHE_KEYS.overview, (signal) =>
       fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
-    );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.packages, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.packages, signal),
     );
     return;
   }

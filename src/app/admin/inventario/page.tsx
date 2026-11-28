@@ -8,13 +8,15 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Package, Scissors, Search, ShoppingBag, Wallet } from 'lucide-react';
+import { Package, Pencil, Scissors, Search, ShoppingBag, Wallet } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
+  InventoryItemEditDialog,
   InventoryItemForm,
   inventoryCategoryLabel,
   type NewInventoryItemInput,
+  type UpdateInventoryItemInput,
 } from '@/components/admin/inventario/InventoryItemForm';
 import { InventoryLowStockAlert } from '@/components/admin/inventario/InventoryLowStockAlert';
 import {
@@ -22,6 +24,7 @@ import {
   applyDeltaMap,
   createInventoryItemRequest,
   removeKey,
+  updateInventoryItemRequest,
 } from '@/components/admin/inventario/inventoryActions';
 import {
   ActionRow,
@@ -44,6 +47,7 @@ import { formatCurrency, formatUnitCount } from '@/lib/format';
 import { FORM_SUBMIT_OK, formSubmitError, type FormSubmitResult } from '@/lib/forms/form-submit';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { roleCanAccess } from '@/lib/rbac';
+import type { InventoryItem } from '@/lib/types';
 
 export default function AdminInventoryPage() {
   const router = useRouter();
@@ -61,6 +65,7 @@ export default function AdminInventoryPage() {
   const [searchQuery, setSearchQuery] = useState(() => parsedParams.q ?? '');
   const [busyByItem, setBusyByItem] = useState<Record<string, string>>({});
   const [optimisticDeltas, setOptimisticDeltas] = useState<Record<string, number>>({});
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [msg, setMsg] = useState<{ status: 'success' | 'error'; text: string } | null>(null);
 
   if (urlSignature !== appliedUrlSignature) {
@@ -112,7 +117,7 @@ export default function AdminInventoryPage() {
   const filterOptions: FilterPillOption<InventarioFilterParam>[] = [
     { value: 'all', label: 'Todos', count: data.inventory.length },
     { value: 'low_stock', label: 'Por acabarse', count: lowStock.length },
-    { value: 'retail', label: 'Para venta', count: retailCount },
+    { value: 'retail', label: 'Para venta al público', count: retailCount },
     { value: 'cabin', label: 'Uso en salón', count: cabinCount },
   ];
 
@@ -162,6 +167,17 @@ export default function AdminInventoryPage() {
 
   const handleCreateItem = async (newItem: NewInventoryItemInput): Promise<FormSubmitResult> => {
     const result = await createInventoryItemRequest(newItem);
+    if (result.status !== 'success') return formSubmitError(result.text);
+    setMsg(result);
+    invalidateAdminDomain('cash');
+    await refresh();
+    return FORM_SUBMIT_OK;
+  };
+
+  const handleUpdateItem = async (
+    updatedItem: UpdateInventoryItemInput,
+  ): Promise<FormSubmitResult> => {
+    const result = await updateInventoryItemRequest(updatedItem);
     if (result.status !== 'success') return formSubmitError(result.text);
     setMsg(result);
     invalidateAdminDomain('cash');
@@ -340,6 +356,15 @@ export default function AdminInventoryPage() {
                         <HStack gap={1.5} wrap="wrap" align="center">
                           <Button
                             type="button"
+                            label="Editar"
+                            size="sm"
+                            variant="secondary"
+                            icon={<Pencil size={13} aria-hidden="true" />}
+                            isDisabled={isRowBusy}
+                            onClick={() => setEditingItem(item)}
+                          />
+                          <Button
+                            type="button"
                             label="+1 Compré"
                             size="sm"
                             variant="secondary"
@@ -382,7 +407,7 @@ export default function AdminInventoryPage() {
                             ) : (
                               <Button
                                 type="button"
-                                label={item.stockQuantity <= 0 ? 'Sin stock' : 'Vender'}
+                                label={item.stockQuantity <= 0 ? 'Agotado' : 'Vender'}
                                 size="sm"
                                 variant="secondary"
                                 icon={<ShoppingBag size={13} aria-hidden="true" />}
@@ -399,6 +424,15 @@ export default function AdminInventoryPage() {
             )}
           </SurfaceCard>
         </VStack>
+
+        <InventoryItemEditDialog
+          item={editingItem}
+          currency={currency}
+          onOpenChange={(open) => {
+            if (!open) setEditingItem(null);
+          }}
+          onUpdateItem={handleUpdateItem}
+        />
       </VStack>
     </AdminAccessGuard>
   );

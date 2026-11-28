@@ -252,7 +252,7 @@ describe('cash drawer with opening float and adjustments', () => {
     expect(buildCashAdjustmentDraft(computeCashReconciliation(70000, 700), '', TODAY_KEY)).toBeNull();
     expect(buildCashAdjustmentDraft(computeCashReconciliation(70000, 650), 'cambio mal dado', TODAY_KEY)).toEqual({
       entryType: 'expense',
-      description: 'Ajuste de arqueo · Faltante (2026-11-27) · cambio mal dado',
+      description: 'Ajuste de corte · Faltante (2026-11-27) · cambio mal dado',
       amountMxn: 50,
       method: 'cash',
       staffId: null,

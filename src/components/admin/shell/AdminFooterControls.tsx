@@ -74,8 +74,8 @@ export function AdminFooterControls({
   const handleCopyBookingLink = () => {
     void copy(
       getBookingCopyUrl(data.integration.appUrl),
-      '¡Link de citas copiado!',
-      'Copia /reservar',
+      '¡Enlace de citas copiado!',
+      'Copia tu enlace de citas manualmente',
     );
   };
 
@@ -123,7 +123,7 @@ export function AdminFooterControls({
         {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
         <VStack gap={0} align="start" className="rb-grow">
           <Text color="inherit" size="sm" weight="medium">
-            {copied ? '¡Link de citas copiado!' : 'Copiar link de citas'}
+            {copied ? '¡Enlace de citas copiado!' : 'Copiar enlace de citas'}
           </Text>
           <Text type="supporting" color="secondary" size="sm" className="ad-link-url">
             {bookingDisplayLink}

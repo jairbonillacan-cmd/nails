@@ -17,7 +17,7 @@ import { Check, Package, Pencil, Plus, UserPlus } from 'lucide-react';
 import { fidelizacionHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import type { Service } from '@/lib/types';
-import type { FormSubmitResult } from '@/lib/forms/form-submit';
+import { formSubmitError, type FormSubmitResult } from '@/lib/forms/form-submit';
 import {
   ConfirmActionDialog,
   EmptyStateCard,
@@ -78,9 +78,27 @@ function PackageFormBody({
     servicePriceCents: selectedService?.priceCents ?? null,
   });
 
+  const isPkgNameValid = pkgName.trim().length >= 2;
+  const packageSubmitHint = !isPkgNameValid
+    ? 'Escribe un nombre para el paquete (mínimo 2 letras) para guardar.'
+    : !effectivePkgServiceId
+      ? 'Selecciona el servicio incluido para crear este paquete.'
+      : null;
+
   const handlePackageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pkgName.trim() || !effectivePkgServiceId) return;
+    if (!isPkgNameValid) {
+      controls.submit(async () =>
+        formSubmitError('Escribe un nombre para el paquete (mínimo 2 letras).'),
+      );
+      return;
+    }
+    if (!effectivePkgServiceId) {
+      controls.submit(async () =>
+        formSubmitError('Selecciona el servicio incluido para este paquete.'),
+      );
+      return;
+    }
     controls.submit(() =>
       onSavePackage({
         id: editingPkg?.id,
@@ -96,7 +114,7 @@ function PackageFormBody({
   };
 
   return (
-    <form id={PACKAGE_EDITOR_FORM_ID} onSubmit={handlePackageSubmit}>
+    <form id={PACKAGE_EDITOR_FORM_ID} noValidate onSubmit={handlePackageSubmit}>
       <VStack gap={3}>
         <TextInput
           label="Nombre del paquete"
@@ -179,6 +197,11 @@ function PackageFormBody({
             onChange={setPkgActive}
           />
         ) : null}
+        {packageSubmitHint ? (
+          <Text type="supporting" color="secondary" role="status">
+            {packageSubmitHint}
+          </Text>
+        ) : null}
       </VStack>
     </form>
   );
@@ -249,8 +272,9 @@ export function PackagesSubSection({
             <VStack padding={4}>
               <Banner
                 status="info"
-                title="Paquetes de sesiones en preparación para Supabase"
-                description="El catálogo y canje de paquetes ya funciona en modo demo; en producción se activará automáticamente al habilitar las tablas de paquetes en Supabase."
+                collapsible={false}
+                title="Paquetes de sesiones aún no activados"
+                description="Pide a soporte activar los paquetes de sesiones en tu salón."
               />
             </VStack>
           ) : packagesLoading && packagesCatalog.length === 0 ? (

@@ -27,6 +27,7 @@ import {
   getWhatsAppDeliveryStatusMeta,
   groupWhatsAppMessagesByDate,
   resolveWhatsAppBubbleDirection,
+  resolveWhatsAppTemplateFriendlyTitle,
   type WhatsAppInboxActionResult,
 } from './whatsappUiHelpers';
 
@@ -133,7 +134,7 @@ export function WhatsAppMessageTimeline({
             isCompact
             icon={<MessageCircle size={20} aria-hidden="true" />}
             title="Aún no hay mensajes en esta conversación"
-            description="Envía un mensaje o una plantilla aprobada para iniciar el historial."
+            description="Envía un mensaje o un mensaje preaprobado para iniciar el historial."
           />
         </VStack>
       ) : (
@@ -173,22 +174,34 @@ export function WhatsAppMessageTimeline({
                         <HStack gap={1} align="center">
                           <Bot size={12} aria-hidden="true" />
                           <Text type="supporting" color="secondary" weight="semibold">
-                            Automatización
+                            Automático
                           </Text>
                         </HStack>
-                        {msg.templateName ? (
-                          <Token size="sm" label={msg.templateName} />
+                        {msg.templateName || msg.templateTriggerKey ? (
+                          <Token
+                            size="sm"
+                            label={resolveWhatsAppTemplateFriendlyTitle(
+                              msg.templateTriggerKey,
+                              msg.templateName,
+                            )}
+                          />
                         ) : null}
                       </HStack>
-                    ) : dir === 'outbound' && msg.templateName ? (
+                    ) : dir === 'outbound' && (msg.templateName || msg.templateTriggerKey) ? (
                       <HStack gap={1.5} align="center" wrap="wrap">
                         <HStack gap={1} align="center">
                           <FileText size={12} aria-hidden="true" />
                           <Text type="supporting" color="secondary" weight="semibold">
-                            Plantilla
+                            Mensaje preaprobado
                           </Text>
                         </HStack>
-                        <Token size="sm" label={msg.templateName} />
+                        <Token
+                          size="sm"
+                          label={resolveWhatsAppTemplateFriendlyTitle(
+                            msg.templateTriggerKey,
+                            msg.templateName,
+                          )}
+                        />
                       </HStack>
                     ) : dir === 'outbound' && msg.senderName ? (
                       <Text type="supporting" color="secondary" weight="semibold">
@@ -247,7 +260,7 @@ export function WhatsAppMessageTimeline({
                     <HStack className="ad-wa-bubble-meta" justify="end" align="center" gap={1.5}>
                       {msg.deliveryMode === 'demo' ? (
                         <Text type="supporting" color="secondary">
-                          Demo ·
+                          Prueba ·
                         </Text>
                       ) : null}
                       <Text type="supporting" color="secondary" hasTabularNumbers>

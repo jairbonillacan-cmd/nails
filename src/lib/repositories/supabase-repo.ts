@@ -7182,10 +7182,46 @@ export function createSupabaseRepository(
         if (error || !data) {
           throw new PolicyError(
             'INVENTORY_CREATE_FAILED',
-            error?.message ?? 'No se pudo crear el producto.',
+            'No se pudo crear el producto.',
           );
         }
         return mapInventoryItemRow(data);
+      }
+
+      if (params.updateItem) {
+        const patch = params.updateItem;
+        const existingItemRes = await supabase
+          .from('inventory_items')
+          .select('id')
+          .eq('id', patch.id)
+          .maybeSingle();
+        if (!existingItemRes.data) {
+          throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
+        }
+        const updatedItemRes = await supabase
+          .from('inventory_items')
+          .update({
+            name: patch.name,
+            category: patch.category,
+            unit: patch.unit,
+            min_stock_alert: patch.minStockAlert,
+            cost_cents: patch.costCents,
+            retail_price_cents: patch.retailPriceCents,
+            is_for_retail: patch.isForRetail,
+            updated_at: nowIso,
+            ...(patch.sku !== undefined ? { sku: patch.sku || null } : {}),
+            ...(patch.isActive !== undefined ? { is_active: patch.isActive } : {}),
+          })
+          .eq('id', patch.id)
+          .select('*')
+          .single();
+        if (updatedItemRes.error || !updatedItemRes.data) {
+          throw new PolicyError(
+            'INVENTORY_UPDATE_FAILED',
+            'No se pudieron guardar los cambios del producto.',
+          );
+        }
+        return mapInventoryItemRow(updatedItemRes.data);
       }
 
       if (!params.itemId) {
@@ -7392,7 +7428,7 @@ export function createSupabaseRepository(
         .select('*')
         .single();
       if (error || !data) {
-        throw new PolicyError('WORKFLOW_NOT_FOUND', 'Workflow no encontrado.');
+        throw new PolicyError('WORKFLOW_NOT_FOUND', 'Recordatorio automático no encontrado.');
       }
       return mapWorkflowRow(data);
     },
@@ -9625,7 +9661,7 @@ export function createSupabaseRepository(
         .select('*')
         .single();
       if (error || !data) {
-        throw new PolicyError('WORKFLOW_NOT_FOUND', 'Workflow no encontrado.');
+        throw new PolicyError('WORKFLOW_NOT_FOUND', 'Recordatorio automático no encontrado.');
       }
       return mapWorkflowRow(data);
     },

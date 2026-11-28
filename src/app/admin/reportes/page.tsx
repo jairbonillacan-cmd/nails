@@ -140,7 +140,7 @@ export default function AdminReportsPage() {
         },
         {
           id: 'avg-ticket',
-          label: 'Ticket promedio',
+          label: 'Gasto promedio por visita',
           value:
             report.cashSummary.averageTicketCents > 0
               ? formatCurrency(report.cashSummary.averageTicketCents, currency)

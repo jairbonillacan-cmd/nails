@@ -31,6 +31,7 @@ import {
   areSettingsEqual,
   buildBrandPatchPayload,
   DEFAULT_LOYALTY_PROGRAM,
+  validateDepositClabe,
 } from '@/components/admin/marca/brandFormUtils';
 import {
   ajustesHref,
@@ -118,6 +119,7 @@ export default function AdminSettingsPage() {
     (c) => c.noShowCount >= noShowDepositThreshold,
   ).length;
   const activeServices = data.services.filter((s) => s.isActive);
+  const clabeError = isDepositEnabled ? validateDepositClabe(draft.depositClabe) : null;
   const isDirty = !areSettingsEqual(draft, baseSettings);
 
   const handleChangeTab = (nextTab: AjustesTabParam) => {
@@ -127,6 +129,7 @@ export default function AdminSettingsPage() {
 
   const updateDraft = (patch: Partial<SalonSettings>) => {
     setDraftOverride({ ...draft, ...patch });
+    if (errorMsg) setErrorMsg(null);
   };
 
   const discardChanges = () => {
@@ -136,6 +139,10 @@ export default function AdminSettingsPage() {
 
   const submitSave = async () => {
     if (!isDirty || saving) return;
+    if (clabeError) {
+      setErrorMsg(clabeError);
+      return;
+    }
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -206,7 +213,7 @@ export default function AdminSettingsPage() {
                   size="sm"
                   icon={<Save size={15} aria-hidden="true" />}
                   isLoading={saving}
-                  isDisabled={saving}
+                  isDisabled={saving || Boolean(clabeError)}
                   onClick={() => void submitSave()}
                 />
               </HStack>
@@ -249,7 +256,7 @@ export default function AdminSettingsPage() {
         >
           <Tab value="cobro" label="Cobro y anticipo" />
           <Tab value="politicas" label="Políticas" />
-          <Tab value="seguridad" label="Seguridad y auditoría" />
+          <Tab value="seguridad" label="Seguridad y cambios" />
         </TabList>
 
         <form
@@ -345,6 +352,7 @@ export default function AdminSettingsPage() {
                 />
                 <OwnerAuditHistoryCard
                   recentAuditLogs={data.recentAuditLogs}
+                  adminUsers={data.adminUsers}
                   timezone={tz}
                 />
               </VStack>
@@ -363,9 +371,9 @@ export default function AdminSettingsPage() {
             aria-label="Cambios sin guardar"
           >
             <HStack gap={2} align="center" wrap="wrap">
-              <StatusTag label="Sin guardar" tone="warning" />
+              <StatusTag label={clabeError ? 'Revisa la CLABE' : 'Sin guardar'} tone="warning" />
               <Text size="sm" weight="medium">
-                Tienes cambios pendientes en Ajustes del salón.
+                {clabeError ?? 'Tienes cambios pendientes en Ajustes del salón.'}
               </Text>
             </HStack>
             <HStack gap={2} align="center" wrap="wrap">
@@ -385,7 +393,7 @@ export default function AdminSettingsPage() {
                 size="sm"
                 icon={<Save size={14} aria-hidden="true" />}
                 isLoading={saving}
-                isDisabled={saving}
+                isDisabled={saving || Boolean(clabeError)}
                 onClick={() => void submitSave()}
               />
             </HStack>

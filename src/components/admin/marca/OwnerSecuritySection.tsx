@@ -22,7 +22,12 @@ import {
 } from '@/components/ui';
 import { formatDateShortInTimezone, formatTimeInTimezone } from '@/lib/format';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { AdminRole, AuditAction, AuditLogEntry } from '@/lib/types';
+import type { AdminRole, AdminUser, AuditAction, AuditLogEntry } from '@/lib/types';
+
+function cleanActorName(fullName: string): string {
+  const stripped = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return stripped || fullName.trim();
+}
 
 const ROLE_LABELS: Record<AdminRole, string> = {
   owner: 'Dueña',
@@ -219,6 +224,16 @@ export function OwnerPinCard({
     }
   };
 
+  const isPinLengthValid = /^\d{4,6}$/.test(newPin);
+  const doPinsMatch = newPin === confirmPin;
+  const isPinSubmitDisabled = pinSaving || !isPinLengthValid || !doPinsMatch;
+  const pinValidationHint =
+    !isPinLengthValid || !doPinsMatch
+      ? confirmPin.length > 0 && isPinLengthValid && !doPinsMatch
+        ? 'Los dos PIN no coinciden. Escribe el mismo PIN en ambos campos.'
+        : 'Escribe un PIN de 4 a 6 números y confírmalo igual en ambos campos.'
+      : 'Tu PIN se guarda protegido y nunca se muestra en pantalla.';
+
   return (
     <>
       <SurfaceCard
@@ -290,6 +305,11 @@ export function OwnerPinCard({
               autoComplete="new-password"
               containerClassName="ad-pin-input"
               value={newPin}
+              status={
+                newPin.length > 0 && !isPinLengthValid
+                  ? { type: 'error', message: 'El PIN debe tener entre 4 y 6 números.' }
+                  : undefined
+              }
               onChange={(val) => setNewPin(val.replace(/\D/g, '').slice(0, 6))}
             />
             <TextInput
@@ -300,12 +320,17 @@ export function OwnerPinCard({
               autoComplete="new-password"
               containerClassName="ad-pin-input"
               value={confirmPin}
+              status={
+                confirmPin.length > 0 && !doPinsMatch
+                  ? { type: 'error', message: 'Los dos PIN no coinciden.' }
+                  : undefined
+              }
               onChange={(val) => setConfirmPin(val.replace(/\D/g, '').slice(0, 6))}
             />
           </Grid>
 
-          <Text type="supporting" color="secondary">
-            Tu PIN se guarda protegido y nunca se muestra en pantalla.
+          <Text type="supporting" color="secondary" role="status">
+            {pinValidationHint}
           </Text>
 
           <HStack gap={2} wrap="wrap">
@@ -318,7 +343,7 @@ export function OwnerPinCard({
               size="sm"
               icon={<KeyRound size={14} aria-hidden="true" />}
               isLoading={pinSaving}
-              isDisabled={pinSaving || newPin.length < 4 || confirmPin.length < 4}
+              isDisabled={isPinSubmitDisabled}
               onClick={() => void handleSaveOwnerPin()}
             />
             {hasOwnerPin ? (
@@ -356,13 +381,19 @@ export function OwnerPinCard({
 
 interface OwnerAuditHistoryCardProps {
   recentAuditLogs: AuditLogEntry[];
+  adminUsers?: AdminUser[];
   timezone: string;
 }
 
 export function OwnerAuditHistoryCard({
   recentAuditLogs,
+  adminUsers = [],
   timezone,
 }: OwnerAuditHistoryCardProps) {
+  const actorNameByEmail = new Map(
+    adminUsers.map((user) => [user.email.trim().toLowerCase(), cleanActorName(user.fullName)]),
+  );
+
   return (
     <SurfaceCard
       id="brand-history-heading"
@@ -386,11 +417,16 @@ export function OwnerAuditHistoryCard({
           {recentAuditLogs.slice(0, 12).map((entry) => {
             const meta = HISTORY_ACTION_META[entry.action];
             const roleLabel = ROLE_LABELS[entry.actorRole] ?? 'Equipo';
+            const resolvedName = actorNameByEmail.get(entry.actorEmail.trim().toLowerCase());
+            const actorLabel =
+              resolvedName && resolvedName.toLowerCase() !== roleLabel.toLowerCase()
+                ? `${resolvedName} (${roleLabel})`
+                : roleLabel;
             return (
               <li key={entry.id}>
                 <ActionRow
                   title={friendlyEntityLabel(entry.entityType)}
-                  meta={`${entry.actorEmail} (${roleLabel}) · ${formatDateShortInTimezone(entry.createdAt, timezone)} ${formatTimeInTimezone(entry.createdAt, timezone)}`}
+                  meta={`${actorLabel} · ${formatDateShortInTimezone(entry.createdAt, timezone)} ${formatTimeInTimezone(entry.createdAt, timezone)}`}
                   status={<StatusTag label={meta.label} tone={meta.tone} />}
                 />
               </li>
