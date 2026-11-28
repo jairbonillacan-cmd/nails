@@ -90,7 +90,7 @@ export function AdminTopBar({
     failedRemindersCount > 0
       ? {
           id: 'whatsapp-failed-reminders',
-          label: `${failedRemindersCount} recordatorio${failedRemindersCount === 1 ? '' : 's'} fallido${failedRemindersCount === 1 ? '' : 's'}`,
+          label: `${failedRemindersCount} recordatorio${failedRemindersCount === 1 ? '' : 's'} sin enviar`,
           href: whatsappHref({ tab: 'recordatorios', filter: 'failed' }),
           icon: <AlertTriangle size={15} aria-hidden="true" />,
         }
@@ -200,7 +200,7 @@ export function AdminTopBar({
           placement="below"
           alignment="end"
           presentation="adaptive"
-          width="18.5rem"
+          width="min(19rem, 92vw)"
           padding={2}
           label="Notificaciones y pendientes"
           content={

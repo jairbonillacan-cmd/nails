@@ -9,6 +9,7 @@ import {
   ClientPortalProfileResponseSchema,
   PatchClientPortalProfileSchema,
 } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { logError } from '@/lib/logger';
 import { getRepository, PolicyError } from '@/lib/repositories/db';
 import type { ClientPortalRecordData } from '@/lib/repositories/port';
@@ -124,7 +125,7 @@ export async function PATCH(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos ingresados.' },
+        { error: humanizeZodError(err, 'Revisa los datos ingresados.') },
         { status: 400, headers: PRIVATE_HEADERS },
       );
     }

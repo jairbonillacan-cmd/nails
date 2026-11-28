@@ -288,7 +288,7 @@ export default function AdminSettingsPage() {
                         Accesos relacionados con cobros
                       </Text>
                       <Text type="supporting" color="secondary">
-                        Revisa comprobantes pendientes en Caja o verifica el estado técnico de Mercado Pago en Conexiones.
+                        Revisa comprobantes pendientes en Caja o consulta tus métodos de cobro en Conexiones.
                       </Text>
                     </VStack>
                     <HStack gap={2} wrap="wrap">

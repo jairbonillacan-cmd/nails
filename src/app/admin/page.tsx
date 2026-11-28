@@ -22,6 +22,7 @@ import { DashboardKpiRow } from '@/components/admin/dashboard/DashboardKpiRow';
 import { DashboardAgendaCard } from '@/components/admin/dashboard/DashboardAgendaCard';
 import { DashboardRightColumn } from '@/components/admin/dashboard/DashboardRightColumn';
 import { parseResumenParams, resumenHref } from '@/lib/admin-links';
+import { humanizeError } from '@/lib/errors/humanize';
 import {
   DASHBOARD_PERIOD_OPTIONS,
   isMetricPeriod,
@@ -147,8 +148,10 @@ export default function AdminOverviewPage() {
         }
         setErrorMessage(
           res.status === 403 && res.data?.code === 'PAST_BOOKING_LOCKED'
-            ? res.data.error ||
-                'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.'
+            ? humanizeError(
+                res.data.error,
+                'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.',
+              )
             : res.error || 'No se pudo confirmar la cita. Intenta de nuevo.',
         );
         return false;

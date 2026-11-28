@@ -73,7 +73,7 @@ export function CajaSettingsDialog({
       onOpenChange={onOpenChange}
       title="Personalizar caja"
       subtitle="Ajustes del conteo de efectivo, gastos rápidos, comisión de productos y resumen del corte."
-      width="min(34rem, 96vw)"
+      width="min(34rem, 94vw)"
       submitFooter={{
         formId: SETTINGS_FORM_ID,
         submitLabel: 'Guardar preferencias',

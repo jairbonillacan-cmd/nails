@@ -12,7 +12,7 @@ function formatUtcYmd(year: number, month1Based: number, day: number): string {
 function parsePlainDateToUtcNoonMs(dateStr: string): number {
   const match = PLAIN_DATE_RE.exec(dateStr.trim());
   if (!match) {
-    throw new Error(`Fecha inválida (usa formato YYYY-MM-DD): ${dateStr}`);
+    throw new Error('Elige una fecha válida en el calendario.');
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
@@ -20,7 +20,7 @@ function parsePlainDateToUtcNoonMs(dateStr: string): number {
   const ms = Date.UTC(year, month - 1, day, 12, 0, 0, 0);
   const roundTrip = new Date(ms).toISOString().slice(0, 10);
   if (roundTrip !== dateStr.trim()) {
-    throw new Error(`Fecha inexistente en calendario: ${dateStr}`);
+    throw new Error('Esa fecha no existe en el calendario. Elige un día válido.');
   }
   return ms;
 }
@@ -40,7 +40,7 @@ function getNthWeekdayOfMonth(
 export function getMexicoOfficialHolidays(year: number): MexicoHoliday[] {
   const safeYear = Math.trunc(year);
   if (!Number.isFinite(safeYear) || safeYear < 1970 || safeYear > 2100) {
-    throw new Error('Año fuera del rango soportado (1970-2100).');
+    throw new Error('Elige un año válido entre 1970 y 2100.');
   }
   return [
     { date: formatUtcYmd(safeYear, 1, 1), name: 'Año Nuevo' },

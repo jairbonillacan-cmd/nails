@@ -130,7 +130,7 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
         <Avatar name={booking.client.fullName} size={32} tooltip={false} />
         <VStack gap={0.5} className="rb-grow">
           <HStack gap={2} align="center" wrap="wrap">
-            <Text weight="semibold" size="base" maxLines={1}>
+            <Text weight="semibold" size="base" maxLines={2}>
               {booking.client.fullName}
             </Text>
             <Text type="code" color="secondary" size="sm" className="ad-code-muted">
@@ -141,7 +141,7 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
             <Text className="ad-dot" data-idx={String(colorIdx)} aria-hidden="true">
               {'\u200B'}
             </Text>
-            <Text type="supporting" color="secondary" maxLines={1}>
+            <Text type="supporting" color="secondary" maxLines={2}>
               {booking.service.name} · {booking.staff.name.split(' ')[0]}
             </Text>
           </HStack>

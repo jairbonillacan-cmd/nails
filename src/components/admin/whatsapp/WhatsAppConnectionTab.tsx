@@ -36,6 +36,7 @@ import type {
   WhatsAppSimulateResponseDTO,
 } from '@/lib/contracts';
 import { formatTimeInTimezone } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import { canonicalizeWhatsAppPhoneE164 } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole } from '@/lib/types';
 import { WhatsAppSimulatorCard } from './WhatsAppSimulatorCard';
@@ -74,6 +75,34 @@ function qualityLabel(rating: string | null): string {
   if (upper === 'YELLOW') return 'Calidad media';
   if (upper === 'RED') return 'Calidad baja';
   return 'Sin calificación';
+}
+
+function phoneStatusMeta(status: string): { label: string; tone: StatusTagTone } {
+  const upper = status.trim().toUpperCase();
+  if (upper === 'CONNECTED') return { label: 'Conectado', tone: 'success' };
+  if (upper === 'FLAGGED') return { label: 'En revisión', tone: 'warning' };
+  if (upper === 'RESTRICTED') return { label: 'Limitado', tone: 'warning' };
+  if (upper === 'PENDING') return { label: 'Pendiente', tone: 'neutral' };
+  if (upper === 'UNVERIFIED') return { label: 'Sin verificar', tone: 'warning' };
+  if (upper === 'DISCONNECTED' || upper === 'OFFLINE') {
+    return { label: 'Desconectado', tone: 'danger' };
+  }
+  return { label: 'En revisión', tone: 'neutral' };
+}
+
+function formatMonthKeyLabel(monthKey: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey.trim());
+  if (!match) return monthKey;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return monthKey;
+  return new Intl.DateTimeFormat('es-MX', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+    .format(new Date(Date.UTC(year, month - 1, 15, 12)))
+    .replace(/\s+de\s+/i, ' ');
 }
 
 export function WhatsAppConnectionTab({
@@ -118,8 +147,12 @@ export function WhatsAppConnectionTab({
         role="alert"
         title="No pudimos cargar el estado de WhatsApp"
         description={
-          errorMessage ||
-          'Intenta recargar el estado de conexión y los mensajes preaprobados de WhatsApp.'
+          errorMessage
+            ? humanizeError(
+                errorMessage,
+                'Intenta recargar el estado de conexión y los mensajes preaprobados de WhatsApp.',
+              )
+            : 'Intenta recargar el estado de conexión y los mensajes preaprobados de WhatsApp.'
         }
       >
         <HStack justify="start" paddingBlockStart={2}>
@@ -318,7 +351,10 @@ export function WhatsAppConnectionTab({
                   label={qualityLabel(liveMeta.phone.qualityRating)}
                 />
                 {liveMeta.phone.status ? (
-                  <Token size="sm" label={liveMeta.phone.status} />
+                  <StatusTag
+                    tone={phoneStatusMeta(liveMeta.phone.status).tone}
+                    label={phoneStatusMeta(liveMeta.phone.status).label}
+                  />
                 ) : null}
               </HStack>
               <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
@@ -332,7 +368,10 @@ export function WhatsAppConnectionTab({
               status="warning"
               role="status"
               title="No se pudo revisar el estado en vivo de WhatsApp"
-              description={liveMeta.error}
+              description={humanizeError(
+                liveMeta.error,
+                'Revisa la conexión de tu cuenta de WhatsApp Business e intenta de nuevo.',
+              )}
             />
           ) : null}
 
@@ -340,7 +379,7 @@ export function WhatsAppConnectionTab({
             <HStack justify="between" align="center" wrap="wrap" gap={2}>
               <VStack gap={0.5} style={{ minWidth: 0, flex: '1 1 16rem' }}>
                 <Text weight="semibold" size="sm">
-                  Límite mensual de mensajes automáticos ({usage.monthKey})
+                  Límite mensual de mensajes automáticos ({formatMonthKeyLabel(usage.monthKey)})
                 </Text>
                 <Text type="supporting" color="secondary" hasTabularNumbers>
                   {usage.sentCount} de {usage.quotaLimit} mensajes usados este mes ·{' '}
@@ -501,7 +540,7 @@ export function WhatsAppConnectionTab({
           <HStack gap={2} align="center" wrap="wrap">
             <Wrench size={15} aria-hidden="true" />
             <Text weight="semibold" size="sm">
-              Configuración técnica (soporte)
+              Configuración avanzada (solo soporte técnico)
             </Text>
             <Text type="supporting" color="secondary" size="sm">
               Enlace de recepción, datos de conexión y simulador de pruebas

@@ -1333,4 +1333,25 @@ test('admin-human-errors: blocks raw Zod issues[0].message and technical jargon 
     'admin-human-errors',
   ]);
   assert.deepEqual(rulesOf('src/lib/http/client-fetch.test.ts', badClientHelper), []);
+
+  const extraJargonRoute = [
+    'import { NextResponse } from "next/server";',
+    'import { requireAdmin } from "@/lib/auth/admin-session";',
+    'import { ADMIN_PRIVATE_HEADERS } from "@/lib/http/admin-headers";',
+    'export async function GET(q: string) {',
+    '  await requireAdmin();',
+    '  if (q === "csv") return NextResponse.json({ error: "Exportar reporte CSV" }, { status: 403, headers: ADMIN_PRIVATE_HEADERS });',
+    '  if (q === "oauth") return NextResponse.json({ error: "Estado OAuth o CSRF expirado" }, { status: 403, headers: ADMIN_PRIVATE_HEADERS });',
+    '  if (q === "mime") return NextResponse.json({ error: "Formato MIME o base64 inválido" }, { status: 400, headers: ADMIN_PRIVATE_HEADERS });',
+    '  if (q === "date") return NextResponse.json({ error: "Parámetros de rango YYYY-MM-DD inválidos" }, { status: 400, headers: ADMIN_PRIVATE_HEADERS });',
+    '  return NextResponse.json({ error: "Acceso: No autorizado para esta cuenta" }, { status: 401, headers: ADMIN_PRIVATE_HEADERS });',
+    '}',
+  ].join('\n');
+  assert.deepEqual(rulesOf('src/app/api/admin/operations/route.ts', extraJargonRoute), [
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+    'admin-human-errors',
+  ]);
 });

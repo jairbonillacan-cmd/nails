@@ -90,6 +90,7 @@ export function ScheduleDayView({
     busyBookingId,
     busyStatus,
     reschedulingBookingId,
+    showResizeHandle = true,
     drag,
     onSelectBooking,
     onUpdateStatus,
@@ -205,7 +206,7 @@ export function ScheduleDayView({
                   </Text>
                   <Badge variant="neutral" label={String(count)} />
                 </HStack>
-                <Text type="supporting" color="secondary" maxLines={1} hasTabularNumbers>
+                <Text type="supporting" color="secondary" maxLines={2} hasTabularNumbers>
                   {closedOverride
                     ? `Cerrado · ${closedOverride.reason || 'Día bloqueado'}`
                     : fixedTimes.length > 0
@@ -345,7 +346,7 @@ export function ScheduleDayView({
                     }}
                     gap={0}
                   >
-                    <Text type="supporting" weight="semibold" maxLines={1}>
+                    <Text size="sm" weight="semibold" className="ad-cal-event-service">
                       {formatTimeHHMM12h(blk.startTime)}–{formatTimeHHMM12h(blk.endTime)} · {blk.reason}
                     </Text>
                   </VStack>
@@ -427,6 +428,7 @@ export function ScheduleDayView({
                   busyBookingId={busyBookingId}
                   busyStatus={busyStatus}
                   reschedulingBookingId={reschedulingBookingId}
+                  showResizeHandle={showResizeHandle}
                   drag={drag}
                   onSelectBooking={onSelectBooking}
                   onUpdateStatus={onUpdateStatus}

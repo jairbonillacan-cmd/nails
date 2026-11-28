@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readClientSessionToken } from '@/lib/auth/client-session';
 import { PublicAvailabilityQuerySchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { getDateKeyInTimezone } from '@/lib/format';
 import {
   getRepository,
@@ -99,8 +100,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           error: modeIssue
-            ? 'Modo de consulta inválido'
-            : queryResult.error.issues[0]?.message || 'Parámetros de disponibilidad inválidos',
+            ? 'Ese tipo de consulta no es válido. Actualiza la página e intenta de nuevo.'
+            : humanizeZodError(
+                queryResult.error,
+                'Revisa la fecha y el servicio seleccionados.',
+              ),
         },
         { status: 400, headers: rateHeaders },
       );
@@ -118,7 +122,7 @@ export async function GET(request: NextRequest) {
 
     if (!serviceId) {
       return NextResponse.json(
-        { error: 'serviceId es requerido' },
+        { error: 'Selecciona un servicio para consultar horarios disponibles.' },
         { status: 400, headers: rateHeaders },
       );
     }
@@ -182,7 +186,7 @@ export async function GET(request: NextRequest) {
       );
     }
     return NextResponse.json(
-      { error: 'Error calculando disponibilidad' },
+      { error: 'No pudimos consultar los horarios disponibles en este momento. Intenta de nuevo.' },
       { status: 500, headers: rateHeaders },
     );
   }

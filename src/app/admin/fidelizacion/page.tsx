@@ -80,6 +80,7 @@ import {
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { findUpcomingBirthdayClients } from '@/lib/campaigns/retention';
 import { formatCurrency, formatPhoneDisplay } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import {
   ADMIN_CACHE_KEYS,
@@ -943,6 +944,7 @@ export default function AdminLoyaltyPage() {
             />
             <ClientLoyaltyTab
               hideNearRewards
+              hideUnsupportedBanner
               showCatalogLink={false}
               nearRewardClients={data.nearRewardClients}
               loyaltyProgram={data.loyaltyProgram}
@@ -995,7 +997,14 @@ export default function AdminLoyaltyPage() {
             displayedInactiveClients={displayedInactiveClients}
             lastServiceByClientId={lastServiceByClientId}
             inactiveLoading={inactiveQuery.isLoading}
-            inactiveError={inactiveQuery.error ? inactiveQuery.error.message : null}
+            inactiveError={
+              inactiveQuery.error
+                ? humanizeError(
+                    inactiveQuery.error,
+                    'No pudimos cargar la lista de clientas por contactar.',
+                  )
+                : null
+            }
             campaigns={campaignsQuery.data ?? null}
             campaignsLoading={campaignsQuery.isLoading}
             dispatchedTodayKeys={dispatchedTodayKeys}

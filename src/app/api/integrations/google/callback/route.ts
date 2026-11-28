@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: 'Tu sesión venció o no has iniciado sesión. Vuelve a entrar para continuar.' },
       { status: 401, headers: PRIVATE_HEADERS },
     );
   }
@@ -47,7 +47,10 @@ export async function GET(request: NextRequest) {
   if (!code || !stateParam) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'Faltan parámetros OAuth requeridos (code o state).' },
+        {
+          error:
+            'La respuesta de Google llegó incompleta. Vuelve a iniciar la conexión desde Integraciones.',
+        },
         { status: 400 },
       ),
     );
@@ -57,7 +60,10 @@ export async function GET(request: NextRequest) {
   if (!nonceCookie) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'Cookie CSRF de OAuth ausente o expirada.' },
+        {
+          error:
+            'La sesión para conectar Google Calendar venció. Vuelve a intentarlo desde Integraciones.',
+        },
         { status: 403 },
       ),
     );
@@ -67,7 +73,10 @@ export async function GET(request: NextRequest) {
   if (!statePayload) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'Estado OAuth inválido o expirado.' },
+        {
+          error:
+            'La autorización con Google Calendar venció o no es válida. Vuelve a intentarlo.',
+        },
         { status: 403 },
       ),
     );
@@ -76,7 +85,10 @@ export async function GET(request: NextRequest) {
   if (!constantTimeEqual(nonceCookie, statePayload.nonce)) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'Estado OAuth no coincide con la sesión CSRF.' },
+        {
+          error:
+            'La autorización no coincide con tu sesión actual. Vuelve a iniciar la conexión.',
+        },
         { status: 403 },
       ),
     );
@@ -85,7 +97,10 @@ export async function GET(request: NextRequest) {
   if (statePayload.adminId !== session.user.id) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'El estado OAuth pertenece a otro administrador.' },
+        {
+          error:
+            'Esta conexión de Google Calendar fue iniciada desde otra cuenta del panel.',
+        },
         { status: 403 },
       ),
     );
@@ -113,7 +128,10 @@ export async function GET(request: NextRequest) {
   if (!consumeGoogleOAuthNonce(statePayload.nonce, statePayload.exp)) {
     return clearOAuthCookie(
       NextResponse.json(
-        { error: 'Estado OAuth ya utilizado.' },
+        {
+          error:
+            'Este enlace de conexión ya fue utilizado. Inicia una nueva conexión desde Integraciones.',
+        },
         { status: 403 },
       ),
     );
@@ -184,7 +202,10 @@ export async function GET(request: NextRequest) {
       if (process.env.NODE_ENV === 'production') {
         return clearOAuthCookie(
           NextResponse.json(
-            { error: 'No se pudo completar el intercambio OAuth con Google.' },
+            {
+              error:
+                'No pudimos terminar de conectar tu cuenta de Google Calendar. Intenta de nuevo.',
+            },
             { status: 502 },
           ),
         );

@@ -29,6 +29,7 @@ import {
   LandingContentSchema,
 } from '../contracts';
 import { createDefaultWhatsAppTemplates } from '../demo-seed';
+import { humanizeError } from '../errors/humanize';
 import {
   getConfiguredWhatsAppMonthlyQuota,
   getWhatsAppTemplateNameOverrides,
@@ -1351,13 +1352,16 @@ function buildFallbackClientForBooking(booking: Booking): ClientProfile {
   };
 }
 
-function extractPgErrorCode(error: { code?: string; message?: string } | null): {
+function extractPgErrorCode(
+  error: { code?: string; message?: string } | null,
+  fallback = 'No pudimos completar la operación. Intenta de nuevo en unos segundos.',
+): {
   code: string;
   message: string;
 } {
   return {
     code: error?.code ?? '',
-    message: error?.message ?? 'Supabase error',
+    message: humanizeError(error?.message, fallback),
   };
 }
 
@@ -1559,8 +1563,8 @@ function validateBookingMediaField(
   throw new PolicyError(
     'INVALID_MEDIA_URL',
     folder === 'proofs'
-      ? 'Sube una imagen PNG, JPEG o WEBP, o pega un enlace HTTPS válido de tu comprobante.'
-      : 'Solo se permiten imágenes subidas directamente (PNG, JPEG o WEBP). No se aceptan URLs externas.',
+      ? 'Sube una foto desde tu celular o pega un enlace seguro a tu comprobante.'
+      : 'Sube una foto directamente desde tu galería o cámara. No se permiten enlaces externos.',
   );
 }
 
@@ -2230,7 +2234,10 @@ export function createSupabaseRepository(
     const supabase = getClient();
     const storagePath = normalizeMediaStoragePath(input.storagePath);
     if (!storagePath) {
-      throw new PolicyError('INVALID_MEDIA_URL', 'Ruta de archivo inválida.');
+      throw new PolicyError(
+        'INVALID_MEDIA_URL',
+        'No pudimos abrir el archivo solicitado. Vuelve a subir la imagen.',
+      );
     }
     const existingRes = await supabase
       .from('media_assets')
@@ -2264,7 +2271,7 @@ export function createSupabaseRepository(
       if (updated.error || !updated.data) {
         throw new PolicyError(
           'MEDIA_ASSET_UPDATE_FAILED',
-          updated.error?.message ?? 'No se pudo actualizar el registro de archivo.',
+          humanizeError(updated.error?.message, 'No se pudo actualizar la imagen.'),
         );
       }
       return mapMediaAssetRow(updated.data);
@@ -2287,7 +2294,7 @@ export function createSupabaseRepository(
     if (inserted.error || !inserted.data) {
       throw new PolicyError(
         'MEDIA_ASSET_REGISTER_FAILED',
-        inserted.error?.message ?? 'No se pudo registrar el archivo.',
+        humanizeError(inserted.error?.message, 'No se pudo guardar la imagen.'),
       );
     }
     return mapMediaAssetRow(inserted.data);
@@ -2408,7 +2415,7 @@ export function createSupabaseRepository(
     if (coupon.kind === 'gift_card') {
       const balance = coupon.remainingBalanceCents ?? coupon.discountValue;
       if (balance <= 0) {
-        return { valid: false, error: 'Esta Gift Card ya no tiene saldo disponible.' };
+        return { valid: false, error: 'Esta tarjeta de regalo ya no tiene saldo disponible.' };
       }
       discountCents = Math.min(subtotalCents, balance);
     } else if (coupon.discountType === 'percent') {
@@ -3931,7 +3938,7 @@ export function createSupabaseRepository(
         if (error || !data) {
           throw new PolicyError(
             'CLIENT_UPDATE_FAILED',
-            error?.message ?? 'No se pudo actualizar tu perfil.',
+            humanizeError(error?.message, 'No se pudo actualizar tu perfil.'),
           );
         }
         savedRow = data;
@@ -3952,7 +3959,7 @@ export function createSupabaseRepository(
         if (error || !data) {
           throw new PolicyError(
             'CLIENT_CREATE_FAILED',
-            error?.message ?? 'No se pudo guardar tu perfil.',
+            humanizeError(error?.message, 'No se pudo guardar tu perfil.'),
           );
         }
         savedRow = data;
@@ -4446,7 +4453,10 @@ export function createSupabaseRepository(
             suggestions,
           );
         }
-        const pgErr = extractPgErrorCode(error);
+        const pgErr = extractPgErrorCode(
+          error,
+          'No se pudo apartar el horario. Intenta de nuevo.',
+        );
         throw new PolicyError(pgErr.code || 'HOLD_FAILED', pgErr.message);
       }
 
@@ -4615,7 +4625,7 @@ export function createSupabaseRepository(
         if (insertedClient.error || !insertedClient.data) {
           throw new PolicyError(
             'CLIENT_UPSERT_FAILED',
-            insertedClient.error?.message ?? 'No se pudo registrar a la clienta.',
+            humanizeError(insertedClient.error?.message, 'No se pudo registrar a la clienta.'),
           );
         }
         clientId = insertedClient.data.id;
@@ -4681,7 +4691,10 @@ export function createSupabaseRepository(
             suggestions,
           );
         }
-        const pgErr = extractPgErrorCode(rpcError);
+        const pgErr = extractPgErrorCode(
+          rpcError,
+          'No se pudo guardar la cita. Intenta de nuevo.',
+        );
         throw new PolicyError(pgErr.code || 'BOOKING_FAILED', pgErr.message);
       }
 
@@ -4950,7 +4963,10 @@ export function createSupabaseRepository(
         .update(updatePatch)
         .eq('id', hydratedBefore.id);
       if (updateError) {
-        throw new PolicyError('UPDATE_FAILED', updateError.message);
+        throw new PolicyError(
+          'UPDATE_FAILED',
+          humanizeError(updateError.message, 'No se pudo actualizar la cita.'),
+        );
       }
 
       const hydrated: BookingWithRelations = {
@@ -5320,7 +5336,12 @@ export function createSupabaseRepository(
           })
           .eq('id', hydratedBefore.id);
         if (confirmError) {
-          throw new Error(`No se pudo confirmar la asistencia: ${confirmError.message}`);
+          throw new Error(
+            humanizeError(
+              confirmError.message,
+              'No se pudo confirmar la asistencia. Intenta de nuevo.',
+            ),
+          );
         }
         const hydrated: BookingWithRelations = {
           ...hydratedBefore,
@@ -5377,7 +5398,7 @@ export function createSupabaseRepository(
         } else {
           throw new PolicyError(
             'INVALID_MEDIA_URL',
-            'Sube una imagen PNG, JPEG o WEBP, o pega un enlace HTTPS válido de tu comprobante.',
+            'Sube una foto desde tu celular o pega un enlace seguro a tu comprobante.',
           );
         }
         const nowIso = clock.now().toISOString();
@@ -5392,7 +5413,12 @@ export function createSupabaseRepository(
           })
           .eq('id', hydratedBefore.id);
         if (proofError) {
-          throw new Error(`No se pudo guardar el comprobante: ${proofError.message}`);
+          throw new Error(
+            humanizeError(
+              proofError.message,
+              'No se pudo guardar el comprobante. Intenta de nuevo.',
+            ),
+          );
         }
         if (
           uploadedProofMeta ||
@@ -5499,7 +5525,10 @@ export function createSupabaseRepository(
             suggestions,
           );
         }
-        throw new PolicyError('RESCHEDULE_FAILED', rescheduleError.message);
+        throw new PolicyError(
+          'RESCHEDULE_FAILED',
+          humanizeError(rescheduleError.message, 'No se pudo reprogramar la cita.'),
+        );
       }
 
       await supabase
@@ -5923,7 +5952,10 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'OUTBOX_ENQUEUE_FAILED',
-          error?.message ?? 'No se pudo encolar evento outbox.',
+          humanizeError(
+            error?.message,
+            'No pudimos programar el aviso automático en este momento.',
+          ),
         );
       }
       return mapOutboxRow(data);
@@ -6253,7 +6285,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'SETTINGS_UPDATE_FAILED',
-          error?.message ?? 'No se pudo actualizar la configuración.',
+          humanizeError(error?.message, 'No se pudo actualizar la configuración.'),
         );
       }
 
@@ -6284,7 +6316,7 @@ export function createSupabaseRepository(
         if (error || !data) {
           throw new PolicyError(
             'CATEGORY_UPDATE_FAILED',
-            error?.message ?? 'No se pudo guardar la categoría.',
+            humanizeError(error?.message, 'No se pudo guardar la categoría.'),
           );
         }
         return mapCategoryRow(data);
@@ -6309,7 +6341,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'CATEGORY_CREATE_FAILED',
-          error?.message ?? 'No se pudo crear la categoría.',
+          humanizeError(error?.message, 'No se pudo crear la categoría.'),
         );
       }
       return mapCategoryRow(data);
@@ -6356,7 +6388,7 @@ export function createSupabaseRepository(
         if (error || !data) {
           throw new PolicyError(
             'SERVICE_UPDATE_FAILED',
-            error?.message ?? 'No se pudo actualizar el servicio.',
+            humanizeError(error?.message, 'No se pudo actualizar el servicio.'),
           );
         }
         await dispatchOutboxEvent({ type: 'Realtime', eventType: 'schedule_changed' });
@@ -6391,7 +6423,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'SERVICE_CREATE_FAILED',
-          error?.message ?? 'No se pudo crear el servicio.',
+          humanizeError(error?.message, 'No se pudo crear el servicio.'),
         );
       }
       await dispatchOutboxEvent({ type: 'Realtime', eventType: 'schedule_changed' });
@@ -6429,7 +6461,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'ADDON_UPSERT_FAILED',
-          error?.message ?? 'No se pudo guardar el extra.',
+          humanizeError(error?.message, 'No se pudo guardar el extra.'),
         );
       }
       return mapAddonRow(data);
@@ -6457,7 +6489,7 @@ export function createSupabaseRepository(
         if (created.error || !created.data) {
           throw new PolicyError(
             'SCHEDULE_CREATE_FAILED',
-            created.error?.message ?? 'No se pudo crear horario.',
+            humanizeError(created.error?.message, 'No se pudo crear el horario.'),
           );
         }
         scheduleId = created.data.id;
@@ -6511,7 +6543,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'OVERRIDE_CREATE_FAILED',
-          error?.message ?? 'No se pudo guardar la excepción.',
+          humanizeError(error?.message, 'No se pudo guardar la excepción de horario.'),
         );
       }
       await dispatchOutboxEvent({
@@ -6575,7 +6607,7 @@ export function createSupabaseRepository(
         }
         throw new PolicyError(
           'STAFF_UPSERT_FAILED',
-          error?.message ?? 'No se pudo guardar profesional.',
+          humanizeError(error?.message, 'No se pudo guardar la profesional.'),
         );
       }
 
@@ -6623,7 +6655,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'ADMIN_USER_UPSERT_FAILED',
-          error?.message ?? 'No se pudo guardar usuario administrador.',
+          humanizeError(error?.message, 'No se pudo guardar el acceso al panel.'),
         );
       }
       return mapAdminUserRow(data);
@@ -6942,7 +6974,7 @@ export function createSupabaseRepository(
         }
         throw new PolicyError(
           'CLIENT_DELETE_FAILED',
-          deletedRes.error.message || 'No se pudo eliminar la clienta.',
+          humanizeError(deletedRes.error.message, 'No se pudo eliminar la clienta.'),
         );
       }
       if (!deletedRes.data) {
@@ -6973,7 +7005,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'WAITLIST_CREATE_FAILED',
-          error?.message ?? 'No se pudo registrar en lista de espera.',
+          humanizeError(error?.message, 'No se pudo registrar en lista de espera.'),
         );
       }
       return mapWaitlistRow(data);
@@ -7054,7 +7086,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'REVIEW_SAVE_FAILED',
-          error?.message ?? 'No se pudo guardar reseña.',
+          humanizeError(error?.message, 'No se pudo guardar tu reseña.'),
         );
       }
       return mapReviewRow(data);
@@ -7113,7 +7145,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'COUPON_UPSERT_FAILED',
-          error?.message ?? 'No se pudo guardar el cupón.',
+          humanizeError(error?.message, 'No se pudo guardar el cupón.'),
         );
       }
       return mapCouponRow(data);
@@ -7140,7 +7172,7 @@ export function createSupabaseRepository(
       if (redemptionsError) {
         throw new PolicyError(
           'COUPON_DELETE_FAILED',
-          redemptionsError.message || 'No se pudieron limpiar los canjes del cupón.',
+          humanizeError(redemptionsError.message, 'No se pudieron limpiar los canjes del cupón.'),
         );
       }
       const { error: deleteError } = await supabase
@@ -7150,7 +7182,7 @@ export function createSupabaseRepository(
       if (deleteError) {
         throw new PolicyError(
           'COUPON_DELETE_FAILED',
-          deleteError.message || 'No se pudo eliminar el cupón.',
+          humanizeError(deleteError.message, 'No se pudo eliminar el cupón.'),
         );
       }
       return mapCouponRow(existingRes.data);
@@ -7250,7 +7282,7 @@ export function createSupabaseRepository(
       if (updatedRes.error || !updatedRes.data) {
         throw new PolicyError(
           'INVENTORY_UPDATE_FAILED',
-          updatedRes.error?.message ?? 'No se pudo ajustar inventario.',
+          humanizeError(updatedRes.error?.message, 'No se pudo ajustar el inventario.'),
         );
       }
 
@@ -7309,7 +7341,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'CASH_ENTRY_FAILED',
-          error?.message ?? 'No se pudo registrar en caja.',
+          humanizeError(error?.message, 'No se pudo registrar en caja.'),
         );
       }
       return mapCashEntryRow(data);
@@ -7360,7 +7392,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'CASH_ENTRY_UPDATE_FAILED',
-          error?.message ?? 'No se pudo actualizar el movimiento de caja.',
+          humanizeError(error?.message, 'No se pudo actualizar el movimiento de caja.'),
         );
       }
       return mapCashEntryRow(data);
@@ -7395,7 +7427,7 @@ export function createSupabaseRepository(
       if (error) {
         throw new PolicyError(
           'CASH_ENTRY_DELETE_FAILED',
-          error.message || 'No se pudo eliminar el movimiento de caja.',
+          humanizeError(error.message, 'No se pudo eliminar el movimiento de caja.'),
         );
       }
       return mapCashEntryRow(existingRes.data);
@@ -7513,7 +7545,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'CALENDAR_UPDATE_FAILED',
-          error?.message ?? 'No se pudo actualizar conexión de Google Calendar.',
+          humanizeError(error?.message, 'No se pudo actualizar la conexión con Google Calendar.'),
         );
       }
       await dispatchOutboxEvent({
@@ -7549,7 +7581,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'GALLERY_UPSERT_FAILED',
-          error?.message ?? 'No se pudo guardar elemento de galería.',
+          humanizeError(error?.message, 'No se pudo guardar la foto en la galería.'),
         );
       }
       return mapGalleryRow(data);
@@ -7579,7 +7611,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'PAYMENT_SPLITS_FAILED',
-          error?.message ?? 'No se pudieron registrar los pagos divididos.',
+          humanizeError(error?.message, 'No se pudieron registrar los pagos divididos.'),
         );
       }
       return data.map(mapPaymentSplitRow);
@@ -7613,7 +7645,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'RECURRING_BLOCK_FAILED',
-          error?.message ?? 'No se pudo guardar el bloqueo recurrente.',
+          humanizeError(error?.message, 'No se pudo guardar el bloqueo recurrente.'),
         );
       }
       await dispatchOutboxEvent({
@@ -7672,7 +7704,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'LOYALTY_PROGRAM_FAILED',
-          error?.message ?? 'No se pudo guardar el programa de lealtad.',
+          humanizeError(error?.message, 'No se pudo guardar el programa de lealtad.'),
         );
       }
       return mapLoyaltyProgramRow(data);
@@ -7695,7 +7727,7 @@ export function createSupabaseRepository(
           error?.code === '23505' ? 'STAMP_ALREADY_AWARDED' : 'LOYALTY_STAMP_FAILED',
           error?.code === '23505'
             ? 'La clienta ya recibió su sello del día.'
-            : (error?.message ?? 'No se pudo registrar el sello de lealtad.'),
+            : humanizeError(error?.message, 'No se pudo registrar el sello de lealtad.'),
         );
       }
       return mapLoyaltyStampRow(data);
@@ -7717,7 +7749,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'CONSENT_RECORD_FAILED',
-          error?.message ?? 'No se pudo registrar el consentimiento de privacidad.',
+          humanizeError(error?.message, 'No se pudo registrar el consentimiento de privacidad.'),
         );
       }
       return mapConsentRow(data);
@@ -7741,7 +7773,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'AUDIT_LOG_FAILED',
-          error?.message ?? 'No se pudo escribir el registro de auditoría.',
+          humanizeError(error?.message, 'No se pudo guardar el historial del cambio.'),
         );
       }
       return mapAuditLogRow(data);
@@ -8064,7 +8096,10 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'WHATSAPP_TEMPLATE_UPDATE_FAILED',
-          error?.message || 'No se pudo actualizar la plantilla de WhatsApp.',
+          humanizeError(
+            error?.message,
+            'No se pudo actualizar el mensaje preaprobado de WhatsApp.',
+          ),
         );
       }
 
@@ -8072,7 +8107,7 @@ export function createSupabaseRepository(
       if (!mapped) {
         throw new PolicyError(
           'WHATSAPP_TEMPLATE_UPDATE_FAILED',
-          'Plantilla de WhatsApp inválida.',
+          'El mensaje preaprobado de WhatsApp no es válido.',
         );
       }
       return mapped;
@@ -8136,7 +8171,7 @@ export function createSupabaseRepository(
       if (error) {
         throw new PolicyError(
           'WHATSAPP_USAGE_INCREMENT_FAILED',
-          error.message || 'No se pudo actualizar el contador mensual de WhatsApp.',
+          humanizeError(error.message, 'No se pudo actualizar el contador mensual de WhatsApp.'),
         );
       }
 
@@ -8179,7 +8214,7 @@ export function createSupabaseRepository(
 
       throw new PolicyError(
         'WEBHOOK_EVENT_CLAIM_FAILED',
-        error.message || 'No se pudo registrar el evento de webhook.',
+        humanizeError(error.message, 'No se pudo procesar la notificación externa.'),
       );
     },
 
@@ -8804,7 +8839,7 @@ export function createSupabaseRepository(
           if (!threadRow) {
             throw new PolicyError(
               'WHATSAPP_THREAD_CREATE_FAILED',
-              insertThreadRes.error.message || 'No se pudo crear la conversación.',
+              humanizeError(insertThreadRes.error.message, 'No se pudo crear la conversación.'),
             );
           }
         } else {
@@ -8865,7 +8900,10 @@ export function createSupabaseRepository(
         }
         throw new PolicyError(
           'WHATSAPP_MESSAGE_RECORD_FAILED',
-          insertMsgRes.error?.message || 'No se pudo registrar el mensaje de WhatsApp.',
+          humanizeError(
+            insertMsgRes.error?.message,
+            'No se pudo registrar el mensaje de WhatsApp.',
+          ),
         );
       }
 
@@ -9566,7 +9604,7 @@ export function createSupabaseRepository(
       if (error || !data) {
         throw new PolicyError(
           'NOTIFICATION_RETRY_FAILED',
-          error?.message ?? 'No se pudo reprogramar el recordatorio.',
+          humanizeError(error?.message, 'No se pudo reprogramar el recordatorio.'),
         );
       }
       return mapNotificationRow(data);

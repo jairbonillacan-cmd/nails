@@ -29,7 +29,7 @@ export async function POST(
   const cleanThreadId = threadId?.trim();
   if (!cleanThreadId || cleanThreadId.length > 128) {
     return NextResponse.json(
-      { error: 'Conversación inválida.' },
+      { error: 'No pudimos abrir esa conversación. Selecciónala nuevamente en la lista.' },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }

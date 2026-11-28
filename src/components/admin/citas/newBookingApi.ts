@@ -1,4 +1,5 @@
 import type { AvailableSlot } from '@/lib/availability/engine';
+import { humanizeError } from '@/lib/errors/humanize';
 import { formatDateShortInTimezone } from '@/lib/format';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { QuickSlotOption } from './NewBookingSlotStep';
@@ -168,7 +169,7 @@ export async function submitAdminBookingRequest(params: {
         pinRequired: true,
         pinError:
           errJson.code === 'OWNER_PIN_INVALID'
-            ? errJson.error || 'PIN de autorización incorrecto.'
+            ? humanizeError(errJson.error, 'PIN de autorización incorrecto.')
             : null,
       };
     }

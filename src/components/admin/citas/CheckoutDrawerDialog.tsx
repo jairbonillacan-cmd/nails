@@ -267,7 +267,7 @@ export function CheckoutDrawerDialog({
   };
 
   return (
-    <Drawer isOpen onOpenChange={handleDrawerOpenChange} label="Cobrar cita" side="end" width={520} purpose="form">
+    <Drawer isOpen onOpenChange={handleDrawerOpenChange} label="Cobrar cita" side="end" width="min(32.5rem, 94vw)" purpose="form">
       <Layout
         header={
           <DrawerHeader

@@ -260,13 +260,13 @@ export function StaffEditorSection({
     return FORM_SUBMIT_OK;
   };
 
-  const handleCopyStaffLink = async (slug: string, name: string) => {
+  const handleCopyStaffLink = async (slug: string) => {
     const url = `${baseOrigin}/reservar?staff=${slug}`;
     setCopiedSlug(slug);
     await clipboard.copy(
       url,
-      `Link directo de ${name} copiado.`,
-      `Copia manualmente /reservar?staff=${slug}`,
+      'Enlace copiado',
+      'No se pudo copiar automáticamente.',
     );
   };
 
@@ -279,7 +279,7 @@ export function StaffEditorSection({
       <SurfaceCard
         id="team-staff-heading"
         title="Profesionales del salón"
-        subtitle="Cada una tiene su link propio de citas y porcentaje de comisión."
+        subtitle="Cada una tiene su enlace propio de citas y porcentaje de comisión."
         count={staff.length}
         actions={
           <Button
@@ -373,7 +373,7 @@ export function StaffEditorSection({
                           variant={isCopied ? 'primary' : 'secondary'}
                           size="sm"
                           icon={isCopied ? <Check size={13} aria-hidden="true" className="fx-pop" /> : <Copy size={13} aria-hidden="true" />}
-                          onClick={() => void handleCopyStaffLink(st.bookingSlug, st.name)}
+                          onClick={() => void handleCopyStaffLink(st.bookingSlug)}
                         />
                         <Switch
                           label={`Activa ${st.name}`}
@@ -401,7 +401,7 @@ export function StaffEditorSection({
         }}
         title={editingStaffId ? `Editar a ${editingStaff?.name ?? 'profesional'}` : 'Agregar profesional'}
         subtitle="Perfil, comisión, foto y servicios que atiende."
-        width="min(38rem, 96vw)"
+        width="min(38rem, 94vw)"
         submitFooter={{
           formId: 'staff-editor-form',
           submitLabel: editingStaffId ? 'Guardar cambios' : 'Agregar',
@@ -426,14 +426,13 @@ export function StaffEditorSection({
               {editingStaff ? (
                 <VStack gap={2}>
                   <CopyableField
-                    label="Enlace directo de citas"
+                    label="Enlace directo para agendar con ella"
                     value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
-                    displayValue={`/reservar?staff=${editingStaff.bookingSlug}`}
+                    displayValue={`Agenda personal de ${editingStaff.name}`}
                     copyLabel="Copiar enlace"
                     copiedLabel="Enlace copiado"
-                    feedbackMessage={`Enlace directo de ${editingStaff.name} copiado.`}
+                    feedbackMessage="Enlace copiado"
                     layout="stacked"
-                    monospace
                   />
                   <HStack gap={1.5} align="center" wrap="wrap">
                     <Button

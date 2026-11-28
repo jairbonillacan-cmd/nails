@@ -7,6 +7,7 @@ import {
   invalidateAdminDomain,
   mutateAdminCache,
 } from '@/lib/hooks/useAdminCache';
+import { humanizeError } from '@/lib/errors/humanize';
 import { fetchBlobWithTimeout, fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type {
   BookingWithRelations,
@@ -538,7 +539,10 @@ export async function deleteCajaCoupon(
           : res.reason === 'network'
             ? 'No se pudo conectar para eliminar el código.'
             : res.status === 404
-              ? res.data?.error || 'Este código ya no existe o fue eliminado anteriormente.'
+              ? humanizeError(
+                  res.data?.error,
+                  'Este código ya no existe o fue eliminado anteriormente.',
+                )
               : res.error || 'No se pudo eliminar el código.',
     };
   }
@@ -776,7 +780,10 @@ export async function saveCajaConfig(
           : res.reason === 'network'
             ? 'No se pudo conectar para guardar la configuración de caja.'
             : res.error || 'No se pudo guardar la configuración de caja.'
-        : res.data.error || 'No se pudo guardar la configuración de caja.',
+        : humanizeError(
+            res.data.error,
+            'No se pudo guardar la configuración de caja.',
+          ),
     };
   }
   const saved = res.data.cajaConfig;

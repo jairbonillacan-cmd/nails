@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { CreateWaitlistSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { logError } from '@/lib/logger';
 import { addWaitlistEntry, PolicyError } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos ingresados.' },
+        { error: humanizeZodError(err, 'Revisa los datos ingresados.') },
         { status: 400, headers: responseHeaders },
       );
     }

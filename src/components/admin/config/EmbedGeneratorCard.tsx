@@ -9,14 +9,16 @@ import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { ExternalLink, Eye, Globe, Sparkles } from 'lucide-react';
+import { ExternalLink, Eye, Globe, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
   CopyableField,
   FilterPillBar,
   StatusTag,
   SurfaceCard,
 } from '@/components/ui';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import type { Service, StaffMember } from '@/lib/types';
 
 type DisplayStyle = 'inline' | 'floating' | 'popup';
@@ -109,6 +111,8 @@ export function EmbedGeneratorCard({
   const [staffSlug, setStaffSlug] = useState('all');
   const [buttonLabel, setButtonLabel] = useState('Agendar cita');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const isNarrow = useIsNarrowScreen();
 
   const publicServices = useMemo(
     () =>
@@ -138,6 +142,7 @@ export function EmbedGeneratorCard({
     return `${pathBase}?${qs.toString()}`;
   }, [serviceSlug, staffSlug]);
 
+  const directBookingUrl = `${baseOrigin}/reservar`;
   const compactBookingUrl = `${baseOrigin}${compactBookingPath}`;
   const websiteCode = useMemo(
     () =>
@@ -158,107 +163,160 @@ export function EmbedGeneratorCard({
     <SurfaceCard
       id="brand-website-agenda-heading"
       icon={<Globe size={16} aria-hidden="true" />}
-      title="Poner tu agenda en otra web"
-      subtitle="Copia este código y pégalo en WordPress, Wix, Shopify o cualquier página que ya tengas."
-      badge={<StatusTag label="Listo para pegar" tone="accent" />}
+      title="Comparte tu agenda o ponla en tu web"
+      subtitle="Copia tu enlace directo para redes o abre la configuración avanzada si tienes otra página web."
+      badge={<StatusTag label="Enlace listo" tone="accent" />}
       footer={
         <Text type="supporting" color="secondary">
-          Muestra solo tu calendario con tus colores y horarios reales, sin barras extras.
+          Tu enlace directo abre tus horarios reales al instante, sin configuraciones extra.
         </Text>
       }
     >
       <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
-        <FilterPillBar
-          ariaLabel="Cómo mostrar tu agenda"
-          mode="segmented"
-          layout="fill"
-          value={mode}
-          options={EMBED_MODE_OPTIONS}
-          onChange={setMode}
-        />
-
-        <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
-          <Selector
-            label="Servicio inicial (opcional)"
-            size="sm"
-            value={serviceSlug}
-            onChange={(val) => setServiceSlug(val || 'all')}
-            options={[
-              { value: 'all', label: 'Todos los servicios' },
-              ...publicServices.map((srv) => ({ value: srv.slug, label: srv.name })),
-            ]}
-          />
-          <Selector
-            label="Profesional (opcional)"
-            size="sm"
-            value={staffSlug}
-            onChange={(val) => setStaffSlug(val || 'all')}
-            options={[
-              { value: 'all', label: 'Todo el equipo' },
-              ...activeStaff.map((st) => ({ value: st.bookingSlug, label: st.name })),
-            ]}
-          />
-        </Grid>
-
-        {mode !== 'inline' ? (
-          <TextInput
-            label="Texto del botón"
-            size="sm"
-            value={buttonLabel}
-            placeholder="Agendar cita"
-            onChange={setButtonLabel}
-          />
-        ) : null}
-
-        <VStack className="ad-embed-preview" gap={2}>
-          <HStack gap={1.5} align="center" wrap="wrap" justify="center">
-            <Sparkles size={14} aria-hidden="true" />
-            <Text type="supporting" weight="semibold">
-              {MODE_COPY[mode].preview}
-            </Text>
-          </HStack>
-          <Text type="supporting" color="secondary">
-            {selectedService ? `Servicio: ${selectedService.name}` : 'Todos los servicios'} ·{' '}
-            {selectedStaff ? `Profesional: ${selectedStaff.name}` : 'Todo el equipo'}
-          </Text>
-          <HStack gap={2} wrap="wrap" justify="center">
-            <Button
-              type="button"
-              label={mode === 'inline' ? 'Ver ejemplo' : buttonLabel.trim() || 'Agendar cita'}
-              variant={mode === 'inline' ? 'secondary' : 'primary'}
-              size="sm"
-              icon={<Eye size={14} aria-hidden="true" />}
-              onClick={() => setPreviewOpen(true)}
-            />
-          </HStack>
-        </VStack>
-
         <CopyableField
-          label="Código para tu página web"
-          value={websiteCode}
-          copyLabel="Copiar código"
-          copiedLabel="Código copiado"
-          feedbackMessage="Código copiado. Pégalo en tu página web."
+          label="Enlace directo de agenda"
+          value={directBookingUrl}
+          copyLabel="Copiar enlace"
+          copiedLabel="Enlace copiado"
+          feedbackMessage="Enlace directo de agenda copiado."
           layout="stacked"
           monospace
           endExtra={
             <Button
-              label="Abrir vista compacta"
+              label="Abrir agenda"
               variant="secondary"
               size="md"
               icon={<ExternalLink size={14} aria-hidden="true" />}
-              href={compactBookingPath}
+              href="/reservar"
               target="_blank"
               rel="noopener noreferrer"
             />
           }
         />
+
+        <Collapsible
+          className="ad-disclosure"
+          isOpen={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+          trigger={
+            <HStack gap={2} align="center">
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <Text weight="semibold" size="sm">
+                Configuración avanzada (solo soporte técnico)
+              </Text>
+            </HStack>
+          }
+        >
+          {advancedOpen ? (
+            <VStack gap={4} paddingBlockStart={3}>
+              {isNarrow ? (
+                <Selector
+                  label="Cómo mostrar tu agenda"
+                  size="sm"
+                  value={mode}
+                  onChange={(val) => {
+                    if (val === 'inline' || val === 'floating' || val === 'popup') {
+                      setMode(val);
+                    }
+                  }}
+                  options={EMBED_MODE_OPTIONS}
+                />
+              ) : (
+                <FilterPillBar
+                  ariaLabel="Cómo mostrar tu agenda"
+                  mode="segmented"
+                  layout="fill"
+                  value={mode}
+                  options={EMBED_MODE_OPTIONS}
+                  onChange={setMode}
+                />
+              )}
+
+              <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
+                <Selector
+                  label="Servicio inicial (opcional)"
+                  size="sm"
+                  value={serviceSlug}
+                  onChange={(val) => setServiceSlug(val || 'all')}
+                  options={[
+                    { value: 'all', label: 'Todos los servicios' },
+                    ...publicServices.map((srv) => ({ value: srv.slug, label: srv.name })),
+                  ]}
+                />
+                <Selector
+                  label="Profesional (opcional)"
+                  size="sm"
+                  value={staffSlug}
+                  onChange={(val) => setStaffSlug(val || 'all')}
+                  options={[
+                    { value: 'all', label: 'Todo el equipo' },
+                    ...activeStaff.map((st) => ({ value: st.bookingSlug, label: st.name })),
+                  ]}
+                />
+              </Grid>
+
+              {mode !== 'inline' ? (
+                <TextInput
+                  label="Texto del botón"
+                  size="sm"
+                  value={buttonLabel}
+                  placeholder="Agendar cita"
+                  onChange={setButtonLabel}
+                />
+              ) : null}
+
+              <VStack className="ad-embed-preview" gap={2}>
+                <HStack gap={1.5} align="center" wrap="wrap" justify="center">
+                  <Sparkles size={14} aria-hidden="true" />
+                  <Text type="supporting" weight="semibold">
+                    {MODE_COPY[mode].preview}
+                  </Text>
+                </HStack>
+                <Text type="supporting" color="secondary">
+                  {selectedService ? `Servicio: ${selectedService.name}` : 'Todos los servicios'} ·{' '}
+                  {selectedStaff ? `Profesional: ${selectedStaff.name}` : 'Todo el equipo'}
+                </Text>
+                <HStack gap={2} wrap="wrap" justify="center">
+                  <Button
+                    type="button"
+                    label={mode === 'inline' ? 'Ver ejemplo' : buttonLabel.trim() || 'Agendar cita'}
+                    variant={mode === 'inline' ? 'secondary' : 'primary'}
+                    size="sm"
+                    icon={<Eye size={14} aria-hidden="true" />}
+                    onClick={() => setPreviewOpen(true)}
+                  />
+                </HStack>
+              </VStack>
+
+              <CopyableField
+                label="Código para tu página web"
+                value={websiteCode}
+                copyLabel="Copiar código"
+                copiedLabel="Código copiado"
+                feedbackMessage="Código copiado. Pégalo en tu página web."
+                layout="stacked"
+                monospace
+                endExtra={
+                  <Button
+                    label="Abrir vista compacta"
+                    variant="secondary"
+                    size="md"
+                    icon={<ExternalLink size={14} aria-hidden="true" />}
+                    href={compactBookingPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              />
+            </VStack>
+          ) : null}
+        </Collapsible>
       </VStack>
 
       <Dialog
         isOpen={previewOpen}
         onOpenChange={setPreviewOpen}
-        width={520}
+        width="min(32.5rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
         padding={5}
       >

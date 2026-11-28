@@ -256,7 +256,7 @@ export function LandingContentEditorSection({
                   Foto de fondo de la portada
                 </Text>
                 <Text type="supporting" color="secondary">
-                  Se recomienda una foto horizontal luminosa de tus sets (PNG, JPG o WEBP).
+                  Sube una foto horizontal luminosa desde tu galería o cámara.
                 </Text>
               </VStack>
               {customDesktopHero ? (
@@ -383,8 +383,8 @@ export function LandingContentEditorSection({
                     fileName={logoFileMeta?.name ?? (customLogo ? 'Logo propio activo' : null)}
                     fileSizeLabel={logoFileMeta?.size ?? null}
                     error={logoUploadError}
-                    helperText="PNG con fondo transparente recomendado · máximo 2.5 MB."
-                    placeholder="Sube tu logo en PNG o WEBP (opcional)"
+                    helperText="Sube una foto desde tu galería o cámara · máximo 2.5 MB."
+                    placeholder="Sube tu logo desde tu galería o cámara (opcional)"
                     readyLabel="Logo listo para guardar"
                     replaceLabel="Cambiar logo"
                     clearLabel="Restaurar logo original"

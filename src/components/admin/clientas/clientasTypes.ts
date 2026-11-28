@@ -55,6 +55,10 @@ export function formatInstagramUrl(handle: string): string {
   return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
 }
 
+export function formatCampaignPreviewDisplay(message: string): string {
+  return message.replace(/https?:\/\/\S+/gi, 'tu página de citas');
+}
+
 export function getInitialLetter(fullName: string): string {
   const normalized = fullName
     .trim()

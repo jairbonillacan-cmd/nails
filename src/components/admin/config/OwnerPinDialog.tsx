@@ -26,7 +26,7 @@ export function OwnerPinDialog({
   isOpen,
   onOpenChange,
   title = 'Autorización de dueña requerida',
-  description = 'Esta acción requiere el PIN de dueña (4 a 6 dígitos) configurado en Mi página.',
+  description = 'Esta acción requiere el PIN de dueña (4 a 6 dígitos) configurado en Ajustes › Seguridad y cambios.',
   actionLabel = 'Autorizar y continuar',
   isSubmitting = false,
   error = null,
@@ -54,7 +54,7 @@ export function OwnerPinDialog({
       isOpen={isOpen}
       onOpenChange={handleOpenChange}
       purpose="form"
-      width={420}
+      width="min(26.25rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >

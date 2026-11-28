@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { getDateKeyInTimezone } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { BookingStatus, BookingWithRelations } from '@/lib/types';
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
@@ -115,7 +116,10 @@ export async function fetchAdminJson<T>(url: string, signal?: AbortSignal): Prom
         : null;
     const code = typeof rawCode === 'string' && rawCode.trim() ? rawCode.trim() : null;
     throw new AdminFetchError(
-      res.error || 'No pudimos cargar esta información. Intenta actualizar la vista.',
+      humanizeError(
+        res.error,
+        'No pudimos cargar esta información. Intenta actualizar la vista.',
+      ),
       res.status,
       code,
     );
@@ -406,9 +410,14 @@ function runCachedFetch<T>(
         const latest = cacheStore.get(key);
         const nextError =
           !options.isPrefetch && !isAbortError(err)
-            ? err instanceof Error
+            ? err instanceof AdminFetchError
               ? err
-              : new Error('Error de conexión')
+              : new Error(
+                  humanizeError(
+                    err,
+                    'Error de conexión. Revisa tu internet e intenta de nuevo.',
+                  ),
+                )
             : (latest?.error ?? null);
         cacheStore.set(key, {
           data: latest?.hasData ? latest.data : undefined,

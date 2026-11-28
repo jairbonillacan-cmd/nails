@@ -319,7 +319,7 @@ export async function syncOfficialTemplatesToMeta(params: {
       existing: [],
       failed: [],
       error:
-        'Se requieren WHATSAPP_ACCESS_TOKEN y WHATSAPP_BUSINESS_ACCOUNT_ID para sincronizar plantillas con Meta.',
+        'Todavía falta completar la conexión automática de WhatsApp. Pide a soporte revisar las credenciales del salón.',
     };
   }
 

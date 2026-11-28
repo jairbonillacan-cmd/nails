@@ -5,10 +5,11 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Table, pixel, proportional } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { Token } from '@astryxdesign/core/Token';
 import { Banknote, Pencil } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
+import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import {
   EmptyStateCard,
   FilterPillBar,
@@ -51,6 +52,7 @@ export function CajaCommissionsTab({
   onEditCommissionRate,
   onRegisterPayout,
 }: CajaCommissionsTabProps) {
+  const isNarrow = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
   const focusedRow =
     !isSpecialistView && focusedStaffId
       ? (commissionsByStaff.find((row) => row.id === focusedStaffId) ?? null)
@@ -103,7 +105,7 @@ export function CajaCommissionsTab({
             ) : null}
             <FilterPillBar
               ariaLabel="Periodo de comisiones"
-              mode="segmented"
+              mode={isNarrow ? 'pills' : 'segmented'}
               size="sm"
               value={commissionPeriod}
               options={periodOptions}
@@ -135,12 +137,12 @@ export function CajaCommissionsTab({
                   {
                     key: 'name',
                     header: 'Profesional',
-                    width: proportional(1.3, { minWidth: 115 }),
+                    width: proportional(1.2, { minWidth: 88 }),
                   },
                   {
                     key: 'percent',
                     header: '%',
-                    width: pixel(68),
+                    width: proportional(0.9, { minWidth: 74 }),
                     renderCell: (row) => (
                       <StatusTag tone="neutral" hasTabularNumbers label={`${row.percent}%`} />
                     ),
@@ -148,14 +150,14 @@ export function CajaCommissionsTab({
                   {
                     key: 'servicesCount',
                     header: 'Cobros',
-                    width: pixel(84),
+                    width: proportional(0.9, { minWidth: 76 }),
                     renderCell: (row) => <Text hasTabularNumbers>{row.servicesCount}</Text>,
                   },
                   {
                     key: 'sales',
                     header: 'Ventas',
                     align: 'end',
-                    width: pixel(96),
+                    width: proportional(1.0, { minWidth: 72 }),
                     renderCell: (row) => (
                       <Text hasTabularNumbers>{formatCurrency(row.sales, currency)}</Text>
                     ),
@@ -164,7 +166,7 @@ export function CajaCommissionsTab({
                     key: 'commission',
                     header: 'Comisión',
                     align: 'end',
-                    width: pixel(96),
+                    width: proportional(1.05, { minWidth: 75 }),
                     renderCell: (row) => (
                       <Text hasTabularNumbers>{formatCurrency(row.commission, currency)}</Text>
                     ),
@@ -173,14 +175,15 @@ export function CajaCommissionsTab({
                     key: 'tips',
                     header: 'Propinas',
                     align: 'end',
-                    width: pixel(104),
+                    width: proportional(1.55, { minWidth: 118 }),
                     renderCell: (row) => (
                       <VStack gap={0} align="end">
                         <Text hasTabularNumbers>{formatCurrency(row.tips, currency)}</Text>
                         {row.splitTipsCount > 0 ? (
                           <Text type="supporting" color="secondary" hasTabularNumbers>
-                            {row.splitTipsCount} en pago combinado (
-                            {formatCurrency(row.splitTipsCents, currency)})
+                            {row.splitTipsCount}{' '}
+                            {row.splitTipsCount === 1 ? 'combinado' : 'combinados'} ·{' '}
+                            {formatCurrency(row.splitTipsCents, currency)}
                           </Text>
                         ) : null}
                       </VStack>
@@ -190,7 +193,7 @@ export function CajaCommissionsTab({
                     key: 'totalPayout',
                     header: 'Total',
                     align: 'end',
-                    width: pixel(104),
+                    width: proportional(1.05, { minWidth: 75 }),
                     renderCell: (row) => (
                       <Text weight="bold" hasTabularNumbers>
                         {formatCurrency(row.totalPayout, currency)}
@@ -203,7 +206,7 @@ export function CajaCommissionsTab({
                           key: 'id' as const,
                           header: 'Acciones',
                           align: 'end' as const,
-                          width: pixel(260),
+                          width: proportional(2.6, { minWidth: 196 }),
                           renderCell: (row: CommissionStaffRow) => (
                             <HStack
                               gap={1.5}
@@ -277,6 +280,13 @@ export function CajaCommissionsTab({
                       <Text weight="semibold" hasTabularNumbers>
                         {formatCurrency(row.tips, currency)}
                       </Text>
+                      {row.splitTipsCount > 0 ? (
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {row.splitTipsCount}{' '}
+                          {row.splitTipsCount === 1 ? 'combinado' : 'combinados'} ·{' '}
+                          {formatCurrency(row.splitTipsCents, currency)}
+                        </Text>
+                      ) : null}
                     </VStack>
                     <VStack className="ad-caja-mcard-cell" gap={0.5}>
                       <Text type="supporting" color="secondary">

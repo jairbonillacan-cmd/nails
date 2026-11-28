@@ -1,3 +1,4 @@
+import { humanizeError } from '@/lib/errors/humanize';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { BookingPaymentSummary } from '@/lib/payments/splits';
 import type {
@@ -150,7 +151,10 @@ export async function submitCheckoutSplitRequest(params: {
       ok: false,
       error:
         res.status === 403 && res.data?.code === 'PAST_BOOKING_LOCKED'
-          ? res.data.error || 'Esta cita ya pasó y está bloqueada; solo la Dueña puede cobrarla.'
+          ? humanizeError(
+              res.data.error,
+              'Esta cita ya pasó y está bloqueada; solo la Dueña puede cobrarla.',
+            )
           : res.error || 'No se pudo registrar el cobro.',
     };
   }

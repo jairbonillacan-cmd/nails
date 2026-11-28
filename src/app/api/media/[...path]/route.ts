@@ -49,7 +49,7 @@ export async function GET(
     rawPathname.includes('\0')
   ) {
     return NextResponse.json(
-      { error: 'Ruta de archivo inválida.' },
+      { error: 'No pudimos abrir el archivo solicitado.' },
       { status: 400, headers: PRIVATE_ERROR_HEADERS },
     );
   }
@@ -57,7 +57,7 @@ export async function GET(
   const { path: segments } = await context.params;
   if (!Array.isArray(segments) || segments.length !== 2) {
     return NextResponse.json(
-      { error: 'Ruta de archivo inválida.' },
+      { error: 'No pudimos abrir el archivo solicitado.' },
       { status: 400, headers: PRIVATE_ERROR_HEADERS },
     );
   }
@@ -150,12 +150,12 @@ export async function GET(
   if (!authorized) {
     if (forbiddenAttempt) {
       return NextResponse.json(
-        { error: 'Acceso denegado.' },
+        { error: 'No tienes permiso para ver este archivo.' },
         { status: 403, headers: PRIVATE_ERROR_HEADERS },
       );
     }
     return NextResponse.json(
-      { error: 'No autorizado.' },
+      { error: 'Inicia sesión o abre este archivo desde el enlace de tu cita.' },
       { status: 401, headers: PRIVATE_ERROR_HEADERS },
     );
   }
@@ -167,7 +167,7 @@ export async function GET(
         readResult.status === 404
           ? 'Archivo no encontrado.'
           : readResult.status === 403
-            ? 'Acceso denegado.'
+            ? 'No tienes permiso para ver este archivo.'
             : 'Contenido de imagen inválido.';
       return NextResponse.json(
         { error: errorMessage },

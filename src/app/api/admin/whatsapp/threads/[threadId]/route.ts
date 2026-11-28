@@ -8,7 +8,10 @@ import {
   buildWhatsAppQuickReplies,
   WHATSAPP_TEMPLATE_CATALOG,
 } from '@/lib/notifications/whatsapp-inbox';
-import { ADMIN_ERROR_MESSAGES } from '@/lib/http/admin-errors';
+import {
+  ADMIN_ERROR_MESSAGES,
+  humanizeExternalProviderError,
+} from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { getRepository } from '@/lib/repositories/db';
 
@@ -37,7 +40,7 @@ export async function GET(
   const cleanThreadId = threadId?.trim();
   if (!cleanThreadId || cleanThreadId.length > 128) {
     return NextResponse.json(
-      { error: 'Conversación inválida.' },
+      { error: 'No pudimos abrir esa conversación. Selecciónala nuevamente en la lista.' },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }
@@ -86,7 +89,11 @@ export async function GET(
 
   const payload: WhatsAppThreadDetailResponseDTO = {
     thread: detail.thread,
-    messages: detail.messages,
+    messages: detail.messages.map((msg) =>
+      msg.errorMessage
+        ? { ...msg, errorMessage: humanizeExternalProviderError(msg.errorMessage, 'whatsapp') }
+        : msg,
+    ),
     client: detail.client
       ? {
           id: detail.client.id,

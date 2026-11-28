@@ -1,3 +1,5 @@
+import { humanizeHttpError } from '@/lib/errors/humanize';
+
 export const DEFAULT_CLIENT_FETCH_TIMEOUT_MS = 15_000;
 const BEST_EFFORT_TIMEOUT_MS = 10_000;
 
@@ -85,48 +87,6 @@ export function parseRetryAfterSeconds(
     return deltaSeconds > 0 ? deltaSeconds : 1;
   }
   return undefined;
-}
-
-function formatRateLimitError(
-  serverError: string | null,
-  retryAfterSeconds: number | undefined,
-): string {
-  if (retryAfterSeconds) {
-    if (serverError) {
-      if (/\d+\s*(?:s|seg)/i.test(serverError)) return serverError;
-      return `${serverError.replace(/\.+$/, '')}. Intenta de nuevo en ${retryAfterSeconds} s.`;
-    }
-    return `Demasiados intentos seguidos. Espera ${retryAfterSeconds} segundos e intenta de nuevo.`;
-  }
-  return serverError || 'Demasiados intentos seguidos. Espera unos segundos e intenta de nuevo.';
-}
-
-function formatConflictError(serverError: string | null): string {
-  return (
-    serverError ||
-    'Alguien más actualizó estos datos o ya existe un registro igual. Actualiza la página e intenta de nuevo.'
-  );
-}
-
-function formatHttpFallbackError(
-  status: number,
-  action: 'request' | 'download',
-): string {
-  if (status === 401) {
-    return 'Tu sesión se cerró por seguridad. Inicia sesión nuevamente para continuar.';
-  }
-  if (status === 403) {
-    return 'Esta acción no está disponible para tu perfil. Si la necesitas, pídela a la dueña del salón.';
-  }
-  if (status === 404) {
-    return 'No encontramos ese registro; es posible que ya se haya eliminado.';
-  }
-  if (status >= 500) {
-    return 'El servicio tardó en responder. Espera unos segundos e intenta de nuevo.';
-  }
-  return action === 'download'
-    ? 'No pudimos completar la descarga. Intenta de nuevo en unos segundos.'
-    : 'No pudimos completar la solicitud. Revisa los datos e intenta de nuevo.';
 }
 
 function buildCombinedSignal(
@@ -262,12 +222,10 @@ export async function fetchJsonWithTimeout<T = unknown>(
 
   if (!response.ok) {
     const serverError = hasValidJson ? extractServerError(parsed) : null;
-    const error =
-      response.status === 429
-        ? formatRateLimitError(serverError, retryAfterSeconds)
-        : response.status === 409
-          ? formatConflictError(serverError)
-          : serverError ?? formatHttpFallbackError(response.status, 'request');
+    const error = humanizeHttpError(response.status, serverError, {
+      action: 'request',
+      retryAfterSeconds,
+    });
 
     return {
       ok: false,
@@ -354,12 +312,10 @@ export async function fetchBlobWithTimeout(
 
     const serverError = hasValidJson ? extractServerError(parsed) : null;
     const code = hasValidJson ? extractServerCode(parsed) : undefined;
-    const error =
-      response.status === 429
-        ? formatRateLimitError(serverError, retryAfterSeconds)
-        : response.status === 409
-          ? formatConflictError(serverError)
-          : serverError ?? formatHttpFallbackError(response.status, 'download');
+    const error = humanizeHttpError(response.status, serverError, {
+      action: 'download',
+      retryAfterSeconds,
+    });
 
     return {
       ok: false,

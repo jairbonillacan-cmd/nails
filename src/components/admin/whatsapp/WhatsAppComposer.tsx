@@ -415,7 +415,26 @@ export function WhatsAppComposer({
             />
 
             <Grid columns={{ minWidth: 155, max: 3 }} gap={2}>
-              {activeSpec.parameterLabels.map((paramLabel, idx) => (
+              {activeSpec.parameterLabels
+                .map((paramLabel, idx) => ({ paramLabel, idx }))
+                .filter(({ paramLabel }) => !paramLabel.toLowerCase().includes('enlace'))
+                .map(({ paramLabel, idx }) => (
+                  <TextInput
+                    key={`${selectedTrigger}-p-${idx}`}
+                    label={paramLabel}
+                    size="sm"
+                    placeholder={activeSpec.exampleParameters[idx] ?? ''}
+                    value={templateParams[idx] ?? ''}
+                    isDisabled={isSending}
+                    onChange={(nextVal) => handleParamChange(idx, nextVal)}
+                  />
+                ))}
+            </Grid>
+
+            {activeSpec.parameterLabels
+              .map((paramLabel, idx) => ({ paramLabel, idx }))
+              .filter(({ paramLabel }) => paramLabel.toLowerCase().includes('enlace'))
+              .map(({ paramLabel, idx }) => (
                 <TextInput
                   key={`${selectedTrigger}-p-${idx}`}
                   label={paramLabel}
@@ -426,7 +445,6 @@ export function WhatsAppComposer({
                   onChange={(nextVal) => handleParamChange(idx, nextVal)}
                 />
               ))}
-            </Grid>
 
             <VStack className="ad-wa-template-preview" gap={1.5}>
               <HStack justify="between" align="center" gap={2} wrap="wrap">

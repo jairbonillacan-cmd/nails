@@ -262,7 +262,7 @@ export function NewBookingDialog({
       <Dialog
         isOpen={isOpen}
         onOpenChange={handleOpenChange}
-        width={620}
+        width="min(38.75rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
         padding={5}
       >

@@ -69,7 +69,7 @@ export function UploadDropzone({
   error = null,
   isDisabled = false,
   isOptional = false,
-  helperText = 'PNG, JPG o WEBP · máximo 2.5 MB.',
+  helperText = 'Fotos desde tu celular o computadora.',
   placeholder = 'Elige o arrastra tu imagen',
   readyLabel = 'Archivo listo',
   replaceLabel = 'Cambiar',

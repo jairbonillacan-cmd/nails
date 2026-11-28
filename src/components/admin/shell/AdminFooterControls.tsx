@@ -82,10 +82,10 @@ export function AdminFooterControls({
   const popoverContent = (
     <VStack gap={1.5} className="ad-user-popover">
       <VStack gap={0.5} paddingInline={2} paddingBlock={1}>
-        <Text weight="semibold" size="sm" maxLines={1}>
+        <Text weight="semibold" size="sm">
           {displayName}
         </Text>
-        <Text type="supporting" color="secondary" size="sm" maxLines={1}>
+        <Text type="supporting" color="secondary" size="sm">
           {ROLE_LABELS[role]} · {data.settings.name}
         </Text>
       </VStack>
@@ -171,7 +171,7 @@ export function AdminFooterControls({
         ) : (
           <VolumeX size={15} aria-hidden="true" />
         )}
-        <Text color="inherit" size="sm" weight="medium" maxLines={1}>
+        <Text color="inherit" size="sm" weight="medium">
           {soundFeedbackMessage
             ? soundFeedbackMessage
             : soundActive
@@ -221,7 +221,7 @@ export function AdminFooterControls({
         placement={isCompactRail ? 'end' : 'above'}
         alignment="start"
         presentation="adaptive"
-        width="16rem"
+        width="min(18rem, 92vw)"
         padding={2}
         label="Opciones de cuenta"
         content={popoverContent}
@@ -250,10 +250,10 @@ export function AdminFooterControls({
           >
             <Avatar name={displayName} size={36} tooltip={false} />
             <VStack gap={0} align="start" className="rb-grow">
-              <Text weight="semibold" size="sm" maxLines={1}>
+              <Text weight="semibold" size="sm">
                 {displayName}
               </Text>
-              <Text type="supporting" color="secondary" size="sm" maxLines={1}>
+              <Text type="supporting" color="secondary" size="sm">
                 {ROLE_LABELS[role]}
               </Text>
             </VStack>

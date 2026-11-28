@@ -58,7 +58,7 @@ export function WhatsAppSection({
       actions={
         <HStack gap={2} wrap="wrap">
           <Button
-            label="Conexión y plantillas"
+            label="Configurar WhatsApp"
             variant="secondary"
             size="sm"
             icon={<ArrowRight size={14} aria-hidden="true" />}
@@ -129,7 +129,7 @@ export function WhatsAppSection({
                 hasTabularNumbers
                 label={
                   failedRemindersCount > 0
-                    ? `${failedRemindersCount} fallido${failedRemindersCount === 1 ? '' : 's'}`
+                    ? `${failedRemindersCount} sin enviar`
                     : 'Sin fallos'
                 }
               />

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { humanizeError } from '../errors/humanize';
 import {
   createDefaultWhatsAppTemplates,
   createInitialDemoDatabase,
@@ -1857,8 +1858,8 @@ function validateBookingMediaField(
   throw new PolicyError(
     'INVALID_MEDIA_URL',
     folder === 'proofs'
-      ? 'Sube una imagen PNG, JPEG o WEBP, o pega un enlace HTTPS válido de tu comprobante.'
-      : 'Solo se permiten imágenes subidas directamente (PNG, JPEG o WEBP). No se aceptan URLs externas.',
+      ? 'Sube una foto desde tu celular o pega un enlace seguro a tu comprobante.'
+      : 'Sube una foto directamente desde tu galería o cámara. No se permiten enlaces externos.',
   );
 }
 
@@ -1897,8 +1898,8 @@ export async function persistBookingMediaField(
   throw new PolicyError(
     'INVALID_MEDIA_URL',
     folder === 'proofs'
-      ? 'Sube una imagen PNG, JPEG o WEBP, o pega un enlace HTTPS válido de tu comprobante.'
-      : 'Solo se permiten imágenes subidas directamente (PNG, JPEG o WEBP). No se aceptan URLs externas.',
+      ? 'Sube una foto desde tu celular o pega un enlace seguro a tu comprobante.'
+      : 'Sube una foto directamente desde tu galería o cámara. No se permiten enlaces externos.',
   );
 }
 
@@ -1923,7 +1924,7 @@ export async function persistBrandMediaField(
   }
   throw new PolicyError(
     'INVALID_MEDIA_URL',
-    'Solo se permiten imágenes subidas desde tu dispositivo (PNG, JPEG o WEBP) o rutas del estudio.',
+    'Sube una imagen desde tu dispositivo o elige una foto del estudio.',
   );
 }
 
@@ -3936,7 +3937,10 @@ export async function rescheduleBookingAdmin(params: {
           [],
         );
       }
-      throw new PolicyError('RESCHEDULE_FAILED', error.message);
+      throw new PolicyError(
+        'RESCHEDULE_FAILED',
+        humanizeError(error.message, 'No pudimos mover la cita. Intenta de nuevo.'),
+      );
     }
 
     await supabase
@@ -5939,7 +5943,7 @@ export async function createClientProfile(params: {
       }
       throw new PolicyError(
         'CLIENT_CREATE_FAILED',
-        error?.message ?? 'No se pudo registrar a la clienta.',
+        humanizeError(error?.message, 'No se pudo registrar a la clienta.'),
       );
     }
     return {
@@ -6827,7 +6831,10 @@ export async function registerMediaAsset(
   }
   const storagePath = normalizeMediaStoragePath(input.storagePath);
   if (!storagePath) {
-    throw new PolicyError('INVALID_MEDIA_URL', 'Ruta de archivo inválida.');
+    throw new PolicyError(
+      'INVALID_MEDIA_URL',
+      'No pudimos abrir el archivo solicitado. Vuelve a subir la imagen.',
+    );
   }
   return withWriteLock((db) => {
     const cols = ensurePhase3Collections(db);
@@ -9143,7 +9150,13 @@ export async function rejectBookingDeposit(params: {
       })
       .eq('id', booking.id);
     if (error) {
-      throw new PolicyError('REJECT_DEPOSIT_FAILED', error.message);
+      throw new PolicyError(
+        'REJECT_DEPOSIT_FAILED',
+        humanizeError(
+          error.message,
+          'No pudimos rechazar el comprobante en este momento. Intenta de nuevo.',
+        ),
+      );
     }
     await repo.writeAuditLog({
       actorId: params.actor.id,
@@ -9683,7 +9696,7 @@ export async function recordFunnelEvent(params: {
     if (error || !data) {
       throw new PolicyError(
         'FUNNEL_EVENT_FAILED',
-        error?.message ?? 'No se pudo registrar el evento.',
+        humanizeError(error?.message, 'No se pudo registrar el evento.'),
       );
     }
     return {

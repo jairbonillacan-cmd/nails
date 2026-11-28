@@ -10,6 +10,7 @@ import {
   verifyClientPortalOtp,
 } from '@/lib/auth/client-portal-otp';
 import { ClientPortalOtpActionSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { normalizePhoneE164 } from '@/lib/format';
 import {
@@ -328,7 +329,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos ingresados.' },
+        { error: humanizeZodError(err, 'Revisa los datos ingresados.') },
         { status: 400, headers: PRIVATE_HEADERS },
       );
     }

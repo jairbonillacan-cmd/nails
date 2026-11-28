@@ -193,7 +193,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
               const content = (
                 <VStack gap={1.5} className="ad-loyalty-item">
                   <HStack justify="between" align="center" gap={2}>
-                    <Text weight="semibold" size="sm" maxLines={1}>
+                    <Text weight="semibold" size="sm" maxLines={2}>
                       {client.fullName}
                     </Text>
                     <Text type="supporting" color="accent" weight="semibold" hasTabularNumbers>
@@ -210,7 +210,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
                       {'\u200B'}
                     </Text>
                   </VStack>
-                  <Text type="supporting" color="secondary" maxLines={1}>
+                  <Text type="supporting" color="secondary" maxLines={2}>
                     {client.summary.rewardLabel}
                   </Text>
                 </VStack>

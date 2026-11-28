@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
     if (input.action === 'update_template') {
       if (session.user.role !== 'owner') {
         return NextResponse.json(
-          { error: 'Solo la dueña puede editar plantillas oficiales de Meta.' },
+          { error: 'Solo la dueña puede editar los mensajes preaprobados de WhatsApp.' },
           { status: 403, headers: PRIVATE_NO_STORE },
         );
       }
@@ -218,7 +218,7 @@ export async function POST(request: NextRequest) {
     if (input.action === 'sync_meta_templates') {
       if (session.user.role !== 'owner') {
         return NextResponse.json(
-          { error: 'Solo la dueña puede sincronizar plantillas con Meta.' },
+          { error: 'Solo la dueña puede sincronizar los mensajes preaprobados de WhatsApp.' },
           { status: 403, headers: PRIVATE_NO_STORE },
         );
       }

@@ -491,9 +491,7 @@ html:has(.ad-login-wrap) {
 }
 
 .ad-link-url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 
@@ -1362,12 +1360,19 @@ section:first-child > .ad-letter-divider {
   border-top: 0;
 }
 
+.ad-kpi-card:is([data-tone='warning'], [data-tone='accent']) .ad-kpi-label {
+  display: block;
+  padding-inline-end: 1rem;
+  box-sizing: border-box;
+}
+
 .ad-kpi-card:is([data-tone='warning'], [data-tone='accent']) .ad-kpi-label::after {
   content: '';
   display: inline-block;
   width: 0.4375rem;
   height: 0.4375rem;
-  margin-inline-start: 0.5rem;
+  margin-inline-start: 0.4375rem;
+  margin-inline-end: -1rem;
   border-radius: var(--radius-full);
   background: var(--color-warning);
   vertical-align: 0.0625rem;
@@ -2040,7 +2045,7 @@ section:first-child > .ad-letter-divider {
 }
 
 .ad-cal-grid[data-mode='week'] {
-  min-width: max(100%, calc(var(--ad-cal-gutter) + 7 * 9.5rem));
+  min-width: max(100%, calc(var(--ad-cal-gutter) + 7 * 10.5rem));
 }
 
 .ad-cal-head-row {
@@ -2233,7 +2238,9 @@ section:first-child > .ad-letter-divider {
   position: absolute;
   inset-inline: 0.375rem;
   z-index: 1;
-  padding: 0.375rem 0.5rem;
+  padding: 0.25rem 0.4375rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
   border-radius: var(--radius-inner, 0.3125rem);
   border: 1px solid var(--ad-border-strong);
   background: repeating-linear-gradient(
@@ -2627,7 +2634,7 @@ section:first-child > .ad-letter-divider {
 
 .ad-table-scroll > *,
 .ad-table-scroll table {
-  min-width: 42rem;
+  min-width: 100%;
 }
 
 .ad-split {
@@ -2639,7 +2646,7 @@ section:first-child > .ad-letter-divider {
 }
 
 .ad-split-troubleshooter {
-  grid-template-columns: minmax(0, 1.35fr) minmax(20.5rem, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(min(100%, 19.5rem), 1fr);
 }
 
 .ad-login-wrap {
@@ -3527,7 +3534,7 @@ input.ad-pin-input,
   }
 }
 
-@media (max-width: 72rem) {
+@media (min-width: 64.0625rem) and (max-width: 72rem), (max-width: 56rem) {
   .ad-split-troubleshooter {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3569,7 +3576,7 @@ input.ad-pin-input,
   }
 }
 
-@media (pointer: coarse) {
+@media (max-width: 47.5rem), (pointer: coarse) {
   .ad-cal-resize-handle {
     display: none;
   }
@@ -4038,7 +4045,8 @@ input.ad-pin-input,
 
   .ad-cal-heading {
     font-size: 1.0625rem;
-    white-space: nowrap;
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 
@@ -4297,14 +4305,11 @@ input.ad-pin-input,
 }
 
 .ad-caja-row-actions {
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .ad-caja-row-btn {
-  flex: 0 0 auto !important;
-  min-width: max-content !important;
-  white-space: nowrap;
+  flex: 0 1 auto;
 }
 
 .ad-caja-mobile-cards-flush {
@@ -4503,12 +4508,10 @@ input.ad-pin-input,
 
 .ad-coupon-progress-cell {
   min-width: 8.5rem;
-  max-width: 12rem;
 }
 
 .ad-coupon-usage-cell {
   min-width: 5.5rem;
-  max-width: 8rem;
 }
 
 .ad-caja-method-label {
@@ -4710,9 +4713,7 @@ input.ad-pin-input,
   color: var(--color-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -4964,6 +4965,12 @@ input.ad-pin-input,
 
 @media (max-width: 64rem) {
   .ad-wa-split {
+    grid-template-columns: minmax(17.5rem, 20.5rem) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 56rem) {
+  .ad-wa-split {
     grid-template-columns: minmax(0, 1fr);
     height: min(76dvh, 44rem);
     min-height: 28rem;
@@ -5081,7 +5088,7 @@ input.ad-pin-input,
 .ad-agenda-staff-select {
   min-width: 9rem;
   min-block-size: 2.25rem;
-  flex: 0 1 12.5rem;
+  flex: 0 1 13.5rem;
 }
 
 .ad-agenda-search,
@@ -5121,7 +5128,8 @@ input.ad-pin-input,
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
   cursor: pointer;
   box-sizing: border-box;
   touch-action: manipulation;

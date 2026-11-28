@@ -112,8 +112,8 @@ export function PaymentsAnalyticsSection({
             <Banner
               status="warning"
               role="status"
-              title="Mercado Pago aún no tiene credenciales configuradas"
-              description="Mientras se agregan los accesos de Mercado Pago, cambia a Transferencia en Ajustes del salón para que tus clientas reciban tu CLABE y suban su comprobante."
+              title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
+              description="Mientras tanto, puedes usar Transferencia en Ajustes del salón para que tus clientas reciban tu CLABE y suban su comprobante."
             />
           ) : null}
 
@@ -121,8 +121,8 @@ export function PaymentsAnalyticsSection({
             <Banner
               status="warning"
               role="status"
-              title="El cobro con Stripe aún no está activado"
-              description="Cambia a Transferencia o Mercado Pago desde Ajustes del salón para cobrar anticipos sin interrupciones."
+              title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
+              description="Cambia a Transferencia desde Ajustes del salón para cobrar anticipos sin interrupciones."
             />
           ) : null}
 

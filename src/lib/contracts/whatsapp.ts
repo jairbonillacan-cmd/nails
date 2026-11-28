@@ -46,7 +46,7 @@ const WhatsAppSendTemplateSchema = WhatsAppRecipientFieldsSchema.extend({
     .trim()
     .min(2)
     .max(120)
-    .regex(/^[a-z0-9_]+$/, 'Usa solo letras minúsculas, números y guion bajo (_).')
+    .regex(/^[a-z0-9_]+$/, 'Usa solo letras minúsculas, números y guion bajo.')
     .optional(),
   parameters: z.array(z.string().max(1024)).max(10).default([]),
 }).strict();
@@ -196,7 +196,7 @@ const WhatsAppSettingsPatchSchema = z
   })
   .strict()
   .refine((val) => Object.keys(val).length > 0, {
-    message: 'Envía al menos un ajuste para actualizar.',
+    message: 'Modifica al menos una opción antes de guardar.',
   });
 
 export const WhatsAppSettingsActionSchema = z.discriminatedUnion('action', [
@@ -213,11 +213,11 @@ export const WhatsAppSettingsActionSchema = z.discriminatedUnion('action', [
       templateName: z
         .string()
         .trim()
-        .min(2, 'Escribe un nombre válido de plantilla')
+        .min(2, 'Escribe un identificador válido para el mensaje preaprobado.')
         .max(120)
         .regex(
           /^[a-z0-9_]+$/,
-          'Usa solo letras minúsculas, números y guion bajo (_).',
+          'Usa solo letras minúsculas, números y guion bajo.',
         )
         .optional(),
       isActive: z.boolean().optional(),

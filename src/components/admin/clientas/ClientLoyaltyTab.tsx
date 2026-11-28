@@ -55,6 +55,7 @@ interface ClientLoyaltyTabProps {
   initialClientSearch?: string;
   canManageClients: boolean;
   hideNearRewards?: boolean;
+  hideUnsupportedBanner?: boolean;
   showCatalogLink?: boolean;
   salonName: string;
   tz: string;
@@ -84,6 +85,7 @@ export function ClientLoyaltyTab({
   initialClientSearch = '',
   canManageClients,
   hideNearRewards = false,
+  hideUnsupportedBanner = false,
   showCatalogLink = true,
   salonName,
   tz,
@@ -125,6 +127,14 @@ export function ClientLoyaltyTab({
     ? assignClientId
     : (filteredAssignClients[0]?.id ?? '');
   const effectiveAssignPackageId = assignPackageId || activeCatalogPackages[0]?.id || '';
+  const selectedAssignClient =
+    filteredAssignClients.find((c) => c.id === effectiveAssignClientId) ?? null;
+  const selectedAssignPackage =
+    activeCatalogPackages.find((p) => p.id === effectiveAssignPackageId) ?? null;
+
+  if (hideNearRewards && hideUnsupportedBanner && !packagesSupported) {
+    return null;
+  }
 
   return (
     <VStack gap={5}>
@@ -429,18 +439,30 @@ export function ClientLoyaltyTab({
                   hasSearch={filteredAssignClients.length > 6}
                   searchPlaceholder="Buscar en la lista..."
                   emptyText="Sin clientas con ese filtro"
+                  description={
+                    selectedAssignClient
+                      ? `WhatsApp: ${formatPhoneDisplay(selectedAssignClient.phoneE164)}`
+                      : undefined
+                  }
                   options={filteredAssignClients.map((c) => ({
                     value: c.id,
-                    label: `${c.fullName} (${formatPhoneDisplay(c.phoneE164)})`,
+                    label: c.fullName,
+                    description: formatPhoneDisplay(c.phoneE164),
                   }))}
                 />
                 <Selector
                   label="Paquete de sesiones"
                   value={effectiveAssignPackageId}
                   onChange={(v) => v && setAssignPackageId(v)}
+                  description={
+                    selectedAssignPackage
+                      ? `${selectedAssignPackage.totalSessions} sesiones · ${formatCurrency(selectedAssignPackage.priceCents, currency)}${selectedAssignPackage.validDays ? ` · Vigencia ${selectedAssignPackage.validDays} días` : ' · Sin vencimiento'}`
+                      : undefined
+                  }
                   options={activeCatalogPackages.map((p) => ({
                     value: p.id,
-                    label: `${p.name} (${p.totalSessions} sesiones · ${formatCurrency(p.priceCents, currency)})`,
+                    label: p.name,
+                    description: `${p.totalSessions} sesiones · ${formatCurrency(p.priceCents, currency)}`,
                   }))}
                 />
                 <TextInput

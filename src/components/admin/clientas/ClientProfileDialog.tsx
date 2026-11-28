@@ -525,6 +525,7 @@ export function ClientProfileDialog({
                   {packagesSupported ? (
                     <ClientProfilePackagesSection
                       clientId={client.id}
+                      currency={currency}
                       canManageClients={canManageClients}
                       clientPackages={clientPackages}
                       activeCatalogPackages={activeCatalogPackages}

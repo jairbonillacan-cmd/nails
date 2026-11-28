@@ -101,14 +101,15 @@ export function ServiceLivePreview({
 
         {directUrl ? (
           <CopyableField
-            label="Enlace web del servicio"
+            label="Enlace directo del servicio"
             value={directUrl}
-            displayValue={`/reservar/${draft.slug}`}
+            displayValue={
+              draft.name?.trim() ? `Reservar: ${draft.name.trim()}` : 'Enlace directo listo'
+            }
             copyLabel="Copiar enlace"
             copiedLabel="Enlace copiado"
-            feedbackMessage={`Enlace web copiado: /reservar/${draft.slug}`}
+            feedbackMessage="Enlace copiado"
             layout="stacked"
-            monospace
           />
         ) : null}
       </VStack>

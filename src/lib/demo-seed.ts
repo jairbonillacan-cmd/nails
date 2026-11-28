@@ -1375,7 +1375,8 @@ export function createInitialDemoDatabase(): DemoDatabase {
         bodyText:
           'Hola Andrea López, no pudimos validar el comprobante de anticipo de tu cita NL-1044 (Uñas acrílicas) en LAIKONA NAILS. Sube uno nuevo para confirmar tu lugar.',
         providerMessageId: 'demo-wamid-andrea-failed-1',
-        errorMessage: '#131047 Ventana de 24 h cerrada; reintenta enviando la plantilla aprobada.',
+        errorMessage:
+          'Pasaron más de 24 horas desde el último mensaje de la clienta. Elige un mensaje preaprobado o abre WhatsApp directo.',
         attempts: 1,
         maxAttempts: 3,
         nextRetryAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
@@ -2263,7 +2264,8 @@ export function createInitialDemoDatabase(): DemoDatabase {
         deliveryMode: 'template',
         providerMessageId: 'demo-wamid-andrea-failed-1',
         errorCode: '131047',
-        errorMessage: 'Ventana de 24 h cerrada; reintenta enviando la plantilla aprobada.',
+        errorMessage:
+          'Pasaron más de 24 horas desde el último mensaje de la clienta. Elige un mensaje preaprobado o abre WhatsApp directo.',
         sentAt: null,
         deliveredAt: null,
         readAt: null,

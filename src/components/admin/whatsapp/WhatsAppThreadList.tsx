@@ -27,6 +27,7 @@ import type {
   WhatsAppThreadSummaryDTO,
 } from '@/lib/contracts';
 import type { WhatsAppDeliveryStatus } from '@/lib/types';
+import { humanizeError } from '@/lib/errors/humanize';
 import {
   EmptyStateCard,
   FilterPillBar,
@@ -239,7 +240,10 @@ export function WhatsAppThreadList({
               status="error"
               role="alert"
               title="No pudimos cargar las conversaciones"
-              description={errorMessage}
+              description={humanizeError(
+                errorMessage,
+                'No pudimos cargar las conversaciones.',
+              )}
             >
               <HStack justify="start" paddingBlockStart={2}>
                 <Button
@@ -299,7 +303,10 @@ export function WhatsAppThreadList({
                   status="error"
                   role="alert"
                   title="No pudimos actualizar las conversaciones"
-                  description={errorMessage}
+                  description={humanizeError(
+                    errorMessage,
+                    'No pudimos actualizar las conversaciones.',
+                  )}
                 >
                   <HStack justify="start" paddingBlockStart={2}>
                     <Button
@@ -346,7 +353,6 @@ export function WhatsAppThreadList({
                         <Text
                           weight={isUnread ? 'bold' : 'semibold'}
                           size="sm"
-                          maxLines={1}
                           style={{ flex: '1 1 0%', minWidth: 0 }}
                         >
                           {thread.contactName}
@@ -378,7 +384,7 @@ export function WhatsAppThreadList({
                             type="supporting"
                             color={isUnread ? 'primary' : 'secondary'}
                             weight={isUnread ? 'medium' : 'normal'}
-                            maxLines={1}
+                            textWrap="pretty"
                           >
                             {snippetPrefix}
                             {snippetText}

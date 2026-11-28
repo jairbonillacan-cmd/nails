@@ -217,6 +217,7 @@ export function LandingGalleryFaqSection({
         <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
           <Selector
             label="Qué fotos mostrar en tu portada"
+            description="Elige si combinas tus fotos con la galería del estudio o muestras solo las que subas aquí."
             value={resolved.galleryMode}
             onChange={(v) => {
               if (v === 'mix' || v === 'custom_only') {
@@ -226,11 +227,11 @@ export function LandingGalleryFaqSection({
             options={[
               {
                 value: 'mix',
-                label: 'Mis fotos primero + galería base del estudio',
+                label: 'Mis fotos + galería del estudio',
               },
               {
                 value: 'custom_only',
-                label: 'Mostrar solo las fotos que suba aquí',
+                label: 'Solo mis fotos subidas',
               },
             ]}
           />

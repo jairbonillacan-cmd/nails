@@ -5,6 +5,7 @@ import type {
   WhatsAppThreadBookingContextDTO,
 } from '@/lib/contracts';
 import {
+  WORKFLOW_VARIABLE_PAIRS,
   buildWaMeDirectUrl,
   filterManualWhatsAppTemplates,
   formatWhatsAppRelativeTime,
@@ -17,6 +18,8 @@ import {
   prefillWhatsAppTemplateParameters,
   resolveWhatsAppBubbleDirection,
   resolveWhatsAppTemplateFriendlyTitle,
+  toCanonicalWorkflowTemplate,
+  toReadableWorkflowTemplate,
 } from './whatsappUiHelpers';
 
 const TZ = 'America/Mexico_City';
@@ -271,5 +274,41 @@ describe('whatsappUiHelpers', () => {
     expect(normalizeWhatsAppActionResult(false, 'No se pudo enviar').error).toBe(
       'No se pudo enviar',
     );
+  });
+
+  it('translates workflow variables bidirectionally between canonical mustache keys and readable Spanish tokens', () => {
+    const rawSubject = 'Tu cita en {{salon_name}} ({{booking_code}})';
+    const rawMessage =
+      'Hola {{client_name}}, recibimos tu cita de {{service_name}} el {{date_label}} a las {{time_label}} con {{staff_name}} en {{address}}. Gestiona aquí: {{manage_url}}';
+
+    const readableSubject = toReadableWorkflowTemplate(rawSubject);
+    const readableMessage = toReadableWorkflowTemplate(rawMessage);
+
+    expect(readableSubject).toBe('Tu cita en {Nombre del salón} ({Folio})');
+    expect(readableMessage).toBe(
+      'Hola {Nombre de la clienta}, recibimos tu cita de {Servicio} el {Fecha} a las {Hora} con {Profesional} en {Dirección}. Gestiona aquí: {Enlace de la cita}',
+    );
+    expect(readableSubject).not.toMatch(/\{\{/);
+    expect(readableMessage).not.toMatch(/\{\{/);
+
+    expect(toCanonicalWorkflowTemplate(readableSubject)).toBe(rawSubject);
+    expect(toCanonicalWorkflowTemplate(readableMessage)).toBe(rawMessage);
+    expect(toCanonicalWorkflowTemplate(rawMessage)).toBe(rawMessage);
+
+    for (const pair of WORKFLOW_VARIABLE_PAIRS) {
+      const toSpanish = toReadableWorkflowTemplate(`Prueba ${pair.canonical}`);
+      expect(toSpanish).toBe(`Prueba ${pair.readable}`);
+      expect(toCanonicalWorkflowTemplate(toSpanish)).toBe(`Prueba ${pair.canonical}`);
+      expect(toCanonicalWorkflowTemplate(`Prueba ${pair.readable.toLowerCase()}`)).toBe(
+        `Prueba ${pair.canonical}`,
+      );
+    }
+  });
+
+  it('uses grammatical Spanish fallback when prefilling templates without an upcoming booking', () => {
+    const noBookingParams = prefillWhatsAppTemplateParameters('booking_confirmed', {
+      clientName: 'Sofía Ramírez',
+    });
+    expect(noBookingParams[2]).toBe('día de su próxima cita');
   });
 });

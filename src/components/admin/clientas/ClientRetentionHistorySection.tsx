@@ -9,7 +9,11 @@ import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { formatDateShortInTimezone, formatPhoneDisplay } from '@/lib/format';
 import type { CampaignDispatchLog, ClientProfile } from '@/lib/types';
 import { ActionRow, StatusTag } from '@/components/ui';
-import { formatInstagramDisplay, formatInstagramUrl } from './clientasTypes';
+import {
+  formatCampaignPreviewDisplay,
+  formatInstagramDisplay,
+  formatInstagramUrl,
+} from './clientasTypes';
 
 interface ClientRetentionHistorySectionProps {
   canManageClients: boolean;
@@ -59,8 +63,8 @@ export function ClientRetentionHistorySection({
                   </HStack>
                 }
                 subtitle={
-                  <Text type="supporting" color="secondary" maxLines={1}>
-                    {log.messagePreview}
+                  <Text type="supporting" color="secondary" textWrap="pretty">
+                    {formatCampaignPreviewDisplay(log.messagePreview)}
                   </Text>
                 }
                 actions={

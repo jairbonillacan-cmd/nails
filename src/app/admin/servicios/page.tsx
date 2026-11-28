@@ -487,12 +487,13 @@ export default function AdminServicesPage() {
           }}
           title={activeDraft.id ? 'Editar servicio' : 'Nuevo servicio'}
           subtitle="Solo necesitas nombre, precio y duración."
-          width="min(40rem, 96vw)"
+          width="min(40rem, 94vw)"
           submitFooter={{
             formId: SERVICE_EDITOR_FORM_ID,
             submitLabel: activeDraft.id ? 'Guardar cambios' : 'Crear servicio',
             submitIcon: <Save size={15} aria-hidden="true" />,
             isSubmitDisabled: serviceSubmitDisabled,
+            disabledHint: serviceSubmitHint,
             secondaryAction: isServiceDirty ? (
               <StatusTag label="Sin guardar" tone="warning" className="fx-pop" />
             ) : undefined,
@@ -520,7 +521,6 @@ export default function AdminServicesPage() {
                 canViewReports={canViewReports}
                 canViewLoyalty={canViewLoyalty}
                 canViewInventory={canViewInventory}
-                submitDisabledHint={serviceSubmitHint}
                 onChangeMenuPosition={setMenuPosition}
                 onChangeDraft={setEditing}
                 onToggleCleanupTime={(checked) => {

@@ -129,7 +129,8 @@ function PackageFormBody({
           onChange={(v) => v && setPkgServiceId(v)}
           options={activeServices.map((srv) => ({
             value: srv.id,
-            label: `${srv.name} (${formatCurrency(srv.priceCents, currency)})`,
+            label: srv.name,
+            description: formatCurrency(srv.priceCents, currency),
           }))}
         />
         <Grid columns={{ minWidth: 110, max: 3 }} gap={2}>

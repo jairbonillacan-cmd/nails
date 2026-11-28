@@ -29,6 +29,7 @@ const PURE_DOMAIN_FILES = new Set([
   'src/lib/contrast.ts',
   'src/lib/admin-links.ts',
   'src/lib/attribution.ts',
+  'src/lib/errors/humanize.ts',
 ]);
 
 const PUBLIC_NO_FULL_SNAPSHOT_EXACT = new Set([
@@ -561,11 +562,22 @@ function isAdminApiRouteFile(rel) {
 
 const ADMIN_ERROR_JARGON_PATTERNS = [
   { re: /solicitud\s+json\s+inv[aá]lida/i, label: 'Solicitud JSON inválida' },
+  { re: /\bjson\b/i, label: 'JSON' },
+  { re: /\bcsv\b/i, label: 'CSV' },
   { re: /\bsupabase\b/i, label: 'Supabase' },
+  { re: /\bpostgrest\b|\bPGRST\d*\b/i, label: 'PostgREST' },
   { re: /\(owner\)/i, label: '(Owner)' },
   { re: /\bcloud\s+api\b/i, label: 'Cloud API' },
   { re: /\berror\s+http\b/i, label: 'Error HTTP' },
+  { re: /\bhttp\s+\d{3}\b/i, label: 'HTTP status' },
+  { re: /\bmime\b/i, label: 'MIME' },
+  { re: /\bbase64\b/i, label: 'base64' },
+  { re: /\boauth\b/i, label: 'OAuth' },
+  { re: /\bcsrf\b/i, label: 'CSRF' },
+  { re: /\byyyy-mm-dd\b/i, label: 'YYYY-MM-DD' },
+  { re: /\bpar[aá]metros?\s+de\b/i, label: 'Parámetros de' },
   { re: /\bworkflow\b/i, label: 'Workflow' },
+  { re: /\boutbox\b/i, label: 'Outbox' },
   { re: /\bwa\.me\b/i, label: 'wa.me' },
   { re: /\binactiveDays\b/, label: 'inactiveDays' },
   { re: /\bARCO\b/, label: 'ARCO' },
@@ -573,9 +585,9 @@ const ADMIN_ERROR_JARGON_PATTERNS = [
   { re: /\bgift\s+card\b/i, label: 'Gift Card' },
   { re: /\bmeta\s+graph\s+api\b/i, label: 'Meta Graph API' },
   { re: /\bWHATSAPP_ACCESS_TOKEN\b/, label: 'WHATSAPP_ACCESS_TOKEN' },
-  { re: /^\s*no\s+autorizado\.?\s*$/i, label: 'No autorizado' },
-  { re: /^\s*no\s+autenticado\.?\s*$/i, label: 'No autenticado' },
-  { re: /^\s*permisos\s+insuficientes\.?\s*$/i, label: 'Permisos insuficientes' },
+  { re: /\bno\s+autorizado\b/i, label: 'No autorizado' },
+  { re: /\bno\s+autenticado\b/i, label: 'No autenticado' },
+  { re: /\bpermisos\s+insuficientes\b/i, label: 'Permisos insuficientes' },
 ];
 
 const LOGGER_CALLEE_NAMES = new Set(['logError', 'logWarn', 'logInfo', 'error', 'warn', 'info']);

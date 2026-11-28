@@ -214,9 +214,9 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
     },
     {
       label: 'WhatsApp',
-      description: 'Mensajes con clientas, recordatorios automáticos y plantillas (G W)',
+      description: 'Mensajes con clientas y recordatorios automáticos (G W)',
       href: '/admin/whatsapp',
-      keywords: 'whatsapp mensajes inbox chat recordatorios plantillas meta simulador',
+      keywords: 'whatsapp mensajes inbox chat recordatorios meta simulador',
       visible: roleCanAccess(role, 'whatsapp'),
     },
     {

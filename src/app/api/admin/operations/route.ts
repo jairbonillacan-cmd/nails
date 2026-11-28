@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
           code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
           error: hasAttempt
             ? 'El PIN de autorización de dueña es incorrecto.'
-            : 'Exportar el reporte CSV requiere el PIN de autorización de dueña.',
+            : 'Descargar el archivo para Excel requiere el PIN de autorización de dueña.',
         },
         { status: 403, headers: ADMIN_PRIVATE_HEADERS },
       );

@@ -219,7 +219,11 @@ export function AdminQuickSearchDialog({
                               isSelected={isActive}
                               className="ad-search-item"
                               data-active={isActive ? 'true' : 'false'}
-                              label={jump.label}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {jump.label}
+                                </Text>
+                              }
                               description={
                                 <Text type="supporting" color="secondary" hasTabularNumbers>
                                   {jump.description}
@@ -261,7 +265,11 @@ export function AdminQuickSearchDialog({
                               isSelected={isActive}
                               className="ad-search-item"
                               data-active={isActive ? 'true' : 'false'}
-                              label={`${b.client.fullName} — ${b.service.name}`}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {b.client.fullName} — {b.service.name}
+                                </Text>
+                              }
                               description={
                                 <Text type="supporting" color="secondary" hasTabularNumbers>
                                   {b.bookingCode} · {formatDateShortInTimezone(b.startAt, tz)} ·{' '}
@@ -312,7 +320,11 @@ export function AdminQuickSearchDialog({
                               isSelected={isActive}
                               className="ad-search-item"
                               data-active={isActive ? 'true' : 'false'}
-                              label={c.fullName}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {c.fullName}
+                                </Text>
+                              }
                               description={
                                 <Text type="supporting" color="secondary" hasTabularNumbers>
                                   {formatPhoneDisplay(c.phoneE164)}
@@ -357,7 +369,11 @@ export function AdminQuickSearchDialog({
                               isSelected={isActive}
                               className="ad-search-item"
                               data-active={isActive ? 'true' : 'false'}
-                              label={s.name}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {s.name}
+                                </Text>
+                              }
                               description={
                                 <Text type="supporting" color="secondary" hasTabularNumbers>
                                   {formatCurrency(s.priceCents, currency)} ·{' '}
@@ -397,7 +413,11 @@ export function AdminQuickSearchDialog({
                               isSelected={isActive}
                               className="ad-search-item"
                               data-active={isActive ? 'true' : 'false'}
-                              label={item.label}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {item.label}
+                                </Text>
+                              }
                               description={
                                 <Text type="supporting" color="secondary">
                                   {item.description}

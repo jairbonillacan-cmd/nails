@@ -44,6 +44,10 @@ import {
   inferReminderTriggerKey,
 } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole, NotificationChannel, NotificationWorkflow } from '@/lib/types';
+import {
+  toCanonicalWorkflowTemplate,
+  toReadableWorkflowTemplate,
+} from './whatsappUiHelpers';
 
 type WhatsAppRemindersActionInput = z.infer<typeof WhatsAppRemindersActionSchema>;
 
@@ -68,13 +72,13 @@ const WORKFLOW_EDIT_FORM_ID = 'wa-workflow-edit-form';
 const WORKFLOW_TEST_FORM_ID = 'wa-workflow-test-form';
 
 const MESSAGE_VARIABLE_CHIPS: ReadonlyArray<{ label: string; token: string }> = [
-  { label: 'Clienta', token: '{{client_name}}' },
-  { label: 'Servicio', token: '{{service_name}}' },
-  { label: 'Profesional', token: '{{staff_name}}' },
-  { label: 'Fecha', token: '{{date_label}}' },
-  { label: 'Hora', token: '{{time_label}}' },
-  { label: 'Dirección', token: '{{address}}' },
-  { label: 'Enlace de cita', token: '{{manage_url}}' },
+  { label: 'Clienta', token: '{Nombre de la clienta}' },
+  { label: 'Servicio', token: '{Servicio}' },
+  { label: 'Profesional', token: '{Profesional}' },
+  { label: 'Fecha', token: '{Fecha}' },
+  { label: 'Hora', token: '{Hora}' },
+  { label: 'Dirección', token: '{Dirección}' },
+  { label: 'Enlace de cita', token: '{Enlace de la cita}' },
 ];
 
 function formatOffsetBadge(minutes: number, direction: 'before' | 'after'): string {
@@ -275,8 +279,8 @@ export function WhatsAppAutomationCards({
   const openEditor = (wf: NotificationWorkflow) => {
     const usesDays = wf.triggerEvent === 'after_booking' && wf.offsetMinutes >= 1440;
     setEditingWorkflow(wf);
-    setSubjectDraft(wf.subjectTemplate);
-    setMessageDraft(wf.messageTemplate);
+    setSubjectDraft(toReadableWorkflowTemplate(wf.subjectTemplate));
+    setMessageDraft(toReadableWorkflowTemplate(wf.messageTemplate));
     setOffsetUnit(usesDays ? 'days' : 'hours');
     setOffsetValueDraft(
       usesDays
@@ -301,7 +305,7 @@ export function WhatsAppAutomationCards({
   };
 
   const testingPreviewSegments = testingWorkflow
-    ? buildTemplatePreview(testingWorkflow.messageTemplate, {
+    ? buildTemplatePreview(toCanonicalWorkflowTemplate(testingWorkflow.messageTemplate), {
         salonName: studioName,
         address: studioAddress,
       })
@@ -341,10 +345,13 @@ export function WhatsAppAutomationCards({
             {sortedWorkflows.map((wf) => {
               const meta = getWorkflowPresentation(wf);
               const isBusy = busyWorkflowId === wf.id;
-              const previewSegments = buildTemplatePreview(wf.messageTemplate, {
-                salonName: studioName,
-                address: studioAddress,
-              });
+              const previewSegments = buildTemplatePreview(
+                toCanonicalWorkflowTemplate(wf.messageTemplate),
+                {
+                  salonName: studioName,
+                  address: studioAddress,
+                },
+              );
 
               return (
                 <SurfaceCard
@@ -510,8 +517,8 @@ export function WhatsAppAutomationCards({
                   action: 'update_workflow',
                   workflowId: editingWorkflow.id,
                   patch: {
-                    subjectTemplate: subjectDraft.trim(),
-                    messageTemplate: messageDraft.trim(),
+                    subjectTemplate: toCanonicalWorkflowTemplate(subjectDraft).trim(),
+                    messageTemplate: toCanonicalWorkflowTemplate(messageDraft).trim(),
                     channels: channelsDraft,
                     ...(hasOffset
                       ? {
@@ -640,7 +647,7 @@ export function WhatsAppAutomationCards({
                   Vista previa con datos de ejemplo
                 </Text>
                 {renderPreviewSegments(
-                  buildTemplatePreview(messageDraft, {
+                  buildTemplatePreview(toCanonicalWorkflowTemplate(messageDraft), {
                     salonName: studioName,
                     address: studioAddress,
                   }),

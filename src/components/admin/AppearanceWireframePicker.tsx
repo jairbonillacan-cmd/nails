@@ -35,17 +35,17 @@ export function AppearanceWireframePicker({
               <Card padding={2} variant="muted">
                 <Grid columns={3} gap={1}>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Info
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Mes
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Horas
                     </Text>
                   </Card>
@@ -73,22 +73,22 @@ export function AppearanceWireframePicker({
               <Card padding={2} variant="muted">
                 <Grid columns={4} gap={1}>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Lun
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Mar
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Mié
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Jue
                     </Text>
                   </Card>
@@ -116,17 +116,17 @@ export function AppearanceWireframePicker({
               <Card padding={2} variant="muted">
                 <Grid columns={3} gap={1}>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Karla
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Paty
                     </Text>
                   </Card>
                   <Card padding={1} variant="default">
-                    <Text type="supporting" color="secondary" justify="center" display="block" maxLines={1}>
+                    <Text type="supporting" color="secondary" justify="center" display="block">
                       Tere
                     </Text>
                   </Card>

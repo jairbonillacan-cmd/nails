@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Table, pixel, proportional } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { Check, Copy, Gift, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDateShortInTimezone } from '@/lib/format';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
@@ -221,7 +221,7 @@ export function CouponsSubSection({
                     {
                       key: 'kind',
                       header: 'Tipo',
-                      width: pixel(135),
+                      width: proportional(1.1, { minWidth: 150 }),
                       renderCell: (c) => (
                         <StatusTag
                           tone={c.kind === 'gift_card' ? 'accent' : 'neutral'}
@@ -232,7 +232,7 @@ export function CouponsSubSection({
                     {
                       key: 'isActive',
                       header: 'Estado',
-                      width: pixel(100),
+                      width: proportional(0.8, { minWidth: 100 }),
                       renderCell: (c) => {
                         const meta = classifyCouponStatus(c, nowMs);
                         return <StatusTag tone={meta.tone} showDot label={meta.label} />;
@@ -290,7 +290,7 @@ export function CouponsSubSection({
                     {
                       key: 'usedCount',
                       header: 'Uso',
-                      width: pixel(96),
+                      width: proportional(0.95, { minWidth: 118 }),
                       renderCell: (c) => {
                         if (!c.maxUses) {
                           return (
@@ -326,7 +326,7 @@ export function CouponsSubSection({
                             key: 'id' as const,
                             header: 'Acciones',
                             align: 'end' as const,
-                            width: pixel(256),
+                            width: proportional(1.45, { minWidth: 195 }),
                             renderCell: (c: Coupon) => {
                               const isBusy =
                                 togglingCouponId === c.id || deletingCouponId === c.id;

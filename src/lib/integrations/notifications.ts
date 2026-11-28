@@ -537,7 +537,7 @@ export async function dispatchEmailNotification(params: {
       return {
         status: 'failed',
         providerMessageId: null,
-        errorMessage: result.error.message,
+        errorMessage: humanizeExternalProviderError(result.error.message, 'email'),
       };
     }
 
@@ -555,7 +555,10 @@ export async function dispatchEmailNotification(params: {
     return {
       status: 'failed',
       providerMessageId: null,
-      errorMessage: err instanceof Error ? err.message : 'Error enviando correo',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'email',
+      ),
     };
   }
 }
@@ -622,7 +625,7 @@ export async function dispatchSalonAlertEmail(params: {
       return {
         status: 'failed',
         providerMessageId: null,
-        errorMessage: result.error.message,
+        errorMessage: humanizeExternalProviderError(result.error.message, 'email'),
       };
     }
 
@@ -635,7 +638,10 @@ export async function dispatchSalonAlertEmail(params: {
     return {
       status: 'failed',
       providerMessageId: null,
-      errorMessage: err instanceof Error ? err.message : 'Error enviando aviso al estudio',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'email',
+      ),
     };
   }
 }
@@ -705,7 +711,7 @@ export async function dispatchRetentionWarningEmail(params: {
       return {
         status: 'failed',
         providerMessageId: null,
-        errorMessage: result.error.message,
+        errorMessage: humanizeExternalProviderError(result.error.message, 'email'),
       };
     }
 
@@ -724,8 +730,10 @@ export async function dispatchRetentionWarningEmail(params: {
     return {
       status: 'failed',
       providerMessageId: null,
-      errorMessage:
-        err instanceof Error ? err.message : 'Error enviando aviso de retención',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'email',
+      ),
     };
   }
 }
@@ -827,7 +835,7 @@ async function dispatchPlainFallbackEmail(params: {
       return {
         status: 'failed',
         providerMessageId: null,
-        errorMessage: result.error.message,
+        errorMessage: humanizeExternalProviderError(result.error.message, 'email'),
       };
     }
     return {
@@ -839,7 +847,10 @@ async function dispatchPlainFallbackEmail(params: {
     return {
       status: 'failed',
       providerMessageId: null,
-      errorMessage: err instanceof Error ? err.message : 'Error enviando correo de respaldo',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'email',
+      ),
     };
   }
 }
@@ -1145,7 +1156,7 @@ export async function dispatchWhatsAppNotification(
       errorMessage:
         resolved.quotaAlertLevel === 'limit_100'
           ? 'Se alcanzó el límite mensual de mensajes de WhatsApp; envía el aviso manualmente o por correo.'
-          : 'Pasaron más de 24 horas desde el último mensaje de la clienta; usa una plantilla aprobada para volver a escribirle.',
+          : 'Pasaron más de 24 horas desde el último mensaje de la clienta. Elige un mensaje preaprobado o abre WhatsApp directo.',
       deliveryMode,
       fallbackWaMeUrl: waMeUrl,
     };
@@ -1297,7 +1308,10 @@ export async function dispatchWhatsAppNotification(
       status: 'failed',
       providerMessageId: null,
       errorCode: 'NETWORK_ERROR',
-      errorMessage: err instanceof Error ? err.message : 'Error enviando WhatsApp',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'whatsapp',
+      ),
       deliveryMode,
       fallbackWaMeUrl: waMeUrl,
     };
@@ -1380,7 +1394,10 @@ export async function dispatchSmsNotification(params: {
     return {
       status: 'failed',
       providerMessageId: null,
-      errorMessage: err instanceof Error ? err.message : 'Error enviando SMS',
+      errorMessage: humanizeExternalProviderError(
+        err instanceof Error ? err.message : null,
+        'sms',
+      ),
     };
   }
 }

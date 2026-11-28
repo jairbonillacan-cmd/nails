@@ -52,6 +52,7 @@ export interface ScheduleSharedViewContext {
   busyBookingId: string | null;
   busyStatus: BookingStatus | null;
   reschedulingBookingId: string | null;
+  showResizeHandle?: boolean;
   drag: ScheduleDragController;
   onSelectBooking: (booking: BookingWithRelations) => void;
   onUpdateStatus: (bookingId: string, status: BookingStatus) => void;
@@ -63,6 +64,7 @@ interface ScheduleEventCardProps {
   columnDateKey: string;
   columnStaffId: string;
   compact?: boolean;
+  showResizeHandle?: boolean;
   timezone: string;
   nowMs: number;
   colorIdx: number;
@@ -83,6 +85,7 @@ export function ScheduleEventCard({
   columnDateKey,
   columnStaffId,
   compact = false,
+  showResizeHandle = true,
   timezone,
   nowMs,
   colorIdx,
@@ -191,11 +194,21 @@ export function ScheduleEventCard({
             ) : null}
           </HStack>
 
-          <Text weight="semibold" size="sm" maxLines={1} className="ad-cal-event-client">
+          <Text
+            weight="semibold"
+            size="sm"
+            maxLines={durationMin >= 60 ? 2 : 1}
+            className="ad-cal-event-client"
+          >
             {booking.client.fullName}
           </Text>
 
-          <Text type="supporting" color="secondary" maxLines={1} className="ad-cal-event-service">
+          <Text
+            type="supporting"
+            color="secondary"
+            maxLines={durationMin >= 60 ? 2 : 1}
+            className="ad-cal-event-service"
+          >
             {booking.service.name}
             {extraNames.length > 0 ? ` + ${extraNames.join(' + ')}` : ''}
             {compact ? ` · ${booking.staff.name.split(' ')[0]}` : ''}
@@ -286,14 +299,14 @@ export function ScheduleEventCard({
         </HStack>
       ) : null}
 
-      {canDrag ? (
+      {canDrag && showResizeHandle ? (
         <button
           type="button"
           className="ad-cal-resize-handle"
           aria-label={`Cambiar duración de la cita de ${booking.client.fullName}`}
           title="Arrastra para cambiar duración"
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
+            if (event.button !== 0 || event.pointerType === 'touch') return;
             event.stopPropagation();
             const colEl = event.currentTarget.closest<HTMLElement>('.ad-cal-col-body');
             if (!colEl) return;

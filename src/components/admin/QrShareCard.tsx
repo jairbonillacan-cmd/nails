@@ -15,6 +15,7 @@ import {
 import { appendUtmParams } from '@/lib/attribution';
 import { generateQrSvg } from '@/lib/qr';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 
 interface QrShareCardProps {
   appUrl: string;
@@ -48,6 +49,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
   const [placement, setPlacement] = useState<QrPlacement>('qr_mostrador');
   const [lastAction, setLastAction] = useState<'svg' | 'png' | null>(null);
   const feedback = useEphemeralMessage(2600);
+  const isNarrow = useIsNarrowScreen();
 
   const baseOrigin = (
     appUrl.trim() ||
@@ -154,8 +156,8 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
       <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
         <FilterPillBar
           ariaLabel="A dónde lleva el código QR"
-          mode="segmented"
-          layout="fill"
+          mode={isNarrow ? 'pills' : 'segmented'}
+          layout={isNarrow ? 'hug' : 'fill'}
           value={target}
           options={QR_TARGET_OPTIONS}
           onChange={setTarget}
@@ -168,8 +170,8 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
             </Text>
             <FilterPillBar
               ariaLabel="Ubicación del código QR"
-              mode="segmented"
-              layout="fill"
+              mode={isNarrow ? 'pills' : 'segmented'}
+              layout={isNarrow ? 'hug' : 'fill'}
               value={placement}
               options={QR_PLACEMENT_OPTIONS}
               onChange={setPlacement}

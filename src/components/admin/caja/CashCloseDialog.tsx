@@ -142,7 +142,7 @@ export function CashCloseDialog({
     <Dialog
       isOpen
       onOpenChange={handleClose}
-      width="min(30rem, 96vw)"
+      width="min(30rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >

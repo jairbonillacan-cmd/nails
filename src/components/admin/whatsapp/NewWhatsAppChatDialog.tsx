@@ -337,7 +337,25 @@ export function NewWhatsAppChatDialog({
             />
 
             <Grid columns={{ minWidth: 160, max: 2 }} gap={2}>
-              {activeSpec.parameterLabels.map((paramLabel, idx) => (
+              {activeSpec.parameterLabels
+                .map((paramLabel, idx) => ({ paramLabel, idx }))
+                .filter(({ paramLabel }) => !paramLabel.toLowerCase().includes('enlace'))
+                .map(({ paramLabel, idx }) => (
+                  <TextInput
+                    key={`${triggerKey}-param-${idx}`}
+                    label={paramLabel}
+                    size="sm"
+                    placeholder={activeSpec.exampleParameters[idx] ?? ''}
+                    value={parameters[idx] ?? ''}
+                    onChange={(nextVal) => handleParamChange(idx, nextVal)}
+                  />
+                ))}
+            </Grid>
+
+            {activeSpec.parameterLabels
+              .map((paramLabel, idx) => ({ paramLabel, idx }))
+              .filter(({ paramLabel }) => paramLabel.toLowerCase().includes('enlace'))
+              .map(({ paramLabel, idx }) => (
                 <TextInput
                   key={`${triggerKey}-param-${idx}`}
                   label={paramLabel}
@@ -347,7 +365,6 @@ export function NewWhatsAppChatDialog({
                   onChange={(nextVal) => handleParamChange(idx, nextVal)}
                 />
               ))}
-            </Grid>
 
             <VStack className="ad-wa-template-preview" gap={1.5}>
               <HStack justify="between" align="center" gap={2} wrap="wrap">

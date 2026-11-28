@@ -101,6 +101,54 @@ export interface WhatsAppDeliveryStatusMeta {
 const DEFAULT_TIMEZONE = 'America/Mexico_City';
 const DAY_MS = 86_400_000;
 
+export const WORKFLOW_VARIABLE_PAIRS: ReadonlyArray<{
+  canonical: string;
+  readable: string;
+}> = [
+  { canonical: '{{client_name}}', readable: '{Nombre de la clienta}' },
+  { canonical: '{{service_name}}', readable: '{Servicio}' },
+  { canonical: '{{staff_name}}', readable: '{Profesional}' },
+  { canonical: '{{date_label}}', readable: '{Fecha}' },
+  { canonical: '{{time_label}}', readable: '{Hora}' },
+  { canonical: '{{salon_name}}', readable: '{Nombre del salón}' },
+  { canonical: '{{booking_code}}', readable: '{Folio}' },
+  { canonical: '{{address}}', readable: '{Dirección}' },
+  { canonical: '{{manage_url}}', readable: '{Enlace de la cita}' },
+  { canonical: '{{confirm_url}}', readable: '{Enlace de confirmación}' },
+  { canonical: '{{reschedule_url}}', readable: '{Enlace para reagendar}' },
+  { canonical: '{{booking_url}}', readable: '{Enlace para agendar}' },
+  { canonical: '{{touchup_url}}', readable: '{Enlace de retoque}' },
+  { canonical: '{{review_url}}', readable: '{Enlace de reseña}' },
+  { canonical: '{{offer_url}}', readable: '{Enlace prioritario}' },
+];
+
+const CANONICAL_TO_READABLE = new Map<string, string>(
+  WORKFLOW_VARIABLE_PAIRS.map((pair) => [
+    pair.canonical.slice(2, -2).toLowerCase(),
+    pair.readable,
+  ]),
+);
+
+const READABLE_TO_CANONICAL = new Map<string, string>(
+  WORKFLOW_VARIABLE_PAIRS.map((pair) => [
+    pair.readable.slice(1, -1).toLowerCase(),
+    pair.canonical,
+  ]),
+);
+
+export function toReadableWorkflowTemplate(template: string): string {
+  return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (match, key: string) => {
+    return CANONICAL_TO_READABLE.get(key.toLowerCase()) ?? match;
+  });
+}
+
+export function toCanonicalWorkflowTemplate(template: string): string {
+  return template.replace(/(?<!\{)\{([^{}]+)\}(?!\})/g, (match, label: string) => {
+    const normalized = label.trim().toLowerCase();
+    return READABLE_TO_CANONICAL.get(normalized) ?? match;
+  });
+}
+
 function capitalizeFirst(value: string): string {
   if (!value) return value;
   return `${value[0]?.toUpperCase() ?? ''}${value.slice(1)}`;
@@ -381,7 +429,7 @@ export function prefillWhatsAppTemplateParameters(
   const staffName = booking?.staffName || 'Karla';
   const dateLabel = booking
     ? formatDateLongInTimezone(booking.startAt, tz)
-    : 'próxima cita';
+    : 'día de su próxima cita';
   const timeLabel = booking
     ? formatTimeInTimezone(booking.startAt, tz, false)
     : '10:00 a.m.';

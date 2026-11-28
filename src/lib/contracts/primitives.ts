@@ -25,7 +25,7 @@ export const OptionalEmailSchema = z
   .string()
   .trim()
   .max(320)
-  .pipe(z.union([z.literal(''), z.string().email('Correo inválido')]))
+  .pipe(z.union([z.literal(''), z.string().email('Escribe un correo electrónico válido')]))
   .optional()
   .nullable();
 
@@ -157,7 +157,7 @@ export function createPublicMediaUrlSchema(folder: 'inspo' | 'proofs') {
     .string()
     .max(4_000_000)
     .refine((value) => isAllowedPublicMediaInput(value, folder), {
-      message: 'Solo se permiten imágenes PNG, JPEG o WEBP subidas directamente.',
+      message: 'Sube una foto válida directamente desde tu celular o galería.',
     });
 }
 
@@ -176,7 +176,7 @@ export function createDepositProofInputSchema() {
       },
       {
         message:
-          'Sube una imagen PNG, JPEG o WEBP, o pega un enlace HTTPS válido de tu comprobante.',
+          'Sube una foto clara o pega un enlace seguro de tu comprobante.',
       },
     );
 }

@@ -386,7 +386,7 @@ export async function cancelClientPackageRequest(
   const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/packages', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'cancel', clientPackageId: pkg.id }),
+    body: JSON.stringify({ action: 'cancel_client_package', clientPackageId: pkg.id }),
     timeoutMs: CLIENTAS_REQUEST_TIMEOUT_MS,
   });
   if (!res.ok) {

@@ -31,6 +31,7 @@ import {
   formatTimeInTimezone,
 } from '@/lib/format';
 import { describeWorkflowMoment } from '@/lib/notifications/template-preview';
+import { humanizeError } from '@/lib/errors/humanize';
 
 interface TechnicalSettingsSectionProps {
   settings: SalonSettings;
@@ -220,7 +221,11 @@ export function TechnicalSettingsSection({
                   <li key={n.id}>
                     <ActionRow
                       title={`${friendlyChannelName(n.channel)} a ${recipientLabel}`}
-                      subtitle={n.errorMessage ? `${n.previewText} · ${n.errorMessage}` : n.previewText}
+                      subtitle={
+                        n.errorMessage
+                          ? `${n.previewText} · ${humanizeError(n.errorMessage)}`
+                          : n.previewText
+                      }
                       meta={timeLabel}
                       status={<StatusTag tone={statusMeta.tone} label={statusMeta.label} />}
                     />
@@ -253,7 +258,7 @@ export function TechnicalSettingsSection({
                 <HStack gap={2} align="center">
                   <SlidersHorizontal size={14} aria-hidden="true" />
                   <Text weight="semibold" size="sm">
-                    Ver enlaces para soporte técnico
+                    Configuración avanzada (solo soporte técnico)
                   </Text>
                 </HStack>
               }

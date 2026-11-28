@@ -335,23 +335,27 @@ export default function AdminInventoryPage() {
                               hasTabularNumbers
                             />
                           ) : null}
-                          {item.isForRetail ? (
+                        </HStack>
+                      }
+                      subtitle={`${inventoryCategoryLabel(item.category)} · Avisar al quedar ${item.minStockAlert} · Cuesta ${formatCurrency(item.costCents, currency)}`}
+                      meta={
+                        item.isForRetail ? (
+                          <HStack gap={1.5} align="center" wrap="wrap" paddingBlockStart={1}>
                             <StatusTag
                               tone="accent"
                               label={`Venta ${formatCurrency(item.retailPriceCents, currency)}`}
                               hasTabularNumbers
                             />
-                          ) : null}
-                          {hasMargin ? (
-                            <StatusTag
-                              tone={marginCents >= 0 ? 'success' : 'danger'}
-                              label={`Margen ${marginCents >= 0 ? '+' : '−'}${formatCurrency(Math.abs(marginCents), currency)} (${marginPercent}%)`}
-                              hasTabularNumbers
-                            />
-                          ) : null}
-                        </HStack>
+                            {hasMargin ? (
+                              <StatusTag
+                                tone={marginCents >= 0 ? 'success' : 'danger'}
+                                label={`Margen ${marginCents >= 0 ? '+' : '−'}${formatCurrency(Math.abs(marginCents), currency)} (${marginPercent}%)`}
+                                hasTabularNumbers
+                              />
+                            ) : null}
+                          </HStack>
+                        ) : undefined
                       }
-                      subtitle={`${inventoryCategoryLabel(item.category)} · Avisar al quedar ${item.minStockAlert} · Cuesta ${formatCurrency(item.costCents, currency)}`}
                       actions={
                         <HStack gap={1.5} wrap="wrap" align="center">
                           <Button

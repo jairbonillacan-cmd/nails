@@ -58,7 +58,7 @@ export async function POST(
   const cleanMessageId = messageId?.trim();
   if (!cleanMessageId || cleanMessageId.length > 128) {
     return NextResponse.json(
-      { error: 'Mensaje inválido.' },
+      { error: 'No pudimos identificar ese mensaje. Actualiza la conversación e intenta de nuevo.' },
       { status: 400, headers: PRIVATE_NO_STORE },
     );
   }

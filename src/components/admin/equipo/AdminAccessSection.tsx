@@ -208,7 +208,7 @@ export function AdminAccessSection({
               triggerVariant="secondary"
               triggerSize="sm"
               icon={<UserPlus size={14} aria-hidden="true" />}
-              width="min(30rem, 96vw)"
+              width="min(30rem, 94vw)"
             >
               {(controls) => (
                 <AccessFormBody
@@ -290,7 +290,7 @@ export function AdminAccessSection({
             : 'Editar acceso'
         }
         subtitle="Cambia su rol o vincula su agenda individual."
-        width="min(30rem, 96vw)"
+        width="min(30rem, 94vw)"
       >
         {(controls) =>
           editingUser ? (

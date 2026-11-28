@@ -191,7 +191,7 @@ export function DepositProofReviewDialog({
         if (!open) handleClose();
       }}
       purpose="info"
-      width={540}
+      width="min(33.75rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >

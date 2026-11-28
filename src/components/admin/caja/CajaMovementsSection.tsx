@@ -6,7 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Table, pixel, proportional } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { Token } from '@astryxdesign/core/Token';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Lock, Pencil, Trash2 } from 'lucide-react';
@@ -145,7 +145,7 @@ export function CajaMovementsSection({
                   {
                     key: 'occurredAt',
                     header: 'Fecha',
-                    width: pixel(108),
+                    width: proportional(1.0, { minWidth: 78 }),
                     renderCell: (entry) => (
                       <Text type="supporting" hasTabularNumbers>
                         {formatDateShortInTimezone(entry.occurredAt, tz)}
@@ -155,7 +155,7 @@ export function CajaMovementsSection({
                   {
                     key: 'description',
                     header: 'Concepto',
-                    width: proportional(2, { minWidth: 210 }),
+                    width: proportional(3.0, { minWidth: 210 }),
                     renderCell: (entry) => {
                       const bookingMeta = entry.bookingId
                         ? bookingLookup?.get(entry.bookingId)
@@ -207,7 +207,7 @@ export function CajaMovementsSection({
                     key: 'amountCents',
                     header: 'Monto',
                     align: 'end',
-                    width: pixel(108),
+                    width: proportional(1.1, { minWidth: 84 }),
                     renderCell: (entry) => (
                       <Text
                         weight="semibold"
@@ -225,7 +225,7 @@ export function CajaMovementsSection({
                     key: 'tipCents',
                     header: 'Propina',
                     align: 'end',
-                    width: pixel(92),
+                    width: proportional(0.9, { minWidth: 68 }),
                     renderCell: (entry) => (
                       <Text type="supporting" color="secondary" hasTabularNumbers>
                         {entry.tipCents > 0 ? formatCurrency(entry.tipCents, currency) : '—'}
@@ -238,7 +238,7 @@ export function CajaMovementsSection({
                           key: 'id' as const,
                           header: 'Control',
                           align: 'end' as const,
-                          width: pixel(212),
+                          width: proportional(2.15, { minWidth: 168 }),
                           renderCell: (entry: CashRegisterEntry) =>
                             isCashEntryEditable(entry) ? (
                               <HStack
@@ -393,7 +393,7 @@ export function CajaMovementsSection({
                             <StatusTag
                               tone="neutral"
                               icon={<Lock size={11} aria-hidden="true" />}
-                              label="Cita (auto)"
+                              label="Cita"
                             />
                           )
                         ) : null}

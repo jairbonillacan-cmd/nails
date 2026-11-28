@@ -282,7 +282,7 @@ export function CitasDialogsHost({
           isOpen={state.waitlistOpen}
           onOpenChange={handlers.onWaitlistOpenChange}
           side="end"
-          width={460}
+          width="min(28.75rem, 94vw)"
           label="Lista de espera"
         >
           <Layout

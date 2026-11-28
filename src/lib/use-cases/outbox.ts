@@ -1,3 +1,4 @@
+import { humanizeError } from '../errors/humanize';
 import { syncBookingToGoogleCalendar } from '../integrations/google-calendar';
 import { buildAndSendImmediateNotifications } from '../integrations/notifications';
 import { logError } from '../logger';
@@ -79,7 +80,7 @@ export async function dispatchOutboxEvent(
     });
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Outbox dispatch failed',
+      error: humanizeError(err, 'No pudimos completar el envío automático. Intenta de nuevo.'),
     };
   }
 }

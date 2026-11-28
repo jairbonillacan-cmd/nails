@@ -261,7 +261,7 @@ export default function AdminBookingsPage() {
                     {
                       id: 'troubleshoot',
                       label: '¿Por qué no sale una hora?',
-                      description: 'Diagnosticar bloqueos y horarios',
+                      description: 'Revisar bloqueos y horarios',
                       icon: <HelpCircle size={15} aria-hidden="true" />,
                       href: horariosHref({
                         tab: 'diagnostico',

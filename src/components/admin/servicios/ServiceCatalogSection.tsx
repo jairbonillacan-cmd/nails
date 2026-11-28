@@ -96,11 +96,11 @@ export function ServiceCatalogSection({
     setCopiedSlug(slug);
     const ok = await clipboard.copy(
       url,
-      `Link directo copiado: /reservar/${slug}`,
-      `No se pudo copiar automáticamente. Usa /reservar/${slug}`,
+      'Enlace copiado',
+      'No se pudo copiar automáticamente.',
     );
     if (!ok) {
-      onCopyError(`No se pudo copiar automáticamente. Usa /reservar/${slug}`);
+      onCopyError('No se pudo copiar automáticamente.');
     }
   };
 

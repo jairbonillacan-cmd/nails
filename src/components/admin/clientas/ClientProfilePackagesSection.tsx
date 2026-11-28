@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Package, PackageCheck, X } from 'lucide-react';
+import { formatCurrency } from '@/lib/format';
 import type { ServicePackage } from '@/lib/types';
 import {
   ConfirmActionDialog,
@@ -18,6 +19,7 @@ import type { ClientPackageRow } from './clientasTypes';
 
 interface ClientProfilePackagesSectionProps {
   clientId: string;
+  currency?: 'MXN' | 'USD';
   canManageClients: boolean;
   clientPackages: readonly ClientPackageRow[];
   activeCatalogPackages: readonly ServicePackage[];
@@ -35,6 +37,7 @@ interface ClientProfilePackagesSectionProps {
 
 export function ClientProfilePackagesSection({
   clientId,
+  currency = 'MXN',
   canManageClients,
   clientPackages,
   activeCatalogPackages,
@@ -48,6 +51,8 @@ export function ClientProfilePackagesSection({
   const [fichaPackageId, setFichaPackageId] = useState('');
   const [confirmCancelPkg, setConfirmCancelPkg] = useState<ClientPackageRow | null>(null);
   const effectiveFichaPackageId = fichaPackageId || activeCatalogPackages[0]?.id || '';
+  const selectedFichaPkg =
+    activeCatalogPackages.find((p) => p.id === effectiveFichaPackageId) ?? null;
 
   if (clientPackages.length === 0 && !(canManageClients && activeCatalogPackages.length > 0)) {
     return null;
@@ -125,29 +130,42 @@ export function ClientProfilePackagesSection({
         })}
 
         {canManageClients && activeCatalogPackages.length > 0 ? (
-          <HStack gap={2} align="end" wrap="wrap">
-            <VStack className="rb-grow">
-              <Selector
-                label="Asignar paquete"
+          <VStack gap={1.5}>
+            <HStack gap={2} align="end" wrap="wrap">
+              <VStack className="rb-grow" style={{ minWidth: 0 }}>
+                <Selector
+                  label="Asignar paquete"
+                  size="sm"
+                  width="100%"
+                  value={effectiveFichaPackageId}
+                  onChange={(v) => v && setFichaPackageId(v)}
+                  options={activeCatalogPackages.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    description: `${p.totalSessions} sesiones · ${formatCurrency(p.priceCents, currency)}`,
+                  }))}
+                />
+              </VStack>
+              <Button
+                type="button"
                 size="sm"
-                value={effectiveFichaPackageId}
-                onChange={(v) => v && setFichaPackageId(v)}
-                options={activeCatalogPackages.map((p) => ({
-                  value: p.id,
-                  label: `${p.name} (${p.totalSessions} sesiones)`,
-                }))}
+                variant="secondary"
+                label="Asignar"
+                isLoading={assigningPkg}
+                isDisabled={assigningPkg || !effectiveFichaPackageId}
+                onClick={() => void onAssignPackage(clientId, effectiveFichaPackageId, '')}
               />
-            </VStack>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              label="Asignar"
-              isLoading={assigningPkg}
-              isDisabled={assigningPkg || !effectiveFichaPackageId}
-              onClick={() => void onAssignPackage(clientId, effectiveFichaPackageId, '')}
-            />
-          </HStack>
+            </HStack>
+            {selectedFichaPkg ? (
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                {selectedFichaPkg.totalSessions} sesiones ·{' '}
+                {formatCurrency(selectedFichaPkg.priceCents, currency)}
+                {selectedFichaPkg.validDays
+                  ? ` · Vigencia ${selectedFichaPkg.validDays} días`
+                  : ' · Sin vencimiento'}
+              </Text>
+            ) : null}
+          </VStack>
         ) : null}
       </VStack>
 

@@ -13,6 +13,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { equipoHref } from '@/lib/admin-links';
 import { formatDateShortInTimezone, getDateKeyInTimezone } from '@/lib/format';
 import { useCurrentClockTick } from '@/lib/hooks/useCurrentClockTick';
+import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import { useScheduleDrag, type ScheduleDragProposal } from '@/lib/hooks/useScheduleDrag';
 import type {
   AvailabilitySchedule,
@@ -32,6 +33,7 @@ import {
   buildZonedIsoForDateAndMinutes,
   CALENDAR_END_MIN,
   CALENDAR_START_MIN,
+  formatCompactWeekRange,
   groupScheduleItemsByKey,
   shiftDateKey,
 } from './scheduleGridGeometry';
@@ -116,6 +118,8 @@ export function VisualScheduleGrid({
   onOpenCheckout,
 }: VisualScheduleGridProps) {
   const [pendingProposal, setPendingProposal] = useState<ScheduleDragProposal | null>(null);
+  const isNarrow = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
+  const hideTouchResizeHandles = useIsNarrowScreen('(max-width: 47.5rem), (pointer: coarse)');
   const nowMs = useCurrentClockTick(serverNowIso);
 
   const activeStaff = useMemo(
@@ -194,6 +198,7 @@ export function VisualScheduleGrid({
     busyBookingId,
     busyStatus,
     reschedulingBookingId,
+    showResizeHandle: !hideTouchResizeHandles,
     drag,
     onSelectBooking,
     onUpdateStatus,
@@ -204,7 +209,9 @@ export function VisualScheduleGrid({
     ? buildScheduleDragProposalCopy(pendingProposal, activeStaff, timezone)
     : null;
   const formattedDay = formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone);
-  const formattedWeekRange = `${formattedDay} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`;
+  const formattedWeekRange = isNarrow
+    ? formatCompactWeekRange(dateKey, timezone)
+    : `${formattedDay} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`;
   const visibleCount =
     rangeMode === 'week'
       ? weekDays.reduce((sum, day) => sum + day.items.length, 0)
@@ -275,7 +282,9 @@ export function VisualScheduleGrid({
       </VStack>
 
       <Text type="supporting" color="secondary" className="ad-hide-s">
-        Arrastra una cita para moverla, estira su borde inferior para ajustar duración o haz clic en un horario libre para agendar o bloquear.
+        {hideTouchResizeHandles
+          ? 'Arrastra una cita para moverla o toca un horario libre para agendar o bloquear.'
+          : 'Arrastra una cita para moverla, estira su borde inferior para ajustar duración o haz clic en un horario libre para agendar o bloquear.'}
       </Text>
 
       <ConfirmActionDialog

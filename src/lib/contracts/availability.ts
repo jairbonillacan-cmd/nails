@@ -18,7 +18,7 @@ const AvailabilityRuleSchema = z
       !rule.fixedStartTimes ||
       rule.fixedStartTimes.every((t) => t >= rule.startTime && t < rule.endTime),
     {
-      message: 'Cada horario fijo debe estar dentro de la ventana laboral.',
+      message: 'Cada horario fijo debe estar dentro del horario de atención.',
     },
   );
 

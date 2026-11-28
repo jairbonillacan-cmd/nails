@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { BookingWithRelations, ClientProfile, Service, StaffMember } from '@/lib/types';
-import type { ClientPackageRow } from './clientasTypes';
+import { formatCampaignPreviewDisplay, type ClientPackageRow } from './clientasTypes';
 import {
   buildClientNewBookingUrl,
   computeClientDirectoryKpis,
@@ -326,6 +326,14 @@ describe('clientasMetrics', () => {
     });
     expect(url).toBe(
       '/admin/citas?new=1&clientName=Sof%C3%ADa+Ram%C3%ADrez&clientPhone=%2B522221234567&clientInstagram=%40sofi.nails&staffId=stf-1',
+    );
+  });
+
+  it('replaces raw localhost or booking URLs in campaign previews with a short friendly label', () => {
+    const raw =
+      'Hola Sofía, ¡Ya casi es tu cumpleaños! Aparta tu cita aquí: http://localhost:3000/reservar';
+    expect(formatCampaignPreviewDisplay(raw)).toBe(
+      'Hola Sofía, ¡Ya casi es tu cumpleaños! Aparta tu cita aquí: tu página de citas',
     );
   });
 });

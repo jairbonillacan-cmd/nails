@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
   if (!session) {
     return NextResponse.json(
-      { error: 'No autorizado' },
+      { error: 'Tu sesión venció o no has iniciado sesión. Vuelve a entrar para continuar.' },
       { status: 401, headers: PRIVATE_HEADERS },
     );
   }
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
   if (!staffId) {
     return NextResponse.json(
-      { error: 'Falta especificar staffId.' },
+      { error: 'Selecciona a la integrante del equipo cuyo calendario quieres conectar.' },
       { status: 400, headers: PRIVATE_HEADERS },
     );
   }
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
   });
   if (!signedState) {
     return NextResponse.json(
-      { error: 'Secreto de firma OAuth no configurado.' },
+      { error: 'Falta activar la conexión con Google Calendar en el servidor.' },
       { status: 503, headers: PRIVATE_HEADERS },
     );
   }

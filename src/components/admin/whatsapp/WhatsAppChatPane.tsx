@@ -12,6 +12,7 @@ import type {
   WhatsAppThreadSummaryDTO,
 } from '@/lib/contracts';
 import type { BookingWithRelations } from '@/lib/types';
+import { humanizeError } from '@/lib/errors/humanize';
 import { EmptyStateCard } from '@/components/ui';
 import {
   buildWaMeDirectUrl,
@@ -170,7 +171,10 @@ export function WhatsAppChatPane({
             status="error"
             role="alert"
             title="No pudimos cargar los mensajes"
-            description={detailError}
+            description={humanizeError(
+              detailError,
+              'No pudimos cargar los mensajes de esta conversación.',
+            )}
           >
             {onRetryDetail ? (
               <HStack justify="start" paddingBlockStart={2}>
@@ -194,7 +198,10 @@ export function WhatsAppChatPane({
                 status="error"
                 role="alert"
                 title="No pudimos actualizar los mensajes"
-                description={detailError}
+                description={humanizeError(
+                  detailError,
+                  'No pudimos actualizar los mensajes de esta conversación.',
+                )}
               >
                 {onRetryDetail ? (
                   <HStack justify="start" paddingBlockStart={2}>

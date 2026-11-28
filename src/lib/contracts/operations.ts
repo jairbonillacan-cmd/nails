@@ -47,7 +47,7 @@ const CashEntryPatchSchema = z
   .partial()
   .strict()
   .refine((val) => Object.keys(val).length > 0, {
-    message: 'Envía al menos un campo para actualizar el movimiento.',
+    message: 'Modifica al menos un dato para guardar los cambios del movimiento.',
   });
 
 const NewInventoryItemSchema = z
@@ -216,11 +216,11 @@ export const AdminWhatsAppActionSchema = z.discriminatedUnion('action', [
       templateName: z
         .string()
         .trim()
-        .min(2, 'Escribe un nombre válido de plantilla')
+        .min(2, 'Escribe un identificador válido para el mensaje preaprobado.')
         .max(120)
         .regex(
           /^[a-z0-9_]+$/,
-          'Usa solo letras minúsculas, números y guion bajo (_).',
+          'Usa solo letras minúsculas, números y guion bajo.',
         )
         .optional(),
       isActive: z.boolean().optional(),

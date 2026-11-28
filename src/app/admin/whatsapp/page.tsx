@@ -321,7 +321,7 @@ export default function AdminWhatsAppPage() {
         >
           <Tab value="mensajes" label="Mensajes" />
           <Tab value="recordatorios" label="Recordatorios" />
-          <Tab value="conexion" label="Conexión y plantillas" />
+          <Tab value="conexion" label="Conexión" />
         </TabList>
 
         {workspace.activeTab === 'mensajes' ? (

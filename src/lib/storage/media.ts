@@ -283,7 +283,7 @@ export function validateMediaBuffer(
   if (normalizedDeclared && !isAllowedMime(normalizedDeclared)) {
     throw new MediaValidationError(
       'UNSUPPORTED_MIME',
-      'Formato no permitido. Usa únicamente PNG, JPEG o WEBP.',
+      'Ese formato de foto no es compatible. Sube una foto desde tu galería o cámara.',
     );
   }
 
@@ -291,14 +291,14 @@ export function validateMediaBuffer(
   if (!detected) {
     throw new MediaValidationError(
       'MAGIC_BYTE_MISMATCH',
-      'El contenido del archivo no corresponde a una imagen PNG, JPEG o WEBP válida.',
+      'No pudimos leer esa imagen. Sube una foto clara desde tu galería o cámara.',
     );
   }
 
   if (normalizedDeclared && normalizedDeclared !== detected) {
     throw new MediaValidationError(
       'MAGIC_BYTE_MISMATCH',
-      'El tipo MIME declarado no coincide con la firma binaria de la imagen.',
+      'La foto parece estar dañada o en otro formato. Intenta elegir otra imagen.',
     );
   }
 
@@ -316,7 +316,7 @@ export function validateMediaDataUrl(dataUrl: string): ValidatedMedia {
   if (!match) {
     throw new MediaValidationError(
       'INVALID_FORMAT',
-      'Formato de imagen inválido; se esperaba un data URL base64 de imagen.',
+      'No pudimos leer esa foto. Selecciónala nuevamente desde tu galería o cámara.',
     );
   }
 
@@ -324,7 +324,7 @@ export function validateMediaDataUrl(dataUrl: string): ValidatedMedia {
   if (!isAllowedMime(declaredMime)) {
     throw new MediaValidationError(
       'UNSUPPORTED_MIME',
-      'Formato no permitido. Usa únicamente PNG, JPEG o WEBP.',
+      'Ese formato de foto no es compatible. Sube una foto desde tu galería o cámara.',
     );
   }
 
@@ -332,7 +332,7 @@ export function validateMediaDataUrl(dataUrl: string): ValidatedMedia {
   if (!cleanBase64 || cleanBase64.length % 4 !== 0) {
     throw new MediaValidationError(
       'INVALID_FORMAT',
-      'Contenido base64 mal formado.',
+      'La foto llegó incompleta. Intenta seleccionarla de nuevo.',
     );
   }
 
@@ -453,11 +453,11 @@ async function writeDemoMediaFile(
   const { fs, path, rootDir } = await resolveDemoUploadsRoot();
   const folderDir = path.resolve(rootDir, parsed.folder);
   if (!folderDir.startsWith(rootDir + path.sep)) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
   const targetPath = path.resolve(folderDir, parsed.fileName);
   if (!targetPath.startsWith(folderDir + path.sep)) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
   await fs.mkdir(folderDir, { recursive: true });
   await fs.writeFile(targetPath, buffer);
@@ -518,11 +518,11 @@ async function deleteDemoMediaFile(parsed: ParsedMediaPath): Promise<boolean> {
   const { fs, path, rootDir } = await resolveDemoUploadsRoot();
   const folderDir = path.resolve(rootDir, parsed.folder);
   if (!folderDir.startsWith(rootDir + path.sep)) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
   const targetPath = path.resolve(folderDir, parsed.fileName);
   if (!targetPath.startsWith(folderDir + path.sep)) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
 
   let folderStat: Awaited<ReturnType<typeof fs.lstat>>;
@@ -571,7 +571,7 @@ export async function storeMediaUpload(
   const objectPath = `${input.folder}/${fileName}`;
   const parsed = parseSafeMediaPath(objectPath);
   if (!parsed) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
 
   const nativeBucket = getNativeR2Bucket();
@@ -599,7 +599,7 @@ export async function storeMediaUpload(
       body: new Uint8Array(validated.buffer),
     });
     if (!response.ok) {
-      throw new Error(`No se pudo subir la imagen a Cloudflare R2 (HTTP ${response.status}).`);
+      throw new Error('No pudimos guardar la imagen en este momento. Intenta subirla de nuevo.');
     }
     const signedUrl = signMediaUrl(parsed.storagePath) ?? undefined;
     return {
@@ -656,7 +656,7 @@ export async function readStoredMedia(
       return { status: 404 };
     }
     if (!response.ok) {
-      throw new Error(`No se pudo leer la imagen desde Cloudflare R2 (HTTP ${response.status}).`);
+      throw new Error('No pudimos abrir la imagen en este momento. Intenta de nuevo en unos segundos.');
     }
     const bytes = Buffer.from(await response.arrayBuffer());
     const detectedMime = detectImageMimeFromMagicBytes(bytes);
@@ -679,7 +679,7 @@ export async function deleteStoredMedia(
 ): Promise<{ deleted: boolean; driver: MediaStorageDriver }> {
   const parsed = parseSafeMediaPath(storagePath);
   if (!parsed) {
-    throw new MediaValidationError('INVALID_FORMAT', 'Ruta de archivo inválida.');
+    throw new MediaValidationError('INVALID_FORMAT', 'No encontramos esa imagen. Intenta subirla nuevamente.');
   }
 
   const nativeBucket = getNativeR2Bucket();
@@ -698,7 +698,7 @@ export async function deleteStoredMedia(
       return { deleted: false, driver: 'r2_s3' };
     }
     if (!response.ok) {
-      throw new Error(`No se pudo eliminar la imagen en Cloudflare R2 (HTTP ${response.status}).`);
+      throw new Error('No pudimos eliminar la imagen en este momento. Intenta de nuevo en unos segundos.');
     }
     return { deleted: true, driver: 'r2_s3' };
   }

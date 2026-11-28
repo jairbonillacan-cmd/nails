@@ -7,6 +7,7 @@ import {
   computeElapsedPercent,
   computeBlockGeometryPercent,
   computeNowIndicator,
+  formatCompactWeekRange,
   formatMinutesHHMM,
   getLocalMinutesInTimezone,
   resolveSuggestedBlockWindow,
@@ -150,5 +151,11 @@ describe('scheduleGridGeometry', () => {
     });
     expect(closedDayFallback.startTimeHHMM).toBe('12:00');
     expect(closedDayFallback.endTimeHHMM).toBe('13:00');
+  });
+
+  it('formats a compact week range without weekday names or dots for mobile controls', () => {
+    expect(formatCompactWeekRange('2026-11-29', 'America/Mexico_City')).toBe('29 nov – 5 dic');
+    expect(formatCompactWeekRange('2026-11-02', 'America/Mexico_City')).toBe('2 nov – 8 nov');
+    expect(formatCompactWeekRange('', 'America/Mexico_City')).toBe('Semana');
   });
 });

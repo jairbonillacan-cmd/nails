@@ -4,7 +4,7 @@ import { CentsNonNegativeSchema, NonEmptyIdSchema } from './primitives';
 const ServiceInputSchema = z.object({
   id: NonEmptyIdSchema.optional(),
   categoryId: NonEmptyIdSchema.nullable().optional(),
-  name: z.string().trim().min(2, 'Nombre requerido').max(120),
+  name: z.string().trim().min(2, 'Escribe el nombre del servicio').max(120),
   slug: z.string().max(120).optional(),
   description: z.string().max(1000).optional(),
   durationMinutes: z.number().int().min(15).max(480),
@@ -25,7 +25,7 @@ const ServiceInputSchema = z.object({
 
 const AddonInputSchema = z.object({
   id: NonEmptyIdSchema.optional(),
-  name: z.string().trim().min(2, 'Nombre requerido').max(120),
+  name: z.string().trim().min(2, 'Escribe el nombre del extra').max(120),
   description: z.string().max(600).optional(),
   extraMinutes: z.number().int().min(0).max(240),
   extraPriceCents: CentsNonNegativeSchema.max(10_000_000),
@@ -96,6 +96,10 @@ export const PatchClientPackageSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('cancel_client_package'),
+    clientPackageId: NonEmptyIdSchema,
+  }),
+  z.object({
+    action: z.literal('cancel'),
     clientPackageId: NonEmptyIdSchema,
   }),
 ]);

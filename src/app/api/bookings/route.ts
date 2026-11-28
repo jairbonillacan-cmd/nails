@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { readClientSessionToken } from '@/lib/auth/client-session';
 import { evaluateClientNoShowPolicy } from '@/lib/booking/no-show-policy';
 import { PublicCreateBookingSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { createDepositCheckout } from '@/lib/integrations/payments';
 import { logError } from '@/lib/logger';
@@ -176,13 +177,13 @@ export async function POST(request: NextRequest) {
         );
       }
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos ingresados' },
+        { error: humanizeZodError(err, 'Revisa los datos de tu cita e intenta de nuevo.') },
         { status: 400, headers: baseHeaders },
       );
     }
     logError('public_booking_create_failed', { error: err });
     return NextResponse.json(
-      { error: 'No se pudo completar la cita' },
+      { error: 'No se pudo completar la cita. Intenta de nuevo en unos segundos.' },
       { status: 500, headers: baseHeaders },
     );
   }

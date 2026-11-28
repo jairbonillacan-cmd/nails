@@ -7,6 +7,7 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Selector } from '@astryxdesign/core/Selector';
 import { RefreshCw } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import {
@@ -30,6 +31,7 @@ import {
   reportesHref,
 } from '@/lib/admin-links';
 import { formatCurrency, formatDateRangeDisplay } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import {
   REPORT_PERIOD_OPTIONS,
   formatMetricPeriodLabel,
@@ -41,6 +43,10 @@ import {
   fetchAdminJson,
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
+import {
+  ADMIN_MOBILE_MEDIA_QUERY,
+  useIsNarrowScreen,
+} from '@/lib/hooks/useIsNarrowScreen';
 import { roleCanAccess } from '@/lib/rbac';
 import type { ExecutiveReport, ReportPeriod } from '@/lib/analytics/reports';
 
@@ -65,6 +71,7 @@ export default function AdminReportsPage() {
     () => parsedParams.staff ?? null,
   );
   const [reloadTick, setReloadTick] = useState(0);
+  const isNarrowScreen = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
 
   if (urlSignature !== appliedUrlSignature) {
     setAppliedUrlSignature(urlSignature);
@@ -106,7 +113,9 @@ export default function AdminReportsPage() {
 
   const report = reportQuery.data ?? null;
   const loading = reportQuery.isLoading || reportQuery.isValidating;
-  const errorMsg = reportQuery.error ? reportQuery.error.message : null;
+  const errorMsg = reportQuery.error
+    ? humanizeError(reportQuery.error, 'No pudimos cargar los reportes.')
+    : null;
 
   if (!data) {
     return <PageSkeleton kpiCount={6} withSplit ariaLabel="Cargando reportes" />;
@@ -199,14 +208,34 @@ export default function AdminReportsPage() {
         title="Reportes"
         subtitle={scopeSubtitle}
         actions={
-          <FilterPillBar
-            ariaLabel="Período del reporte"
-            mode="segmented"
-            size="md"
-            value={period}
-            options={REPORT_PERIOD_OPTIONS}
-            onChange={handleChangePeriod}
-          />
+          isNarrowScreen ? (
+            <Selector
+              label="Período del reporte"
+              isLabelHidden
+              size="md"
+              width="100%"
+              value={period}
+              options={REPORT_PERIOD_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              }))}
+              onChange={(next) => {
+                const matched = REPORT_PERIOD_OPTIONS.find((opt) => opt.value === next);
+                if (matched) {
+                  handleChangePeriod(matched.value);
+                }
+              }}
+            />
+          ) : (
+            <FilterPillBar
+              ariaLabel="Período del reporte"
+              mode="segmented"
+              size="md"
+              value={period}
+              options={REPORT_PERIOD_OPTIONS}
+              onChange={handleChangePeriod}
+            />
+          )
         }
       />
 

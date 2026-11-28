@@ -6,7 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Table } from '@astryxdesign/core/Table';
+import { Table, proportional } from '@astryxdesign/core/Table';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import {
@@ -38,6 +38,7 @@ import {
   formatPhoneDisplay,
   formatTimeInTimezone,
 } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import { getWhatsAppTemplateCatalogItem } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole, NotificationChannel } from '@/lib/types';
 
@@ -217,6 +218,74 @@ export function WhatsAppReminderQueue({
 
   const emptyMeta = emptyStateCopy(activeFilter);
 
+  const renderReminderActions = (row: WhatsAppReminderItemDTO, isMobile: boolean) => {
+    const isBusy = busyItemId === row.id;
+    const canOpenChat =
+      row.channel !== 'email' && row.recipient.replace(/\D/g, '').length >= 8;
+    const btnClass = isMobile ? 'ad-caja-touch-btn rb-grow' : 'ad-caja-row-btn';
+    return (
+      <HStack
+        gap={1.5}
+        justify={isMobile ? 'start' : 'end'}
+        align="center"
+        wrap="wrap"
+        className={isMobile ? 'ad-caja-mcard-foot' : 'ad-caja-row-actions'}
+      >
+        {row.status === 'failed' ? (
+          <Button
+            type="button"
+            label={isBusy ? 'Reintentando…' : 'Reintentar'}
+            variant="primary"
+            size="sm"
+            className={btnClass}
+            icon={<RotateCcw size={13} aria-hidden="true" />}
+            isLoading={isBusy}
+            isDisabled={isBusy || isSubmitting}
+            onClick={() => void handleRowAction(row.id, 'retry_notification')}
+          />
+        ) : null}
+
+        {row.status === 'pending' ? (
+          <>
+            <Button
+              type="button"
+              label={isBusy ? 'Enviando…' : 'Enviar ahora'}
+              variant="primary"
+              size="sm"
+              className={btnClass}
+              icon={<Send size={13} aria-hidden="true" />}
+              isLoading={isBusy}
+              isDisabled={isBusy || isSubmitting}
+              onClick={() => void handleRowAction(row.id, 'trigger_now')}
+            />
+            <Button
+              type="button"
+              label="Cancelar"
+              variant="ghost"
+              size="sm"
+              className={btnClass}
+              icon={<X size={13} aria-hidden="true" />}
+              isDisabled={isBusy || isSubmitting}
+              onClick={() => setCancelTarget(row)}
+            />
+          </>
+        ) : null}
+
+        {canOpenChat ? (
+          <Button
+            type="button"
+            label="Ver en chat"
+            variant="secondary"
+            size="sm"
+            className={btnClass}
+            icon={<MessageCircle size={13} aria-hidden="true" />}
+            onClick={() => onOpenChat(row.recipient)}
+          />
+        ) : null}
+      </HStack>
+    );
+  };
+
   return (
     <>
       <SurfaceCard
@@ -300,63 +369,172 @@ export function WhatsAppReminderQueue({
             />
           </VStack>
         ) : (
-          <VStack className="ad-table-scroll" gap={0}>
-            <Table
-              idKey="id"
-              hasHover
-              data={tableRows}
-              columns={[
-                {
-                  key: 'client',
-                  header: 'Clienta y cita',
-                  renderCell: ({ item: row }) => (
-                    <VStack gap={0.5} style={{ minWidth: 0 }}>
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <Text weight="semibold" size="sm">
-                          {row.clientName || 'Clienta'}
-                        </Text>
-                        {row.bookingCode ? <Token size="sm" label={row.bookingCode} /> : null}
-                      </HStack>
-                      <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
-                        {row.channel === 'email'
-                          ? row.recipient
-                          : formatPhoneDisplay(row.recipient)}
-                      </Text>
-                      {row.serviceName ? (
-                        <Text type="supporting" color="secondary" size="sm">
-                          {row.serviceName}
-                          {row.staffName ? ` · ${row.staffName}` : ''}
-                        </Text>
-                      ) : null}
-                    </VStack>
-                  ),
-                },
-                {
-                  key: 'workflow',
-                  header: 'Aviso y canal',
-                  renderCell: ({ item: row }) => {
-                    const ch = channelMeta(row.channel);
-                    return (
-                      <VStack gap={1} style={{ minWidth: 0, maxWidth: '22rem' }}>
+          <>
+            <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+              <Table
+                idKey="id"
+                hasHover
+                data={tableRows}
+                columns={[
+                  {
+                    key: 'client',
+                    header: 'Clienta y cita',
+                    width: proportional(1.4, { minWidth: 165 }),
+                    renderCell: ({ item: row }) => (
+                      <VStack gap={0.5} style={{ minWidth: 0 }}>
                         <HStack gap={1.5} align="center" wrap="wrap">
-                          <Text weight="medium" size="sm">
-                            {resolveReminderTitle(row)}
+                          <Text weight="semibold" size="sm">
+                            {row.clientName || 'Clienta'}
                           </Text>
-                          <StatusTag tone={ch.tone} label={ch.label} />
+                          {row.bookingCode ? <Token size="sm" label={row.bookingCode} /> : null}
                         </HStack>
-                        <Text type="supporting" color="secondary" size="sm" maxLines={2}>
-                          {row.previewText || row.bodyText}
+                        <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
+                          {row.channel === 'email'
+                            ? row.recipient
+                            : formatPhoneDisplay(row.recipient)}
                         </Text>
+                        {row.serviceName ? (
+                          <Text type="supporting" color="secondary" size="sm">
+                            {row.serviceName}
+                            {row.staffName ? ` · ${row.staffName}` : ''}
+                          </Text>
+                        ) : null}
                       </VStack>
-                    );
+                    ),
                   },
-                },
-                {
-                  key: 'timing',
-                  header: activeFilter === 'pending' ? 'Programado' : 'Fecha',
-                  renderCell: ({ item: row }) => (
-                    <VStack gap={0.5}>
-                      <Text size="sm" weight="medium" hasTabularNumbers>
+                  {
+                    key: 'workflow',
+                    header: 'Aviso y canal',
+                    width: proportional(1.85, { minWidth: 200 }),
+                    renderCell: ({ item: row }) => {
+                      const ch = channelMeta(row.channel);
+                      return (
+                        <VStack gap={1} style={{ minWidth: 0 }}>
+                          <HStack gap={1.5} align="center" wrap="wrap">
+                            <Text weight="medium" size="sm">
+                              {resolveReminderTitle(row)}
+                            </Text>
+                            <StatusTag tone={ch.tone} label={ch.label} />
+                          </HStack>
+                          <Text type="supporting" color="secondary" size="sm" textWrap="pretty">
+                            {row.previewText || row.bodyText}
+                          </Text>
+                        </VStack>
+                      );
+                    },
+                  },
+                  {
+                    key: 'timing',
+                    header: activeFilter === 'pending' ? 'Programado' : 'Fecha',
+                    width: proportional(1.0, { minWidth: 118 }),
+                    renderCell: ({ item: row }) => (
+                      <VStack gap={0.5}>
+                        <Text size="sm" weight="medium" hasTabularNumbers>
+                          {formatTimestampLabel(
+                            activeFilter === 'pending'
+                              ? row.scheduledFor
+                              : (row.sentAt ?? row.lastAttemptAt ?? row.scheduledFor),
+                            timezone,
+                          )}
+                        </Text>
+                        {row.status === 'failed' && row.nextRetryAt ? (
+                          <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
+                            Próximo intento: {formatTimestampLabel(row.nextRetryAt, timezone)}
+                          </Text>
+                        ) : null}
+                      </VStack>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    header: 'Estado',
+                    width: proportional(1.25, { minWidth: 135 }),
+                    renderCell: ({ item: row }) => {
+                      const statusBadge = deliveryStatusMeta(row);
+                      const safeError = row.errorMessage
+                        ? humanizeError(row.errorMessage, 'No se pudo enviar este aviso.')
+                        : null;
+                      return (
+                        <VStack gap={1} style={{ minWidth: 0 }}>
+                          <HStack gap={1.5} align="center" wrap="wrap">
+                            <StatusTag tone={statusBadge.tone} showDot label={statusBadge.label} />
+                            {row.attempts > 0 ? (
+                              <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
+                                Intento {row.attempts}/{row.maxAttempts}
+                              </Text>
+                            ) : null}
+                          </HStack>
+                          {safeError ? (
+                            <Text
+                              type="supporting"
+                              size="sm"
+                              textWrap="pretty"
+                              style={{ color: 'var(--color-text-error)' }}
+                            >
+                              {safeError}
+                            </Text>
+                          ) : null}
+                        </VStack>
+                      );
+                    },
+                  },
+                  {
+                    key: 'actions',
+                    header: 'Acciones',
+                    align: 'end',
+                    width: proportional(1.65, { minWidth: 185 }),
+                    renderCell: ({ item: row }) => renderReminderActions(row, false),
+                  },
+                ]}
+              />
+            </VStack>
+
+            <VStack className="ad-caja-mobile-cards" gap={3}>
+              {filteredRows.map((row) => {
+                const ch = channelMeta(row.channel);
+                const statusBadge = deliveryStatusMeta(row);
+                const safeError = row.errorMessage
+                  ? humanizeError(row.errorMessage, 'No se pudo enviar este aviso.')
+                  : null;
+                return (
+                  <VStack key={row.id} className="ad-caja-mcard" gap={2}>
+                    <HStack justify="between" align="start" gap={2} wrap="wrap">
+                      <VStack gap={0.5} style={{ minWidth: 0, flex: '1 1 0%' }}>
+                        <HStack gap={1.5} align="center" wrap="wrap">
+                          <Text weight="semibold" size="sm">
+                            {row.clientName || 'Clienta'}
+                          </Text>
+                          {row.bookingCode ? <Token size="sm" label={row.bookingCode} /> : null}
+                        </HStack>
+                        <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
+                          {row.channel === 'email'
+                            ? row.recipient
+                            : formatPhoneDisplay(row.recipient)}
+                        </Text>
+                        {row.serviceName ? (
+                          <Text type="supporting" color="secondary" size="sm">
+                            {row.serviceName}
+                            {row.staffName ? ` · ${row.staffName}` : ''}
+                          </Text>
+                        ) : null}
+                      </VStack>
+                      <StatusTag tone={statusBadge.tone} showDot label={statusBadge.label} />
+                    </HStack>
+
+                    <HStack gap={1.5} align="center" wrap="wrap">
+                      <Text weight="medium" size="sm">
+                        {resolveReminderTitle(row)}
+                      </Text>
+                      <StatusTag tone={ch.tone} label={ch.label} />
+                    </HStack>
+
+                    <Text type="supporting" color="secondary" size="sm" textWrap="pretty">
+                      {row.previewText || row.bodyText}
+                    </Text>
+
+                    <HStack justify="between" align="center" gap={2} wrap="wrap">
+                      <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
+                        {activeFilter === 'pending' ? 'Programado: ' : ''}
                         {formatTimestampLabel(
                           activeFilter === 'pending'
                             ? row.scheduledFor
@@ -364,106 +542,30 @@ export function WhatsAppReminderQueue({
                           timezone,
                         )}
                       </Text>
-                      {row.status === 'failed' && row.nextRetryAt ? (
+                      {row.attempts > 0 ? (
                         <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
-                          Próximo intento: {formatTimestampLabel(row.nextRetryAt, timezone)}
+                          Intento {row.attempts}/{row.maxAttempts}
                         </Text>
                       ) : null}
-                    </VStack>
-                  ),
-                },
-                {
-                  key: 'status',
-                  header: 'Estado',
-                  renderCell: ({ item: row }) => {
-                    const statusBadge = deliveryStatusMeta(row);
-                    return (
-                      <VStack gap={1} style={{ maxWidth: '16rem' }}>
-                        <HStack gap={1.5} align="center" wrap="wrap">
-                          <StatusTag tone={statusBadge.tone} showDot label={statusBadge.label} />
-                          {row.attempts > 0 ? (
-                            <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
-                              Intento {row.attempts}/{row.maxAttempts}
-                            </Text>
-                          ) : null}
-                        </HStack>
-                        {row.errorMessage ? (
-                          <Text
-                            type="supporting"
-                            size="sm"
-                            maxLines={2}
-                            style={{ color: 'var(--color-text-error)' }}
-                          >
-                            {row.errorMessage}
-                          </Text>
-                        ) : null}
-                      </VStack>
-                    );
-                  },
-                },
-                {
-                  key: 'actions',
-                  header: 'Acciones',
-                  align: 'end',
-                  renderCell: ({ item: row }) => {
-                    const isBusy = busyItemId === row.id;
-                    const canOpenChat = row.channel !== 'email' && row.recipient.replace(/\D/g, '').length >= 8;
-                    return (
-                      <HStack gap={1.5} justify="end" align="center" wrap="wrap">
-                        {row.status === 'failed' ? (
-                          <Button
-                            type="button"
-                            label={isBusy ? 'Reintentando…' : 'Reintentar'}
-                            variant="primary"
-                            size="sm"
-                            icon={<RotateCcw size={13} aria-hidden="true" />}
-                            isLoading={isBusy}
-                            isDisabled={isBusy || isSubmitting}
-                            onClick={() => void handleRowAction(row.id, 'retry_notification')}
-                          />
-                        ) : null}
+                    </HStack>
 
-                        {row.status === 'pending' ? (
-                          <>
-                            <Button
-                              type="button"
-                              label={isBusy ? 'Enviando…' : 'Enviar ahora'}
-                              variant="primary"
-                              size="sm"
-                              icon={<Send size={13} aria-hidden="true" />}
-                              isLoading={isBusy}
-                              isDisabled={isBusy || isSubmitting}
-                              onClick={() => void handleRowAction(row.id, 'trigger_now')}
-                            />
-                            <Button
-                              type="button"
-                              label="Cancelar"
-                              variant="ghost"
-                              size="sm"
-                              icon={<X size={13} aria-hidden="true" />}
-                              isDisabled={isBusy || isSubmitting}
-                              onClick={() => setCancelTarget(row)}
-                            />
-                          </>
-                        ) : null}
+                    {safeError ? (
+                      <Text
+                        type="supporting"
+                        size="sm"
+                        textWrap="pretty"
+                        style={{ color: 'var(--color-text-error)' }}
+                      >
+                        {safeError}
+                      </Text>
+                    ) : null}
 
-                        {canOpenChat ? (
-                          <Button
-                            type="button"
-                            label="Ver en chat"
-                            variant="secondary"
-                            size="sm"
-                            icon={<MessageCircle size={13} aria-hidden="true" />}
-                            onClick={() => onOpenChat(row.recipient)}
-                          />
-                        ) : null}
-                      </HStack>
-                    );
-                  },
-                },
-              ]}
-            />
-          </VStack>
+                    {renderReminderActions(row, true)}
+                  </VStack>
+                );
+              })}
+            </VStack>
+          </>
         )}
       </SurfaceCard>
 

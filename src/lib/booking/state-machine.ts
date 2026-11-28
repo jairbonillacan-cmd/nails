@@ -1,3 +1,4 @@
+import { getBookingStatusLabel } from '../format';
 import type { Booking, BookingStatus } from '../types';
 
 export const BOOKING_TRANSITIONS = {
@@ -95,7 +96,7 @@ export function transitionBookingStatus(
     return {
       ok: false,
       code: 'INVALID_TRANSITION',
-      message: `No es posible cambiar una cita de "${booking.status}" a "${targetStatus}".`,
+      message: `No es posible cambiar una cita de "${getBookingStatusLabel(booking.status)}" a "${getBookingStatusLabel(targetStatus)}".`,
     };
   }
 

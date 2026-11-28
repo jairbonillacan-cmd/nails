@@ -69,6 +69,7 @@ export function ScheduleWeekView({
     busyBookingId,
     busyStatus,
     reschedulingBookingId,
+    showResizeHandle = true,
     drag,
     onSelectBooking,
     onUpdateStatus,
@@ -268,7 +269,7 @@ export function ScheduleWeekView({
                         }}
                         gap={0}
                       >
-                        <Text type="supporting" weight="semibold" maxLines={1}>
+                        <Text size="sm" weight="semibold" className="ad-cal-event-service">
                           {prefix}
                           {blk.reason}
                         </Text>
@@ -318,6 +319,7 @@ export function ScheduleWeekView({
                   busyBookingId={busyBookingId}
                   busyStatus={busyStatus}
                   reschedulingBookingId={reschedulingBookingId}
+                  showResizeHandle={showResizeHandle}
                   drag={drag}
                   onSelectBooking={onSelectBooking}
                   onUpdateStatus={onUpdateStatus}

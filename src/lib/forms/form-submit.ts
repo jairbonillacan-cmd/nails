@@ -1,3 +1,5 @@
+import { humanizeError, humanizeHttpError } from '@/lib/errors/humanize';
+
 export type FormSubmitResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: string };
@@ -9,7 +11,10 @@ export const FORM_SUBMIT_OK: FormSubmitResult = { ok: true };
 
 export function formSubmitError(error: string | null | undefined): FormSubmitResult {
   const clean = (error ?? '').trim();
-  return { ok: false, error: clean || FORM_SUBMIT_FALLBACK_ERROR };
+  if (!clean) {
+    return { ok: false, error: FORM_SUBMIT_FALLBACK_ERROR };
+  }
+  return { ok: false, error: humanizeError(clean, FORM_SUBMIT_FALLBACK_ERROR) };
 }
 
 export function formSubmitResultFromFetch(
@@ -24,16 +29,12 @@ export function formSubmitResultFromFetch(
   if (result.ok) return FORM_SUBMIT_OK;
   const cleanError = (result.error ?? '').trim();
   if (cleanError) return formSubmitError(cleanError);
-  if (result.status === 429) {
+  if (result.status !== undefined) {
     return formSubmitError(
-      result.retryAfterSeconds
-        ? `Demasiados intentos seguidos. Espera ${result.retryAfterSeconds} segundos e intenta de nuevo.`
-        : 'Demasiados intentos seguidos. Espera unos segundos e intenta de nuevo.',
-    );
-  }
-  if (result.status === 409) {
-    return formSubmitError(
-      'Alguien más actualizó estos datos o ya existe un registro igual. Actualiza la página e intenta de nuevo.',
+      humanizeHttpError(result.status, null, {
+        retryAfterSeconds: result.retryAfterSeconds,
+        fallback: fallbackError,
+      }),
     );
   }
   return formSubmitError(fallbackError);

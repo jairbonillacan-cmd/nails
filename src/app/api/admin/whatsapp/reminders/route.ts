@@ -7,6 +7,7 @@ import {
 } from '@/lib/contracts';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { normalizePhoneE164 } from '@/lib/format';
+import { humanizeError } from '@/lib/errors/humanize';
 import {
   ADMIN_ERROR_MESSAGES,
   formatAdminValidationError,
@@ -174,10 +175,13 @@ export async function GET(request: NextRequest) {
     nowMs,
   });
 
+  const sanitizeReminderItem = <T extends { errorMessage: string | null }>(item: T): T =>
+    item.errorMessage ? { ...item, errorMessage: humanizeError(item.errorMessage) } : item;
+
   const payload: WhatsAppRemindersResponseDTO = {
     workflows: snapshot.workflows,
-    queue: snapshot.queue,
-    history: snapshot.history,
+    queue: snapshot.queue.map(sanitizeReminderItem),
+    history: snapshot.history.map(sanitizeReminderItem),
     metrics: snapshot.metrics,
     outboxSummary: snapshot.outboxSummary,
     serverNowIso: now.toISOString(),
@@ -265,7 +269,7 @@ export async function POST(request: NextRequest) {
     if (input.action === 'update_workflow') {
       if (session.user.role !== 'owner') {
         return NextResponse.json(
-          { error: 'Solo la dueña puede editar plantillas y horarios de recordatorios.' },
+          { error: 'Solo la dueña puede editar el texto y los horarios de los recordatorios.' },
           { status: 403, headers: PRIVATE_NO_STORE },
         );
       }

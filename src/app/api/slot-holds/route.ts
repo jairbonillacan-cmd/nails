@@ -5,6 +5,7 @@ import {
   readClientSessionToken,
 } from '@/lib/auth/client-session';
 import { CreateSlotHoldSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { logError } from '@/lib/logger';
 import {
   createOrRefreshSlotHoldWithExtras,
@@ -95,7 +96,13 @@ export async function POST(request: NextRequest) {
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { code: 'INVALID_INPUT', error: 'Datos inválidos para apartar horario' },
+        {
+          code: 'INVALID_INPUT',
+          error: humanizeZodError(
+            err,
+            'Selecciona un servicio y un horario válido para continuar.',
+          ),
+        },
         { status: 400, headers: baseHeaders },
       );
     }

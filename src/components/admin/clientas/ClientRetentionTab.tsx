@@ -28,6 +28,7 @@ import {
 } from '@/components/ui';
 import {
   INACTIVE_DAY_PRESETS,
+  formatCampaignPreviewDisplay,
   formatInstagramDisplay,
   formatInstagramUrl,
   type CampaignsPayload,
@@ -195,8 +196,8 @@ export function ClientRetentionTab({
                     }
                     subtitle={`Cumple el ${formatBirthdayDisplay(item.birthday ?? '')} · ${formatPhoneDisplay(item.phoneE164)}`}
                     meta={
-                      <Text type="supporting" color="secondary" maxLines={2}>
-                        {item.whatsappMessage}
+                      <Text type="supporting" color="secondary" textWrap="pretty">
+                        {formatCampaignPreviewDisplay(item.whatsappMessage)}
                       </Text>
                     }
                     actions={

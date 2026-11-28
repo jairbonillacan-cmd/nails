@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -21,6 +22,7 @@ interface FormDialogSubmitFooter {
   readonly submitLabel: string;
   readonly submitIcon?: ReactNode;
   readonly isSubmitDisabled?: boolean;
+  readonly disabledHint?: string | null;
   readonly cancelLabel?: string;
   readonly secondaryAction?: ReactNode;
 }
@@ -40,7 +42,7 @@ export function FormDialog({
   onOpenChange,
   title,
   subtitle,
-  width = 'min(32rem, 96vw)',
+  width = 'min(32rem, 94vw)',
   submitFooter,
   children,
 }: FormDialogProps) {
@@ -121,29 +123,36 @@ export function FormDialog({
         footer={
           isOpen && submitFooter ? (
             <LayoutFooter hasDivider>
-              <HStack gap={2} justify="end" align="center" wrap="wrap">
-                {submitFooter.secondaryAction ? (
-                  <HStack className="rb-grow" align="center">
-                    {submitFooter.secondaryAction}
-                  </HStack>
+              <VStack gap={2}>
+                {submitFooter.isSubmitDisabled && submitFooter.disabledHint ? (
+                  <Text type="supporting" color="secondary" role="status">
+                    {submitFooter.disabledHint}
+                  </Text>
                 ) : null}
-                <Button
-                  type="button"
-                  label={submitFooter.cancelLabel ?? 'Cancelar'}
-                  variant="secondary"
-                  isDisabled={isSubmitting}
-                  onClick={controls.close}
-                />
-                <Button
-                  type="submit"
-                  form={submitFooter.formId}
-                  label={submitFooter.submitLabel}
-                  variant="primary"
-                  icon={submitFooter.submitIcon}
-                  isLoading={isSubmitting}
-                  isDisabled={Boolean(submitFooter.isSubmitDisabled) || isSubmitting}
-                />
-              </HStack>
+                <HStack gap={2} justify="end" align="center" wrap="wrap">
+                  {submitFooter.secondaryAction ? (
+                    <HStack className="rb-grow" align="center">
+                      {submitFooter.secondaryAction}
+                    </HStack>
+                  ) : null}
+                  <Button
+                    type="button"
+                    label={submitFooter.cancelLabel ?? 'Cancelar'}
+                    variant="secondary"
+                    isDisabled={isSubmitting}
+                    onClick={controls.close}
+                  />
+                  <Button
+                    type="submit"
+                    form={submitFooter.formId}
+                    label={submitFooter.submitLabel}
+                    variant="primary"
+                    icon={submitFooter.submitIcon}
+                    isLoading={isSubmitting}
+                    isDisabled={Boolean(submitFooter.isSubmitDisabled) || isSubmitting}
+                  />
+                </HStack>
+              </VStack>
             </LayoutFooter>
           ) : undefined
         }

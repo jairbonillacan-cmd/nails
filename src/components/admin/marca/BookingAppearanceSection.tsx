@@ -130,7 +130,7 @@ export function BookingAppearanceSection({
             ))}
           </Grid>
           <Text type="supporting" color="secondary">
-            La paleta cambia la landing, la reserva y la página de cada cita. Tu panel conserva su color.
+            La paleta cambia tu página pública, la reserva y la página de cada cita. Tu panel conserva su color.
           </Text>
         </VStack>
 

@@ -18,6 +18,7 @@ import type {
   WhatsAppRemindersResponseDTO,
 } from '@/lib/contracts';
 import type { AdminRole } from '@/lib/types';
+import { humanizeError } from '@/lib/errors/humanize';
 import { WhatsAppAutomationCards } from './WhatsAppAutomationCards';
 import { WhatsAppReminderQueue } from './WhatsAppReminderQueue';
 
@@ -82,8 +83,12 @@ export function WhatsAppRemindersTab({
         role="alert"
         title="No pudimos cargar los recordatorios"
         description={
-          errorMessage ||
-          'Revisa tu conexión e intenta cargar los recordatorios de nuevo.'
+          errorMessage
+            ? humanizeError(
+                errorMessage,
+                'Revisa tu conexión e intenta cargar los recordatorios de nuevo.',
+              )
+            : 'Revisa tu conexión e intenta cargar los recordatorios de nuevo.'
         }
       >
         <HStack justify="start" paddingBlockStart={2}>

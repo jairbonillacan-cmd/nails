@@ -50,6 +50,22 @@ export function shiftDateKey(dateKey: string, deltaDays: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+export function formatCompactWeekRange(startDateKey: string, timezone: string): string {
+  if (!startDateKey) return 'Semana';
+  const endDateKey = shiftDateKey(startDateKey, 6);
+  const formatter = new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: timezone,
+  });
+  const formatPart = (key: string): string =>
+    formatter
+      .format(new Date(`${key}T18:00:00Z`))
+      .replace(/\./g, '')
+      .trim();
+  return `${formatPart(startDateKey)} – ${formatPart(endDateKey)}`;
+}
+
 export function getDayOfWeekFromDateKey(dateKey: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   const [y = 2026, m = 1, d = 1] = dateKey.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay() as

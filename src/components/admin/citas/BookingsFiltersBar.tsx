@@ -17,8 +17,9 @@ import {
 import { FilterPillBar } from '@/components/ui';
 import type { AgendaStatusParam, AgendaViewParam } from '@/lib/admin-links';
 import { formatCurrency, formatDateShortInTimezone } from '@/lib/format';
+import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import type { StaffMember } from '@/lib/types';
-import { shiftDateKey } from './scheduleGridGeometry';
+import { formatCompactWeekRange, shiftDateKey } from './scheduleGridGeometry';
 
 interface AgendaToolbarProps {
   resolvedView: AgendaViewParam | null;
@@ -51,6 +52,7 @@ export function AgendaToolbar({
   onChangeStaffFilter,
   onChangeSearch,
 }: AgendaToolbarProps) {
+  const isNarrow = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const isMobileSearchExpanded = mobileSearchOpen || Boolean(search.trim());
   const isWeekView = resolvedView === 'week';
@@ -61,7 +63,9 @@ export function AgendaToolbar({
     ? formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone)
     : 'Hoy';
   const formattedWeekRange = dateKey
-    ? `${formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone)} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`
+    ? isNarrow
+      ? formatCompactWeekRange(dateKey, timezone)
+      : `${formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone)} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`
     : 'Semana';
   const dateButtonLabel = isWeekView
     ? formattedWeekRange
@@ -132,7 +136,7 @@ export function AgendaToolbar({
               options={[
                 {
                   value: 'all',
-                  label: 'Todas las profesionales',
+                  label: 'Todas',
                   icon: (
                     <Text className="ad-dot" data-idx="all" aria-hidden="true">
                       {'\u200B'}
@@ -288,7 +292,7 @@ export function AgendaStatusChips({
     totalWaitingCount > 0 ? `${totalWaitingCount} en espera` : 'Lista de espera';
   const waitlistTitle =
     todayWaitingCount > 0
-      ? `${totalWaitingCount} en espera (${todayWaitingCount} para esta fecha/hoy)`
+      ? `${totalWaitingCount} en espera (${todayWaitingCount} para hoy o esta fecha)`
       : 'Abrir panel de lista de espera';
 
   return (

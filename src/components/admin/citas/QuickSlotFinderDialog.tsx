@@ -142,7 +142,7 @@ export function QuickSlotFinderDialog({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       purpose="info"
-      width={640}
+      width="min(40rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >

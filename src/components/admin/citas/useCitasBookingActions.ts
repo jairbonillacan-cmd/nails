@@ -20,6 +20,7 @@ import {
 import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { humanizeError } from '@/lib/errors/humanize';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { BookingStatus, BookingWithRelations } from '@/lib/types';
 
@@ -176,7 +177,7 @@ export function useCitasBookingActions({
         setPendingCancelBookingId(bookingId);
         setPinError(
           json.code === 'OWNER_PIN_INVALID'
-            ? json.error || 'PIN de autorización incorrecto.'
+            ? humanizeError(json.error, 'PIN de autorización incorrecto.')
             : null,
         );
         return false;
@@ -185,8 +186,10 @@ export function useCitasBookingActions({
         status: 'error',
         title:
           res.status === 403 && json?.code === 'PAST_BOOKING_LOCKED'
-            ? json.error ||
-              'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.'
+            ? humanizeError(
+                json.error,
+                'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.',
+              )
             : res.error || 'No se pudo actualizar el estado de la cita.',
       });
       return false;
@@ -278,8 +281,10 @@ export function useCitasBookingActions({
               : res.reason === 'network'
                 ? 'Error de conexión al generar el enlace para reagendar.'
                 : res.status === 403 && res.data?.code === 'PAST_BOOKING_LOCKED'
-                  ? res.data.error ||
-                    'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.'
+                  ? humanizeError(
+                      res.data.error,
+                      'Las citas pasadas están bloqueadas; solo la Dueña puede modificarlas.',
+                    )
                   : res.error || 'No se pudo generar el enlace para reagendar.',
         });
       }

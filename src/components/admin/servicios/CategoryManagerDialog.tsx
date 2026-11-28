@@ -86,7 +86,7 @@ export function CategoryManagerDialog({
       }}
       title="Categorías del menú"
       subtitle="Así se agrupan tus servicios en tu página. Cambia un nombre o agrega una nueva."
-      width="min(30rem, 96vw)"
+      width="min(30rem, 94vw)"
     >
       {(controls) => (
         <form

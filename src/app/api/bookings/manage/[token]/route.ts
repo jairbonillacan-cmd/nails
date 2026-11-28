@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ManageBookingPatchSchema, SubmitReviewSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { buildCalendarAddLinks } from '@/lib/ics';
 import { buildBookingWhatsAppFallbackUrl } from '@/lib/integrations/notifications';
@@ -151,7 +152,7 @@ export async function PATCH(
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Datos inválidos para actualizar la cita' },
+        { error: humanizeZodError(err, 'Revisa los datos para actualizar tu cita.') },
         { status: 400, headers },
       );
     }
@@ -195,7 +196,7 @@ export async function POST(
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Revisa los datos de tu reseña' },
+        { error: humanizeZodError(err, 'Revisa los datos de tu reseña.') },
         { status: 400, headers },
       );
     }

@@ -36,15 +36,15 @@ export function DepositSettingsSection({
   const paymentOptions: Array<{ value: PaymentMode; label: string }> = [
     {
       value: 'manual_transfer',
-      label: 'Transferencia: te mandan su comprobante ($0 comisión)',
+      label: 'Transferencia ($0 comisión)',
     },
     ...(mercadoPagoConfigured || draft.paymentMode === 'mercadopago'
       ? [
           {
             value: 'mercadopago' as const,
             label: mercadoPagoConfigured
-              ? 'Mercado Pago: tarjeta, transferencia u OXXO con confirmación automática'
-              : 'Mercado Pago (faltan credenciales en producción)',
+              ? 'Mercado Pago automático'
+              : 'Mercado Pago (aún no activado)',
           },
         ]
       : []),
@@ -52,15 +52,26 @@ export function DepositSettingsSection({
       ? [
           {
             value: 'stripe' as const,
-            label: 'Stripe (no disponible aún — cambia a Transferencia o Mercado Pago)',
+            label: 'Cobro con tarjeta (aún no activado)',
           },
         ]
       : []),
     {
       value: 'none',
-      label: 'Sin anticipo: apartan sin pagar',
+      label: 'Sin anticipo',
     },
   ];
+
+  const paymentModeHint =
+    draft.paymentMode === 'manual_transfer'
+      ? 'Tus clientas ven tu CLABE y te mandan su comprobante ($0 de comisión).'
+      : draft.paymentMode === 'mercadopago'
+        ? mercadoPagoConfigured
+          ? 'Acepta tarjeta, transferencia u OXXO con confirmación automática.'
+          : 'Aún no está activado — usa Transferencia o pídelo a soporte.'
+        : draft.paymentMode === 'stripe'
+          ? 'Aún no está activado — cambia a Transferencia o pídelo a soporte.'
+          : 'Las clientas apartan su lugar sin pagar anticipo.';
 
   const clabeError = isDepositEnabled ? validateDepositClabe(draft.depositClabe) : null;
 
@@ -117,12 +128,16 @@ export function DepositSettingsSection({
           options={paymentOptions}
         />
 
+        <Text type="supporting" color="secondary">
+          {paymentModeHint}
+        </Text>
+
         {draft.paymentMode === 'mercadopago' && !mercadoPagoConfigured ? (
           <Banner
             status="warning"
             role="status"
-            title="Mercado Pago aún no tiene credenciales configuradas"
-            description="Mientras se agregan los accesos de Mercado Pago, te recomendamos usar Transferencia para que tus clientas reciban tu CLABE y suban su comprobante."
+            title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
+            description="Mientras tanto, te recomendamos usar Transferencia para que tus clientas reciban tu CLABE y suban su comprobante."
           />
         ) : null}
 
@@ -130,8 +145,8 @@ export function DepositSettingsSection({
           <Banner
             status="warning"
             role="status"
-            title="El cobro con Stripe aún no está activado"
-            description="Cambia a Transferencia o Mercado Pago para cobrar anticipos sin interrupciones."
+            title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
+            description="Cambia a Transferencia para cobrar anticipos sin interrupciones."
           />
         ) : null}
 

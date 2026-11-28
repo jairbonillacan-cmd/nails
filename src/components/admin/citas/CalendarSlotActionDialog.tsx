@@ -41,7 +41,7 @@ export function CalendarSlotActionDialog({
         if (!open) onClose();
       }}
       purpose="info"
-      width={440}
+      width="min(27.5rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >

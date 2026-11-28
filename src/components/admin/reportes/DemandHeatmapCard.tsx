@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Flame, Sparkles } from 'lucide-react';
 import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
+import { agendaHref } from '@/lib/admin-links';
 import type { DemandHeatmap } from '@/lib/analytics/reports';
 import { formatHour12h, formatTimeHHMM12h } from '@/lib/format';
 
@@ -31,7 +32,7 @@ export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
             isCompact
             title="Todavía no hay citas en estas fechas"
             description="Cuando tengas citas confirmadas o completadas, aquí verás los días y horarios con más movimiento."
-            actions={<Button label="Ir a agenda" variant="secondary" size="sm" href="/admin/citas" />}
+            actions={<Button label="Ir a agenda" variant="secondary" size="sm" href={agendaHref()} />}
           />
         </VStack>
       ) : (

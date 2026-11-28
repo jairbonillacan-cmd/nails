@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ValidateCouponSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { logError } from '@/lib/logger';
 import { getRepository } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     rawBody = (await request.json()) as unknown;
   } catch {
     return NextResponse.json(
-      { valid: false, error: 'Solicitud inválida.' },
+      { valid: false, error: 'No pudimos leer el código. Escríbelo e intenta de nuevo.' },
       { status: 400, headers: baseHeaders },
     );
   }
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
   const parsed = ValidateCouponSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { valid: false, error: parsed.error.issues[0]?.message ?? 'Código inválido.' },
+      { valid: false, error: humanizeZodError(parsed.error, 'Escribe un código válido.') },
       { status: 400, headers: baseHeaders },
     );
   }
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { valid: false, error: err.issues[0]?.message ?? 'Código inválido.' },
+        { valid: false, error: humanizeZodError(err, 'Escribe un código válido.') },
         { status: 400, headers: baseHeaders },
       );
     }

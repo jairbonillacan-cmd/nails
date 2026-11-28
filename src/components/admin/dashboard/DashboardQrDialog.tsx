@@ -52,7 +52,7 @@ export function DashboardQrDialog({
   };
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={440} maxHeight="90dvh" padding={5}>
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width="min(27.5rem, 94vw)" maxHeight="90dvh" padding={5}>
       <Layout
         header={
           <DialogHeader

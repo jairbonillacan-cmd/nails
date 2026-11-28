@@ -38,7 +38,7 @@ export function ServiceProfitabilityCard({
             isCompact
             title="Sin servicios en estas fechas"
             description="Cuando completes citas, aquí verás qué servicios te dejan más por hora."
-            actions={<Button label="Ir a agenda" variant="secondary" size="sm" href="/admin/citas" />}
+            actions={<Button label="Ir a agenda" variant="secondary" size="sm" href={agendaHref()} />}
           />
         </VStack>
       ) : (

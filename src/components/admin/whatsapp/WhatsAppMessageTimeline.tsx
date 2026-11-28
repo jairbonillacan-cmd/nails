@@ -20,6 +20,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import type { WhatsAppMessageDTO } from '@/lib/contracts';
+import { humanizeError } from '@/lib/errors/humanize';
 import { formatTimeInTimezone } from '@/lib/format';
 import type { WhatsAppDeliveryStatus } from '@/lib/types';
 import { EmptyStateCard, SkeletonBlock } from '@/components/ui';
@@ -241,7 +242,12 @@ export function WhatsAppMessageTimeline({
                             textWrap="pretty"
                             style={{ color: 'var(--color-text-error)' }}
                           >
-                            {msg.errorMessage || 'No se pudo entregar este mensaje.'}
+                            {msg.errorMessage
+                              ? humanizeError(
+                                  msg.errorMessage,
+                                  'No se pudo entregar este mensaje.',
+                                )
+                              : 'No se pudo entregar este mensaje.'}
                           </Text>
                         </HStack>
                         <Button

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { RecordFunnelEventSchema } from '@/lib/contracts';
+import { humanizeZodError } from '@/lib/errors/humanize';
 import { logError } from '@/lib/logger';
 import { recordFunnelEvent } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     rawBody = (await request.json()) as unknown;
   } catch {
     return NextResponse.json(
-      { error: 'Solicitud JSON inválida.' },
+      { error: 'No pudimos leer los datos enviados.' },
       { status: 400, headers: baseHeaders },
     );
   }
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message || 'Evento inválido.' },
+        { error: humanizeZodError(err, 'No se pudo registrar el evento.') },
         { status: 400, headers: baseHeaders },
       );
     }

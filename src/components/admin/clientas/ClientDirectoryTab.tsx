@@ -219,7 +219,7 @@ export function ClientDirectoryTab({
               ))}
             </HStack>
             {freeNotes ? (
-              <Text type="supporting" color="secondary" maxLines={1}>
+              <Text type="supporting" color="secondary" textWrap="pretty">
                 {freeNotes}
               </Text>
             ) : null}
@@ -278,7 +278,7 @@ export function ClientDirectoryTab({
               type="search"
               label="Buscar clienta"
               isLabelHidden
-              placeholder="Buscar por nombre, WhatsApp, @instagram o servicio..."
+              placeholder="Buscar nombre o WhatsApp"
               startIcon={<Search size={14} aria-hidden="true" />}
               size="sm"
               hasClear
