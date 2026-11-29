@@ -285,36 +285,117 @@ export function consumeGoogleOAuthNonce(
   return true;
 }
 
+function mapParsedSupabaseAdminUser(
+  row: z.infer<typeof supabaseAdminUserRowSchema>,
+): AdminUser {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    role: row.role,
+    staffMemberId: row.staff_member_id,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+  };
+}
+
+export function getConfirmedAuthUserEmail(
+  user:
+    | {
+        email?: string | null;
+        email_confirmed_at?: string | null;
+        confirmed_at?: string | null;
+      }
+    | null
+    | undefined,
+): string | undefined {
+  if (!user?.email) return undefined;
+  if (!user.email_confirmed_at && !user.confirmed_at) return undefined;
+  const normalized = user.email.trim().toLowerCase();
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+const ADMIN_USER_SELECT_COLUMNS =
+  'id, email, full_name, role, staff_member_id, is_active, created_at';
+
 export async function findActiveSupabaseAdminByAuthUserId(
   authUserId: string,
+  email?: string | null,
 ): Promise<AdminUser | null> {
   try {
     const adminClient = createSupabaseAdminClient();
     const { data, error } = await adminClient
       .from('admin_users')
-      .select('id, email, full_name, role, staff_member_id, is_active, created_at')
+      .select(ADMIN_USER_SELECT_COLUMNS)
       .eq('auth_user_id', authUserId)
       .eq('is_active', true)
       .maybeSingle();
 
-    if (error || !data) {
+    if (!error && data) {
+      const parsed = supabaseAdminUserRowSchema.safeParse(data);
+      if (parsed.success && parsed.data.is_active) {
+        return mapParsedSupabaseAdminUser(parsed.data);
+      }
       return null;
     }
 
-    const parsed = supabaseAdminUserRowSchema.safeParse(data);
-    if (!parsed.success || !parsed.data.is_active) {
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!normalizedEmail) {
       return null;
     }
 
-    return {
-      id: parsed.data.id,
-      email: parsed.data.email,
-      fullName: parsed.data.full_name,
-      role: parsed.data.role,
-      staffMemberId: parsed.data.staff_member_id,
-      isActive: parsed.data.is_active,
-      createdAt: parsed.data.created_at,
-    };
+    const { data: unlinkedData, error: unlinkedError } = await adminClient
+      .from('admin_users')
+      .select(ADMIN_USER_SELECT_COLUMNS)
+      .eq('email', normalizedEmail)
+      .is('auth_user_id', null)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (unlinkedError || !unlinkedData) {
+      return null;
+    }
+
+    const unlinkedParsed = supabaseAdminUserRowSchema.safeParse(unlinkedData);
+    if (!unlinkedParsed.success || !unlinkedParsed.data.is_active) {
+      return null;
+    }
+
+    const { data: linkedData, error: linkError } = await adminClient
+      .from('admin_users')
+      .update({
+        auth_user_id: authUserId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', unlinkedParsed.data.id)
+      .is('auth_user_id', null)
+      .eq('is_active', true)
+      .select(ADMIN_USER_SELECT_COLUMNS)
+      .maybeSingle();
+
+    if (!linkError && linkedData) {
+      const linkedParsed = supabaseAdminUserRowSchema.safeParse(linkedData);
+      if (linkedParsed.success && linkedParsed.data.is_active) {
+        return mapParsedSupabaseAdminUser(linkedParsed.data);
+      }
+      return null;
+    }
+
+    const { data: concurrentData, error: concurrentError } = await adminClient
+      .from('admin_users')
+      .select(ADMIN_USER_SELECT_COLUMNS)
+      .eq('auth_user_id', authUserId)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (concurrentError || !concurrentData) {
+      return null;
+    }
+    const concurrentParsed = supabaseAdminUserRowSchema.safeParse(concurrentData);
+    if (!concurrentParsed.success || !concurrentParsed.data.is_active) {
+      return null;
+    }
+    return mapParsedSupabaseAdminUser(concurrentParsed.data);
   } catch {
     return null;
   }
@@ -332,7 +413,10 @@ export async function getAdminSession(
       if (error || !data.user) {
         return null;
       }
-      const adminUser = await findActiveSupabaseAdminByAuthUserId(data.user.id);
+      const adminUser = await findActiveSupabaseAdminByAuthUserId(
+        data.user.id,
+        getConfirmedAuthUserEmail(data.user),
+      );
       if (!adminUser) {
         return null;
       }

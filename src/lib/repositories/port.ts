@@ -776,7 +776,7 @@ export interface SalonRepository {
   deleteDateOverride(id: string): Promise<void>;
   upsertStaffMember(input: Partial<StaffMember> & { name: string }): Promise<StaffMember>;
   upsertAdminUser(
-    input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string },
+    input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string; password?: string },
   ): Promise<AdminUser>;
   listClients(): Promise<ClientProfile[]>;
   getNearRewardClients(): Promise<NearRewardClientRecord[]>;

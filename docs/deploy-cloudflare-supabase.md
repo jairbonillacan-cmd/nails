@@ -17,7 +17,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
      npx wrangler r2 bucket create laikona-nails-media-preview
      ```
 2. **Supabase Free (creado con tu Gmail):**
-   - Ejecuta las migraciones `supabase/migrations/0001` a `0013` en el SQL Editor y luego `supabase/seed.sql`.
+   - Ejecuta las migraciones `supabase/migrations/0001` a `0014` en el SQL Editor y luego `supabase/seed.sql`.
    - En **Authentication → Users** crea el usuario con tu Gmail y contraseña, y vincúlalo como `owner`:
      ```sql
      INSERT INTO public.admin_users (auth_user_id, email, full_name, role, is_active)
@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0013`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0014`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -105,11 +105,12 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    11. `0011_whatsapp_templates_extra.sql` — 3 plantillas oficiales adicionales `es_MX` (`deposit_rejected`, `client_otp`, `touchup_invite`).
    12. `0012_whatsapp_inbox_and_reminders.sql` — tablas `whatsapp_threads` y `whatsapp_messages` (inbox, ecos Coexistence y ventana de atención 24 h), índices/columnas de reintentos y `delivery_status` en `scheduled_notifications` y workflows completos para `/admin/whatsapp`.
    13. `0013_booking_attribution.sql` — columnas `utm_source`, `utm_medium` y `utm_campaign` en `public.bookings` para atribución de canales (`/links`, Reels, códigos QR del salón y retoques) en `/admin/reportes`.
+   14. `0014_security_advisor_rls_hardening.sql` — revoca `EXECUTE` de `PUBLIC` y `anon` en `current_admin_role()`, `current_admin_staff_id()` y funciones trigger `SECURITY DEFINER`, y define políticas RLS explícitas `TO authenticated` con mínimo privilegio en `booking_addons`, `booking_payments`, `slot_holds` y `whatsapp_sessions`.
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 
 ### 3.2 Usuarios Administradores (Supabase Auth + `public.admin_users`)
-1. En **Supabase → Authentication → Users**, crea el usuario de Karla (`owner`) con correo real y contraseña robusta.
-2. Inserta o actualiza su registro en `public.admin_users` con `role = 'owner'`, `auth_user_id = <uuid de auth.users>` y `email = <correo de Karla>` (y opcionalmente crea cuentas `admin` o `specialist` vinculadas a su `staff_member_id`).
+1. En **Supabase → Authentication → Users**, crea el usuario de Karla (`owner`) con correo real y contraseña robusta (o créalo/actualízalo después desde `/admin/equipo` cuando `SUPABASE_SERVICE_ROLE_KEY` esté configurado: el alta y edición con contraseña `8–128` caracteres sincroniza Supabase Auth con `email_confirm: true` y guarda `auth_user_id` sin registrar contraseñas).
+2. Inserta o actualiza su registro en `public.admin_users` con `role = 'owner'`, `auth_user_id = <uuid de auth.users>` y `email = <correo de Karla>` (y opcionalmente crea cuentas `admin` o `specialist` vinculadas a su `staff_member_id`). Si un usuario confirmado en Supabase Auth inicia sesión y existe una fila activa en `public.admin_users` con `auth_user_id IS NULL` y el mismo correo, `findActiveSupabaseAdminByAuthUserId` vincula `auth_user_id` automáticamente.
 3. En **Authentication → URL Configuration**, agrega `https://laikonanails.com` como **Site URL** y las rutas de redirección permitidas.
 
 ### 3.3 Supabase Realtime y Credenciales

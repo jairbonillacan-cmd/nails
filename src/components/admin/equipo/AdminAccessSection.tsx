@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -10,7 +10,7 @@ import { Avatar } from '@astryxdesign/core/Avatar';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Pencil, Save, Shield, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Save, Shield, UserPlus } from 'lucide-react';
 import {
   ActionRow,
   StatusTag,
@@ -80,8 +80,21 @@ function AccessFormBody({
   const [aEmail, setAEmail] = useState(initialUser?.email ?? '');
   const [aRole, setARole] = useState<AdminRole>(initialUser?.role ?? 'admin');
   const [aStaffId, setAStaffId] = useState<string>(initialUser?.staffMemberId ?? 'none');
+  const [aPassword, setAPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [passwordSubmitBlocked, setPasswordSubmitBlocked] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const { isSubmitting } = controls;
   const isEditing = Boolean(initialUser);
+  const passwordErrorMessage =
+    aPassword.length > 128
+      ? 'La contraseña no puede tener más de 128 caracteres.'
+      : aPassword.length > 0 && aPassword.length < 8
+        ? 'La contraseña debe tener al menos 8 caracteres.'
+        : null;
+  const showPasswordError =
+    Boolean(passwordErrorMessage) && (passwordTouched || passwordSubmitBlocked);
 
   const saveAccess = async (): Promise<FormSubmitResult> => {
     const result = await fetchJsonWithTimeout('/api/admin/team', {
@@ -95,6 +108,7 @@ function AccessFormBody({
           email: aEmail.trim(),
           role: aRole,
           staffMemberId: aRole === 'specialist' && aStaffId !== 'none' ? aStaffId : null,
+          ...(aPassword.length > 0 ? { password: aPassword } : {}),
         },
       }),
     });
@@ -106,6 +120,8 @@ function AccessFormBody({
           : 'No se pudo dar acceso a esta persona.',
       );
     }
+    setAPassword('');
+    setShowPassword(false);
     await onRefresh();
     onNotice(isEditing ? 'Acceso actualizado' : 'Acceso creado');
     return FORM_SUBMIT_OK;
@@ -114,22 +130,83 @@ function AccessFormBody({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!aEmail.trim() || !aName.trim()) return;
+    if (passwordErrorMessage) {
+      setPasswordSubmitBlocked(true);
+      passwordInputRef.current?.focus();
+      return;
+    }
     controls.submit(saveAccess);
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} noValidate>
       <VStack gap={3}>
-        <TextInput label="Nombre" value={aName} onChange={setAName} autoComplete="off" isRequired />
+        <TextInput label="Nombre" value={aName} onChange={setAName} autoComplete="name" isRequired />
         <TextInput
           label="Correo con el que entrará"
           type="email"
           value={aEmail}
           onChange={setAEmail}
-          autoComplete="off"
+          autoComplete="email"
+          autoCapitalize="none"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
           isDisabled={isEditing}
           isRequired
         />
+        <VStack gap={1.5}>
+          <TextInput
+            ref={passwordInputRef}
+            label={isEditing ? 'Nueva contraseña' : 'Contraseña'}
+            description={
+              isEditing
+                ? 'Opcional. Mínimo 8 caracteres solo si quieres cambiarla.'
+                : 'Opcional. Mínimo 8 caracteres para que entre con correo y contraseña.'
+            }
+            type={showPassword ? 'text' : 'password'}
+            value={aPassword}
+            onChange={(nextValue) => {
+              setAPassword(nextValue);
+              if (nextValue.length === 0 || (nextValue.length >= 8 && nextValue.length <= 128)) {
+                setPasswordSubmitBlocked(false);
+              }
+            }}
+            onBlur={() => {
+              if (aPassword.length > 0) {
+                setPasswordTouched(true);
+              } else {
+                setPasswordTouched(false);
+              }
+            }}
+            autoComplete="new-password"
+            enterKeyHint="done"
+            status={
+              showPasswordError && passwordErrorMessage
+                ? { type: 'error', message: passwordErrorMessage }
+                : undefined
+            }
+            statusVariant="detached"
+            isOptional
+          />
+          <HStack justify="end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={
+                showPassword ? (
+                  <EyeOff size={15} aria-hidden="true" />
+                ) : (
+                  <Eye size={15} aria-hidden="true" />
+                )
+              }
+              label={showPassword ? 'Ocultar' : 'Mostrar'}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((prev) => !prev)}
+            />
+          </HStack>
+        </VStack>
         <Selector
           label="Qué puede hacer"
           description={ROLE_HINT[aRole]}

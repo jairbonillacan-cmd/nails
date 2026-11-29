@@ -67,6 +67,19 @@ export async function POST(request: NextRequest) {
           },
         );
       }
+      if (
+        (parsed.data.id === session.user.id ||
+          parsed.data.email.toLowerCase() === session.user.email.toLowerCase()) &&
+        (!parsed.data.isActive || parsed.data.role !== 'owner')
+      ) {
+        return NextResponse.json(
+          {
+            code: 'SELF_ACCESS_LOCKED',
+            error: 'No puedes desactivar ni quitar tu propio rol de dueña.',
+          },
+          { status: 400, headers: ADMIN_PRIVATE_HEADERS },
+        );
+      }
       const adminUser = await upsertAdminUser(parsed.data);
       return NextResponse.json({ adminUser }, { headers: ADMIN_PRIVATE_HEADERS });
     }
