@@ -447,9 +447,36 @@ test('runLiveActions executes end-to-end public booking, waitlist, admin checkou
       reportsTotalBookings: 25,
       acquisitionChannelsCount: 2,
     });
-    assert.ok(calls.some((c) => c.method === 'PATCH' && c.body?.action === 'approve_deposit'));
+    assert.ok(
+      calls.some(
+        (c) =>
+          c.method === 'POST' &&
+          c.path === '/api/waitlist' &&
+          typeof c.body?.clientPhoneE164 === 'string' &&
+          c.body.clientPhoneE164.startsWith('+52'),
+      ),
+    );
+    assert.ok(
+      calls.some(
+        (c) =>
+          c.method === 'PATCH' &&
+          c.path === '/api/admin/bookings' &&
+          c.body?.status === 'confirmed' &&
+          c.body?.paymentMethod === 'transfer',
+      ),
+    );
     assert.ok(calls.some((c) => c.method === 'PATCH' && c.body?.action === 'check_in'));
-    assert.ok(calls.some((c) => c.method === 'PATCH' && c.body?.status === 'completed'));
+    assert.ok(
+      calls.some(
+        (c) =>
+          c.method === 'PATCH' &&
+          c.path === '/api/admin/bookings' &&
+          c.body?.action === 'checkout_split' &&
+          c.body?.markCompleted === true &&
+          Array.isArray(c.body?.splits) &&
+          c.body.splits.length === 1,
+      ),
+    );
     assert.ok(calls.some((c) => c.method === 'POST' && c.body?.kind === 'inventory'));
   } finally {
     await srv.close();

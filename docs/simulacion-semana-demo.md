@@ -42,7 +42,7 @@ El generador determinista [`simulate-week-demo.mjs`](../scripts/simulate-week-de
 | **`/admin/reportes` (Analítica)** | **140 eventos de embudo** (`funnel_events`), canales UTM variados (`ig_bio`, `ig_reel`, `qr_mostrador`, `qr_mesa`, `retoque`, `whatsapp`, `google`, `recepcion`), reseñas, motivos de cancelación y rentabilidad por servicio/especialista. |
 | **`/admin/ajustes` (Seguridad)** | **5 registros de bitácora** (`audit_logs`: aprobaciones de anticipo, cancelación, envío WhatsApp y edición de flujo). |
 
-Adicionalmente, el paso en vivo (`npm run sim:week-http` / `runLiveActions`) ejecuta a través de los endpoints reales de producción una reserva pública completa de inicio a fin (`page_view` -> `booking_started` -> `slot-holds` -> `POST /api/bookings` -> `POST /api/waitlist` -> `approve_deposit` -> `check_in` -> `completed` con liquidación en tarjeta + propina -> ajuste de inventario -> verificación en `/api/admin/reports`).
+Adicionalmente, el paso en vivo (`npm run sim:week-http` / `runLiveActions`) ejecuta a través de los endpoints reales de producción una reserva pública completa de inicio a fin (`page_view` -> `booking_started` -> `slot-holds` -> `POST /api/bookings` -> `POST /api/waitlist` -> `status: 'confirmed'` -> `check_in` -> `checkout_split` con liquidación en tarjeta + propina -> ajuste de inventario -> verificación en `/api/admin/reports`).
 
 ---
 

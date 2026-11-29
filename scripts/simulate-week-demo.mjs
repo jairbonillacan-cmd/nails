@@ -2535,7 +2535,7 @@ export async function runLiveActions({
       desiredDate: futureStartDate,
       preferredWindow: 'morning',
       clientName: 'Elena Vargas',
-      clientPhone: '2228812345',
+      clientPhoneE164: '+522228812345',
       clientEmail: 'elena.vargas.sim@ejemplo.mx',
       notes: 'Simulación lista de espera',
     }),
@@ -2558,11 +2558,11 @@ export async function runLiveActions({
       headers: { 'Content-Type': 'application/json', cookie: adminCookie },
       body: JSON.stringify({
         bookingId: createdBooking.id,
-        action: 'approve_deposit',
+        status: 'confirmed',
         paymentMethod: 'transfer',
       }),
     });
-    assert.equal(approveRes.status, 200, `approve_deposit failed: ${approveRes.text}`);
+    assert.equal(approveRes.status, 200, `confirm deposit failed: ${approveRes.text}`);
 
     const checkInRes = await fetchJsonChecked(`${root}/api/admin/bookings`, {
       method: 'PATCH',
@@ -2578,26 +2578,31 @@ export async function runLiveActions({
       0,
       Number(createdBooking.totalPriceCents) - Number(createdBooking.depositAmountCents ?? 0),
     );
+    const completeBody =
+      remainingCents > 0
+        ? {
+            action: 'checkout_split',
+            bookingId: createdBooking.id,
+            splits: [
+              {
+                method: 'card',
+                amountCents: remainingCents,
+                tipCents: 3000,
+                tipStaffId: slotA.staffId,
+                reference: 'Liquidación simulación',
+              },
+            ],
+            markCompleted: true,
+          }
+        : {
+            bookingId: createdBooking.id,
+            status: 'completed',
+            paymentMethod: 'transfer',
+          };
     const completeRes = await fetchJsonChecked(`${root}/api/admin/bookings`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', cookie: adminCookie },
-      body: JSON.stringify({
-        bookingId: createdBooking.id,
-        action: 'status',
-        status: 'completed',
-        paymentSplits:
-          remainingCents > 0
-            ? [
-                {
-                  method: 'card',
-                  amountCents: remainingCents,
-                  tipCents: 3000,
-                  tipStaffId: slotA.staffId,
-                  reference: 'Liquidación simulación',
-                },
-              ]
-            : undefined,
-      }),
+      body: JSON.stringify(completeBody),
     });
     assert.equal(completeRes.status, 200, `complete booking failed: ${completeRes.text}`);
 
