@@ -1,5 +1,6 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeUtmToken } from '../attribution';
 import {
   assertSlotBookable,
   computeServiceTotals,
@@ -628,6 +629,9 @@ function mapBookingRow(
     ...(row.touchup_invited_at !== undefined
       ? { touchupInvitedAt: row.touchup_invited_at }
       : {}),
+    ...(row.utm_source !== undefined ? { utmSource: row.utm_source } : {}),
+    ...(row.utm_medium !== undefined ? { utmMedium: row.utm_medium } : {}),
+    ...(row.utm_campaign !== undefined ? { utmCampaign: row.utm_campaign } : {}),
     googleEventId: row.google_event_id,
     cancellationReason: row.cancellation_reason,
     rescheduledFromId: row.rescheduled_from_id,
@@ -4118,7 +4122,7 @@ export function createSupabaseRepository(
       let bookingsQuery = supabase
         .from('bookings')
         .select(
-          'id, booking_code, service_id, staff_id, client_id, start_at, end_at, occupied_start_at, occupied_end_at, total_duration_minutes, subtotal_cents, discount_cents, total_price_cents, deposit_amount_cents, status, source, cancellation_reason, created_at, updated_at',
+          'id, booking_code, service_id, staff_id, client_id, start_at, end_at, occupied_start_at, occupied_end_at, total_duration_minutes, subtotal_cents, discount_cents, total_price_cents, deposit_amount_cents, status, source, utm_source, utm_medium, utm_campaign, cancellation_reason, created_at, updated_at',
         );
       if (scopeStaffId) bookingsQuery = bookingsQuery.eq('staff_id', scopeStaffId);
       if (bufferedFromIso) bookingsQuery = bookingsQuery.gte('start_at', bufferedFromIso);
@@ -4214,6 +4218,9 @@ export function createSupabaseRepository(
         couponCode: null,
         status: row.status,
         source: row.source,
+        ...(row.utm_source !== undefined ? { utmSource: row.utm_source } : {}),
+        ...(row.utm_medium !== undefined ? { utmMedium: row.utm_medium } : {}),
+        ...(row.utm_campaign !== undefined ? { utmCampaign: row.utm_campaign } : {}),
         clientNotes: '',
         internalNotes: '',
         inspoPhotoUrl: null,
@@ -4783,6 +4790,18 @@ export function createSupabaseRepository(
         )
           ? 'web_link'
           : 'web_upload';
+      }
+      const cleanUtmSource = sanitizeUtmToken(params.utmSource);
+      const cleanUtmMedium = sanitizeUtmToken(params.utmMedium);
+      const cleanUtmCampaign = sanitizeUtmToken(params.utmCampaign);
+      if (cleanUtmSource) {
+        extraBookingPatch.utm_source = cleanUtmSource;
+      }
+      if (cleanUtmMedium) {
+        extraBookingPatch.utm_medium = cleanUtmMedium;
+      }
+      if (cleanUtmCampaign) {
+        extraBookingPatch.utm_campaign = cleanUtmCampaign;
       }
       if (Object.keys(extraBookingPatch).length > 0) {
         await supabase

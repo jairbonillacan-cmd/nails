@@ -370,6 +370,9 @@ export interface Database {
           proof_rejected_at?: string | null;
           proof_rejection_reason?: string | null;
           touchup_invited_at?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
           google_event_id: string | null;
           cancellation_reason: string | null;
           rescheduled_from_id: string | null;

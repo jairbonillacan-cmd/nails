@@ -108,6 +108,7 @@ export function buildTouchUpBookingUrl(params: {
   startAt?: string | null;
   timezone?: string | null;
   touchUpDays?: number | null;
+  utmSource?: string | null;
 }): string {
   const cleanService = params.serviceSlug.trim();
   const basePath = cleanService
@@ -115,6 +116,7 @@ export function buildTouchUpBookingUrl(params: {
     : '/reservar';
   const query = new URLSearchParams();
   const cleanStaff = params.staffSlug?.trim();
+  const cleanUtmSource = params.utmSource?.trim();
   let cleanDate = params.suggestedDateKey?.trim() ?? '';
   if (!cleanDate && params.startAt) {
     cleanDate = computeSuggestedTouchUpDateKey({
@@ -128,6 +130,9 @@ export function buildTouchUpBookingUrl(params: {
   }
   if (cleanDate && /^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
     query.set('date', cleanDate);
+  }
+  if (cleanUtmSource) {
+    query.set('utm_source', cleanUtmSource);
   }
   const qs = query.toString();
   return qs ? `${basePath}?${qs}` : basePath;

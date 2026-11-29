@@ -1,3 +1,8 @@
+import {
+  ATTRIBUTION_CHANNEL_LABELS,
+  classifyAttributionChannel,
+  type AttributionChannelKey,
+} from '../attribution';
 import { computeBookingBalance } from '../booking/balance';
 import {
   computeCashPeriodSummary,
@@ -128,6 +133,15 @@ export interface BookingFunnelSummary {
   stages: FunnelStageRow[];
 }
 
+export interface AcquisitionChannelRow {
+  channel: AttributionChannelKey;
+  label: string;
+  bookingsCount: number;
+  completedCount: number;
+  revenueCents: number;
+  sharePercent: number;
+}
+
 export interface ExecutiveReport {
   period: ReportPeriod;
   periodLabel: string;
@@ -140,6 +154,7 @@ export interface ExecutiveReport {
   serviceProfitability: ServiceProfitabilityRow[];
   cancellationReasons: CancellationReasonRow[];
   funnel: BookingFunnelSummary;
+  acquisitionChannels: AcquisitionChannelRow[];
 }
 
 const FUNNEL_STAGE_DEFS: ReadonlyArray<{ eventType: FunnelEventType; label: string }> = [
@@ -847,6 +862,51 @@ export function buildExecutiveReport(input: ExecutiveReportInput): ExecutiveRepo
       (a, b) => b.count - a.count || a.reason.localeCompare(b.reason, 'es'),
     );
 
+  const channelBuckets = new Map<
+    AttributionChannelKey,
+    { bookingsCount: number; completedCount: number; revenueCents: number }
+  >();
+  for (const booking of periodBookings) {
+    const channel = classifyAttributionChannel({
+      source: booking.source,
+      utmSource: booking.utmSource,
+      utmMedium: booking.utmMedium,
+      utmCampaign: booking.utmCampaign,
+    });
+    const bucket = channelBuckets.get(channel) ?? {
+      bookingsCount: 0,
+      completedCount: 0,
+      revenueCents: 0,
+    };
+    bucket.bookingsCount += 1;
+    if (booking.status === 'completed') {
+      bucket.completedCount += 1;
+      const paid = paidByBookingId.get(booking.id) ?? 0;
+      bucket.revenueCents += paid > 0 ? paid : Math.max(0, Math.round(booking.totalPriceCents));
+    }
+    channelBuckets.set(channel, bucket);
+  }
+
+  const totalPeriodCount = periodBookings.length;
+  const acquisitionChannels: AcquisitionChannelRow[] = Array.from(channelBuckets.entries())
+    .map(([channel, bucket]) => ({
+      channel,
+      label: ATTRIBUTION_CHANNEL_LABELS[channel],
+      bookingsCount: bucket.bookingsCount,
+      completedCount: bucket.completedCount,
+      revenueCents: bucket.revenueCents,
+      sharePercent:
+        totalPeriodCount > 0
+          ? Math.round((bucket.bookingsCount / totalPeriodCount) * 100)
+          : 0,
+    }))
+    .toSorted(
+      (a, b) =>
+        b.bookingsCount - a.bookingsCount ||
+        b.revenueCents - a.revenueCents ||
+        a.label.localeCompare(b.label, 'es'),
+    );
+
   const funnel = buildFunnelSummary(
     scopeId ? [] : (input.funnelEvents ?? []),
     input.period,
@@ -867,5 +927,6 @@ export function buildExecutiveReport(input: ExecutiveReportInput): ExecutiveRepo
     serviceProfitability,
     cancellationReasons,
     funnel,
+    acquisitionChannels,
   };
 }

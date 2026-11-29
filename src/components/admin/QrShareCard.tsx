@@ -12,6 +12,7 @@ import {
   StatusTag,
   SurfaceCard,
 } from '@/components/ui';
+import { appendUtmParams } from '@/lib/attribution';
 import { generateQrSvg } from '@/lib/qr';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 
@@ -21,10 +22,17 @@ interface QrShareCardProps {
 }
 
 type QrTargetMode = 'reservar' | 'links';
+type QrPlacement = 'qr_mostrador' | 'qr_mesa' | 'ig_qr';
 
 const QR_TARGET_OPTIONS = [
   { value: 'reservar' as const, label: 'Agenda de citas' },
   { value: 'links' as const, label: 'Links de Instagram' },
+];
+
+const QR_PLACEMENT_OPTIONS = [
+  { value: 'qr_mostrador' as const, label: 'Mostrador' },
+  { value: 'qr_mesa' as const, label: 'Mesa' },
+  { value: 'ig_qr' as const, label: 'Instagram' },
 ];
 
 function sanitizeFilenameSegment(value: string): string {
@@ -37,6 +45,7 @@ function sanitizeFilenameSegment(value: string): string {
 
 export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
   const [target, setTarget] = useState<QrTargetMode>('reservar');
+  const [placement, setPlacement] = useState<QrPlacement>('qr_mostrador');
   const [lastAction, setLastAction] = useState<'svg' | 'png' | null>(null);
   const feedback = useEphemeralMessage(2600);
 
@@ -46,7 +55,14 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
   ).replace(/\/+$/, '');
 
   const relativePath = target === 'links' ? '/links' : '/reservar';
-  const targetUrl = `${baseOrigin}${relativePath}`;
+  const baseTargetUrl = `${baseOrigin}${relativePath}`;
+  const targetUrl =
+    target === 'reservar'
+      ? appendUtmParams(baseTargetUrl, {
+          utmSource: placement,
+          utmMedium: 'qr',
+        })
+      : baseTargetUrl;
   const qrLabel =
     target === 'links'
       ? `Código QR de enlaces para Instagram de ${salonName}`
@@ -61,7 +77,10 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
     [svgMarkup],
   );
 
-  const filePrefix = `qr-${sanitizeFilenameSegment(salonName)}-${target}`;
+  const filePrefix =
+    target === 'reservar'
+      ? `qr-${sanitizeFilenameSegment(salonName)}-${placement}`
+      : `qr-${sanitizeFilenameSegment(salonName)}-${target}`;
 
   const triggerBlobDownload = (blob: Blob, filename: string) => {
     const objectUrl = URL.createObjectURL(blob);
@@ -141,6 +160,22 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
           options={QR_TARGET_OPTIONS}
           onChange={setTarget}
         />
+
+        {target === 'reservar' ? (
+          <VStack gap={1.5}>
+            <Text type="supporting" color="secondary">
+              Dónde lo vas a colocar (se mide en Reportes)
+            </Text>
+            <FilterPillBar
+              ariaLabel="Ubicación del código QR"
+              mode="segmented"
+              layout="fill"
+              value={placement}
+              options={QR_PLACEMENT_OPTIONS}
+              onChange={setPlacement}
+            />
+          </VStack>
+        ) : null}
 
         <VStack className="ad-subpanel" gap={3} align="center">
           <VStack className="ad-qr-stage" align="center" justify="center">

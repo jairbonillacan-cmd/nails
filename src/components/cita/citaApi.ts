@@ -88,6 +88,7 @@ export function computeManagePoliciesAndUrls(params: {
       touchUpDays,
       timezone: tz,
     }),
+    utmSource: 'retoque',
   });
   return { reschedulePolicy, cancelPolicy, policyHelpWhatsappUrl, touchUpUrl, touchUpDays };
 }

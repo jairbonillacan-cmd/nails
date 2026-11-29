@@ -32,6 +32,9 @@ export const PublicCreateBookingSchema = z.object({
   sessionToken: z.string().max(256).optional().nullable(),
   holdId: NonEmptyIdSchema.optional().nullable(),
   waitlistOfferToken: z.string().trim().min(6).max(120).optional().nullable(),
+  utmSource: z.string().max(80).optional().nullable(),
+  utmMedium: z.string().max(80).optional().nullable(),
+  utmCampaign: z.string().max(80).optional().nullable(),
   privacyConsentAccepted: z.boolean(),
   marketingOptIn: z.boolean().default(false),
 });

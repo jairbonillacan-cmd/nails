@@ -9,6 +9,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Text } from '@astryxdesign/core/Text';
 import { RotateCcw, X } from 'lucide-react';
+import { useBookingAttribution } from '@/lib/hooks/useBookingAttribution';
 import { isAvailabilityRealtimeEvent, useBookingAvailability } from '@/lib/hooks/useBookingAvailability';
 import { useBookingDraft } from '@/lib/hooks/useBookingDraft';
 import { useBookingFlowActions, useInitialSlotAutoHold } from '@/lib/hooks/useBookingFlowActions';
@@ -105,6 +106,7 @@ export function BookingWidget(props: BookingWidgetProps) {
   const searchParams = useSearchParams();
   const isEmbed = searchParams.get('embed') === '1';
   const waitlistOfferToken = searchParams.get('offer')?.trim() || null;
+  const attribution = useBookingAttribution(searchParams);
   const selection = useBookingSelectionState(props);
   const initialStep: BookingStep = selection.selectedService
     ? (parseBookingStepParam(searchParams.get('paso')) ??
@@ -296,6 +298,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     client: selection.clientForm,
     signedInPhoneE164: account.profile?.phoneE164 ?? null,
     waitlistOfferToken,
+    attribution,
     todayKey: initialTodayKey,
     revalidateActive,
     onBookingConfirmed: (summary) => {

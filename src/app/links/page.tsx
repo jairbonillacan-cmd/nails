@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { appendUtmParams } from '@/lib/attribution';
 import { buildWhatsAppLink, formatCurrency, formatDuration } from '@/lib/format';
 import { resolveLandingContent } from '@/lib/landing-config';
 import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
@@ -195,7 +196,10 @@ export default async function LinksPage() {
                 width="100%"
                 className="fx-press"
                 icon={<CalendarCheck size={18} aria-hidden="true" />}
-                href="/reservar"
+                href={appendUtmParams('/reservar', {
+                  utmSource: 'ig_bio',
+                  utmMedium: 'links',
+                })}
               />
               <Button
                 label="Mis citas y sellos"
@@ -286,7 +290,10 @@ export default async function LinksPage() {
                 {featuredServices.map((service) => (
                   <ListItem
                     key={service.id}
-                    href={`/reservar/${encodeURIComponent(service.slug)}`}
+                    href={appendUtmParams(`/reservar/${encodeURIComponent(service.slug)}`, {
+                      utmSource: 'ig_bio',
+                      utmMedium: 'links',
+                    })}
                     label={service.name}
                     startContent={
                       <img

@@ -366,6 +366,9 @@ export interface Booking {
   proofRejectedAt?: string | null;
   proofRejectionReason?: string | null;
   touchupInvitedAt?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
   googleEventId: string | null;
   cancellationReason: string | null;
   rescheduledFromId: string | null;

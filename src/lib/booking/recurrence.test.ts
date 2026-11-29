@@ -108,6 +108,15 @@ describe('Recurring Booking Series & Touch-Up URLs (U1)', () => {
         serviceSlug: 'retoque',
       }),
     ).toBe('/reservar/retoque');
+
+    expect(
+      buildTouchUpBookingUrl({
+        serviceSlug: 'rubber',
+        staffSlug: 'karla',
+        suggestedDateKey: suggested,
+        utmSource: 'retoque',
+      }),
+    ).toBe('/reservar/rubber?staff=karla&date=2026-12-16&utm_source=retoque');
   });
 
   it('normalizes touchUpDays within 7..60 and supports custom touch-up intervals in date and URL helpers', () => {

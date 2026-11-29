@@ -36,7 +36,7 @@ Apartado dedicado a la propuesta comercial de **devand** (`devand.net`) para **L
 | Capa | Proveedor | Notas |
 | :--- | :--- | :--- |
 | **Hosting, Edge, DNS y Cron** | **Cloudflare Workers** (`@opennextjs/cloudflare`) + Cron Triggers | 100% uso comercial; validación de CPU (Free 10 ms o Paid \$5 USD/mes) |
-| **Base de datos, Auth y Realtime** | **Supabase Free** | Mantiene `supabase-repo.ts` y migraciones `0001`–`0008`; keep-alive vía Cron Trigger |
+| **Base de datos, Auth y Realtime** | **Supabase Free** | Mantiene `supabase-repo.ts` y migraciones `0001`–`0013`; keep-alive vía Cron Trigger |
 | **Almacenamiento privado de media** | **Cloudflare R2 Free** (10 GB, \$0 egress) | `proofs/` e `inspo/` con política de retención a 12 meses + recordatorio automático |
 | **Respaldos automáticos de BD** | **GitHub Actions (`pg_dump`) → Cloudflare R2** | Retención rotativa de 30 días en prefijo privado `backups/db/` |
 | **WhatsApp oficial** | **Meta WhatsApp Cloud API + Coexistence** | Plantillas `UTILITY` (`es_MX`), webhook HMAC-SHA256 y cuota monitoreada de 500/mes |

@@ -562,6 +562,17 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
     expect(sqlSchema.tables.get('funnel_events')?.has('event_type')).toBe(true);
     expect(sqlSchema.tables.get('bookings')?.has('attendance_status')).toBe(true);
     expect(sqlSchema.tables.get('bookings')?.has('touchup_invited_at')).toBe(true);
+
+    const migration0013 = fs.readFileSync(
+      path.join(process.cwd(), 'supabase', 'migrations', '0013_booking_attribution.sql'),
+      'utf-8',
+    );
+    expect(migration0013).toContain('utm_source');
+    expect(migration0013).toContain('utm_medium');
+    expect(migration0013).toContain('utm_campaign');
+    expect(sqlSchema.tables.get('bookings')?.has('utm_source')).toBe(true);
+    expect(sqlSchema.tables.get('bookings')?.has('utm_medium')).toBe(true);
+    expect(sqlSchema.tables.get('bookings')?.has('utm_campaign')).toBe(true);
   });
 
   it('keeps Database and SalonRepository type contracts compile-time valid', () => {

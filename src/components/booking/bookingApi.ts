@@ -292,6 +292,9 @@ export async function submitBookingRequest(
     privacyConsentAccepted: boolean;
     marketingOptIn: boolean;
     waitlistOfferToken?: string;
+    utmSource?: string | null;
+    utmMedium?: string | null;
+    utmCampaign?: string | null;
   },
 ): Promise<
   | { kind: 'ok'; manageUrl: string }

@@ -28,7 +28,47 @@ const PURE_DOMAIN_FILES = new Set([
   'src/lib/qr.ts',
   'src/lib/contrast.ts',
   'src/lib/admin-links.ts',
+  'src/lib/attribution.ts',
 ]);
+
+const PUBLIC_NO_FULL_SNAPSHOT_EXACT = new Set([
+  'src/app/page.tsx',
+  'src/app/links/page.tsx',
+  'src/app/sitemap.ts',
+]);
+
+const PUBLIC_NO_FULL_SNAPSHOT_PREFIXES = [
+  'src/app/reservar/',
+  'src/app/cita/',
+  'src/app/mis-citas/',
+  'src/app/api/bookings/manage/',
+  'src/app/api/client-portal/',
+];
+
+function isPublicNoFullSnapshotRoute(rel) {
+  if (PUBLIC_NO_FULL_SNAPSHOT_EXACT.has(rel)) return true;
+  return PUBLIC_NO_FULL_SNAPSHOT_PREFIXES.some((prefix) => rel.startsWith(prefix));
+}
+
+function getJsxStringAttrValue(attrs, attrName) {
+  for (const prop of attrs.properties) {
+    if (!ts.isJsxAttribute(prop) || !ts.isIdentifier(prop.name) || prop.name.text !== attrName) {
+      continue;
+    }
+    const init = prop.initializer;
+    if (!init) return null;
+    if (ts.isStringLiteral(init)) return init.text;
+    if (ts.isJsxExpression(init) && init.expression) {
+      if (
+        ts.isStringLiteral(init.expression) ||
+        ts.isNoSubstitutionTemplateLiteral(init.expression)
+      ) {
+        return init.expression.text;
+      }
+    }
+  }
+  return null;
+}
 
 const PUBLIC_UI_DTO_BOUNDARY_FILES = new Set([
   'src/app/page.tsx',
@@ -2271,6 +2311,44 @@ export function checkSourceText(rawRel, text) {
         'admin-no-entrance-motion',
         `Animación de entrada "${node.text.match(ADMIN_ENTRANCE_FX_RE)[0].trim()}" en /admin. El panel es herramienta de uso diario: páginas, tabs y listas aparecen al instante. Reserva fx-pop/fx-sheet-in para confirmar un cambio de estado.`,
       );
+    }
+
+    if (
+      !testFile &&
+      isPublicNoFullSnapshotRoute(rel) &&
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'getSnapshot'
+    ) {
+      const { line, col } = getLineCol(sf, node.expression.name.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'no-public-route-full-snapshot',
+        'Ruta pública o de autoservicio no puede llamar .getSnapshot() (dispara 36 lecturas en Supabase y excede el límite de subrequests de Cloudflare Workers). Usa métodos acotados del repositorio (getPublicBootstrap, getBookingByToken, getPublicReviews, getClientPortal*).',
+      );
+    }
+
+    if (
+      !testFile &&
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      node.tagName.text === 'img'
+    ) {
+      const loadingVal = getJsxStringAttrValue(node.attributes, 'loading');
+      const fetchPriorityVal = getJsxStringAttrValue(node.attributes, 'fetchPriority');
+      const aboveFoldSlide = getJsxStringAttrValue(node.attributes, 'data-above-fold-slide');
+      if (loadingVal === 'lazy' && fetchPriorityVal === 'low' && aboveFoldSlide !== 'true') {
+        const { line, col } = getLineCol(sf, node.tagName.getStart(sf));
+        addViolation(
+          rel,
+          line,
+          col,
+          'no-lazy-low-fetchpriority',
+          'No combines loading="lazy" con fetchPriority="low" en imágenes fuera del primer pantallazo (guía modern-web-guidance optimize-image-priority). Omite fetchPriority en imágenes lazy estándar o marca slides ocultos sobre el pliegue con data-above-fold-slide="true".',
+        );
+      }
     }
 
     if (checkAstryx) {

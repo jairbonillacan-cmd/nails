@@ -191,6 +191,10 @@ async function testPublicRoutesAndSeo() {
   assert.equal(links.status, 200);
   assert.ok(links.text.includes('laikona.nailsss'));
   assert.ok(links.text.includes('/reservar'));
+  assert.ok(
+    links.text.includes('utm_source=ig_bio'),
+    '/links debe etiquetar botones hacia /reservar con utm_source=ig_bio',
+  );
   assert.equal(links.text.includes('commissionPercent'), false);
 
   const privacy = await fetchText('/aviso-de-privacidad');
@@ -320,6 +324,8 @@ async function testHappyPathConsentSpeiAndIcs(slot) {
       clientPhone: phone,
       clientInstagram: '@clienta.e2e',
       proofDeliveryMethod: 'instagram_dm',
+      utmSource: 'ig_bio',
+      utmMedium: 'links',
       privacyConsentAccepted: true,
       marketingOptIn: false,
     }),
@@ -328,6 +334,8 @@ async function testHappyPathConsentSpeiAndIcs(slot) {
   const booking = created.json?.booking;
   assert.ok(booking?.manageToken, 'Debe retornar manageToken');
   assert.equal(booking.depositAmountCents, 20000);
+  assert.equal(booking.utmSource, 'ig_bio');
+  assert.equal(booking.utmMedium, 'links');
   const rawCreated = JSON.stringify(created.json);
   assert.equal(
     rawCreated.includes('commissionPercent'),
@@ -1620,6 +1628,11 @@ async function testAdminReportsRbac() {
   );
   assert.equal(typeof ownerReports.json?.summary?.totalRevenueCollectedCents, 'number');
   assert.ok(Array.isArray(ownerReports.json?.cancellationReasons));
+  assert.ok(
+    Array.isArray(ownerReports.json?.acquisitionChannels) &&
+      ownerReports.json.acquisitionChannels.some((row) => row.channel === 'ig_bio'),
+    'Owner debe recibir desglose acquisitionChannels incluyendo ig_bio',
+  );
 }
 
 async function testAdminPackagesAndCampaignsRbac() {

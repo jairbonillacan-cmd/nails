@@ -245,6 +245,9 @@ export interface CreateBookingAtomicInput {
   sessionToken?: string | null;
   holdId?: string | null;
   waitlistOfferToken?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
   idempotencyKey?: string | null;
   forceConfirmed?: boolean;
 }

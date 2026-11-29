@@ -2,7 +2,7 @@
 
 Punto de entrada para retomar el trabajo desde cualquier máquina (oficina, laptop, otro agente IA).
 
-**Última actualización:** 2026-11-25 · **Estado:** `main` verde (`npm run verify` = 0 errores, 0 warnings + `npm run test:e2e` verde) · **Fases 0, 1, 2, 3A, 3A+, 3B, Pulido UI/UX y Wave 2 completadas** · **Único pendiente para runtime 100% Supabase:** cablear las rutas SSR, admin y webhooks restantes desde `src/lib/repositories/db.ts` hacia `getRepository()`.
+**Última actualización:** 2026-11-29 · **Estado:** `main` verde (`npm run verify` = 0 errores, 0 warnings + `npm run cf:build` + `npm run test:e2e` verde) · **Código 100% completo para producción** (Fases 0–3B, Wave 2, Olas 1–6 de arquitectura/CWV/SEO, WhatsApp Hub `/admin/whatsapp`, hubs `/admin/fidelizacion` y `/admin/ajustes`, Runtime 100% Supabase con migraciones `0001`–`0013`, Cloudflare Workers + R2 + Retención 12 meses + Logs/Traces, cero `getSnapshot()` repo-wide y Atribución UTM/QR en `/admin/reportes`).
 
 ## Documentos
 
@@ -29,21 +29,22 @@ Punto de entrada para retomar el trabajo desde cualquier máquina (oficina, lapt
    - **Analítica Ejecutiva (`/admin/reportes`):** Ocupación y retención por especialista, mapa de calor 7×12 (`09:00–20:00`), rentabilidad por servicio (`$/min`) y motivos de cancelación con aislamiento RBAC (`specialist` solo ve sus propios datos).
    - **Crecimiento y Retención:** Política automática de anticipo por inasistencias (`noShowDepositThreshold`), reservas recurrentes (2/3/4 semanas, 2–6 citas) + retoque 1 clic `+21 días`, paquetes de sesiones prepagados (`/api/admin/packages`), campañas de cumpleaños (7 días) y reactivación 45+ días (`/api/admin/campaigns`), generador de incrustación en 3 modos (`Inline`, `Botón flotante`, `Popup modal` -> `/reservar?embed=1`), inventario optimista y property tests de DST en `fast-check`.
 
-> [!NOTE]
-> **Único pendiente para operar 100% en runtime con Supabase:** `SupabaseSalonRepository` (`src/lib/repositories/supabase-repo.ts`), las migraciones SQL `0001`–`0007`, Google Calendar, Mercado Pago, Resend, WhatsApp Cloud API y Twilio SMS **ya están implementados**. Solo falta completar la migración de las rutas SSR, admin y webhooks que aún importan directamente helpers de `src/lib/repositories/db.ts` hacia el puerto `getRepository()` / `SalonRepository`.
+> [!TIP]
+> **Código 100% listo para producción:** `SupabaseSalonRepository`, las **13 migraciones SQL (`0001`–`0013`)**, el cableado completo en `src/lib/repositories/db.ts`, cero `getSnapshot()` en todo el código de producción (público, portal, `/cita/[token]` y `/admin`), Cloudflare Workers + R2 + Logs/Traces y las integraciones (Resend, Meta WhatsApp Coexistence, Google Calendar, Mercado Pago) están terminados y verificados. Lo único pendiente es el **aprovisionamiento externo de cuentas y credenciales** descrito en [`../deploy-cloudflare-supabase.md`](../deploy-cloudflare-supabase.md).
 
 ## Roadmap (estado real)
 
 | Fase | Alcance | Estado |
 |---|---|---|
 | **0 · Blindaje** | C2–C8, D1, D2, D6, S1–S4, P1, H1–H3 + guardrails AST/`oxlint` | **Completada** |
-| **1 · Datos y Seguridad** | `SupabaseSalonRepository`, migraciones `0001`–`0007`, RPC atómica, Supabase Auth, Storage, `Clock`, cookies `httpOnly` | **Completada** *(pendiente solo cablear rutas restantes a `getRepository()`)* |
-| **2 · Estructura y Marca** | Identidad LAIKONA NAILS, `BookingWidget` modular + `bookingMachine`, `/admin/onboarding` | **Completada** |
-| **3A / 3A+ · Operación y UX** | Cobro dividido, sellos, CRM inverso, ARCO, SEO local, URL sync, Troubleshooter, festivos MX, VIP links, WCAG AA, QR | **Completada** |
-| **3B · Integraciones y Confianza** | Google Calendar AES-GCM, Mercado Pago HMAC, ICS RFC 5545, lista de espera, cascada, `fc.scheduler`, E2E + CI | **Completada** |
-| **UI/UX Polish** | Panel `/admin` minimalista (`Ctrl+B` / `Ctrl+K`), motion system, skeletons, modo oscuro persistente, paridad móvil | **Completada** |
-| **Wave 2 · Crecimiento y Plataforma** | Rate limit, logger PII-safe, PIN de Dueña, política no-show, recurrencia, `/mis-citas` OTP, PWA `/sw.js`, `/admin/reportes`, paquetes, campañas, embed 3 modos, DST tests | **Completada** |
-| **Cableado final Supabase runtime** ← *único pendiente* | Migrar rutas SSR, `/api/admin/*` y webhooks restantes de helpers locales en `db.ts` a `getRepository()` | **Pendiente** |
+| **1 · Datos y Seguridad** | `SupabaseSalonRepository`, migraciones `0001`–`0013`, RPC atómica, Supabase Auth, Storage R2, `Clock`, cookies `httpOnly`, RLS endurecido | **Completada** |
+| **2 · Estructura y Marca** | Identidad LAIKONA NAILS (`fotos-v2`), paleta conmutable, `BookingWidget` modular en 5 pasos + `bookingMachine`, `/admin/onboarding` | **Completada** |
+| **3A / 3A+ · Operación y UX** | Cobro dividido, sellos, CRM inverso, ARCO, SEO local Puebla + tarjetas OG PNG, URL sync, Troubleshooter, festivos MX, VIP links, WCAG AA, QR con ubicación | **Completada** |
+| **3B · Integraciones y Confianza** | Google Calendar AES-GCM, Mercado Pago HMAC, Resend + ICS RFC 5545, WhatsApp Hub (`/admin/whatsapp`, Coexistence + 9 plantillas `es_MX`), lista de espera rollover 30 min, `fc.scheduler`, E2E + CI | **Completada** |
+| **UI/UX Polish & Olas 1–6** | Librería atómica `src/components/ui/`, contratos Zod puros `src/lib/contracts/`, panel `/admin` SSR minimalista (`Ctrl+B` / `Ctrl+K`, `/admin/fidelizacion`, `/admin/ajustes`), modo oscuro WCAG AA, horarios 12 h AM/PM | **Completada** |
+| **Wave 2 · Crecimiento y Plataforma** | Rate limit, logger PII-safe, PIN de Dueña, política no-show, recurrencia, `/mis-citas` OTP, PWA `/sw.js`, `/admin/reportes` (embudo + atribución UTM/QR), paquetes, campañas, embed 3 modos, DST tests | **Completada** |
+| **Producción Edge (Cloudflare + Supabase)** | `worker.ts` + `wrangler.jsonc` (Logs + Traces), R2 privado + retención 12 meses, backups diarios PostgreSQL → R2, cero `getSnapshot()` repo-wide (blindado por tests y AST) | **Completada** |
+| **Lanzamiento externo (cuentas/credenciales)** | Proyecto Supabase prod (`0001`–`0013` + seed), buckets R2, secretos Wrangler/GitHub, DNS Resend y Meta WhatsApp Embedded Signup ([runbook](../deploy-cloudflare-supabase.md)) | **Pendiente externo** |
 
 Detalle histórico completo en [super_mejoras.md §9](./super_mejoras.md#9-roadmap-unificado-ambos-documentos).
 

@@ -19,6 +19,7 @@ import {
   SurfaceCard,
   type MetricTileItem,
 } from '@/components/ui';
+import { AcquisitionChannelsCard } from '@/components/admin/reportes/AcquisitionChannelsCard';
 import { DemandHeatmapCard } from '@/components/admin/reportes/DemandHeatmapCard';
 import { ServiceProfitabilityCard } from '@/components/admin/reportes/ServiceProfitabilityCard';
 import { SpecialistOccupancyCard } from '@/components/admin/reportes/SpecialistOccupancyCard';
@@ -341,6 +342,13 @@ export default function AdminReportsPage() {
                 </VStack>
               )}
             </SurfaceCard>
+          ) : null}
+
+          {!isSpecialistScope ? (
+            <AcquisitionChannelsCard
+              rows={report.acquisitionChannels}
+              currency={currency}
+            />
           ) : null}
 
           <SurfaceCard

@@ -905,4 +905,76 @@ describe('buildExecutiveReport', () => {
       emptyLedgerReport.specialistOccupancy.reduce((sum, row) => sum + row.revenueCents, 0),
     ).toBe(0);
   });
+
+  it('aggregates acquisition channels with booking counts, revenue, and share percentage', () => {
+    const base = makeBaseInput();
+    const bookings = [
+      makeBooking({
+        id: 'bk-attr-1',
+        serviceId: 'srv-rubber',
+        staffId: 'staff-karla',
+        clientId: 'cli-sofia',
+        startAt: '2026-05-14T16:00:00.000Z',
+        endAt: '2026-05-14T17:30:00.000Z',
+        totalDurationMinutes: 90,
+        totalPriceCents: 35000,
+        status: 'completed',
+        source: 'web',
+        utmSource: 'ig_bio',
+        utmMedium: 'links',
+      }),
+      makeBooking({
+        id: 'bk-attr-2',
+        serviceId: 'srv-rubber',
+        staffId: 'staff-karla',
+        clientId: 'cli-andrea',
+        startAt: '2026-05-15T16:00:00.000Z',
+        endAt: '2026-05-15T17:30:00.000Z',
+        totalDurationMinutes: 90,
+        totalPriceCents: 35000,
+        status: 'confirmed',
+        source: 'web',
+        utmSource: 'ig_bio',
+        utmMedium: 'links',
+      }),
+      makeBooking({
+        id: 'bk-attr-3',
+        serviceId: 'srv-gel',
+        staffId: 'staff-tere',
+        clientId: 'cli-paula',
+        startAt: '2026-05-13T16:00:00.000Z',
+        endAt: '2026-05-13T17:00:00.000Z',
+        totalDurationMinutes: 60,
+        totalPriceCents: 15000,
+        status: 'completed',
+        source: 'web',
+        utmSource: 'qr_mostrador',
+        utmMedium: 'qr',
+      }),
+    ];
+
+    const report = buildExecutiveReport({
+      ...base,
+      bookings,
+      paymentSplits: [],
+      reviews: [],
+      period: '7d',
+    });
+
+    expect(report.acquisitionChannels).toHaveLength(2);
+    expect(report.acquisitionChannels[0]).toMatchObject({
+      channel: 'ig_bio',
+      bookingsCount: 2,
+      completedCount: 1,
+      revenueCents: 35000,
+      sharePercent: 67,
+    });
+    expect(report.acquisitionChannels[1]).toMatchObject({
+      channel: 'qr_salon',
+      bookingsCount: 1,
+      completedCount: 1,
+      revenueCents: 15000,
+      sharePercent: 33,
+    });
+  });
 });

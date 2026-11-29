@@ -4,6 +4,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
 import { normalizePhoneE164 } from '@/lib/format';
+import type { BookingAttributionValues } from '@/lib/hooks/useBookingAttribution';
 import { sendBestEffortRequest } from '@/lib/http/client-fetch';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import type { ServiceAddon } from '@/lib/types';
@@ -80,6 +81,7 @@ interface UseBookingFlowActionsInput {
   client: ClientFormValues;
   signedInPhoneE164?: string | null;
   waitlistOfferToken?: string | null;
+  attribution?: BookingAttributionValues;
   todayKey: string;
   revalidateActive: () => void;
   onBookingConfirmed?: (summary: {
@@ -106,6 +108,7 @@ export function useBookingFlowActions({
   client,
   signedInPhoneE164 = null,
   waitlistOfferToken = null,
+  attribution,
   todayKey,
   revalidateActive,
   onBookingConfirmed,
@@ -422,6 +425,9 @@ export function useBookingFlowActions({
         privacyConsentAccepted: true,
         marketingOptIn: flow.marketingOptIn,
         waitlistOfferToken: waitlistOfferToken?.trim() || undefined,
+        utmSource: attribution?.utmSource ?? undefined,
+        utmMedium: attribution?.utmMedium ?? undefined,
+        utmCampaign: attribution?.utmCampaign ?? undefined,
       });
 
       if (result.kind === 'conflict') {

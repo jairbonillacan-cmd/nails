@@ -139,6 +139,7 @@ function renderNotificationTemplate(
     serviceSlug: booking.service.slug,
     staffSlug: booking.staff.bookingSlug,
     suggestedDateKey: suggestedTouchUpDate,
+    utmSource: 'retoque',
   })}`;
   const addonsText =
     booking.addons.length > 0
@@ -1448,6 +1449,7 @@ export function buildBookingTemplateParameters(params: {
         serviceSlug: params.booking.service.slug,
         staffSlug: params.booking.staff.bookingSlug,
         suggestedDateKey: suggestedTouchUpDate,
+        utmSource: 'retoque',
       })}`;
     return [
       params.booking.client.fullName,

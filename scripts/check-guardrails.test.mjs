@@ -1206,3 +1206,71 @@ test('no-bare-client-fetch: blocks bare fetch/window.fetch/globalThis.fetch in c
 
   assert.deepEqual(rulesOf('src/components/admin/caja/cajaActions.ts', goodClient), []);
 });
+
+test('no-public-route-full-snapshot: blocks .getSnapshot() in public/portal/manage routes and allows targeted methods', () => {
+  const badPublic = [
+    'import { getRepository } from "@/lib/repositories/db";',
+    'export default async function Page() {',
+    '  const db = await getRepository().getSnapshot();',
+    '  return db.settings.name;',
+    '}',
+  ].join('\n');
+
+  for (const rel of [
+    'src/app/page.tsx',
+    'src/app/links/page.tsx',
+    'src/app/sitemap.ts',
+    'src/app/reservar/page.tsx',
+    'src/app/reservar/[slug]/page.tsx',
+    'src/app/cita/[token]/page.tsx',
+    'src/app/mis-citas/page.tsx',
+    'src/app/api/bookings/manage/[token]/route.ts',
+    'src/app/api/client-portal/profile/route.ts',
+  ]) {
+    assert.deepEqual(rulesOf(rel, badPublic), ['no-public-route-full-snapshot'], rel);
+  }
+
+  assert.deepEqual(rulesOf('src/app/admin/page.tsx', badPublic), []);
+  assert.deepEqual(rulesOf('src/app/reservar/page.test.ts', badPublic), []);
+
+  const goodPublic = [
+    'import { getRepository } from "@/lib/repositories/db";',
+    'export default async function Page() {',
+    '  const data = await getRepository().getPublicBootstrap();',
+    '  return data.settings.name;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(rulesOf('src/app/page.tsx', goodPublic), []);
+});
+
+test('no-lazy-low-fetchpriority: blocks loading="lazy" + fetchPriority="low" unless data-above-fold-slide="true"', () => {
+  const badImg = [
+    'export function Section() {',
+    '  return <img src="/a.webp" alt="" width={100} height={100} loading="lazy" fetchPriority="low" />;',
+    '}',
+  ].join('\n');
+  const goodLazy = [
+    'export function Section() {',
+    '  return <img src="/a.webp" alt="" width={100} height={100} loading="lazy" />;',
+    '}',
+  ].join('\n');
+  const goodHeroSlide = [
+    'export function HeroSlide() {',
+    '  return <img src="/a.webp" alt="" width={800} height={1000} loading="lazy" fetchPriority="low" data-above-fold-slide="true" />;',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/components/landing/LandingTeam.tsx', badImg), [
+    'no-lazy-low-fetchpriority',
+  ]);
+  assert.deepEqual(rulesOf('src/components/landing/LandingTeam.tsx', goodLazy), []);
+  assert.deepEqual(rulesOf('src/components/landing/LandingHeroSlides.tsx', goodHeroSlide), []);
+});
+
+test('pure-domain: src/lib/attribution.ts cannot import React, Next, Supabase, or repositories', () => {
+  const badDomain = [
+    'import React from "react";',
+    'export const x = React;',
+  ].join('\n');
+  assert.deepEqual(rulesOf('src/lib/attribution.ts', badDomain), ['dependency-graph']);
+});

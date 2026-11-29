@@ -5,6 +5,7 @@ import {
   createDefaultWhatsAppTemplates,
   createInitialDemoDatabase,
 } from '../demo-seed';
+import { sanitizeUtmToken } from '../attribution';
 import {
   assertSlotBookable,
   computeServiceTotals,
@@ -2291,6 +2292,15 @@ export async function createBookingAtomic(
       paymentProofUrl: initialPaymentProofUrl,
       proofDeliveryMethod: resolvedProofDeliveryMethod,
       attendanceStatus: 'pending',
+      ...(sanitizeUtmToken(params.utmSource)
+        ? { utmSource: sanitizeUtmToken(params.utmSource) }
+        : {}),
+      ...(sanitizeUtmToken(params.utmMedium)
+        ? { utmMedium: sanitizeUtmToken(params.utmMedium) }
+        : {}),
+      ...(sanitizeUtmToken(params.utmCampaign)
+        ? { utmCampaign: sanitizeUtmToken(params.utmCampaign) }
+        : {}),
       googleEventId: null,
       cancellationReason: null,
       rescheduledFromId: null,

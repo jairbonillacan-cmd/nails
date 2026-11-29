@@ -17,7 +17,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
      npx wrangler r2 bucket create laikona-nails-media-preview
      ```
 2. **Supabase Free (creado con tu Gmail):**
-   - Ejecuta las migraciones `supabase/migrations/0001` a `0012` en el SQL Editor y luego `supabase/seed.sql`.
+   - Ejecuta las migraciones `supabase/migrations/0001` a `0013` en el SQL Editor y luego `supabase/seed.sql`.
    - En **Authentication → Users** crea el usuario con tu Gmail y contraseña, y vincúlalo como `owner`:
      ```sql
      INSERT INTO public.admin_users (auth_user_id, email, full_name, role, is_active)
@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0012`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0013`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -104,6 +104,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    10. `0010_phase3_agenda_funnel_rls.sql` — confirmación de asistencia 24 h, rechazo de comprobante y link de recibo, rollover de lista de espera (30 min), retoque proactivo 18 días, embudo de reservas y endurecimiento de RLS.
    11. `0011_whatsapp_templates_extra.sql` — 3 plantillas oficiales adicionales `es_MX` (`deposit_rejected`, `client_otp`, `touchup_invite`).
    12. `0012_whatsapp_inbox_and_reminders.sql` — tablas `whatsapp_threads` y `whatsapp_messages` (inbox, ecos Coexistence y ventana de atención 24 h), índices/columnas de reintentos y `delivery_status` en `scheduled_notifications` y workflows completos para `/admin/whatsapp`.
+   13. `0013_booking_attribution.sql` — columnas `utm_source`, `utm_medium` y `utm_campaign` en `public.bookings` para atribución de canales (`/links`, Reels, códigos QR del salón y retoques) en `/admin/reportes`.
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 
 ### 3.2 Usuarios Administradores (Supabase Auth + `public.admin_users`)
@@ -308,7 +309,7 @@ El archivo [`worker.ts`](../worker.ts) envuelve el bundle generado en `.open-nex
 | `*/15 * * * *` | Cada 15 minutos | `POST /api/cron/reminders` | Envía recordatorios 24h / 2h / encuesta post-cita, limpia apartados (`slot_holds`) expirados y mantiene activa la BD de Supabase Free. |
 | `0 9 * * *` | `03:00 AM` diario | `POST /api/cron/retention` | Envía avisos contables a los 335 y 358 días y purga archivos R2 con >= 365 días preservando el historial contable. |
 
-Ambos triggers adjuntan `Authorization: Bearer ${env.CRON_SECRET}` y fallan cerrado si `CRON_SECRET` no está configurado.
+Ambos triggers adjuntan `Authorization: Bearer ${env.CRON_SECRET}` y fallan cerrado si `CRON_SECRET` no está configurado. Además, [`wrangler.jsonc`](../wrangler.jsonc) habilita **Workers Observability** (`logs.head_sampling_rate = 1`, `invocation_logs = true`) y **Traces** (`traces.head_sampling_rate = 0.1`) para diagnosticar latencia y subrequests desde Cloudflare Dashboard.
 
 ---
 

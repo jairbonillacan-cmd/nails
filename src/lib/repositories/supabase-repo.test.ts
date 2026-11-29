@@ -3391,6 +3391,9 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       coupon_code: null,
       status: 'completed',
       source: 'web',
+      utm_source: 'ig_bio',
+      utm_medium: 'links',
+      utm_campaign: 'primavera',
       client_notes: '',
       internal_notes: '',
       inspo_photo_url: null,
@@ -3497,6 +3500,9 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const studioData = await repo.getExecutiveReportData({ scopeStaffId: null });
     expect(mock.requests.length).toBeLessThanOrEqual(10);
     expect(studioData.bookings).toHaveLength(2);
+    expect(studioData.bookings[0]?.utmSource).toBe('ig_bio');
+    expect(studioData.bookings[0]?.utmMedium).toBe('links');
+    expect(studioData.bookings[0]?.utmCampaign).toBe('primavera');
     expect(studioData.funnelEvents).toHaveLength(1);
     for (const forbiddenTable of [
       '/rest/v1/audit_logs',
@@ -4652,5 +4658,83 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       '33333333-3333-4333-8333-333333333399',
     );
     expect(couponOtherClient.valid).toBe(true);
+  });
+
+  it('persists sanitized UTM attribution fields on createBookingAtomic and maps them back via mapBookingRow', async () => {
+    const startAt = zonedDateTimeToUtc('2026-12-01', '10:00', TZ).toISOString();
+    const endAt = zonedDateTimeToUtc('2026-12-01', '11:00', TZ).toISOString();
+    const occEndAt = zonedDateTimeToUtc('2026-12-01', '11:15', TZ).toISOString();
+    const createdBookingRow: Database['public']['Tables']['bookings']['Row'] = {
+      id: BOOKING_ID,
+      booking_code: 'NL-UTM001',
+      manage_token: 'tok-utm-1',
+      idempotency_key: 'idem-utm-1',
+      service_id: SERVICE_ID,
+      staff_id: STAFF_ID,
+      client_id: CLIENT_ID,
+      start_at: startAt,
+      end_at: endAt,
+      occupied_start_at: startAt,
+      occupied_end_at: occEndAt,
+      occupied_range: `[${startAt},${occEndAt})`,
+      total_duration_minutes: 60,
+      subtotal_cents: 38000,
+      discount_cents: 0,
+      total_price_cents: 38000,
+      deposit_amount_cents: 0,
+      coupon_code: null,
+      status: 'confirmed',
+      source: 'web',
+      utm_source: 'qr_mostrador',
+      utm_medium: 'qr',
+      utm_campaign: null,
+      client_notes: '',
+      internal_notes: '',
+      inspo_photo_url: null,
+      payment_proof_url: null,
+      google_event_id: null,
+      cancellation_reason: null,
+      rescheduled_from_id: null,
+      created_at: '2026-12-01T13:00:00.000Z',
+      updated_at: '2026-12-01T13:00:00.000Z',
+    };
+
+    const { client, requests } = buildMockSupabase({
+      bookingsRows: [createdBookingRow],
+      rpcHandlers: {
+        create_booking_atomic: () => ({ status: 200, data: BOOKING_ID }),
+      },
+    });
+    const repo = createSupabaseRepository(
+      createFixedClock('2026-12-01T13:00:00.000Z', 'utm-persist'),
+      client,
+    );
+
+    const booking = await repo.createBookingAtomic({
+      serviceId: SERVICE_ID,
+      addonIds: [],
+      staffId: STAFF_ID,
+      startAt,
+      clientName: 'Sofía Ramírez',
+      clientPhone: '5511223344',
+      idempotencyKey: 'idem-utm-1',
+      utmSource: '  QR Mostrador!! ',
+      utmMedium: 'QR',
+      utmCampaign: '2224123987',
+    });
+
+    const patchReq = requests.find(
+      (r) => r.method === 'PATCH' && r.path === '/rest/v1/bookings',
+    );
+    expect(patchReq).toBeDefined();
+    expect(patchReq?.body).toMatchObject({
+      utm_source: 'qr_mostrador',
+      utm_medium: 'qr',
+    });
+    const patchBody = patchReq?.body as Record<string, unknown> | undefined;
+    expect(patchBody?.utm_campaign).toBeUndefined();
+    expect(booking.utmSource).toBe('qr_mostrador');
+    expect(booking.utmMedium).toBe('qr');
+    expect(booking.utmCampaign).toBeNull();
   });
 });
