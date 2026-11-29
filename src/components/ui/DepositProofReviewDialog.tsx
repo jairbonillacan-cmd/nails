@@ -10,6 +10,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Check, ExternalLink, MessageCircle, Phone, XCircle } from 'lucide-react';
+import { CopyableField } from './CopyableField';
 import { hasBookingProofSubmitted } from '@/lib/booking/balance';
 import {
   buildWhatsAppLink,
@@ -32,6 +33,7 @@ export interface DepositProofReviewItem {
   depositAmountCents: number;
   proofDeliveryMethod?: 'web_upload' | 'web_link' | 'instagram_dm' | 'none' | null;
   paymentProofUrl: string | null;
+  speiTrackingKey?: string | null;
 }
 
 interface DepositProofReviewDialogProps {
@@ -256,6 +258,30 @@ export function DepositProofReviewDialog({
                       label={formatCurrency(deposit.depositAmountCents, currency)}
                     />
                   </HStack>
+                  {deposit.speiTrackingKey ? (
+                    <VStack gap={1.5}>
+                      <CopyableField
+                        label="Clave de rastreo SPEI"
+                        value={deposit.speiTrackingKey}
+                        copyValue={deposit.speiTrackingKey}
+                        copyLabel="Copiar"
+                        copiedLabel="Copiada ✓"
+                        feedbackMessage="Clave SPEI copiada"
+                        monospace
+                      />
+                      <HStack justify="end">
+                        <Button
+                          label="Validar en CEP Banxico"
+                          variant="secondary"
+                          size="sm"
+                          icon={<ExternalLink size={14} aria-hidden="true" />}
+                          href="https://www.banxico.org.mx/cep/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        />
+                      </HStack>
+                    </VStack>
+                  ) : null}
                   {deposit.clientPhone ? (
                     <HStack justify="between" align="center" gap={2} wrap="wrap">
                       <Text type="supporting" color="secondary" hasTabularNumbers>

@@ -32,6 +32,7 @@ import type {
   BookingWithRelations,
   CalendarConnection,
   CashRegisterEntry,
+  ClientPackage,
   ClientProfile,
   ConsentRecord,
   Coupon,
@@ -51,6 +52,7 @@ import type {
   PaymentMethod,
   PaymentSplit,
   PaymentSplitMethod,
+  PushSubscriptionRecord,
   RecurringBlock,
   SalonSettings,
   ScheduledNotification,
@@ -58,6 +60,7 @@ import type {
   Service,
   ServiceCategory,
   ServiceAddon,
+  ServicePackage,
   SlotHold,
   StaffMember,
   WaitlistEntry,
@@ -250,6 +253,8 @@ export interface CreateBookingAtomicInput {
   utmCampaign?: string | null;
   idempotencyKey?: string | null;
   forceConfirmed?: boolean;
+  redeemClientPackageId?: string | null;
+  authenticatedClientPhoneE164?: string | null;
 }
 
 export interface UpdateBookingStatusInput {
@@ -278,6 +283,7 @@ export interface ManageClientBookingInput {
   newStartAt?: string;
   newStaffId?: string;
   paymentProofUrl?: string;
+  speiTrackingKey?: string;
   confirmedVia?: 'email' | 'whatsapp';
 }
 
@@ -905,4 +911,60 @@ export interface SalonRepository {
   ): Promise<{ drainedCount: number }>;
   pruneOldFunnelEvents(olderThanIso: string): Promise<number>;
   resetClientOperationalData(): Promise<ResetClientDataResult>;
+
+  listServicePackages(): Promise<ServicePackage[]>;
+  upsertServicePackage(input: {
+    id?: string;
+    name: string;
+    description?: string;
+    serviceId: string;
+    totalSessions: number;
+    priceCents: number;
+    validDays: number | null;
+    isActive?: boolean;
+  }): Promise<ServicePackage>;
+  toggleServicePackage(packageId: string, isActive: boolean): Promise<ServicePackage>;
+  listClientPackages(
+    clientId?: string,
+  ): Promise<
+    Array<
+      ClientPackage & {
+        clientName: string;
+        serviceName: string;
+        remainingSessions: number;
+        isExpired: boolean;
+      }
+    >
+  >;
+  assignClientPackage(params: {
+    clientId: string;
+    packageId: string;
+    notes?: string;
+  }): Promise<ClientPackage>;
+  redeemClientPackageSession(params: {
+    clientPackageId: string;
+    bookingId?: string | null;
+  }): Promise<ClientPackage>;
+  cancelClientPackage(clientPackageId: string): Promise<ClientPackage>;
+  expireUnpaidDepositBookings(nowMs?: number): Promise<{
+    expiredCount: number;
+    bookingIds: string[];
+  }>;
+  attachBookingResultPhoto(params: {
+    bookingId: string;
+    resultPhotoUrl: string | null;
+    publishToGallery?: boolean;
+    actor?: {
+      id: string;
+      email: string;
+      role: AdminRole;
+      fullName?: string;
+    };
+  }): Promise<BookingWithRelations>;
+  listPushSubscriptions(): Promise<PushSubscriptionRecord[]>;
+  hasPushSubscriptionForAdmin(adminEmail: string): Promise<boolean>;
+  upsertPushSubscription(
+    input: Omit<PushSubscriptionRecord, 'id' | 'createdAt' | 'lastNotifiedAt'>,
+  ): Promise<PushSubscriptionRecord>;
+  deletePushSubscription(endpoint: string, adminEmail?: string): Promise<boolean>;
 }

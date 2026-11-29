@@ -317,7 +317,7 @@ describe('Edge Proxy, Security Headers, Public APIs & Cron Hardening', () => {
     expect(badJsonRes.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('/api/admin/packages returns supported: true in demo and fails closed (supported: false / 501) when Supabase is enabled', async () => {
+  it('/api/admin/packages supports demo and Supabase repositories with private headers and RBAC', async () => {
     vi.stubEnv('ADMIN_SESSION_SECRET', 'test-packages-secret');
     const ownerCookie = makeOwnerCookie();
 
@@ -327,12 +327,15 @@ describe('Edge Proxy, Security Headers, Public APIs & Cron Hardening', () => {
       }),
     );
     expect(demoGet.status).toBe(200);
+    expect(demoGet.headers.get('cache-control')).toBe('private, no-store');
     const demoJson = (await demoGet.json()) as { supported: boolean };
     expect(demoJson.supported).toBe(true);
 
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://prod.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-key');
+    vi.spyOn(dbModule, 'listServicePackagesAsync').mockResolvedValue([]);
+    vi.spyOn(dbModule, 'listClientPackagesAsync').mockResolvedValue([]);
     vi.spyOn(adminSessionModule, 'requireAdmin').mockResolvedValue({
       user: {
         id: 'adm-owner',
@@ -350,38 +353,61 @@ describe('Edge Proxy, Security Headers, Public APIs & Cron Hardening', () => {
       new NextRequest('http://localhost:3000/api/admin/packages'),
     );
     expect(supaGet.status).toBe(200);
+    expect(supaGet.headers.get('cache-control')).toBe('private, no-store');
     const supaGetJson = (await supaGet.json()) as {
       supported: boolean;
       servicePackages: unknown[];
       clientPackages: unknown[];
     };
     expect(supaGetJson).toEqual({
-      supported: false,
+      supported: true,
       servicePackages: [],
       clientPackages: [],
     });
 
-    const supaPost = await postAdminPackages(
+    vi.spyOn(adminSessionModule, 'requireAdmin').mockResolvedValueOnce({
+      user: {
+        id: 'adm-spec',
+        email: 'sofia@nails.studio',
+        fullName: 'Sofía',
+        role: 'specialist',
+        staffMemberId: 'staff-karla',
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      isDemo: false,
+    });
+    const specialistPost = await postAdminPackages(
       new NextRequest('http://localhost:3000/api/admin/packages', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ kind: 'catalog' }),
       }),
     );
-    expect(supaPost.status).toBe(501);
-    const supaPostJson = (await supaPost.json()) as { code: string };
-    expect(supaPostJson.code).toBe('NOT_SUPPORTED');
+    expect(specialistPost.status).toBe(403);
+    expect(specialistPost.headers.get('cache-control')).toBe('private, no-store');
 
-    const supaPatch = await patchAdminPackages(
+    vi.spyOn(adminSessionModule, 'requireAdmin').mockResolvedValueOnce({
+      user: {
+        id: 'adm-spec',
+        email: 'sofia@nails.studio',
+        fullName: 'Sofía',
+        role: 'specialist',
+        staffMemberId: 'staff-karla',
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      isDemo: false,
+    });
+    const specialistPatch = await patchAdminPackages(
       new NextRequest('http://localhost:3000/api/admin/packages', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'cancel', clientPackageId: 'cp-1' }),
       }),
     );
-    expect(supaPatch.status).toBe(501);
-    const supaPatchJson = (await supaPatch.json()) as { code: string };
-    expect(supaPatchJson.code).toBe('NOT_SUPPORTED');
+    expect(specialistPatch.status).toBe(403);
+    expect(specialistPatch.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('POST /api/cron/retention caps processed assets at <= 10 per run and prunes funnel_events older than 90 days', async () => {

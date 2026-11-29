@@ -44,6 +44,7 @@ export interface Database {
           slot_interval_minutes: number;
           enable_slot_hold: boolean;
           slot_hold_minutes: number;
+          unpaid_deposit_expire_minutes?: number;
           min_booking_notice_minutes: number;
           max_booking_days_ahead: number;
           min_cancel_hours: number;
@@ -366,6 +367,9 @@ export interface Database {
           internal_notes: string;
           inspo_photo_url: string | null;
           payment_proof_url: string | null;
+          spei_tracking_key?: string | null;
+          result_photo_url?: string | null;
+          package_redemption_id?: string | null;
           proof_delivery_method?: 'web_upload' | 'web_link' | 'instagram_dm' | 'none';
           proof_rejected_at?: string | null;
           proof_rejection_reason?: string | null;
@@ -1012,6 +1016,70 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['funnel_events']['Row']>;
         Relationships: TableRelationship[];
       };
+      service_packages: {
+        Row: {
+          id: string;
+          name: string;
+          description: string;
+          service_id: string;
+          total_sessions: number;
+          price_cents: number;
+          valid_days: number | null;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: Pick<
+          Database['public']['Tables']['service_packages']['Row'],
+          'name' | 'service_id' | 'total_sessions' | 'price_cents'
+        > &
+          Partial<Database['public']['Tables']['service_packages']['Row']>;
+        Update: Partial<Database['public']['Tables']['service_packages']['Row']>;
+        Relationships: TableRelationship[];
+      };
+      client_packages: {
+        Row: {
+          id: string;
+          client_id: string;
+          package_id: string;
+          package_name: string;
+          service_id: string;
+          total_sessions: number;
+          used_sessions: number;
+          purchased_at: string;
+          expires_at: string | null;
+          status: 'active' | 'exhausted' | 'expired' | 'canceled';
+          notes: string;
+          redeemed_booking_ids: string[];
+        };
+        Insert: Pick<
+          Database['public']['Tables']['client_packages']['Row'],
+          'client_id' | 'package_id' | 'package_name' | 'service_id' | 'total_sessions'
+        > &
+          Partial<Database['public']['Tables']['client_packages']['Row']>;
+        Update: Partial<Database['public']['Tables']['client_packages']['Row']>;
+        Relationships: TableRelationship[];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          admin_email: string;
+          admin_role: 'owner' | 'admin' | 'specialist';
+          staff_member_id: string | null;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent: string | null;
+          created_at: string;
+          last_notified_at: string | null;
+        };
+        Insert: Pick<
+          Database['public']['Tables']['push_subscriptions']['Row'],
+          'admin_email' | 'admin_role' | 'endpoint' | 'p256dh' | 'auth'
+        > &
+          Partial<Database['public']['Tables']['push_subscriptions']['Row']>;
+        Update: Partial<Database['public']['Tables']['push_subscriptions']['Row']>;
+        Relationships: TableRelationship[];
+      };
     };
     Views: {
       public_busy_overrides: {
@@ -1077,6 +1145,16 @@ export interface Database {
           warned_100_at: string | null;
           updated_at: string;
         }>;
+      };
+      get_admin_overview_bundle: {
+        Args: {
+          p_role: string;
+          p_staff_id: string | null;
+          p_bookings_since: string;
+          p_cash_since: string;
+          p_month_key: string;
+        };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

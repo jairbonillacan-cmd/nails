@@ -24,12 +24,6 @@ import {
   toggleServicePackage,
   upsertServicePackage,
 } from '@/lib/repositories/db';
-import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
-
-const PACKAGES_UNSUPPORTED_PAYLOAD = {
-  code: 'NOT_SUPPORTED',
-  error: ADMIN_ERROR_MESSAGES.packagesUnavailable,
-} as const;
 
 export async function GET(request: NextRequest) {
   const session = await requireAdmin(['owner', 'admin', 'specialist'], request);
@@ -37,17 +31,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
-    );
-  }
-
-  if (isSupabaseEnabled()) {
-    return NextResponse.json(
-      {
-        supported: false,
-        servicePackages: [],
-        clientPackages: [],
-      },
-      { headers: ADMIN_PRIVATE_HEADERS },
     );
   }
 
@@ -110,12 +93,6 @@ export async function POST(request: NextRequest) {
       { error: 'Solo dueña o recepción pueden administrar paquetes de sesiones.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
-  }
-  if (isSupabaseEnabled()) {
-    return NextResponse.json(PACKAGES_UNSUPPORTED_PAYLOAD, {
-      status: 501,
-      headers: ADMIN_PRIVATE_HEADERS,
-    });
   }
 
   const parsedBody = await parseAdminJsonBody(request);
@@ -194,12 +171,6 @@ export async function PATCH(request: NextRequest) {
       { error: 'Solo dueña o recepción pueden modificar paquetes de sesiones.' },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
-  }
-  if (isSupabaseEnabled()) {
-    return NextResponse.json(PACKAGES_UNSUPPORTED_PAYLOAD, {
-      status: 501,
-      headers: ADMIN_PRIVATE_HEADERS,
-    });
   }
 
   const parsedBody = await parseAdminJsonBody(request);

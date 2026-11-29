@@ -76,6 +76,20 @@ export function BookingPoliciesCard({
         <Divider />
 
         <NumberInput
+          label="Liberar citas sin anticipo tras (min)"
+          description="Usa 0 para desactivar. Cancela citas agendadas en línea sin comprobante tras este tiempo."
+          value={draft.unpaidDepositExpireMinutes ?? 120}
+          min={0}
+          max={2880}
+          step={15}
+          isIntegerOnly
+          onChange={(v) =>
+            onUpdateDraft({
+              unpaidDepositExpireMinutes: Math.max(0, Math.min(2880, Math.round(v ?? 0))),
+            })
+          }
+        />
+        <NumberInput
           label="Máximo de citas activas por clienta (1 a 10)"
           value={maxActiveBookingsPerClient}
           min={1}

@@ -13,7 +13,21 @@ export async function readSignedInClientProfile(catalog?: {
 }): Promise<ClientPortalProfile | null> {
   const session = await readClientPortalSession();
   if (!session) return null;
-  const record = await getRepository().getClientPortalRecordByPhone(session.phoneE164);
+  const repo = getRepository();
+  const record = await repo.getClientPortalRecordByPhone(session.phoneE164);
+  const clientPackages = record.client
+    ? await repo.listClientPackages(record.client.id)
+    : [];
+  const redeemablePackages = clientPackages
+    .filter((pkg) => pkg.status === 'active' && !pkg.isExpired && pkg.remainingSessions >= 1)
+    .map((pkg) => ({
+      id: pkg.id,
+      packageName: pkg.packageName,
+      serviceId: pkg.serviceId,
+      serviceName: pkg.serviceName,
+      remainingSessions: pkg.remainingSessions,
+      expiresAt: pkg.expiresAt,
+    }));
   const history: ClientPortalHistoryContext | undefined =
     record.client && catalog
       ? {
@@ -33,9 +47,13 @@ export async function readSignedInClientProfile(catalog?: {
           })),
         }
       : undefined;
-  return selectClientPortalProfile(
+  const profile = selectClientPortalProfile(
     record.client ? [record.client] : [],
     session.phoneE164,
     history,
   );
+  return {
+    ...profile,
+    redeemablePackages,
+  };
 }

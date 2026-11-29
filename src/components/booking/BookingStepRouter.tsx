@@ -10,6 +10,7 @@ import { CalendarClock } from 'lucide-react';
 import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { MorphLoader } from '@/components/brand/MorphLoader';
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
+import type { RedeemableClientPackageSummary } from '@/lib/contracts';
 import type { useBookingFlowActions } from '@/lib/hooks/useBookingFlowActions';
 import type { BookingSelectionState } from '@/lib/hooks/useBookingSelectionState';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
@@ -112,6 +113,12 @@ interface BookingStepRouterProps {
   autoSelectedStaffName?: string | null;
   onChangeSchedule?: (() => void) | null;
   totalPriceCents: number;
+  depositAmountCents: number;
+  eligiblePackages: RedeemableClientPackageSummary[];
+  redeemClientPackageId: string | null;
+  onChangeRedeemClientPackageId: (packageId: string | null) => void;
+  showTurnstile?: boolean;
+  turnstileContainerRef?: React.RefObject<HTMLElement | null>;
   clientAccount: ClientAccountBinding;
 }
 
@@ -131,6 +138,12 @@ export function BookingStepRouter({
   autoSelectedStaffName = null,
   onChangeSchedule = null,
   totalPriceCents,
+  depositAmountCents,
+  eligiblePackages,
+  redeemClientPackageId,
+  onChangeRedeemClientPackageId,
+  showTurnstile = false,
+  turnstileContainerRef,
   clientAccount,
 }: BookingStepRouterProps) {
   const renderMobileScheduleStrip = (showAutoStaff: boolean) => {
@@ -309,11 +322,15 @@ export function BookingStepRouter({
           totalDurationMinutes={selection.totalDurationMinutes}
           subtotalCents={selection.subtotalCents}
           totalPriceCents={totalPriceCents}
-          depositAmountCents={selection.depositAmountCents}
+          depositAmountCents={depositAmountCents}
           couponInput={actions.couponInput}
           appliedCoupon={actions.appliedCoupon}
           couponError={actions.couponError}
           couponLoading={actions.couponLoading}
+          eligiblePackages={eligiblePackages}
+          redeemClientPackageId={redeemClientPackageId}
+          showTurnstile={showTurnstile}
+          turnstileContainerRef={turnstileContainerRef}
           clientName={selection.clientForm.clientName}
           clientPhone={selection.clientForm.clientPhone}
           clientInstagram={selection.clientForm.clientInstagram}
@@ -330,6 +347,7 @@ export function BookingStepRouter({
           onChangeCouponInput={actions.setCouponInput}
           onApplyCoupon={() => void actions.handleApplyCoupon()}
           onRemoveCoupon={actions.handleRemoveCoupon}
+          onChangeRedeemClientPackageId={onChangeRedeemClientPackageId}
           onChangeClientName={selection.clientForm.onChangeClientName}
           onChangeClientPhone={selection.clientForm.onChangeClientPhone}
           onChangeClientInstagram={selection.clientForm.onChangeClientInstagram}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import '../booking.css';
 import { ViewTransition } from 'react';
 import { readSignedInClientProfile } from '@/lib/auth/client-portal-profile';
+import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { getDateKeyInTimezone } from '@/lib/format';
 import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
 import { getSiteOrigin } from '@/lib/seo/site-url';
@@ -89,6 +90,7 @@ export default async function ReservarPage({
   const params = await searchParams;
   const bootstrap = await getCachedPublicBootstrap();
   const siteOrigin = getSiteOrigin();
+  const integrationStatus = getRuntimeIntegrationStatus();
   const initialTodayKey = getDateKeyInTimezone(
     new Date(),
     bootstrap.settings.timezone || 'America/Mexico_City',
@@ -126,6 +128,7 @@ export default async function ReservarPage({
         siteOrigin={siteOrigin}
         emitBookingBreadcrumb
         initialClientProfile={initialClientProfile}
+        turnstileSiteKey={integrationStatus.turnstileSiteKey}
       />
     </ViewTransition>
   );

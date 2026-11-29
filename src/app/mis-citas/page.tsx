@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import '../portal.css';
 import { readClientPortalSession } from '@/lib/auth/client-portal-otp';
+import { getRuntimeIntegrationStatus } from '@/lib/env';
 import {
   ClientPortalSnapshotDTOSchema,
   toPublicSettingsDTO,
@@ -40,12 +41,14 @@ export default async function MisCitasPage() {
 
   const showDemoHint =
     !isSupabaseEnabled() && process.env.NODE_ENV !== 'production';
+  const integrationStatus = getRuntimeIntegrationStatus();
 
   return (
     <ClientPortalView
       settings={settings}
       initialSnapshot={initialSnapshot}
       showDemoHint={showDemoHint}
+      turnstileSiteKey={integrationStatus.turnstileSiteKey}
     />
   );
 }

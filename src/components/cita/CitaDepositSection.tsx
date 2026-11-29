@@ -27,31 +27,39 @@ interface CitaDepositSectionProps {
   booking: PublicManageBooking;
   settings: PublicSettingsDTO;
   isUploading: boolean;
+  isCreatingCheckout?: boolean;
   justUploadedMessage?: string | null;
   uploadError?: string | null;
   onClearUploadError?: () => void;
-  onUploadProof: (dataUrl: string) => Promise<boolean>;
+  onUploadProof: (dataUrl: string, speiTrackingKey?: string) => Promise<boolean>;
+  onCreateCheckout?: () => Promise<void>;
 }
 
 export function CitaDepositSection({
   booking,
   settings,
   isUploading,
+  isCreatingCheckout = false,
   justUploadedMessage = null,
   uploadError = null,
   onClearUploadError,
   onUploadProof,
+  onCreateCheckout,
 }: CitaDepositSectionProps) {
   const isPendingDeposit =
     booking.status === 'pending_confirmation' || booking.status === 'pending_payment';
   if (!isPendingDeposit) return null;
 
   const safeCheckoutUrl = resolveSafeHttpUrl(booking.checkoutUrl);
+  const canCreateOnlineCheckout =
+    !safeCheckoutUrl &&
+    Boolean(onCreateCheckout) &&
+    (settings.paymentMode === 'mercadopago' || settings.paymentMode === 'stripe');
   const showSpei = hasConfiguredDeposit(settings, booking.depositAmountCents);
   const customDepositInstructions = settings.depositInstructions?.trim() || null;
   const depositInstructionsCopy = resolveDepositInstructions(settings.depositInstructions);
 
-  if (!showSpei && !safeCheckoutUrl) {
+  if (!showSpei && !safeCheckoutUrl && !canCreateOnlineCheckout) {
     return (
       <SurfaceCard
         id="ck-deposit-title"
@@ -156,6 +164,17 @@ export function CitaDepositSection({
               </VStack>
             </HStack>
           )}
+          {booking.speiTrackingKey ? (
+            <CopyableField
+              label="Clave de rastreo SPEI"
+              value={booking.speiTrackingKey}
+              copyValue={booking.speiTrackingKey}
+              copyLabel="Copiar clave"
+              copiedLabel="Clave copiada ✓"
+              feedbackMessage="Clave de rastreo copiada"
+              monospace
+            />
+          ) : null}
           <Collapsible
             key={booking.paymentProofUrl ?? 'existing-proof'}
             className="rb-fold"
@@ -220,6 +239,28 @@ export function CitaDepositSection({
               href={safeCheckoutUrl}
               target="_blank"
               rel="noopener noreferrer"
+            />
+          </VStack>
+        ) : canCreateOnlineCheckout ? (
+          <VStack gap={2}>
+            <Text type="supporting" textWrap="pretty">
+              Paga tu anticipo con tarjeta, débito o wallet en línea para confirmar al instante.
+            </Text>
+            <Button
+              type="button"
+              label={
+                isCreatingCheckout
+                  ? 'Abriendo pago seguro...'
+                  : 'Pagar anticipo con Mercado Pago'
+              }
+              variant="primary"
+              size="lg"
+              width="100%"
+              className="fx-press"
+              icon={<BrandIcon name="transferencia-spei" size={1.25} />}
+              isLoading={isCreatingCheckout}
+              isDisabled={isCreatingCheckout || isUploading}
+              onClick={() => void onCreateCheckout?.()}
             />
           </VStack>
         ) : null}

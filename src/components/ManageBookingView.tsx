@@ -334,10 +334,12 @@ export function ManageBookingView({
                   booking={displayBooking}
                   settings={settings}
                   isUploading={manage.uploadingProof}
+                  isCreatingCheckout={manage.creatingCheckout}
                   justUploadedMessage={manage.proofSavedMessage}
                   uploadError={manage.uploadError}
                   onClearUploadError={manage.clearUploadError}
                   onUploadProof={manage.handleUploadProof}
+                  onCreateCheckout={manage.handleCreateCheckout}
                 />
                 <CitaActionsPanel
                   booking={displayBooking}

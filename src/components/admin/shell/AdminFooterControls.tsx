@@ -10,6 +10,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { VStack } from '@astryxdesign/core/VStack';
 import {
+  BellOff,
+  BellRing,
   Check,
   ChevronsUpDown,
   Copy,
@@ -20,6 +22,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useAdminPushNotifications } from '@/lib/hooks/useAdminPushNotifications';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import type { AdminOverviewPayload } from '../AdminProvider';
 import {
@@ -57,6 +60,7 @@ export function AdminFooterControls({
   closeDrawer,
 }: AdminFooterControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const push = useAdminPushNotifications();
   const { copied, feedback, copy } = useCopyToClipboard(2200);
   const role = data.session.user.role;
   const displayName = cleanDisplayName(data.session.user.fullName);
@@ -179,6 +183,29 @@ export function AdminFooterControls({
               : 'Sonido silenciado'}
         </Text>
       </button>
+
+      {push.isSupported && push.isConfigured ? (
+        <button
+          type="button"
+          className="ad-menu-row fx-press"
+          aria-pressed={push.isSubscribed}
+          disabled={push.isBusy}
+          onClick={() => void push.toggleSubscription()}
+        >
+          {push.isSubscribed ? (
+            <BellRing size={15} aria-hidden="true" />
+          ) : (
+            <BellOff size={15} aria-hidden="true" />
+          )}
+          <Text color="inherit" size="sm" weight="medium">
+            {push.statusMessage
+              ? push.statusMessage
+              : push.isSubscribed
+                ? 'Alertas push activas'
+                : 'Activar alertas push'}
+          </Text>
+        </button>
+      ) : null}
 
       <Divider />
 

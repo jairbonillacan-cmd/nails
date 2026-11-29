@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { readClientPortalSession } from '@/lib/auth/client-portal-otp';
 import { readClientSessionToken } from '@/lib/auth/client-session';
 import { evaluateClientNoShowPolicy } from '@/lib/booking/no-show-policy';
 import { PublicCreateBookingSchema } from '@/lib/contracts';
 import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { createDepositCheckout } from '@/lib/integrations/payments';
+import { notifyTeamWebPush } from '@/lib/integrations/web-push';
 import { logError } from '@/lib/logger';
 import { toPublicBookingDTO } from '@/lib/public-dto';
 import {
@@ -16,17 +18,23 @@ import {
   PolicyError,
   SlotConflictError,
 } from '@/lib/repositories/db';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import {
+  checkEdgeAwareRateLimit,
+  getRequestIp,
+} from '@/lib/security/rate-limit';
+import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { MediaValidationError } from '@/lib/storage/media';
 
 const PRIVATE_NO_STORE = 'private, no-store';
 
 export async function POST(request: NextRequest) {
-  const rate = checkRateLimit({
+  const remoteIp = getRequestIp(request);
+  const rate = await checkEdgeAwareRateLimit({
     bucket: 'public:bookings',
-    key: getRequestIp(request),
+    key: remoteIp,
     limit: 40,
     windowMs: 60_000,
+    bindingName: 'PUBLIC_WRITE_LIMITER',
   });
   if (!rate.allowed) {
     return NextResponse.json(
@@ -62,8 +70,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const turnstile = await verifyTurnstileToken({
+      token: parsed.turnstileToken,
+      remoteIp,
+      expectedAction: 'create_booking',
+      requestHostname: request.headers.get('host'),
+    });
+    if (!turnstile.ok) {
+      return NextResponse.json(
+        { code: turnstile.code, error: turnstile.error },
+        { status: 400, headers: baseHeaders },
+      );
+    }
+
     const idempotencyKey = request.headers.get('Idempotency-Key');
-    const effectiveSessionToken = await readClientSessionToken(request);
+    const [effectiveSessionToken, portalSession] = await Promise.all([
+      readClientSessionToken(request),
+      readClientPortalSession(request),
+    ]);
 
     const rawProof = parsed.paymentProofUrl?.trim() || null;
     const proofDeliveryMethod =
@@ -83,6 +107,8 @@ export async function POST(request: NextRequest) {
       sessionToken: effectiveSessionToken,
       holdId: parsed.holdId ?? null,
       waitlistOfferToken: parsed.waitlistOfferToken ?? null,
+      redeemClientPackageId: parsed.redeemClientPackageId ?? null,
+      authenticatedClientPhoneE164: portalSession?.phoneE164 ?? null,
       idempotencyKey,
       source: 'web',
       forceConfirmed: false,
@@ -116,6 +142,14 @@ export async function POST(request: NextRequest) {
       baseDepositAmountCents:
         booking.depositAmountCents || (settings.depositAmountCents ?? 0),
     });
+
+    void notifyTeamWebPush({
+      title: 'Nueva cita agendada',
+      body: `${booking.client.fullName} reservó ${booking.service.name} (${booking.bookingCode})`,
+      url: '/admin/citas',
+      tag: `booking-${booking.id}`,
+      staffId: booking.staffId,
+    }).catch(() => {});
 
     return NextResponse.json(
       {

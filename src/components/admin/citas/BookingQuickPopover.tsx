@@ -54,6 +54,7 @@ import {
 } from './BookingCard';
 import { BookingPopoverActions } from './BookingPopoverActions';
 import { BookingPopoverClientContext } from './BookingPopoverClientContext';
+import { BookingResultPhotoSection } from './BookingResultPhotoSection';
 
 const DepositProofReviewDialog = dynamic(
   () =>
@@ -135,10 +136,14 @@ export function BookingQuickPopover({
   onSendReminder,
   onRequestReschedule,
 }: BookingQuickPopoverProps) {
-  const { data: adminData } = useAdminData();
+  const { data: adminData, refresh: refreshAdminData } = useAdminData();
   const nowMs = useCurrentClockTick(serverNowIso ?? adminData?.serverNowIso ?? '');
   const canOpenWhatsAppInbox = Boolean(
     adminData && roleCanAccess(adminData.session.user.role, 'whatsapp'),
+  );
+  const canPublishResultPhoto = Boolean(
+    adminData &&
+      (adminData.session.user.role === 'owner' || adminData.session.user.role === 'admin'),
   );
   const [proofZoomOpen, setProofZoomOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<
@@ -349,6 +354,7 @@ export function BookingQuickPopover({
         depositAmountCents: booking.depositAmountCents,
         proofDeliveryMethod: booking.proofDeliveryMethod,
         paymentProofUrl: booking.paymentProofUrl,
+        speiTrackingKey: booking.speiTrackingKey ?? null,
       }
     : null;
 
@@ -628,6 +634,17 @@ export function BookingQuickPopover({
                   <Text type="supporting" color="secondary" className="ad-pop-note">
                     Nota interna: {booking.internalNotes}
                   </Text>
+                ) : null}
+
+                {booking.status === 'completed' || booking.status === 'confirmed' ? (
+                  <BookingResultPhotoSection
+                    key={booking.id}
+                    bookingId={booking.id}
+                    bookingCode={booking.bookingCode}
+                    currentResultPhotoUrl={booking.resultPhotoUrl}
+                    canPublishToGallery={canPublishResultPhoto}
+                    onSaved={refreshAdminData}
+                  />
                 ) : null}
 
                 <BookingPopoverActions section="secondary" {...sharedActionProps} />

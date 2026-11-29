@@ -24,6 +24,7 @@ import { useCountdownTimer } from '@/lib/hooks/useCountdownTimer';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { usePendingNavigationFallback } from '@/lib/hooks/useRouteProgress';
+import { useTurnstileChallenge } from '@/lib/hooks/useTurnstileChallenge';
 import { WAITLIST_OFFER_TTL_MINUTES } from '@/lib/notifications/cascade';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import { buildBookingBreadcrumbStructuredData } from '@/lib/seo/structured-data';
@@ -39,6 +40,7 @@ import { resolveEffectiveSelectedDate, shouldPromptHoldExtension } from './booki
 import type { ClientAccountBinding } from './booking/ClientConfirmStep';
 import type { ClientSignInIntent } from './booking/ClientSignInDialog';
 import {
+  isPhoneMatchingSession,
   profileToContactFields,
   resolveAccountTransitionPatch,
   resolveSignOutClear,
@@ -92,6 +94,7 @@ interface BookingWidgetProps {
   siteOrigin?: string;
   emitBookingBreadcrumb?: boolean;
   initialClientProfile?: ClientPortalProfile | null;
+  turnstileSiteKey?: string | null;
 }
 
 const FORM_ID = 'rb-details-form';
@@ -121,6 +124,26 @@ export function BookingWidget(props: BookingWidgetProps) {
   const clientAuthEnabled = isClientAuthMethodEnabled('whatsapp_otp');
   const [signInRequest, setSignInRequest] = useState<{ intent: ClientSignInIntent; phone: string } | null>(null);
   const [isRepeatDismissed, setIsRepeatDismissed] = useState(false);
+  const [redeemClientPackageId, setRedeemClientPackageId] = useState<string | null>(null);
+  const turnstile = useTurnstileChallenge({
+    siteKey: props.turnstileSiteKey,
+    action: 'create_booking',
+    isActive: flow.step === 'details',
+  });
+
+  const eligiblePackages = useMemo(() => {
+    const packages = account.profile?.redeemablePackages ?? [];
+    const serviceId = selection.selectedService?.id;
+    const sessionPhone = account.profile?.phoneE164;
+    if (!serviceId || !sessionPhone) return [];
+    if (!isPhoneMatchingSession(selection.clientForm.clientPhone, sessionPhone)) return [];
+    return packages.filter((pkg) => pkg.serviceId === serviceId && pkg.remainingSessions >= 1);
+  }, [account.profile, selection.selectedService?.id, selection.clientForm.clientPhone]);
+
+  const selectedPackage = useMemo(
+    () => eligiblePackages.find((pkg) => pkg.id === redeemClientPackageId) ?? null,
+    [eligiblePackages, redeemClientPackageId],
+  );
 
   const applyContactPatch = (patch: ClientContactPatch) => {
     const form = selection.clientForm;
@@ -297,6 +320,9 @@ export function BookingWidget(props: BookingWidgetProps) {
     subtotalCents: selection.subtotalCents,
     client: selection.clientForm,
     signedInPhoneE164: account.profile?.phoneE164 ?? null,
+    redeemClientPackageId: selectedPackage?.id ?? null,
+    turnstileToken: turnstile.token,
+    onResetTurnstile: turnstile.reset,
     waitlistOfferToken,
     attribution,
     todayKey: initialTodayKey,
@@ -366,6 +392,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     selection.setSelectedExtraServiceIds([]);
     selection.setSelectedAddonIds([]);
     selection.setPinnedStaffId(repeatCandidate.staff?.id ?? 'any');
+    setRedeemClientPackageId(null);
     actions.resetSelection();
     prefetchBookingNextStep('service');
     funnel.track('booking_started', {
@@ -379,13 +406,24 @@ export function BookingWidget(props: BookingWidgetProps) {
 
   const handleStartFresh = () => {
     bookingDraft.resetDraft();
+    setRedeemClientPackageId(null);
     actions.resetSelection();
     actions.goToStep('service');
     if (account.profile) applyContactPatch(profileToContactFields(account.profile));
   };
 
-  const discountCents = actions.appliedCoupon?.discountCents ?? 0;
+  const packageDiscountCents =
+    selectedPackage && selection.selectedService
+      ? Math.min(selection.subtotalCents, selection.selectedService.priceCents)
+      : 0;
+  const couponDiscountCents = selectedPackage ? 0 : (actions.appliedCoupon?.discountCents ?? 0);
+  const discountCents = Math.min(
+    selection.subtotalCents,
+    packageDiscountCents + couponDiscountCents,
+  );
   const totalPriceCents = Math.max(0, selection.subtotalCents - discountCents);
+  const effectiveDepositAmountCents = selectedPackage ? 0 : selection.depositAmountCents;
+  const effectiveShowsDeposit = selectedPackage ? false : selection.showsDeposit;
   const availableDateSet = useMemo(
     () => new Set(availabilityDays.filter((d) => d.hasSlots).map((d) => d.date)),
     [availabilityDays],
@@ -418,7 +456,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     extrasSelectedCount: selection.activeSelectedAddons.length + selection.selectedExtraServices.length,
     chosenStaffId: actions.chosenStaffId,
     skipsStaffStep: selection.skipsStaffStep,
-    showsDeposit: selection.showsDeposit,
+    showsDeposit: effectiveShowsDeposit,
   });
 
   const handleGoToStep = (targetStep: BookingStep) => {
@@ -478,7 +516,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     currency: settings.currency, rows: summaryRows, totalPriceCents,
     hasSelectedService: Boolean(selection.selectedService),
     hasStartingPrice: selection.hasStartingPrice, discountCents,
-    depositAmountCents: selection.showsDeposit ? selection.depositAmountCents : 0,
+    depositAmountCents: effectiveShowsDeposit ? effectiveDepositAmountCents : 0,
     autoSelectedStaffName,
     holdRemainingSec, holdTotalSec, isHoldExpired: flow.holdExpired,
     onChangeSchedule: handleChangeSchedule,
@@ -622,6 +660,12 @@ export function BookingWidget(props: BookingWidgetProps) {
               autoSelectedStaffName={autoSelectedStaffName}
               onChangeSchedule={handleChangeSchedule}
               totalPriceCents={totalPriceCents}
+              depositAmountCents={effectiveDepositAmountCents}
+              eligiblePackages={eligiblePackages}
+              redeemClientPackageId={selectedPackage?.id ?? null}
+              onChangeRedeemClientPackageId={setRedeemClientPackageId}
+              showTurnstile={turnstile.isEnabled}
+              turnstileContainerRef={turnstile.containerRef}
               clientAccount={clientAccountBinding}
               schedule={{
                 todayKey: initialTodayKey,
@@ -728,6 +772,7 @@ export function BookingWidget(props: BookingWidgetProps) {
           intent={signInRequest.intent}
           initialPhone={signInRequest.phone}
           hasHeldSlot={Boolean(flow.holdExpiresAt)}
+          turnstileSiteKey={props.turnstileSiteKey}
           onClose={() => setSignInRequest(null)}
           onVerified={handleSignInVerified}
         />

@@ -349,6 +349,16 @@ describe('GET /api/client-portal/profile route security and client persistence',
       lastServiceName: expect.any(String),
       lastStaffSlug: expect.any(String),
       lastStaffName: expect.any(String),
+      redeemablePackages: [
+        {
+          id: 'cpkg-sofia-1',
+          packageName: 'Paquete 4 sesiones Rubber',
+          serviceId: 'srv-rubber',
+          serviceName: 'Rubber',
+          remainingSessions: 3,
+          expiresAt: expect.any(String),
+        },
+      ],
     });
   });
 
@@ -374,6 +384,7 @@ describe('GET /api/client-portal/profile route security and client persistence',
       instagramHandle: null,
       birthday: null,
       isRegistered: false,
+      redeemablePackages: [],
     });
 
     const db = getSnapshot();
@@ -435,6 +446,7 @@ describe('GET /api/client-portal/profile route security and client persistence',
       lastServiceName: service.name,
       lastStaffSlug: expect.any(String),
       lastStaffName: expect.any(String),
+      redeemablePackages: [],
     });
   });
 

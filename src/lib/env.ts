@@ -84,6 +84,11 @@ export const EnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: optionalString,
   MERCADOPAGO_ACCESS_TOKEN: optionalString,
   MERCADOPAGO_WEBHOOK_SECRET: optionalString,
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: optionalString,
+  VAPID_PRIVATE_KEY: optionalString,
+  VAPID_SUBJECT: optionalEmail,
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalString,
+  TURNSTILE_SECRET_KEY: optionalString,
   NAILS_DEMO_DB_PATH: optionalString,
   NAILS_DEMO_UPLOADS_DIR: optionalString,
 });
@@ -107,6 +112,9 @@ export interface RuntimeIntegrationStatus {
   twilioSmsConfigured: boolean;
   stripeConfigured: boolean;
   mercadoPagoConfigured: boolean;
+  webPushConfigured?: boolean;
+  vapidPublicKey?: string | null;
+  turnstileSiteKey?: string | null;
   appUrl: string;
 }
 
@@ -350,6 +358,14 @@ export function getRuntimeIntegrationStatus(
   const twilioFrom = env?.TWILIO_FROM_NUMBER ?? raw.TWILIO_FROM_NUMBER;
   const stripeKey = env?.STRIPE_SECRET_KEY ?? raw.STRIPE_SECRET_KEY;
   const mpToken = env?.MERCADOPAGO_ACCESS_TOKEN ?? raw.MERCADOPAGO_ACCESS_TOKEN;
+  const vapidPublicKey =
+    (env?.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? raw.NEXT_PUBLIC_VAPID_PUBLIC_KEY)?.trim() ||
+    null;
+  const vapidPrivateKey =
+    (env?.VAPID_PRIVATE_KEY ?? raw.VAPID_PRIVATE_KEY)?.trim() || null;
+  const turnstileSiteKey =
+    (env?.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? raw.NEXT_PUBLIC_TURNSTILE_SITE_KEY)?.trim() ||
+    null;
   const appUrl = env?.NEXT_PUBLIC_APP_URL ?? raw.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
   const supabaseConfigured = Boolean(supabaseUrl && supabaseAnon && supabaseService);
@@ -370,6 +386,9 @@ export function getRuntimeIntegrationStatus(
     twilioSmsConfigured: Boolean(twilioSid && twilioAuth && twilioFrom),
     stripeConfigured: Boolean(stripeKey),
     mercadoPagoConfigured: Boolean(mpToken),
+    webPushConfigured: Boolean(vapidPublicKey && vapidPrivateKey),
+    vapidPublicKey,
+    turnstileSiteKey,
     appUrl,
   };
 }

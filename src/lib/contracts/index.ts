@@ -50,6 +50,7 @@ export {
 } from './primitives';
 
 export {
+  AdminAttachResultPhotoSchema,
   AdminCheckInBookingSchema,
   AdminCreateBookingSchema,
   AdminPatchBookingStatusSchema,
@@ -96,7 +97,12 @@ export {
   PatchClientSchema,
 } from './clients';
 
-export type { ClientAuthMethod, ClientPortalOtpResponse, ClientPortalProfile } from './clients';
+export type {
+  ClientAuthMethod,
+  ClientPortalOtpResponse,
+  ClientPortalProfile,
+  RedeemableClientPackageSummary,
+} from './clients';
 
 export {
   BrandPatchSchema,
@@ -109,6 +115,8 @@ export {
 export {
   AdminOperationsPostSchema,
   AdminWhatsAppActionSchema,
+  PushSubscriptionDeleteSchema,
+  PushSubscriptionInputSchema,
 } from './operations';
 
 export {

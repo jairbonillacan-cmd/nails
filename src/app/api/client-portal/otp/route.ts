@@ -21,7 +21,12 @@ import { buildClientOtpTemplatePayload } from '@/lib/integrations/resend-templat
 import { logInfo, logWarn } from '@/lib/logger';
 import { getRepository } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import {
+  checkEdgeAwareRateLimit,
+  checkRateLimit,
+  getRequestIp,
+} from '@/lib/security/rate-limit';
+import { verifyTurnstileToken } from '@/lib/security/turnstile';
 
 const OTP_REQUEST_LIMIT = 15;
 const OTP_REQUEST_PER_PHONE_LIMIT = 4;
@@ -54,15 +59,29 @@ export async function POST(request: NextRequest) {
     const ip = getRequestIp(request);
 
     if (parsed.action === 'request') {
-      const rate = checkRateLimit({
+      const rate = await checkEdgeAwareRateLimit({
         bucket: 'client-portal-otp-request',
         key: ip,
         limit: OTP_REQUEST_LIMIT,
         windowMs: OTP_RATE_WINDOW_MS,
+        bindingName: 'OTP_WRITE_LIMITER',
       });
       if (!rate.allowed) {
         logWarn('client_portal.otp_request_rate_limited', { ip });
         return rateLimitedResponse(rate.retryAfterSeconds);
+      }
+
+      const turnstile = await verifyTurnstileToken({
+        token: parsed.turnstileToken,
+        remoteIp: ip,
+        expectedAction: 'client_otp',
+        requestHostname: request.headers.get('host'),
+      });
+      if (!turnstile.ok) {
+        return NextResponse.json(
+          { code: turnstile.code, error: turnstile.error },
+          { status: 400, headers: PRIVATE_HEADERS },
+        );
       }
 
       const requestedPhone = normalizePhoneE164(parsed.phone);
@@ -216,11 +235,12 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    const verifyRate = checkRateLimit({
+    const verifyRate = await checkEdgeAwareRateLimit({
       bucket: 'client-portal-otp-verify',
       key: ip,
       limit: OTP_VERIFY_LIMIT,
       windowMs: OTP_RATE_WINDOW_MS,
+      bindingName: 'OTP_WRITE_LIMITER',
     });
     if (!verifyRate.allowed) {
       logWarn('client_portal.otp_verify_rate_limited', { ip });

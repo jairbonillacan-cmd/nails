@@ -80,6 +80,9 @@ interface UseBookingFlowActionsInput {
   subtotalCents: number;
   client: ClientFormValues;
   signedInPhoneE164?: string | null;
+  redeemClientPackageId?: string | null;
+  turnstileToken?: string | null;
+  onResetTurnstile?: () => void;
   waitlistOfferToken?: string | null;
   attribution?: BookingAttributionValues;
   todayKey: string;
@@ -107,6 +110,9 @@ export function useBookingFlowActions({
   subtotalCents,
   client,
   signedInPhoneE164 = null,
+  redeemClientPackageId = null,
+  turnstileToken = null,
+  onResetTurnstile,
   waitlistOfferToken = null,
   attribution,
   todayKey,
@@ -420,11 +426,13 @@ export function useBookingFlowActions({
         inspoPhotoUrl: client.inspoDataUrl,
         paymentProofUrl: null,
         proofDeliveryMethod: 'none',
-        couponCode: appliedCoupon?.code || null,
+        couponCode: redeemClientPackageId ? null : (appliedCoupon?.code || null),
+        redeemClientPackageId: redeemClientPackageId?.trim() || undefined,
         holdId: flow.holdId ?? undefined,
         privacyConsentAccepted: true,
         marketingOptIn: flow.marketingOptIn,
         waitlistOfferToken: waitlistOfferToken?.trim() || undefined,
+        turnstileToken: turnstileToken?.trim() || undefined,
         utmSource: attribution?.utmSource ?? undefined,
         utmMedium: attribution?.utmMedium ?? undefined,
         utmCampaign: attribution?.utmCampaign ?? undefined,
@@ -432,6 +440,7 @@ export function useBookingFlowActions({
 
       if (result.kind === 'conflict') {
         submitLockRef.current = false;
+        onResetTurnstile?.();
         dispatch({ type: 'SLOT_CONFLICT', message: result.error, suggestions: result.suggestedSlots });
         revealPanel();
         revalidateActive();
@@ -439,6 +448,7 @@ export function useBookingFlowActions({
       }
       if (result.kind === 'error') {
         submitLockRef.current = false;
+        onResetTurnstile?.();
         dispatch({
           type: 'SUBMIT_FAILED',
           error: result.error,

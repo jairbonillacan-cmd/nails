@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import {
+  AdminAttachResultPhotoSchema,
   AdminCheckInBookingSchema,
   AdminCreateBookingSchema,
   AdminPatchBookingStatusSchema,
@@ -24,6 +25,7 @@ import { logError } from '@/lib/logger';
 import { diffMetricCalendarDaysInclusive } from '@/lib/metrics';
 import { roleCanAccess } from '@/lib/rbac';
 import {
+  attachBookingResultPhoto,
   checkInBookingAdmin,
   createBookingAtomic,
   createRecurringBookingSeries,
@@ -545,6 +547,26 @@ export async function PATCH(request: NextRequest) {
       const booking = await rejectBookingDeposit({
         bookingId: rejectReq.bookingId,
         reason: rejectReq.reason,
+        actor,
+      });
+      return NextResponse.json({ booking }, { headers: ADMIN_PRIVATE_HEADERS });
+    }
+
+    if (rawAction === 'attach_result_photo') {
+      const photoReq = AdminAttachResultPhotoSchema.parse(raw);
+      const denied = await assertSpecialistOwnsBooking(
+        session,
+        photoReq.bookingId,
+        'No tienes permiso para subir fotos de citas de otra profesional.',
+      );
+      if (denied) return denied;
+
+      const canPublishGallery =
+        session.user.role === 'owner' || session.user.role === 'admin';
+      const booking = await attachBookingResultPhoto({
+        bookingId: photoReq.bookingId,
+        resultPhotoUrl: photoReq.resultPhotoUrl,
+        publishToGallery: canPublishGallery ? Boolean(photoReq.publishToGallery) : false,
         actor,
       });
       return NextResponse.json({ booking }, { headers: ADMIN_PRIVATE_HEADERS });

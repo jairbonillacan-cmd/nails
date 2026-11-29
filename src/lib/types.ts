@@ -141,6 +141,7 @@ export interface SalonSettings {
   slotIntervalMinutes: 15 | 30 | 60;
   enableSlotHold: boolean;
   slotHoldMinutes: number;
+  unpaidDepositExpireMinutes?: number;
 
   minBookingNoticeMinutes: number;
   maxBookingDaysAhead: number;
@@ -362,6 +363,8 @@ export interface Booking {
   internalNotes: string;
   inspoPhotoUrl: string | null;
   paymentProofUrl: string | null;
+  speiTrackingKey?: string | null;
+  resultPhotoUrl?: string | null;
   proofDeliveryMethod?: 'web_upload' | 'web_link' | 'instagram_dm' | 'none';
   proofRejectedAt?: string | null;
   proofRejectionReason?: string | null;
@@ -826,6 +829,19 @@ export interface FunnelEventRecord {
   createdAt: string;
 }
 
+export interface PushSubscriptionRecord {
+  id: string;
+  adminEmail: string;
+  adminRole: AdminRole;
+  staffMemberId: string | null;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+  createdAt: string;
+  lastNotifiedAt: string | null;
+}
+
 export interface DemoDatabase {
   settings: SalonSettings;
   staff: StaffMember[];
@@ -866,4 +882,5 @@ export interface DemoDatabase {
   whatsappMessages?: WhatsAppMessage[];
   webhookEvents?: WebhookEventRecord[];
   funnelEvents?: FunnelEventRecord[];
+  pushSubscriptions?: PushSubscriptionRecord[];
 }

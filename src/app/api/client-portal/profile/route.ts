@@ -24,19 +24,27 @@ async function buildProfilePayload(
   phoneE164: string,
   record: ClientPortalRecordData,
 ) {
+  const [historyBootstrap, clientPackages] = record.client
+    ? await Promise.all([
+        record.latestBooking
+          ? getRepository().getPublicBootstrap()
+          : Promise.resolve(null),
+        getRepository().listClientPackages(record.client.id),
+      ])
+    : [null, []];
+
   let history: ClientPortalHistoryContext | undefined;
-  if (record.client && record.latestBooking) {
-    const bootstrap = await getRepository().getPublicBootstrap();
+  if (record.client && record.latestBooking && historyBootstrap) {
     history = {
       bookings: [record.latestBooking],
-      services: bootstrap.services.map((srv) => ({
+      services: historyBootstrap.services.map((srv) => ({
         id: srv.id,
         slug: srv.slug,
         name: srv.name,
         isActive: true,
         isPrivate: srv.isPrivate,
       })),
-      staff: bootstrap.staff.map((member) => ({
+      staff: historyBootstrap.staff.map((member) => ({
         id: member.id,
         bookingSlug: member.bookingSlug,
         name: member.name,
@@ -44,14 +52,28 @@ async function buildProfilePayload(
       })),
     };
   }
+  const redeemablePackages = clientPackages
+    .filter((pkg) => pkg.status === 'active' && !pkg.isExpired && pkg.remainingSessions >= 1)
+    .map((pkg) => ({
+      id: pkg.id,
+      packageName: pkg.packageName,
+      serviceId: pkg.serviceId,
+      serviceName: pkg.serviceName,
+      remainingSessions: pkg.remainingSessions,
+      expiresAt: pkg.expiresAt,
+    }));
+  const profile = selectClientPortalProfile(
+    record.client ? [record.client] : [],
+    phoneE164,
+    history,
+  );
   return ClientPortalProfileResponseSchema.parse({
     authenticated: true,
     authMethod: 'whatsapp_otp',
-    profile: selectClientPortalProfile(
-      record.client ? [record.client] : [],
-      phoneE164,
-      history,
-    ),
+    profile: {
+      ...profile,
+      redeemablePackages,
+    },
   });
 }
 

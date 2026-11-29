@@ -18,6 +18,28 @@
   "triggers": {
     "crons": ["*/15 * * * *", "0 9 * * *"]
   },
+  "vars": {
+    "NEXT_PUBLIC_VAPID_PUBLIC_KEY": "BDxGC4SdqSL3U13id4erWk5njPtG9BqYa8CzJ634HrMDsck7wzQfWFP1YRxIztosk9Bnkyp0nbU1e_JL3DN5zvU",
+    "VAPID_SUBJECT": "mailto:hola@laikonanails.mx"
+  },
+  "ratelimits": [
+    {
+      "name": "PUBLIC_WRITE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 40,
+        "period": 60
+      }
+    },
+    {
+      "name": "OTP_WRITE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
   "observability": {
     "enabled": true,
     "logs": {

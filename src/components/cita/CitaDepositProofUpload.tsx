@@ -26,7 +26,7 @@ interface CitaDepositProofUploadProps {
   isUploading: boolean;
   uploadError?: string | null;
   onClearUploadError?: () => void;
-  onUploadProof: (proofValue: string) => Promise<boolean>;
+  onUploadProof: (proofValue: string, speiTrackingKey?: string) => Promise<boolean>;
 }
 
 export function CitaDepositProofUpload({
@@ -41,6 +41,7 @@ export function CitaDepositProofUpload({
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofDataUrl, setProofDataUrl] = useState<string | null>(null);
   const [proofLink, setProofLink] = useState('');
+  const [speiTrackingKey, setSpeiTrackingKey] = useState('');
   const [readProgress, setReadProgress] = useState<number | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -60,11 +61,12 @@ export function CitaDepositProofUpload({
     setFileError(null);
     onClearUploadError?.();
     try {
-      const ok = await onUploadProof(value);
+      const ok = await onUploadProof(value, speiTrackingKey.trim() || undefined);
       if (ok) {
         setProofFile(null);
         setProofDataUrl(null);
         setProofLink('');
+        setSpeiTrackingKey('');
       }
       return ok;
     } finally {
@@ -155,6 +157,15 @@ export function CitaDepositProofUpload({
           }}
         />
       </HStack>
+
+      <TextInput
+        label="Clave de rastreo SPEI (opcional)"
+        placeholder="Ej. MBAN010026..."
+        value={speiTrackingKey}
+        onChange={setSpeiTrackingKey}
+        isDisabled={isBusyUpload}
+        description="Si hiciste transferencia SPEI, escríbela antes de subir tu captura o enlace."
+      />
 
       {uploadError ? (
         <Banner

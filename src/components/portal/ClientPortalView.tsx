@@ -49,6 +49,7 @@ interface ClientPortalViewProps {
   settings: PublicSettingsDTO;
   initialSnapshot: ClientPortalSnapshotDTO | null;
   showDemoHint?: boolean;
+  turnstileSiteKey?: string | null;
 }
 
 const UPCOMING_STATUSES = new Set<ClientPortalBookingDTO['status']>([
@@ -61,6 +62,7 @@ export function ClientPortalView({
   settings,
   initialSnapshot,
   showDemoHint = false,
+  turnstileSiteKey = null,
 }: ClientPortalViewProps) {
   const { isOffline } = useServiceWorker({ register: false });
   const [snapshot, setSnapshot] = useState<ClientPortalSnapshotDTO | null>(initialSnapshot);
@@ -198,6 +200,7 @@ export function ClientPortalView({
           <PortalOtpGate
             salonName={settings.name}
             showDemoHint={showDemoHint}
+            turnstileSiteKey={turnstileSiteKey}
             infoMessage={infoMessage}
             onDismissInfo={() => setInfoMessage(null)}
             onSetInfo={setInfoMessage}

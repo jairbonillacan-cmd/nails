@@ -194,6 +194,13 @@ export const BrandPatchSchema = z
     optimizeContinuousSlots: z.boolean(),
     enableSlotHold: z.boolean(),
     slotHoldMinutes: z.number().int().min(1).max(15),
+    unpaidDepositExpireMinutes: z
+      .number()
+      .int()
+      .refine(
+        (val) => val === 0 || (val >= 15 && val <= 2880),
+        'El límite debe ser 0 (desactivado) o entre 15 y 2880 minutos.',
+      ),
 
     minBookingNoticeMinutes: z.number().int().min(0).max(10_080),
     maxBookingDaysAhead: z.number().int().min(1).max(365),

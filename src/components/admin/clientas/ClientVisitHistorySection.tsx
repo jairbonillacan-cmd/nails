@@ -69,29 +69,57 @@ export function ClientVisitHistorySection({
             const inspoUrl = isSafeInspoPhotoUrl(visit.inspoPhotoUrl)
               ? visit.inspoPhotoUrl
               : null;
+            const resultUrl = isSafeInspoPhotoUrl(visit.resultPhotoUrl ?? null)
+              ? (visit.resultPhotoUrl ?? null)
+              : null;
+            const subtitle = `${formatDateShortInTimezone(visit.startAt, tz)} · ${visit.staff.name}`;
             return (
               <ActionRow
                 key={visit.id}
                 leading={
-                  inspoUrl ? (
-                    <button
-                      type="button"
-                      className="ad-inspo-thumb"
-                      aria-label={`Ver foto de referencia de ${visit.service.name}`}
-                      onClick={() =>
-                        setPreviewInspo({
-                          url: inspoUrl,
-                          title: visit.service.name,
-                          subtitle: `${formatDateShortInTimezone(visit.startAt, tz)} · ${visit.staff.name}`,
-                        })
-                      }
-                    >
-                      <img
-                        src={inspoUrl}
-                        alt={`Referencia de ${visit.service.name}`}
-                        loading="lazy"
-                      />
-                    </button>
+                  inspoUrl || resultUrl ? (
+                    <HStack gap={1} align="center">
+                      {inspoUrl ? (
+                        <button
+                          type="button"
+                          className="ad-inspo-thumb"
+                          aria-label={`Ver foto de referencia de ${visit.service.name}`}
+                          onClick={() =>
+                            setPreviewInspo({
+                              url: inspoUrl,
+                              title: `${visit.service.name} · Referencia`,
+                              subtitle,
+                            })
+                          }
+                        >
+                          <img
+                            src={inspoUrl}
+                            alt={`Referencia de ${visit.service.name}`}
+                            loading="lazy"
+                          />
+                        </button>
+                      ) : null}
+                      {resultUrl ? (
+                        <button
+                          type="button"
+                          className="ad-inspo-thumb"
+                          aria-label={`Ver foto de resultado de ${visit.service.name}`}
+                          onClick={() =>
+                            setPreviewInspo({
+                              url: resultUrl,
+                              title: `${visit.service.name} · Resultado`,
+                              subtitle,
+                            })
+                          }
+                        >
+                          <img
+                            src={resultUrl}
+                            alt={`Resultado de ${visit.service.name}`}
+                            loading="lazy"
+                          />
+                        </button>
+                      ) : null}
+                    </HStack>
                   ) : undefined
                 }
                 title={visit.service.name}

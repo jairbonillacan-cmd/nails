@@ -45,6 +45,7 @@ type PendingDepositSelectorItem = {
   totalPriceCents: number;
   proofDeliveryMethod: 'web_upload' | 'web_link' | 'instagram_dm' | 'none';
   paymentProofUrl: string | null;
+  speiTrackingKey: string | null;
   proofSubmitted: boolean;
   awaitingReview: boolean;
   missingProof: boolean;
@@ -131,6 +132,7 @@ export function selectPendingDeposits(
       proofDeliveryMethod:
         booking.proofDeliveryMethod ?? (booking.paymentProofUrl ? 'web_upload' : 'none'),
       paymentProofUrl: booking.paymentProofUrl,
+      speiTrackingKey: booking.speiTrackingKey ?? null,
       proofSubmitted,
       awaitingReview: proofSubmitted,
       missingProof: !proofSubmitted,

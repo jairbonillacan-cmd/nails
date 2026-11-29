@@ -3985,7 +3985,8 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const knownSnap = await repo.getClientPortalSnapshotByPhone('+5215511223344');
     expect(knownSnap.clientId).toBe(CLIENT_ID);
     expect(knownSnap.bookings).toHaveLength(1);
-    expect(mock.requests.slice(beforePortalKnown).length).toBeLessThanOrEqual(8);
+    expect(Array.isArray(knownSnap.packages)).toBe(true);
+    expect(mock.requests.slice(beforePortalKnown).length).toBeLessThanOrEqual(9);
 
     const beforeUpsert = mock.requests.length;
     const upserted = await repo.upsertClientPortalProfileByPhone({

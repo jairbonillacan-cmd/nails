@@ -46,6 +46,10 @@ import {
   slugify,
 } from '../format';
 import { logError } from '../logger';
+import {
+  canRedeemPackageSession,
+  computeClientPackageBalance,
+} from '../loyalty/packages';
 import { computeClientLoyaltySummary } from '../loyalty/stamps';
 import { shiftMetricDateKey } from '../metrics';
 import { shouldSkipWhatsappCascade } from '../notifications/cascade';
@@ -66,6 +70,7 @@ import type {
 import {
   ClientPortalSnapshotDTOSchema,
   PublicLoyaltySummarySchema,
+  toPublicClientPackageDTO,
   toPublicReviewDTO,
   toPublicServiceDTO,
   toPublicSettingsDTO,
@@ -96,6 +101,7 @@ import type {
   BookingWithRelations,
   CalendarConnection,
   CashRegisterEntry,
+  ClientPackage,
   ClientProfile,
   ConsentRecord,
   Coupon,
@@ -114,12 +120,14 @@ import type {
   NotificationChannel,
   NotificationWorkflow,
   PaymentSplit,
+  PushSubscriptionRecord,
   RecurringBlock,
   SalonSettings,
   ScheduledNotification,
   Service,
   ServiceAddon,
   ServiceCategory,
+  ServicePackage,
   SlotHold,
   StaffMember,
   WaitlistEntry,
@@ -290,6 +298,10 @@ function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
     slotIntervalMinutes: asSlotInterval(row.slot_interval_minutes),
     enableSlotHold: row.enable_slot_hold,
     slotHoldMinutes: row.slot_hold_minutes,
+    unpaidDepositExpireMinutes:
+      typeof row.unpaid_deposit_expire_minutes === 'number'
+        ? row.unpaid_deposit_expire_minutes
+        : 120,
     minBookingNoticeMinutes: row.min_booking_notice_minutes,
     maxBookingDaysAhead: row.max_booking_days_ahead,
     minCancelHours: row.min_cancel_hours,
@@ -619,6 +631,15 @@ function mapBookingRow(
     internalNotes: row.internal_notes,
     inspoPhotoUrl: row.inspo_photo_url,
     paymentProofUrl: row.payment_proof_url,
+    ...(row.spei_tracking_key !== undefined
+      ? { speiTrackingKey: row.spei_tracking_key }
+      : {}),
+    ...(row.result_photo_url !== undefined
+      ? { resultPhotoUrl: row.result_photo_url }
+      : {}),
+    ...(row.package_redemption_id !== undefined
+      ? { packageRedemptionId: row.package_redemption_id }
+      : {}),
     ...(row.proof_delivery_method
       ? { proofDeliveryMethod: row.proof_delivery_method }
       : {}),
@@ -1066,6 +1087,75 @@ function mapWhatsAppMonthlyUsageRow(
     warned100At: row.warned_100_at,
     updatedAt: row.updated_at,
   };
+}
+
+function mapServicePackageRow(
+  row: Tables['service_packages']['Row'],
+): ServicePackage {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    serviceId: row.service_id,
+    totalSessions: row.total_sessions,
+    priceCents: row.price_cents,
+    validDays: row.valid_days,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+  };
+}
+
+function mapClientPackageRow(
+  row: Tables['client_packages']['Row'],
+): ClientPackage {
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    packageId: row.package_id,
+    packageName: row.package_name,
+    serviceId: row.service_id,
+    totalSessions: row.total_sessions,
+    usedSessions: row.used_sessions,
+    purchasedAt: row.purchased_at,
+    expiresAt: row.expires_at,
+    status: row.status,
+    notes: row.notes,
+    redeemedBookingIds: Array.isArray(row.redeemed_booking_ids)
+      ? row.redeemed_booking_ids
+      : [],
+  };
+}
+
+function mapPushSubscriptionRow(
+  row: Tables['push_subscriptions']['Row'],
+): PushSubscriptionRecord {
+  return {
+    id: row.id,
+    adminEmail: row.admin_email,
+    adminRole: row.admin_role,
+    staffMemberId: row.staff_member_id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    userAgent: row.user_agent,
+    createdAt: row.created_at,
+    lastNotifiedAt: row.last_notified_at,
+  };
+}
+
+function isTypedRow<T>(value: unknown): value is T {
+  return isRecord(value);
+}
+
+function asBundleRows<T>(value: unknown): T[] {
+  if (!Array.isArray(value)) return [];
+  const out: T[] = [];
+  for (const item of value) {
+    if (isTypedRow<T>(item)) {
+      out.push(item);
+    }
+  }
+  return out;
 }
 
 function mapWhatsAppThreadRow(
@@ -2610,6 +2700,7 @@ export function createSupabaseRepository(
           addonsRes,
           galleryRes,
           loyaltyProgramsRes,
+          usageRes,
         ] = await Promise.all([
           supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
           supabase.from('service_categories').select('*'),
@@ -2617,6 +2708,11 @@ export function createSupabaseRepository(
           supabase.from('service_addons').select('*'),
           supabase.from('gallery_items').select('*'),
           supabase.from('loyalty_programs').select('*'),
+          supabase
+            .from('whatsapp_monthly_usage')
+            .select('*')
+            .eq('month_key', getWhatsAppMonthKey(new Date(params.nowMs), 'America/Mexico_City'))
+            .maybeSingle(),
         ]);
 
         if (!settingsRes.data) {
@@ -2628,11 +2724,6 @@ export function createSupabaseRepository(
         const monthKey =
           params.whatsappMonthKey?.trim() ||
           getWhatsAppMonthKey(new Date(params.nowMs), tz);
-        const usageRes = await supabase
-          .from('whatsapp_monthly_usage')
-          .select('*')
-          .eq('month_key', monthKey)
-          .maybeSingle();
 
         return {
           settings,
@@ -2663,6 +2754,214 @@ export function createSupabaseRepository(
           whatsappUsage: buildUsage(settings, monthKey, usageRes.data),
           whatsappTemplates: [],
         };
+      }
+
+      const initialMonthKey =
+        params.whatsappMonthKey?.trim() ||
+        getWhatsAppMonthKey(new Date(params.nowMs), 'America/Mexico_City');
+      const bookingsSinceIso = new Date(params.nowMs - 180 * 86_400_000).toISOString();
+      const cashSinceIso = new Date(params.nowMs - 120 * 86_400_000).toISOString();
+
+      try {
+        const rpcRes = await supabase.rpc('get_admin_overview_bundle', {
+          p_role: params.role,
+          p_staff_id: ownStaffId ?? null,
+          p_bookings_since: bookingsSinceIso,
+          p_cash_since: cashSinceIso,
+          p_month_key: initialMonthKey,
+        });
+        const rpcData = rpcRes.data;
+        const rawSettings = isRecord(rpcData) ? rpcData.settings : undefined;
+        if (
+          !rpcRes.error &&
+          isRecord(rpcData) &&
+          isTypedRow<Tables['salon_settings']['Row']>(rawSettings)
+        ) {
+          const bundle = rpcData;
+          const settings = mapSettingsRow(rawSettings);
+          const monthKey =
+            params.whatsappMonthKey?.trim() ||
+            getWhatsAppMonthKey(
+              new Date(params.nowMs),
+              settings.timezone || 'America/Mexico_City',
+            );
+          const staffLinks = asBundleRows<Tables['staff_services']['Row']>(
+            bundle.staff_services,
+          );
+          const staff = asBundleRows<Tables['staff_members']['Row']>(bundle.staff).map(
+            (row) => mapStaffRow(row, staffLinks),
+          );
+          const services = asBundleRows<Tables['services']['Row']>(bundle.services).map(
+            mapServiceRow,
+          );
+          const clients = asBundleRows<Tables['clients']['Row']>(bundle.clients).map(
+            mapClientRow,
+          );
+          const reviews = asBundleRows<Tables['booking_reviews']['Row']>(
+            bundle.reviews,
+          ).map(mapReviewRow);
+          const bookings = hydrateOverviewBookings({
+            bookingRows: asBundleRows<Tables['bookings']['Row']>(bundle.bookings),
+            bookingAddonRows: asBundleRows<Tables['booking_addons']['Row']>(
+              bundle.booking_addons,
+            ),
+            services,
+            staff,
+            clients,
+            reviews,
+            defaultCommissionPercent: settings.defaultCommissionPercent,
+          });
+          const scheduleRules = asBundleRows<Tables['availability_rules']['Row']>(
+            bundle.rules,
+          );
+          const allNotifications = asBundleRows<
+            Tables['scheduled_notifications']['Row']
+          >(bundle.notifications).map(mapNotificationRow);
+
+          let unreadCount = 0;
+          let failedCount = 0;
+          let windowOpenCount = 0;
+          let totalThreads = 0;
+          for (const t of asBundleRows<{
+            unread_count?: number;
+            has_failed_messages?: boolean;
+            last_inbound_at?: string | null;
+          }>(bundle.whatsapp_threads)) {
+            totalThreads += 1;
+            unreadCount += Number(t.unread_count ?? 0);
+            if (t.has_failed_messages) failedCount += 1;
+            if (computeWhatsAppServiceWindow(t.last_inbound_at ?? null, params.nowMs).isOpen) {
+              windowOpenCount += 1;
+            }
+          }
+          let failedRemindersCount = 0;
+          let pendingRemindersCount = 0;
+          for (const n of allNotifications) {
+            if (n.status === 'failed') failedRemindersCount += 1;
+            if (n.status === 'pending') pendingRemindersCount += 1;
+          }
+
+          const mappedTemplates = asBundleRows<Tables['whatsapp_templates']['Row']>(
+            bundle.whatsapp_templates,
+          )
+            .map(mapWhatsAppTemplateRow)
+            .filter((tpl): tpl is WhatsAppTemplateConfig => tpl !== null);
+          const defaultTemplates = createDefaultWhatsAppTemplates(
+            clock.now().toISOString(),
+          );
+          const tplByTrigger = new Map<
+            WhatsAppTemplateTriggerKey,
+            WhatsAppTemplateConfig
+          >();
+          for (const tpl of defaultTemplates) tplByTrigger.set(tpl.triggerKey, tpl);
+          for (const tpl of mappedTemplates) tplByTrigger.set(tpl.triggerKey, tpl);
+          const tplOverrides = getWhatsAppTemplateNameOverrides();
+          const whatsappTemplates = Array.from(tplByTrigger.values()).map((tpl) => ({
+            ...tpl,
+            templateName: tplOverrides[tpl.triggerKey] ?? tpl.templateName,
+          }));
+          const usageRow = isTypedRow<Tables['whatsapp_monthly_usage']['Row']>(
+            bundle.whatsapp_usage,
+          )
+            ? bundle.whatsapp_usage
+            : null;
+
+          return {
+            settings,
+            bookings,
+            services,
+            categories: asBundleRows<Tables['service_categories']['Row']>(
+              bundle.categories,
+            ).map(mapCategoryRow),
+            addons: asBundleRows<Tables['service_addons']['Row']>(bundle.addons).map(
+              mapAddonRow,
+            ),
+            staff,
+            adminUsers: isSpecialist
+              ? []
+              : asBundleRows<Tables['admin_users']['Row']>(bundle.admin_users).map(
+                  mapAdminUserRow,
+                ),
+            schedules: asBundleRows<Tables['availability_schedules']['Row']>(
+              bundle.schedules,
+            ).map((row) => mapScheduleRow(row, scheduleRules)),
+            dateOverrides: asBundleRows<Tables['date_overrides']['Row']>(
+              bundle.date_overrides,
+            ).map(mapDateOverrideRow),
+            calendarConnections: asBundleRows<Tables['calendar_connections']['Row']>(
+              bundle.calendar_connections,
+            ).map(mapCalendarConnectionRow),
+            clients,
+            workflows: isSpecialist
+              ? []
+              : asBundleRows<Tables['notification_workflows']['Row']>(
+                  bundle.workflows,
+                ).map(mapWorkflowRow),
+            notifications: allNotifications.slice(0, 30),
+            gallery: asBundleRows<Tables['gallery_items']['Row']>(bundle.gallery).map(
+              mapGalleryRow,
+            ),
+            coupons: isSpecialist
+              ? []
+              : asBundleRows<Tables['coupons']['Row']>(bundle.coupons).map(
+                  mapCouponRow,
+                ),
+            waitlist: isSpecialist
+              ? []
+              : asBundleRows<Tables['waitlist_entries']['Row']>(bundle.waitlist).map(
+                  mapWaitlistRow,
+                ),
+            reviews,
+            inventory: isSpecialist
+              ? []
+              : asBundleRows<Tables['inventory_items']['Row']>(bundle.inventory).map(
+                  mapInventoryItemRow,
+                ),
+            inventoryMovements: isSpecialist
+              ? []
+              : asBundleRows<Tables['inventory_movements']['Row']>(
+                  bundle.inventory_movements,
+                )
+                  .map(mapInventoryMovementRow)
+                  .slice(0, 30),
+            cashEntries: asBundleRows<Tables['cash_register_entries']['Row']>(
+              bundle.cash_entries,
+            ).map(mapCashEntryRow),
+            paymentSplits: asBundleRows<Tables['payment_splits']['Row']>(
+              bundle.payment_splits,
+            ).map(mapPaymentSplitRow),
+            recurringBlocks: asBundleRows<Tables['recurring_blocks']['Row']>(
+              bundle.recurring_blocks,
+            ).map(mapRecurringBlockRow),
+            loyaltyPrograms: asBundleRows<Tables['loyalty_programs']['Row']>(
+              bundle.loyalty_programs,
+            ).map(mapLoyaltyProgramRow),
+            loyaltyStamps: asBundleRows<Tables['loyalty_stamps']['Row']>(
+              bundle.loyalty_stamps,
+            ).map(mapLoyaltyStampRow),
+            recentAuditLogs: isOwner
+              ? asBundleRows<Tables['audit_logs']['Row']>(bundle.audit_logs)
+                  .map(mapAuditLogRow)
+                  .slice(0, 40)
+              : [],
+            whatsappUsage: buildUsage(settings, monthKey, usageRow),
+            whatsappTemplates: isSpecialist ? [] : whatsappTemplates,
+            ...(isSpecialist
+              ? {}
+              : {
+                  whatsappInboxSummary: {
+                    unreadCount,
+                    failedCount,
+                    failedRemindersCount,
+                    pendingRemindersCount,
+                    windowOpenCount,
+                    totalThreads,
+                  },
+                }),
+          };
+        }
+      } catch {
+        logError('admin_overview_rpc_fallback');
       }
 
       if (isSpecialist && ownStaffId) {
@@ -3877,19 +4176,31 @@ export function createSupabaseRepository(
       }
 
       const client = mapClientRow(matchedRow);
-      const [settings, bookingsRes, servicesRes, staffRes, programsRes, stampsRes] =
-        await Promise.all([
-          getSalonSettings(),
-          supabase
-            .from('bookings')
-            .select('*')
-            .eq('client_id', client.id)
-            .order('start_at', { ascending: false }),
-          supabase.from('services').select('*'),
-          supabase.from('staff_members').select('*'),
-          supabase.from('loyalty_programs').select('*').eq('is_active', true).limit(1),
-          supabase.from('loyalty_stamps').select('*').eq('client_id', client.id),
-        ]);
+      const [
+        settings,
+        bookingsRes,
+        servicesRes,
+        staffRes,
+        programsRes,
+        stampsRes,
+        packagesRes,
+      ] = await Promise.all([
+        getSalonSettings(),
+        supabase
+          .from('bookings')
+          .select('*')
+          .eq('client_id', client.id)
+          .order('start_at', { ascending: false }),
+        supabase.from('services').select('*'),
+        supabase.from('staff_members').select('*'),
+        supabase.from('loyalty_programs').select('*').eq('is_active', true).limit(1),
+        supabase.from('loyalty_stamps').select('*').eq('client_id', client.id),
+        supabase
+          .from('client_packages')
+          .select('*')
+          .eq('client_id', client.id)
+          .order('purchased_at', { ascending: false }),
+      ]);
 
       const bookingRows = bookingsRes.data ?? [];
       const bookingIds = bookingRows.map((row) => row.id);
@@ -3967,13 +4278,24 @@ export function createSupabaseRepository(
           )
         : null;
 
+      const nowMs = clock.nowMs();
+      const portalPackages = (packagesRes.data ?? []).map((row) => {
+        const mapped = mapClientPackageRow(row);
+        const balance = computeClientPackageBalance(mapped, nowMs);
+        return toPublicClientPackageDTO(mapped, {
+          serviceName: serviceById.get(mapped.serviceId)?.name ?? 'Servicio',
+          remainingSessions: balance.remainingSessions,
+          effectiveStatus: balance.effectiveStatus,
+        });
+      });
+
       return ClientPortalSnapshotDTOSchema.parse({
         phoneE164: client.phoneE164,
         clientId: client.id,
         clientName: client.fullName,
         bookings: portalBookings,
         loyaltySummary,
-        packages: [],
+        packages: portalPackages,
       });
     },
 
@@ -4754,15 +5076,66 @@ export function createSupabaseRepository(
         }
       }
 
+      let redeemedPackage: ClientPackage | null = null;
+      const requestedPackageId = params.redeemClientPackageId?.trim() || '';
+      if (requestedPackageId) {
+        if (
+          !params.authenticatedClientPhoneE164 ||
+          !phonesMatchE164(params.authenticatedClientPhoneE164, phoneE164)
+        ) {
+          throw new PolicyError(
+            'PACKAGE_AUTH_REQUIRED',
+            'Inicia sesión con tu WhatsApp para usar sesiones de tu paquete.',
+          );
+        }
+        const pkgRes = await supabase
+          .from('client_packages')
+          .select('*')
+          .eq('id', requestedPackageId)
+          .eq('client_id', clientId)
+          .maybeSingle();
+        if (!pkgRes.data) {
+          throw new PolicyError(
+            'PACKAGE_NOT_FOUND',
+            'Paquete de sesiones no encontrado en tu cuenta.',
+          );
+        }
+        const candidatePkg = mapClientPackageRow(pkgRes.data);
+        if (candidatePkg.serviceId !== service.id) {
+          throw new PolicyError(
+            'PACKAGE_SERVICE_MISMATCH',
+            'Este paquete solo aplica para su servicio incluido.',
+          );
+        }
+        if (!canRedeemPackageSession(candidatePkg, clock.nowMs())) {
+          throw new PolicyError(
+            'PACKAGE_NOT_REDEEMABLE',
+            'Este paquete ya no tiene sesiones disponibles o expiró.',
+          );
+        }
+        redeemedPackage = candidatePkg;
+        const packageDiscountCents = Math.max(
+          0,
+          Math.min(subtotalCents - discountCents, service.priceCents),
+        );
+        discountCents += packageDiscountCents;
+      }
+
       const needsManualConfirm =
         !params.forceConfirmed &&
         (service.requiresConfirmation ||
-          (service.depositRequired && settings.paymentMode === 'manual_transfer'));
+          (!redeemedPackage &&
+            service.depositRequired &&
+            settings.paymentMode === 'manual_transfer'));
       const status = needsManualConfirm ? 'pending_confirmation' : 'confirmed';
       let bookingCode = generateBookingCode(clock);
       let manageToken = clock.randomUUID().replace(/-/g, '');
       const totalPriceCents = Math.max(0, subtotalCents - discountCents);
-      const depositAmountCents = service.depositRequired ? service.depositAmountCents : 0;
+      const depositAmountCents = redeemedPackage
+        ? 0
+        : service.depositRequired
+          ? service.depositAmountCents
+          : 0;
 
       const initialInspoPhotoUrl =
         validatedInspo.kind === 'url' ? validatedInspo.url : null;
@@ -4845,6 +5218,39 @@ export function createSupabaseRepository(
         throw new PolicyError(pgErr.code || 'BOOKING_FAILED', pgErr.message);
       }
 
+      if (redeemedPackage) {
+        const nextUsed = redeemedPackage.usedSessions + 1;
+        const nextIds = Array.from(
+          new Set([...(redeemedPackage.redeemedBookingIds ?? []), createdBookingId]),
+        );
+        const nextStatus: ClientPackage['status'] =
+          nextUsed >= redeemedPackage.totalSessions ? 'exhausted' : 'active';
+        const pkgUpdateRes = await supabase
+          .from('client_packages')
+          .update({
+            used_sessions: nextUsed,
+            redeemed_booking_ids: nextIds,
+            status: nextStatus,
+          })
+          .eq('id', redeemedPackage.id)
+          .eq('used_sessions', redeemedPackage.usedSessions)
+          .select('id');
+        if (pkgUpdateRes.error || (pkgUpdateRes.data ?? []).length === 0) {
+          await supabase
+            .from('bookings')
+            .update({
+              status: 'canceled',
+              cancellation_reason: 'Sesión de paquete no disponible',
+              updated_at: nowIso,
+            })
+            .eq('id', createdBookingId);
+          throw new PolicyError(
+            'PACKAGE_NOT_REDEEMABLE',
+            'La sesión de tu paquete ya fue utilizada. Elige otra opción de pago.',
+          );
+        }
+      }
+
       const uploadedMedia: Array<{
         storagePath: string;
         folder: 'inspo' | 'proofs';
@@ -4921,6 +5327,9 @@ export function createSupabaseRepository(
       }
 
       const extraBookingPatch: Tables['bookings']['Update'] = {};
+      if (redeemedPackage) {
+        extraBookingPatch.package_redemption_id = redeemedPackage.id;
+      }
       if (validatedInspo.kind === 'data_url' && persistedInspoPhotoUrl) {
         extraBookingPatch.inspo_photo_url = persistedInspoPhotoUrl;
       }
@@ -5104,6 +5513,12 @@ export function createSupabaseRepository(
       if (isApprovingDeposit) {
         updatePatch.confirmed_via = nextConfirmedVia ?? 'manual';
       }
+      if (
+        transition.nextStatus === 'canceled' &&
+        hydratedBefore.packageRedemptionId
+      ) {
+        updatePatch.package_redemption_id = null;
+      }
 
       const { error: updateError } = await supabase
         .from('bookings')
@@ -5130,6 +5545,42 @@ export function createSupabaseRepository(
         ...(isApprovingDeposit ? { confirmedVia: nextConfirmedVia ?? 'manual' } : {}),
         updatedAt: nowIso,
       };
+
+      if (
+        transition.nextStatus === 'canceled' &&
+        hydratedBefore.packageRedemptionId
+      ) {
+        const redeemedPkgRes = await supabase
+          .from('client_packages')
+          .select('*')
+          .eq('id', hydratedBefore.packageRedemptionId)
+          .maybeSingle();
+        if (redeemedPkgRes.data) {
+          const pkg = mapClientPackageRow(redeemedPkgRes.data);
+          if ((pkg.redeemedBookingIds ?? []).includes(hydratedBefore.id)) {
+            const nextUsed = Math.max(0, pkg.usedSessions - 1);
+            const nextIds = (pkg.redeemedBookingIds ?? []).filter(
+              (id) => id !== hydratedBefore.id,
+            );
+            const expMs = pkg.expiresAt ? new Date(pkg.expiresAt).getTime() : null;
+            const restoredStatus: ClientPackage['status'] =
+              pkg.status === 'exhausted' && nextUsed < pkg.totalSessions
+                ? expMs !== null && Number.isFinite(expMs) && expMs <= clock.nowMs()
+                  ? 'expired'
+                  : 'active'
+                : pkg.status;
+            await supabase
+              .from('client_packages')
+              .update({
+                used_sessions: nextUsed,
+                redeemed_booking_ids: nextIds,
+                status: restoredStatus,
+              })
+              .eq('id', pkg.id);
+          }
+        }
+        hydrated.packageRedemptionId = null;
+      }
 
       const auditRows: Array<Tables['audit_logs']['Insert']> = [];
       if (pastLockActive && isPast && params.actor && params.actor.role === 'owner') {
@@ -5549,11 +6000,16 @@ export function createSupabaseRepository(
           );
         }
         const nowIso = clock.now().toISOString();
+        const trackingKeyPatch =
+          params.speiTrackingKey !== undefined
+            ? { spei_tracking_key: params.speiTrackingKey.trim() || null }
+            : {};
         const { error: proofError } = await supabase
           .from('bookings')
           .update({
             payment_proof_url: persistedProofUrl,
             proof_delivery_method: proofDeliveryMethod,
+            ...trackingKeyPatch,
             proof_rejected_at: null,
             proof_rejection_reason: null,
             updated_at: nowIso,
@@ -5590,6 +6046,9 @@ export function createSupabaseRepository(
           ...hydratedBefore,
           paymentProofUrl: persistedProofUrl,
           proofDeliveryMethod,
+          ...(params.speiTrackingKey !== undefined
+            ? { speiTrackingKey: params.speiTrackingKey.trim() || null }
+            : {}),
           proofRejectedAt: null,
           proofRejectionReason: null,
           updatedAt: nowIso,
@@ -6226,6 +6685,9 @@ export function createSupabaseRepository(
       }
       if (patch.slotHoldMinutes !== undefined) {
         dbPatch.slot_hold_minutes = patch.slotHoldMinutes;
+      }
+      if (patch.unpaidDepositExpireMinutes !== undefined) {
+        dbPatch.unpaid_deposit_expire_minutes = patch.unpaidDepositExpireMinutes;
       }
       if (patch.minBookingNoticeMinutes !== undefined) {
         dbPatch.min_booking_notice_minutes = patch.minBookingNoticeMinutes;
@@ -8129,7 +8591,7 @@ export function createSupabaseRepository(
       }
 
       const apiMediaPath = `/api/media/${storagePath}`;
-      const [proofMatch, inspoMatch] = await Promise.all([
+      const [proofMatch, inspoMatch, resultMatch] = await Promise.all([
         supabase
           .from('bookings')
           .select('id, staff_id, client_id, manage_token')
@@ -8142,9 +8604,15 @@ export function createSupabaseRepository(
           .in('inspo_photo_url', [storagePath, apiMediaPath])
           .limit(1)
           .maybeSingle(),
+        supabase
+          .from('bookings')
+          .select('id, staff_id, client_id, manage_token')
+          .in('result_photo_url', [storagePath, apiMediaPath])
+          .limit(1)
+          .maybeSingle(),
       ]);
 
-      const booking = proofMatch.data ?? inspoMatch.data ?? null;
+      const booking = proofMatch.data ?? inspoMatch.data ?? resultMatch.data ?? null;
       if (!booking) return null;
 
       const clientRes = await supabase
@@ -8154,7 +8622,8 @@ export function createSupabaseRepository(
         .maybeSingle();
 
       const folder: MediaAssetFolder =
-        inferMediaFolder(storagePath) ?? (inspoMatch.data ? 'inspo' : 'proofs');
+        inferMediaFolder(storagePath) ??
+        (inspoMatch.data || resultMatch.data ? 'inspo' : 'proofs');
 
       return {
         storagePath,
@@ -8283,36 +8752,22 @@ export function createSupabaseRepository(
       const asset = updated.data;
       const apiMediaPath = `/api/media/${asset.storage_path}`;
 
-      if (asset.booking_id) {
-        const bookingPatch: Tables['bookings']['Update'] = {
-          updated_at: atIso,
-        };
-        if (asset.folder === 'proofs') {
-          bookingPatch.payment_proof_url = null;
-        } else if (asset.folder === 'inspo') {
-          bookingPatch.inspo_photo_url = null;
-        }
-        if (
-          bookingPatch.payment_proof_url === null ||
-          bookingPatch.inspo_photo_url === null
-        ) {
-          await supabase
-            .from('bookings')
-            .update(bookingPatch)
-            .eq('id', asset.booking_id);
-        }
-      }
-
       if (asset.folder === 'proofs') {
         await supabase
           .from('bookings')
           .update({ payment_proof_url: null, updated_at: atIso })
           .in('payment_proof_url', [asset.storage_path, apiMediaPath]);
       } else if (asset.folder === 'inspo') {
-        await supabase
-          .from('bookings')
-          .update({ inspo_photo_url: null, updated_at: atIso })
-          .in('inspo_photo_url', [asset.storage_path, apiMediaPath]);
+        await Promise.all([
+          supabase
+            .from('bookings')
+            .update({ inspo_photo_url: null, updated_at: atIso })
+            .in('inspo_photo_url', [asset.storage_path, apiMediaPath]),
+          supabase
+            .from('bookings')
+            .update({ result_photo_url: null, updated_at: atIso })
+            .in('result_photo_url', [asset.storage_path, apiMediaPath]),
+        ]);
       }
 
       await supabase.from('audit_logs').insert({
@@ -10226,6 +10681,561 @@ export function createSupabaseRepository(
         restoredInventoryCount: baseInventoryRows.length,
         resetAt: nowIso,
       };
+    },
+
+    async listServicePackages(): Promise<ServicePackage[]> {
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('service_packages')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error || !data) return [];
+      return data.map(mapServicePackageRow);
+    },
+
+    async upsertServicePackage(input: {
+      id?: string;
+      name: string;
+      description?: string;
+      serviceId: string;
+      totalSessions: number;
+      priceCents: number;
+      validDays: number | null;
+      isActive?: boolean;
+    }): Promise<ServicePackage> {
+      const supabase = getClient();
+      const serviceRes = await supabase
+        .from('services')
+        .select('id')
+        .eq('id', input.serviceId)
+        .maybeSingle();
+      if (!serviceRes.data) {
+        throw new PolicyError(
+          'SERVICE_NOT_FOUND',
+          'Servicio no encontrado para este paquete.',
+        );
+      }
+
+      if (input.id) {
+        const updatePayload: Tables['service_packages']['Update'] = {
+          name: input.name.trim(),
+          service_id: input.serviceId,
+          total_sessions: input.totalSessions,
+          price_cents: input.priceCents,
+          valid_days: input.validDays,
+          ...(input.description !== undefined
+            ? { description: input.description.trim() }
+            : {}),
+          ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
+        };
+        const { data, error } = await supabase
+          .from('service_packages')
+          .update(updatePayload)
+          .eq('id', input.id)
+          .select('*')
+          .maybeSingle();
+        if (error || !data) {
+          throw new PolicyError('PACKAGE_NOT_FOUND', 'Paquete no encontrado.');
+        }
+        await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+        return mapServicePackageRow(data);
+      }
+
+      const { data, error } = await supabase
+        .from('service_packages')
+        .insert({
+          name: input.name.trim(),
+          description: input.description?.trim() ?? '',
+          service_id: input.serviceId,
+          total_sessions: input.totalSessions,
+          price_cents: input.priceCents,
+          valid_days: input.validDays,
+          is_active: input.isActive ?? true,
+        })
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw new PolicyError(
+          'PACKAGE_UPSERT_FAILED',
+          humanizeError(error?.message, 'No se pudo guardar el paquete.'),
+        );
+      }
+      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+      return mapServicePackageRow(data);
+    },
+
+    async toggleServicePackage(
+      packageId: string,
+      isActive: boolean,
+    ): Promise<ServicePackage> {
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('service_packages')
+        .update({ is_active: isActive })
+        .eq('id', packageId)
+        .select('*')
+        .maybeSingle();
+      if (error || !data) {
+        throw new PolicyError('PACKAGE_NOT_FOUND', 'Paquete no encontrado.');
+      }
+      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+      return mapServicePackageRow(data);
+    },
+
+    async listClientPackages(clientId?: string) {
+      const supabase = getClient();
+      const nowMs = clock.nowMs();
+      const baseQuery = supabase
+        .from('client_packages')
+        .select('*')
+        .order('purchased_at', { ascending: false });
+      const pkgRes = clientId
+        ? await baseQuery.eq('client_id', clientId)
+        : await baseQuery;
+      const pkgRows = pkgRes.data ?? [];
+      if (pkgRows.length === 0) return [];
+
+      const clientIds = Array.from(new Set(pkgRows.map((r) => r.client_id)));
+      const serviceIds = Array.from(new Set(pkgRows.map((r) => r.service_id)));
+      const [clientsRes, servicesRes] = await Promise.all([
+        supabase.from('clients').select('id, full_name').in('id', clientIds),
+        supabase.from('services').select('id, name').in('id', serviceIds),
+      ]);
+      const clientNameById = new Map(
+        (clientsRes.data ?? []).map((c) => [c.id, c.full_name]),
+      );
+      const serviceNameById = new Map(
+        (servicesRes.data ?? []).map((s) => [s.id, s.name]),
+      );
+
+      return pkgRows.map((row) => {
+        const mapped = mapClientPackageRow(row);
+        const balance = computeClientPackageBalance(mapped, nowMs);
+        return {
+          ...mapped,
+          status: balance.effectiveStatus,
+          clientName: clientNameById.get(mapped.clientId) ?? 'Clienta',
+          serviceName: serviceNameById.get(mapped.serviceId) ?? 'Servicio',
+          remainingSessions: balance.remainingSessions,
+          isExpired: balance.isExpired,
+        };
+      });
+    },
+
+    async assignClientPackage(params: {
+      clientId: string;
+      packageId: string;
+      notes?: string;
+    }): Promise<ClientPackage> {
+      const supabase = getClient();
+      const [clientRes, pkgRes] = await Promise.all([
+        supabase.from('clients').select('id').eq('id', params.clientId).maybeSingle(),
+        supabase
+          .from('service_packages')
+          .select('*')
+          .eq('id', params.packageId)
+          .eq('is_active', true)
+          .maybeSingle(),
+      ]);
+      if (!clientRes.data) {
+        throw new PolicyError('CLIENT_NOT_FOUND', 'Clienta no encontrada.');
+      }
+      if (!pkgRes.data) {
+        throw new PolicyError(
+          'PACKAGE_NOT_FOUND',
+          'Paquete no encontrado o inactivo.',
+        );
+      }
+      const pkgDef = mapServicePackageRow(pkgRes.data);
+      const nowMs = clock.nowMs();
+      const purchasedAt = new Date(nowMs).toISOString();
+      const expiresAt =
+        pkgDef.validDays !== null
+          ? new Date(nowMs + pkgDef.validDays * 86_400_000).toISOString()
+          : null;
+      const { data, error } = await supabase
+        .from('client_packages')
+        .insert({
+          client_id: clientRes.data.id,
+          package_id: pkgDef.id,
+          package_name: pkgDef.name,
+          service_id: pkgDef.serviceId,
+          total_sessions: pkgDef.totalSessions,
+          used_sessions: 0,
+          purchased_at: purchasedAt,
+          expires_at: expiresAt,
+          status: 'active',
+          notes: params.notes?.trim() ?? '',
+          redeemed_booking_ids: [],
+        })
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw new PolicyError(
+          'PACKAGE_ASSIGN_FAILED',
+          humanizeError(error?.message, 'No se pudo asignar el paquete.'),
+        );
+      }
+      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+      return mapClientPackageRow(data);
+    },
+
+    async redeemClientPackageSession(params: {
+      clientPackageId: string;
+      bookingId?: string | null;
+    }): Promise<ClientPackage> {
+      const supabase = getClient();
+      const { data: row } = await supabase
+        .from('client_packages')
+        .select('*')
+        .eq('id', params.clientPackageId)
+        .maybeSingle();
+      if (!row) {
+        throw new PolicyError(
+          'PACKAGE_NOT_FOUND',
+          'Paquete de clienta no encontrado.',
+        );
+      }
+      const pkg = mapClientPackageRow(row);
+      const bookingId = params.bookingId?.trim() || null;
+      if (bookingId && (pkg.redeemedBookingIds ?? []).includes(bookingId)) {
+        throw new PolicyError(
+          'PACKAGE_ALREADY_REDEEMED',
+          'Esta cita ya descontó una sesión de este paquete.',
+        );
+      }
+      if (!canRedeemPackageSession(pkg, clock.nowMs())) {
+        throw new PolicyError(
+          'PACKAGE_NOT_REDEEMABLE',
+          'Este paquete ya no tiene sesiones disponibles o expiró.',
+        );
+      }
+
+      const nextUsed = pkg.usedSessions + 1;
+      const nextIds = bookingId
+        ? [...(pkg.redeemedBookingIds ?? []), bookingId]
+        : [...(pkg.redeemedBookingIds ?? [])];
+      const nextStatus: ClientPackage['status'] =
+        nextUsed >= pkg.totalSessions ? 'exhausted' : pkg.status;
+      const { data: updated, error } = await supabase
+        .from('client_packages')
+        .update({
+          used_sessions: nextUsed,
+          redeemed_booking_ids: nextIds,
+          status: nextStatus,
+        })
+        .eq('id', pkg.id)
+        .eq('used_sessions', pkg.usedSessions)
+        .select('*')
+        .maybeSingle();
+      if (error || !updated) {
+        throw new PolicyError(
+          'PACKAGE_NOT_REDEEMABLE',
+          'No se pudo descontar la sesión del paquete; verifica el saldo.',
+        );
+      }
+      if (bookingId) {
+        await supabase
+          .from('bookings')
+          .update({
+            package_redemption_id: pkg.id,
+            updated_at: clock.now().toISOString(),
+          })
+          .eq('id', bookingId);
+      }
+      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+      return mapClientPackageRow(updated);
+    },
+
+    async cancelClientPackage(clientPackageId: string): Promise<ClientPackage> {
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('client_packages')
+        .update({ status: 'canceled' })
+        .eq('id', clientPackageId)
+        .select('*')
+        .maybeSingle();
+      if (error || !data) {
+        throw new PolicyError(
+          'PACKAGE_NOT_FOUND',
+          'Paquete de clienta no encontrado.',
+        );
+      }
+      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'settings_updated' });
+      return mapClientPackageRow(data);
+    },
+
+    async expireUnpaidDepositBookings(nowMs = clock.nowMs()) {
+      const supabase = getClient();
+      const settings = await getSalonSettings();
+      const expireMinutes = settings.unpaidDepositExpireMinutes ?? 120;
+      if (expireMinutes <= 0) {
+        return { expiredCount: 0, bookingIds: [] };
+      }
+      const nowIso = new Date(nowMs).toISOString();
+      const cutoffIso = new Date(nowMs - expireMinutes * 60_000).toISOString();
+      const { data: candidates } = await supabase
+        .from('bookings')
+        .select(
+          'id, deposit_amount_cents, payment_proof_url, package_redemption_id',
+        )
+        .eq('source', 'web')
+        .in('status', ['pending_payment', 'pending_confirmation'])
+        .gt('deposit_amount_cents', 0)
+        .is('payment_proof_url', null)
+        .is('package_redemption_id', null)
+        .lte('created_at', cutoffIso)
+        .gt('start_at', nowIso);
+
+      const candidateIds = (candidates ?? []).map((row) => row.id);
+      if (candidateIds.length === 0) {
+        return { expiredCount: 0, bookingIds: [] };
+      }
+
+      const [splitsRes, cashRes, paymentsRes] = await Promise.all([
+        supabase
+          .from('payment_splits')
+          .select('booking_id, amount_cents')
+          .in('booking_id', candidateIds)
+          .gt('amount_cents', 0),
+        supabase
+          .from('cash_register_entries')
+          .select('booking_id, amount_cents')
+          .in('booking_id', candidateIds)
+          .eq('entry_type', 'deposit')
+          .gt('amount_cents', 0),
+        supabase
+          .from('booking_payments')
+          .select('booking_id, status')
+          .in('booking_id', candidateIds)
+          .eq('status', 'paid'),
+      ]);
+
+      const paidSet = new Set<string>([
+        ...(splitsRes.data ?? []).map((r) => r.booking_id),
+        ...(cashRes.data ?? [])
+          .map((r) => r.booking_id)
+          .filter((id): id is string => Boolean(id)),
+        ...(paymentsRes.data ?? []).map((r) => r.booking_id),
+      ]);
+
+      const expiredIds: string[] = [];
+      for (const bookingId of candidateIds) {
+        if (paidSet.has(bookingId)) continue;
+        try {
+          await this.updateBookingStatus({
+            bookingId,
+            status: 'canceled',
+            cancellationReason: 'Liberación automática por anticipo vencido',
+            recordedBy: 'Sistema',
+          });
+          expiredIds.push(bookingId);
+        } catch {
+          continue;
+        }
+      }
+      return { expiredCount: expiredIds.length, bookingIds: expiredIds };
+    },
+
+    async attachBookingResultPhoto(params: {
+      bookingId: string;
+      resultPhotoUrl: string | null;
+      publishToGallery?: boolean;
+      actor?: {
+        id: string;
+        email: string;
+        role: AdminRole;
+        fullName?: string;
+      };
+    }): Promise<BookingWithRelations> {
+      const supabase = getClient();
+      const { data: existingRow } = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('id', params.bookingId)
+        .maybeSingle();
+      if (!existingRow) {
+        throw new PolicyError('BOOKING_NOT_FOUND', 'Cita no encontrada.');
+      }
+      const hydratedBefore = await hydrateBookingRowTargeted(existingRow);
+
+      const rawInput = params.resultPhotoUrl?.trim() || null;
+      let persistedResultUrl: string | null = null;
+      let uploadedMeta: {
+        storagePath: string;
+        contentType: string;
+        sizeBytes: number;
+      } | null = null;
+      let galleryUploadUrl: string | null = null;
+
+      if (rawInput) {
+        if (rawInput.toLowerCase().startsWith('data:')) {
+          try {
+            const stored = await storeMediaUpload({
+              dataUrl: rawInput,
+              folder: 'inspo',
+            });
+            persistedResultUrl = `/api/media/${stored.storagePath}`;
+            uploadedMeta = {
+              storagePath: stored.storagePath,
+              contentType: stored.contentType,
+              sizeBytes: stored.sizeBytes,
+            };
+            if (
+              params.publishToGallery &&
+              (params.actor?.role === 'owner' || params.actor?.role === 'admin')
+            ) {
+              const storedGallery = await storeMediaUpload({
+                dataUrl: rawInput,
+                folder: 'gallery',
+              });
+              galleryUploadUrl = `/api/media/${storedGallery.storagePath}`;
+            }
+          } catch (err) {
+            if (err instanceof MediaValidationError) {
+              throw new PolicyError(err.code, err.message);
+            }
+            throw err;
+          }
+        } else if (isSafeInternalBookingMediaPath(rawInput, 'inspo')) {
+          persistedResultUrl = rawInput.startsWith('/api/media/')
+            ? rawInput
+            : `/api/media/${rawInput}`;
+          if (
+            params.publishToGallery &&
+            (params.actor?.role === 'owner' || params.actor?.role === 'admin')
+          ) {
+            galleryUploadUrl = persistedResultUrl;
+          }
+        } else {
+          throw new PolicyError(
+            'INVALID_MEDIA_URL',
+            'Sube una imagen válida desde tu dispositivo o galería.',
+          );
+        }
+      }
+
+      const nowIso = clock.now().toISOString();
+      const { error: updateErr } = await supabase
+        .from('bookings')
+        .update({
+          result_photo_url: persistedResultUrl,
+          updated_at: nowIso,
+        })
+        .eq('id', hydratedBefore.id);
+      if (updateErr) {
+        throw new PolicyError(
+          'UPDATE_FAILED',
+          humanizeError(updateErr.message, 'No se pudo guardar la foto del resultado.'),
+        );
+      }
+
+      if (persistedResultUrl) {
+        const storagePath =
+          uploadedMeta?.storagePath ?? normalizeMediaStoragePath(persistedResultUrl);
+        if (storagePath && inferMediaFolder(storagePath)) {
+          await registerMediaAssetInternal({
+            storagePath,
+            folder: 'inspo',
+            bookingId: hydratedBefore.id,
+            clientId: hydratedBefore.clientId,
+            contentType:
+              uploadedMeta?.contentType ?? inferContentTypeFromPath(storagePath),
+            sizeBytes: uploadedMeta?.sizeBytes ?? 0,
+          });
+        }
+      }
+
+      if (galleryUploadUrl) {
+        await this.upsertGalleryItem({
+          title: hydratedBefore.service.name,
+          caption: 'Set realizado en LAIKONA NAILS',
+          category: 'Resultados',
+          imageUrl: galleryUploadUrl,
+          serviceId: hydratedBefore.serviceId,
+          isFeatured: true,
+        });
+      }
+
+      const hydrated: BookingWithRelations = {
+        ...hydratedBefore,
+        resultPhotoUrl: persistedResultUrl,
+        updatedAt: nowIso,
+      };
+      await dispatchOutboxEvent({
+        type: 'Realtime',
+        eventType: 'booking_updated',
+        payload: { staffId: hydrated.staffId, startAt: hydrated.startAt },
+      });
+      return hydrated;
+    },
+
+    async listPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('push_subscriptions')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error || !data) return [];
+      return data.map(mapPushSubscriptionRow);
+    },
+
+    async hasPushSubscriptionForAdmin(adminEmail: string): Promise<boolean> {
+      const normalized = adminEmail.trim().toLowerCase();
+      if (!normalized) return false;
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('push_subscriptions')
+        .select('id')
+        .ilike('admin_email', normalized)
+        .limit(1);
+      if (error || !data) return false;
+      return data.length > 0;
+    },
+
+    async upsertPushSubscription(
+      input: Omit<PushSubscriptionRecord, 'id' | 'createdAt' | 'lastNotifiedAt'>,
+    ): Promise<PushSubscriptionRecord> {
+      const supabase = getClient();
+      const { data, error } = await supabase
+        .from('push_subscriptions')
+        .upsert(
+          {
+            admin_email: input.adminEmail.trim().toLowerCase(),
+            admin_role: input.adminRole,
+            staff_member_id: toUuidOrNull(input.staffMemberId),
+            endpoint: input.endpoint.trim(),
+            p256dh: input.p256dh.trim(),
+            auth: input.auth.trim(),
+            user_agent: input.userAgent?.trim() || null,
+          },
+          { onConflict: 'endpoint' },
+        )
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw new PolicyError(
+          'PUSH_SUBSCRIPTION_FAILED',
+          humanizeError(error?.message, 'No se pudo activar la suscripción de alertas.'),
+        );
+      }
+      return mapPushSubscriptionRow(data);
+    },
+
+    async deletePushSubscription(
+      endpoint: string,
+      adminEmail?: string,
+    ): Promise<boolean> {
+      const supabase = getClient();
+      const baseQuery = supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('endpoint', endpoint.trim());
+      const res = adminEmail?.trim()
+        ? await baseQuery.ilike('admin_email', adminEmail.trim().toLowerCase()).select('id')
+        : await baseQuery.select('id');
+      if (res.error) return false;
+      return (res.data ?? []).length > 0;
     },
   };
 }

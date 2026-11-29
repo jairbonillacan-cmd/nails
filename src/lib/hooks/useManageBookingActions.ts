@@ -22,7 +22,11 @@ import {
   resolveNextReasonText,
   type ManageBookingPayload,
 } from '@/components/cita/citaApi';
-import type { CalendarAddLinks, PublicManageBooking } from '@/components/cita/types';
+import {
+  resolveSafeHttpUrl,
+  type CalendarAddLinks,
+  type PublicManageBooking,
+} from '@/components/cita/types';
 
 interface UseManageBookingActionsInput {
   initialBooking: PublicManageBooking;
@@ -69,6 +73,7 @@ export function useManageBookingActions({
   const [cancelReason, setCancelReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploadingProof, setUploadingProof] = useState(false);
+  const [creatingCheckout, setCreatingCheckout] = useState(false);
   const [confirmingAttendance, setConfirmingAttendance] = useState(false);
   const autoConfirmDoneRef = useRef(false);
 
@@ -259,15 +264,20 @@ export function useManageBookingActions({
     setCancelOpen(true);
   };
 
-  const handleUploadProof = async (dataUrl: string): Promise<boolean> => {
+  const handleUploadProof = async (
+    dataUrl: string,
+    speiTrackingKey?: string,
+  ): Promise<boolean> => {
     if (proofLockRef.current || uploadingProof) return false;
     proofLockRef.current = true;
     setUploadingProof(true);
     setUploadError(null);
     try {
+      const cleanKey = speiTrackingKey?.trim() || undefined;
       const res = await patchManageBooking(booking.manageToken, {
         action: 'upload_proof',
         paymentProofUrl: dataUrl,
+        ...(cleanKey ? { speiTrackingKey: cleanKey } : {}),
       });
       if (!res.ok) {
         setUploadError(res.data.error || 'No se pudo subir el comprobante. Intenta de nuevo.');
@@ -284,6 +294,35 @@ export function useManageBookingActions({
     } finally {
       setUploadingProof(false);
       proofLockRef.current = false;
+    }
+  };
+
+  const handleCreateCheckout = async (): Promise<void> => {
+    if (creatingCheckout || uploadingProof) return;
+    setCreatingCheckout(true);
+    setUploadError(null);
+    clearActionError();
+    try {
+      const res = await patchManageBooking(booking.manageToken, {
+        action: 'create_checkout',
+      });
+      applyPayload(res.data);
+      const nextUrl = resolveSafeHttpUrl(
+        res.data.checkout?.checkoutUrl ?? res.data.booking?.checkoutUrl,
+      );
+      if (res.ok && nextUrl) {
+        window.location.assign(nextUrl);
+        return;
+      }
+      setUploadError(
+        res.data.error ||
+          res.data.checkout?.message ||
+          'No pudimos generar el enlace de pago en línea. Puedes subir tu comprobante SPEI aquí mismo.',
+      );
+    } catch {
+      setUploadError('Error de conexión al generar el pago en línea.');
+    } finally {
+      setCreatingCheckout(false);
     }
   };
 
@@ -389,11 +428,11 @@ export function useManageBookingActions({
     canModify, reschedulePolicy, cancelPolicy, policyHelpWhatsappUrl, touchUpUrl,
     actionError, actionErrorCode, actionSuccess, uploadError, reviewError, conflictSlots,
     submittingSlotStartAt, proofSavedMessage: proofSavedFeedback.message,
-    cancelOpen, cancelReasonChoice, cancelReason, busy, uploadingProof, confirmingAttendance,
+    cancelOpen, cancelReasonChoice, cancelReason, busy, uploadingProof, creatingCheckout, confirmingAttendance,
     rescheduleOpen, rescheduleReasonChoice, rescheduleReason, rescheduleDays, loadingSlots, slotsError,
     rating, reviewComment, reviewSaved, hasExistingReview,
     setRating, setReviewComment, setCancelReason, setRescheduleReason,
-    openReschedule, openCancel, handleConfirmAttendance, handleUploadProof, handleConfirmReschedule,
+    openReschedule, openCancel, handleConfirmAttendance, handleUploadProof, handleCreateCheckout, handleConfirmReschedule,
     handleConfirmCancel, handleSubmitReview, retryLoadRescheduleSlots,
     clearUploadError: () => setUploadError(null),
     handleSelectCancelChip: (option: string) => {

@@ -5,6 +5,7 @@ import {
 } from './operations';
 import { DeleteClientQuerySchema } from './clients';
 import {
+  AdminAttachResultPhotoSchema,
   AdminCreateBookingSchema,
   AdminOperationsPostSchema,
   AdminTeamPostSchema,
@@ -22,6 +23,8 @@ import {
   PostRecurringBlockSchema,
   PublicAvailabilityQuerySchema,
   PublicCreateBookingSchema,
+  PushSubscriptionDeleteSchema,
+  PushSubscriptionInputSchema,
   PutScheduleSchema,
   ReportPeriodSchema,
   ValidateCouponSchema,
@@ -532,6 +535,76 @@ describe('Pure-domain shared Zod contracts', () => {
       ValidateCouponSchema.safeParse({
         code: 'GIFT500',
         subtotalCents: 45000,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      PublicCreateBookingSchema.safeParse({
+        serviceId: 'srv-rubber',
+        startAt: '2026-12-01T16:00:00.000Z',
+        clientName: 'Sofía Ramírez',
+        clientPhone: '2224123987',
+        privacyConsentAccepted: true,
+        redeemClientPackageId: 'cpkg-1',
+        turnstileToken: 'turnstile-sample-token',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ManageBookingPatchSchema.safeParse({
+        action: 'create_checkout',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ManageBookingPatchSchema.safeParse({
+        action: 'upload_proof',
+        paymentProofUrl: '/api/media/proofs/abc-123.png',
+        speiTrackingKey: 'MBAN010026112900123456',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      AdminAttachResultPhotoSchema.safeParse({
+        action: 'attach_result_photo',
+        bookingId: 'bk-1',
+        resultPhotoUrl: VALID_PNG_DATA_URL,
+        publishToGallery: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      BrandPatchSchema.safeParse({
+        unpaidDepositExpireMinutes: 120,
+      }).success,
+    ).toBe(true);
+    expect(
+      BrandPatchSchema.safeParse({
+        unpaidDepositExpireMinutes: 5,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      PushSubscriptionInputSchema.safeParse({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/sample-token-123',
+        keys: {
+          p256dh: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+          auth: 'tBHItJI5svbpez7KI4CCXg',
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      PushSubscriptionInputSchema.safeParse({
+        endpoint: 'http://insecure.example/push',
+        keys: {
+          p256dh: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+          auth: 'tBHItJI5svbpez7KI4CCXg',
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      PushSubscriptionDeleteSchema.safeParse({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/sample-token-123',
       }).success,
     ).toBe(true);
   });

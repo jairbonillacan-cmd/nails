@@ -77,6 +77,7 @@ export interface AdminOverviewPayload {
     totalPriceCents: number;
     proofDeliveryMethod: 'web_upload' | 'web_link' | 'instagram_dm' | 'none';
     paymentProofUrl: string | null;
+    speiTrackingKey?: string | null;
     proofSubmitted?: boolean;
     awaitingReview?: boolean;
     missingProof?: boolean;

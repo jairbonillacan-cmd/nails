@@ -32,6 +32,8 @@ export const PublicCreateBookingSchema = z.object({
   sessionToken: z.string().max(256).optional().nullable(),
   holdId: NonEmptyIdSchema.optional().nullable(),
   waitlistOfferToken: z.string().trim().min(6).max(120).optional().nullable(),
+  redeemClientPackageId: NonEmptyIdSchema.optional().nullable(),
+  turnstileToken: z.string().trim().max(2048).optional().nullable(),
   utmSource: z.string().max(80).optional().nullable(),
   utmMedium: z.string().max(80).optional().nullable(),
   utmCampaign: z.string().max(80).optional().nullable(),
@@ -68,11 +70,23 @@ export const AdminCreateBookingSchema = z.object({
 });
 
 export const ManageBookingPatchSchema = z.object({
-  action: z.enum(['cancel', 'reschedule', 'upload_proof', 'confirm_attendance']),
+  action: z.enum([
+    'cancel',
+    'reschedule',
+    'upload_proof',
+    'confirm_attendance',
+    'create_checkout',
+  ]),
   reason: z.string().max(400).optional(),
   newStartAt: z.string().max(64).optional(),
   newStaffId: z.string().max(128).optional(),
   paymentProofUrl: createDepositProofInputSchema().optional(),
+  speiTrackingKey: z
+    .string()
+    .trim()
+    .max(48)
+    .refine((value) => !/[<>]/.test(value), 'Clave de rastreo inválida.')
+    .optional(),
 });
 
 export const SubmitReviewSchema = z.object({
@@ -111,6 +125,13 @@ export const AdminRejectDepositSchema = z.object({
 export const AdminCheckInBookingSchema = z.object({
   action: z.literal('check_in'),
   bookingId: NonEmptyIdSchema,
+});
+
+export const AdminAttachResultPhotoSchema = z.object({
+  action: z.literal('attach_result_photo'),
+  bookingId: NonEmptyIdSchema,
+  resultPhotoUrl: createPublicMediaUrlSchema('inspo').nullable(),
+  publishToGallery: z.boolean().optional(),
 });
 
 export const CheckoutSplitSchema = z.object({

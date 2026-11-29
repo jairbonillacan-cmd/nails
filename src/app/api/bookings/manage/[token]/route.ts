@@ -5,6 +5,8 @@ import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { buildCalendarAddLinks } from '@/lib/ics';
 import { buildBookingWhatsAppFallbackUrl } from '@/lib/integrations/notifications';
+import { createDepositCheckout } from '@/lib/integrations/payments';
+import { notifyTeamWebPush } from '@/lib/integrations/web-push';
 import { logError } from '@/lib/logger';
 import { toPublicBookingDTO, toPublicSettingsDTO } from '@/lib/public-dto';
 import {
@@ -117,8 +119,71 @@ export async function PATCH(
       return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
     }
     const body = ManageBookingPatchSchema.parse(await request.json());
-    const booking = await manageClientBookingAction({ token, ...body });
     const repo = getRepository();
+    if (body.action === 'create_checkout') {
+      const booking = await repo.getBookingByToken(token);
+      if (!booking) {
+        return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
+      }
+      if (booking.status === 'canceled' || booking.status === 'no_show' || booking.status === 'completed') {
+        throw new PolicyError(
+          'INVALID_TRANSITION',
+          'Esta cita ya no requiere pago de anticipo.',
+        );
+      }
+      if (booking.depositAmountCents <= 0) {
+        throw new PolicyError(
+          'NO_DEPOSIT_REQUIRED',
+          'Esta cita no requiere anticipo en línea.',
+        );
+      }
+      const extraIds = (booking.extraServiceIds ?? []).filter(
+        (id) => id !== booking.serviceId,
+      );
+      const [settings, extraServices] = await Promise.all([
+        repo.getSalonSettings(),
+        getServicesByIdsAsync(extraIds),
+      ]);
+      const env = getRuntimeIntegrationStatus();
+      const manageUrl = `${env.appUrl}/cita/${booking.manageToken}`;
+      const checkout = await createDepositCheckout({
+        bookingCode: booking.bookingCode,
+        amountCents: booking.depositAmountCents,
+        currency: settings.currency,
+        clientEmail: booking.client.email,
+        mode: settings.paymentMode,
+        manageUrl,
+      });
+      return NextResponse.json(
+        {
+          booking: toPublicBookingDTO(booking, [booking.service, ...extraServices]),
+          checkout,
+          calendarLinks: buildCalendarAddLinks(booking, settings, manageUrl),
+          whatsappUrl: buildBookingWhatsAppFallbackUrl(booking, settings, env.appUrl),
+          manageUrl,
+        },
+        { headers },
+      );
+    }
+
+    const booking = await manageClientBookingAction({
+      token,
+      action: body.action,
+      reason: body.reason,
+      newStartAt: body.newStartAt,
+      newStaffId: body.newStaffId,
+      paymentProofUrl: body.paymentProofUrl,
+      speiTrackingKey: body.speiTrackingKey,
+    });
+    if (body.action === 'upload_proof') {
+      void notifyTeamWebPush({
+        title: 'Comprobante SPEI subido',
+        body: `${booking.client.fullName} envió comprobante (${booking.bookingCode})`,
+        url: '/admin/citas',
+        tag: `proof-${booking.id}`,
+        staffId: booking.staffId,
+      }).catch(() => {});
+    }
     const extraIds = (booking.extraServiceIds ?? []).filter(
       (id) => id !== booking.serviceId,
     );

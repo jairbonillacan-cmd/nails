@@ -39,7 +39,13 @@ function sanitizeOtpCode(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, 6);
 }
 
-export function useClientOtpFlow(initialPhone: string) {
+export function useClientOtpFlow(
+  initialPhone: string,
+  options?: {
+    turnstileToken?: string | null;
+    onResetTurnstile?: () => void;
+  },
+) {
   const [step, setStep] = useState<OtpStep>('phone');
   const [phone, setPhone] = useState(initialPhone);
   const [sentToPhone, setSentToPhone] = useState('');
@@ -58,8 +64,14 @@ export function useClientOtpFlow(initialPhone: string) {
     }
     setIsBusy(true);
     try {
-      const res = await postOtp({ action: 'request', phone });
+      const cleanToken = options?.turnstileToken?.trim();
+      const res = await postOtp({
+        action: 'request',
+        phone,
+        ...(cleanToken ? { turnstileToken: cleanToken } : {}),
+      });
       if (!res.ok) {
+        options?.onResetTurnstile?.();
         setError(res.error || res.data.error || 'No pudimos mandar tu código. Intenta de nuevo.');
         return { ok: false };
       }

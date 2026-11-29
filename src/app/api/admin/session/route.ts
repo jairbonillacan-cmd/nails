@@ -20,7 +20,10 @@ import {
   isSupabaseEnabled,
   type RecordedSupabaseCookie,
 } from '@/lib/repositories/supabase-client';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import {
+  checkEdgeAwareRateLimit,
+  getRequestIp,
+} from '@/lib/security/rate-limit';
 
 function applyRecordedSupabaseCookies(
   response: NextResponse,
@@ -59,11 +62,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const rate = checkRateLimit({
+  const rate = await checkEdgeAwareRateLimit({
     bucket: 'admin:session-login',
     key: getRequestIp(request),
     limit: 25,
     windowMs: 60_000,
+    bindingName: 'OTP_WRITE_LIMITER',
   });
   if (!rate.allowed) {
     return NextResponse.json(

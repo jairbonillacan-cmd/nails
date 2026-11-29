@@ -288,10 +288,12 @@ export async function submitBookingRequest(
     paymentProofUrl: string | null;
     proofDeliveryMethod: ProofDeliveryMethod;
     couponCode: string | null;
+    redeemClientPackageId?: string;
     holdId?: string;
     privacyConsentAccepted: boolean;
     marketingOptIn: boolean;
     waitlistOfferToken?: string;
+    turnstileToken?: string;
     utmSource?: string | null;
     utmMedium?: string | null;
     utmCampaign?: string | null;

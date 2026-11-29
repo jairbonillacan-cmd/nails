@@ -13,6 +13,7 @@ import { inferReminderTriggerKey } from '@/lib/notifications/whatsapp-inbox';
 import {
   cleanupExpiredSlotHolds,
   drainStaleOutboxEvents,
+  expireUnpaidDepositBookings,
   getRepository,
   processDueScheduledNotifications,
   processExpiredWaitlistOffers,
@@ -244,6 +245,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const expiredDeposits = await expireUnpaidDepositBookings(nowMs);
     const waitlistRollover = await processExpiredWaitlistOffers(nowMs);
     const touchUps = await processProactiveTouchUpInvites(nowMs);
 
@@ -252,6 +254,7 @@ export async function POST(request: NextRequest) {
       cleanedHoldsCount: holdsCleanup.cleanedCount,
       dbKeepAlive: holdsCleanup.dbAlive,
       drainedOutboxCount: staleOutbox.drainedCount,
+      expiredUnpaidDepositCount: expiredDeposits.expiredCount,
       waitlistExpiredCount: waitlistRollover.expiredCount,
       waitlistRolledOverCount: waitlistRollover.rolledOverCount,
       touchUpsEligibleCount: touchUps.eligibleCount,

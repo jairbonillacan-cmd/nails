@@ -12,6 +12,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog } from '@astryxdesign/core/Dialog';
 import { ArrowLeft, ShieldCheck, X } from 'lucide-react';
 import { useClientOtpFlow } from '@/lib/hooks/useClientOtpFlow';
+import { useTurnstileChallenge } from '@/lib/hooks/useTurnstileChallenge';
 import { LANDING_ASSETS } from '../landing/landingContent';
 import { formatMxPhoneDisplay } from './bookingHelpers';
 
@@ -21,6 +22,7 @@ interface ClientSignInDialogProps {
   intent: ClientSignInIntent;
   initialPhone: string;
   hasHeldSlot?: boolean;
+  turnstileSiteKey?: string | null;
   onClose: () => void;
   onVerified: () => Promise<void>;
 }
@@ -36,10 +38,18 @@ export function ClientSignInDialog({
   intent,
   initialPhone,
   hasHeldSlot = false,
+  turnstileSiteKey = null,
   onClose,
   onVerified,
 }: ClientSignInDialogProps) {
-  const otp = useClientOtpFlow(formatMxPhoneDisplay(initialPhone));
+  const turnstile = useTurnstileChallenge({
+    siteKey: turnstileSiteKey,
+    action: 'client_otp',
+  });
+  const otp = useClientOtpFlow(formatMxPhoneDisplay(initialPhone), {
+    turnstileToken: turnstile.token,
+    onResetTurnstile: turnstile.reset,
+  });
   const isCodeStep = otp.step !== 'phone';
   const title = isCodeStep
     ? 'Escribe tu código'
@@ -168,6 +178,7 @@ export function ClientSignInDialog({
                   isLoading={otp.isBusy}
                   isDisabled={phoneDigits.length !== 10}
                 />
+                {turnstile.isEnabled ? <VStack ref={turnstile.containerRef} align="center" /> : null}
                 <HStack gap={2} align="start" className="rb-signin-note">
                   <ShieldCheck size={16} aria-hidden="true" />
                   <Text type="supporting" color="secondary" textWrap="pretty">

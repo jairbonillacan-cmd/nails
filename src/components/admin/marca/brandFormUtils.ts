@@ -112,6 +112,7 @@ export function areSettingsEqual(a: SalonSettings, b: SalonSettings): boolean {
     (a.maxActiveBookingsPerClient ?? 3) === (b.maxActiveBookingsPerClient ?? 3) &&
     (a.privacyPolicyVersion ?? '2026-11') === (b.privacyPolicyVersion ?? '2026-11') &&
     (a.noShowDepositThreshold ?? 2) === (b.noShowDepositThreshold ?? 2) &&
+    (a.unpaidDepositExpireMinutes ?? 120) === (b.unpaidDepositExpireMinutes ?? 120) &&
     Boolean(a.ownerPinEnabled) === Boolean(b.ownerPinEnabled) &&
     serializeLandingContent(a.landingContent) ===
       serializeLandingContent(b.landingContent)
@@ -170,6 +171,10 @@ export function buildBrandPatchPayload(params: {
     maxActiveBookingsPerClient: draft.maxActiveBookingsPerClient ?? 3,
     privacyPolicyVersion: (draft.privacyPolicyVersion ?? '2026-11').trim() || '2026-11',
     noShowDepositThreshold: Math.max(1, Math.min(5, Math.round(noShowDepositThreshold))),
+    unpaidDepositExpireMinutes: Math.max(
+      0,
+      Math.min(2880, Math.round(draft.unpaidDepositExpireMinutes ?? 120)),
+    ),
     ownerPinEnabled: hasOwnerPin ? Boolean(draft.ownerPinEnabled) : false,
     landingContent: {
       ...draft.landingContent,

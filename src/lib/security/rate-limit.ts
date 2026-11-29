@@ -1,3 +1,34 @@
+import { getCloudflareContext } from '@opennextjs/cloudflare';
+
+export type EdgeRateLimitBindingName = 'PUBLIC_WRITE_LIMITER' | 'OTP_WRITE_LIMITER';
+
+interface EdgeRateLimiterLike {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+function isEdgeRateLimiterLike(value: unknown): value is EdgeRateLimiterLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'limit' in value &&
+    typeof Reflect.get(value, 'limit') === 'function'
+  );
+}
+
+async function resolveEdgeLimiter(
+  bindingName: EdgeRateLimitBindingName,
+): Promise<EdgeRateLimiterLike | null> {
+  try {
+    const ctx = await getCloudflareContext({ async: true });
+    const env: unknown = ctx?.env;
+    if (!env || typeof env !== 'object') return null;
+    const candidate: unknown = Reflect.get(env, bindingName);
+    return isEdgeRateLimiterLike(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface RateLimitConfig {
   bucket: string;
   key: string;
@@ -141,4 +172,42 @@ export function checkRateLimit(config: RateLimitConfig): RateLimitResult {
     resetAtMs: oldest + safeWindowMs,
     retryAfterSeconds: 0,
   };
+}
+
+export async function checkEdgeAwareRateLimit(
+  config: RateLimitConfig & { bindingName?: EdgeRateLimitBindingName },
+): Promise<RateLimitResult> {
+  const localResult = checkRateLimit(config);
+  if (!localResult.allowed) {
+    return localResult;
+  }
+  if (
+    !config.bindingName ||
+    (process.env.NODE_ENV === 'test' &&
+      globalThis.nailsRateLimitTestBypass === true)
+  ) {
+    return localResult;
+  }
+
+  const limiter = await resolveEdgeLimiter(config.bindingName);
+  if (!limiter) {
+    return localResult;
+  }
+
+  try {
+    const compositeKey = `${config.bucket}:${config.key || 'unknown'}`;
+    const outcome = await limiter.limit({ key: compositeKey });
+    if (!outcome.success) {
+      const nowMs = config.nowMs ?? Date.now();
+      return {
+        allowed: false,
+        remaining: 0,
+        resetAtMs: nowMs + 60_000,
+        retryAfterSeconds: 60,
+      };
+    }
+  } catch {
+    return localResult;
+  }
+  return localResult;
 }

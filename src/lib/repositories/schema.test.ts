@@ -305,6 +305,7 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
       hasOwnerPin: _hop,
       retentionNoticeEmail: _rne,
       whatsappMonthlyQuota: _wmq,
+      unpaidDepositExpireMinutes: _udep,
       ...legacySettings
     } = seeded.settings;
 
@@ -323,6 +324,7 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
       whatsappTemplates: _wt,
       whatsappMonthlyUsage: _wmu,
       webhookEvents: _we,
+      pushSubscriptions: _psubs,
       ...legacyRoot
     } = seeded;
 
@@ -361,6 +363,7 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
     expect(parsedLegacy.whatsappTemplates).toEqual([]);
     expect(parsedLegacy.whatsappMonthlyUsage).toEqual([]);
     expect(parsedLegacy.webhookEvents).toEqual([]);
+    expect(parsedLegacy.pushSubscriptions).toEqual([]);
 
     expect(DemoDatabaseSchema.safeParse(null).success).toBe(false);
     expect(DemoDatabaseSchema.safeParse({}).success).toBe(false);
@@ -600,6 +603,29 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
     expect(migration0015).toContain('coupons_gift_card_balance_le_value_chk');
     expect(tsSchema.functions.has('current_admin_role')).toBe(false);
     expect(tsSchema.functions.has('current_admin_staff_id')).toBe(false);
+
+    const migration0016 = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        'supabase',
+        'migrations',
+        '0016_operational_upgrades_rpc_and_push.sql',
+      ),
+      'utf-8',
+    );
+    expect(migration0016).toContain('unpaid_deposit_expire_minutes');
+    expect(migration0016).toContain('public.service_packages');
+    expect(migration0016).toContain('public.client_packages');
+    expect(migration0016).toContain('public.push_subscriptions');
+    expect(migration0016).toContain('public.get_admin_overview_bundle');
+    expect(sqlSchema.tables.get('salon_settings')?.has('unpaid_deposit_expire_minutes')).toBe(true);
+    expect(sqlSchema.tables.get('bookings')?.has('spei_tracking_key')).toBe(true);
+    expect(sqlSchema.tables.get('bookings')?.has('result_photo_url')).toBe(true);
+    expect(sqlSchema.tables.get('bookings')?.has('package_redemption_id')).toBe(true);
+    expect(sqlSchema.tables.get('service_packages')?.has('total_sessions')).toBe(true);
+    expect(sqlSchema.tables.get('client_packages')?.has('used_sessions')).toBe(true);
+    expect(sqlSchema.tables.get('push_subscriptions')?.has('endpoint')).toBe(true);
+    expect(tsSchema.functions.has('get_admin_overview_bundle')).toBe(true);
   });
 
   it('keeps Database and SalonRepository type contracts compile-time valid', () => {

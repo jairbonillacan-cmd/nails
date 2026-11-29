@@ -2913,4 +2913,130 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
       expect(doneBalance.isUncollected).toBe(false);
     }
   });
+
+  it('Operational upgrades: supports online package redemption & cancel refund, auto-expires unpaid deposits, persists SPEI tracking key, and attaches result photo', async () => {
+    const db = getSnapshot();
+    const today = getDateKeyInTimezone(new Date(), db.settings.timezone);
+    const service = db.services.find((s) => s.id === 'srv-gel-semipermanente-manos');
+    if (!service) throw new Error('Expected service');
+
+    const pkgDef = await getRepository().upsertServicePackage({
+      name: 'Paquete Test Online',
+      description: '3 sesiones demo',
+      serviceId: service.id,
+      totalSessions: 3,
+      priceCents: 39000,
+      validDays: 90,
+      isActive: true,
+    });
+    const sofia = db.clients.find((c) => c.phoneE164.includes('3410101') || c.id.length > 0);
+    if (!sofia) throw new Error('Expected client');
+    const assignedPkg = await assignClientPackage({
+      clientId: sofia.id,
+      packageId: pkgDef.id,
+    });
+
+    const avail = queryAvailability({
+      serviceId: service.id,
+      addonIds: [],
+      staffId: 'staff-karla',
+      startDate: today,
+      days: 14,
+    });
+    const slots = avail.days.filter((d) => d.date > today).flatMap((d) => d.slots);
+    const slot1 = slots[0];
+    const slot2 = slots[1];
+    if (!slot1 || !slot2) throw new Error('Expected two future slots');
+
+    await expect(
+      createBookingAtomic({
+        serviceId: service.id,
+        addonIds: [],
+        staffId: slot1.staffId,
+        startAt: slot1.startAt,
+        clientName: sofia.fullName,
+        clientPhone: sofia.phoneE164,
+        redeemClientPackageId: assignedPkg.id,
+        authenticatedClientPhoneE164: '+522229990000',
+        privacyConsentAccepted: true,
+      }),
+    ).rejects.toThrow(/WhatsApp/i);
+
+    const pkgBooking = await createBookingAtomic({
+      serviceId: service.id,
+      addonIds: [],
+      staffId: slot1.staffId,
+      startAt: slot1.startAt,
+      clientName: sofia.fullName,
+      clientPhone: sofia.phoneE164,
+      redeemClientPackageId: assignedPkg.id,
+      authenticatedClientPhoneE164: sofia.phoneE164,
+      privacyConsentAccepted: true,
+    });
+    expect(pkgBooking.depositAmountCents).toBe(0);
+    expect(pkgBooking.totalPriceCents).toBe(0);
+    expect(pkgBooking.packageRedemptionId).toBe(assignedPkg.id);
+    const pkgAfterBook = listClientPackages(sofia.id).find(
+      (p) => p.id === assignedPkg.id,
+    );
+    expect(pkgAfterBook?.usedSessions).toBe(1);
+
+    await manageClientBookingAction({
+      token: pkgBooking.manageToken,
+      action: 'cancel',
+      reason: 'Prueba de devolución de sesión',
+    });
+    const pkgAfterCancel = listClientPackages(sofia.id).find(
+      (p) => p.id === assignedPkg.id,
+    );
+    expect(pkgAfterCancel?.usedSessions).toBe(0);
+
+    const unpaidBooking = await createBookingAtomic({
+      serviceId: service.id,
+      addonIds: [],
+      staffId: slot2.staffId,
+      startAt: slot2.startAt,
+      clientName: 'Clienta Sin Anticipo',
+      clientPhone: '+522228887766',
+      source: 'web',
+      privacyConsentAccepted: true,
+    });
+    expect(unpaidBooking.status).toBe('pending_confirmation');
+    expect(unpaidBooking.depositAmountCents).toBeGreaterThan(0);
+
+    const withProof = await manageClientBookingAction({
+      token: unpaidBooking.manageToken,
+      action: 'upload_proof',
+      paymentProofUrl: 'https://www.bbva.mx/comprobante-test-123',
+      speiTrackingKey: 'MBAN010026112900999',
+    });
+    expect(withProof.speiTrackingKey).toBe('MBAN010026112900999');
+
+    const slot3 = slots[2];
+    if (!slot3) throw new Error('Expected third future slot');
+    const expireTarget = await createBookingAtomic({
+      serviceId: service.id,
+      addonIds: [],
+      staffId: slot3.staffId,
+      startAt: slot3.startAt,
+      clientName: 'Clienta Morosa',
+      clientPhone: '+522227776655',
+      source: 'web',
+      privacyConsentAccepted: true,
+    });
+    const futureExpiryMs = new Date(expireTarget.createdAt).getTime() + 180 * 60_000;
+    const expiryRes = await getRepository().expireUnpaidDepositBookings(futureExpiryMs);
+    expect(expiryRes.bookingIds).toContain(expireTarget.id);
+    const refreshedExpired = getSnapshot().bookings.find((b) => b.id === expireTarget.id);
+    expect(refreshedExpired?.status).toBe('canceled');
+
+    const withResult = await getRepository().attachBookingResultPhoto({
+      bookingId: withProof.id,
+      resultPhotoUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      publishToGallery: true,
+      actor: { id: 'usr-owner', email: 'karla@laikonanails.mx', role: 'owner' },
+    });
+    expect(withResult.resultPhotoUrl).toMatch(/^\/api\/media\/inspo\//);
+  });
 });

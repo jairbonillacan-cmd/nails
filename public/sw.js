@@ -157,3 +157,67 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(staleWhileRevalidateAsset(request, event));
   }
 });
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch {
+    data = { body: event.data.text() };
+  }
+  const title =
+    typeof data.title === 'string' && data.title.trim()
+      ? data.title.trim()
+      : 'LAIKONA NAILS';
+  const body =
+    typeof data.body === 'string' && data.body.trim()
+      ? data.body.trim()
+      : 'Tienes una actualización reciente en tu agenda.';
+  const targetUrl =
+    typeof data.url === 'string' && data.url.startsWith('/')
+      ? data.url
+      : '/admin/citas';
+  const tag =
+    typeof data.tag === 'string' && data.tag.trim()
+      ? data.tag.trim()
+      : 'laikona-alert';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag,
+      renotify: true,
+      data: { url: targetUrl },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawUrl =
+    event.notification.data && typeof event.notification.data.url === 'string'
+      ? event.notification.data.url
+      : '/admin/citas';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin)) {
+            return client.focus().then(() => {
+              if ('navigate' in client && client.url !== targetUrl) {
+                return client.navigate(targetUrl);
+              }
+              return client;
+            });
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      }),
+  );
+});

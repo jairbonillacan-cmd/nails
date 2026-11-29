@@ -203,6 +203,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
       slotIntervalMinutes: 30,
       enableSlotHold: true,
       slotHoldMinutes: 5,
+      unpaidDepositExpireMinutes: 120,
 
       minBookingNoticeMinutes: 120,
       maxBookingDaysAhead: 45,

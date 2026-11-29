@@ -12,10 +12,12 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Link } from '@astryxdesign/core/Link';
 import { List, ListItem } from '@astryxdesign/core/List';
+import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import {
   BadgeCheck,
   LogOut,
+  PackageCheck,
   PencilLine,
   RefreshCw,
   ShieldAlert,
@@ -23,7 +25,7 @@ import {
 } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import type { AvailableSlot } from '@/lib/availability/engine';
-import type { ClientPortalProfile } from '@/lib/contracts';
+import type { ClientPortalProfile, RedeemableClientPackageSummary } from '@/lib/contracts';
 import { formatDateShortInTimezone, formatTimeInTimezone } from '@/lib/format';
 import type { PublicServiceDTO, PublicSettingsDTO } from '@/lib/public-dto';
 import type { ServiceAddon } from '@/lib/types';
@@ -75,6 +77,10 @@ export interface ClientConfirmStepProps {
   appliedCoupon: AppliedCouponState | null;
   couponError: string | null;
   couponLoading: boolean;
+  eligiblePackages: RedeemableClientPackageSummary[];
+  redeemClientPackageId: string | null;
+  showTurnstile?: boolean;
+  turnstileContainerRef?: React.RefObject<HTMLElement | null>;
   clientName: string;
   clientPhone: string;
   clientInstagram: string;
@@ -91,6 +97,7 @@ export interface ClientConfirmStepProps {
   onChangeCouponInput: (value: string) => void;
   onApplyCoupon: () => void;
   onRemoveCoupon: () => void;
+  onChangeRedeemClientPackageId: (packageId: string | null) => void;
   onChangeClientName: (value: string) => void;
   onChangeClientPhone: (value: string) => void;
   onChangeClientInstagram: (value: string) => void;
@@ -128,7 +135,8 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const privacyCheckboxRef = useRef<HTMLInputElement>(null);
 
-  const showDepositCard = hasConfiguredDeposit(props.settings, props.depositAmountCents);
+  const showDepositCard =
+    !props.redeemClientPackageId && hasConfiguredDeposit(props.settings, props.depositAmountCents);
   const timezone = props.settings.timezone || 'America/Mexico_City';
   const showFormBanner =
     Boolean(props.formError) &&
@@ -517,6 +525,49 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
           />
         </VStack>
 
+        {props.eligiblePackages.length > 0 ? (
+          <SurfaceCard
+            tone="accent"
+            padded
+            headingLevel={3}
+            title="Tu paquete prepagado"
+            subtitle="Úsalo para cubrir tu servicio base y apartar sin anticipo"
+            icon={<PackageCheck size={16} aria-hidden="true" />}
+          >
+            <VStack gap={2}>
+              {props.eligiblePackages.map((pkg) => {
+                const isSelected = props.redeemClientPackageId === pkg.id;
+                const expiryText = pkg.expiresAt
+                  ? ` · Vence ${formatDateShortInTimezone(pkg.expiresAt, timezone)}`
+                  : '';
+                const sessionsLabel =
+                  pkg.remainingSessions === 1
+                    ? '1 sesión disponible'
+                    : `${pkg.remainingSessions} sesiones disponibles`;
+                return (
+                  <Switch
+                    key={pkg.id}
+                    label={`Usar 1 sesión de ${pkg.packageName} · Anticipo $0`}
+                    description={`Tienes ${sessionsLabel}${expiryText}.`}
+                    value={isSelected}
+                    isDisabled={props.isSubmitting}
+                    onChange={(checked) =>
+                      props.onChangeRedeemClientPackageId(checked ? pkg.id : null)
+                    }
+                  />
+                );
+              })}
+              {props.redeemClientPackageId ? (
+                <Banner
+                  status="info"
+                  title="Paquete aplicado · Anticipo $0"
+                  description="Al apartar tu cita se reserva 1 sesión de tu paquete y no necesitas subir comprobante."
+                />
+              ) : null}
+            </VStack>
+          </SurfaceCard>
+        ) : null}
+
         {showDepositCard ? (
           <DepositCard
             settings={props.settings}
@@ -529,14 +580,18 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
           subtotalCents={props.subtotalCents}
           totalPriceCents={props.totalPriceCents}
           couponInput={props.couponInput}
-          appliedCoupon={props.appliedCoupon}
+          appliedCoupon={props.redeemClientPackageId ? null : props.appliedCoupon}
           couponError={props.couponError}
           couponLoading={props.couponLoading}
-          isDisabled={props.isSubmitting}
+          isDisabled={props.isSubmitting || Boolean(props.redeemClientPackageId)}
           onChangeCouponInput={props.onChangeCouponInput}
           onApplyCoupon={props.onApplyCoupon}
           onRemoveCoupon={props.onRemoveCoupon}
         />
+
+        {props.showTurnstile && props.turnstileContainerRef ? (
+          <VStack ref={props.turnstileContainerRef} align="center" />
+        ) : null}
 
         <Text type="supporting" color="secondary">
           {props.settings.cancellationPolicyText}

@@ -19,6 +19,12 @@ export interface ManageBookingPayload {
   whatsappUrl?: string;
   manageUrl?: string;
   loyaltySummary?: PublicLoyaltySummaryDTO | null;
+  checkout?: {
+    checkoutUrl: string | null;
+    mode: string;
+    configured: boolean;
+    message?: string;
+  };
   code?: string;
   error?: string;
   suggestedSlots?: AvailableSlot[];
@@ -29,7 +35,8 @@ type RescheduleAvailabilityResult =
   | { ok: false; aborted: boolean; error: string };
 
 export type ManagePatchRequest =
-  | { action: 'upload_proof'; paymentProofUrl: string }
+  | { action: 'upload_proof'; paymentProofUrl: string; speiTrackingKey?: string }
+  | { action: 'create_checkout' }
   | { action: 'confirm_attendance' }
   | { action: 'reschedule'; newStartAt: string; newStaffId: string; reason?: string }
   | { action: 'cancel'; reason?: string };

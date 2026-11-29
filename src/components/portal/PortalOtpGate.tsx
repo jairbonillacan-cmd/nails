@@ -12,11 +12,13 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { ShieldCheck } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useClientOtpFlow } from '@/lib/hooks/useClientOtpFlow';
+import { useTurnstileChallenge } from '@/lib/hooks/useTurnstileChallenge';
 import { formatMxPhoneDisplay } from '../booking/bookingHelpers';
 
 interface PortalOtpGateProps {
   salonName: string;
   showDemoHint: boolean;
+  turnstileSiteKey?: string | null;
   infoMessage: string | null;
   onDismissInfo: () => void;
   onSetInfo: (message: string | null) => void;
@@ -26,12 +28,20 @@ interface PortalOtpGateProps {
 export function PortalOtpGate({
   salonName,
   showDemoHint,
+  turnstileSiteKey = null,
   infoMessage,
   onDismissInfo,
   onSetInfo,
   onLoadSnapshot,
 }: PortalOtpGateProps) {
-  const otp = useClientOtpFlow('');
+  const turnstile = useTurnstileChallenge({
+    siteKey: turnstileSiteKey,
+    action: 'client_otp',
+  });
+  const otp = useClientOtpFlow('', {
+    turnstileToken: turnstile.token,
+    onResetTurnstile: turnstile.reset,
+  });
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -233,6 +243,7 @@ export function PortalOtpGate({
                     isLoading={busy}
                     className="fx-press"
                   />
+                  {turnstile.isEnabled ? <VStack ref={turnstile.containerRef} align="center" width="100%" /> : null}
                   {showDemoHint ? (
                     <Button
                       type="button"

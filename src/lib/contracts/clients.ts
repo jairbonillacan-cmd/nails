@@ -36,6 +36,7 @@ export const ClientPortalOtpActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('request'),
     phone: PhoneInputSchema.max(25),
+    turnstileToken: z.string().trim().max(2048).nullable().optional(),
   }),
   z.object({
     action: z.literal('verify'),
@@ -59,6 +60,19 @@ export const ClientPortalOtpResponseSchema = z.object({
 
 export type ClientPortalOtpResponse = z.infer<typeof ClientPortalOtpResponseSchema>;
 
+const RedeemableClientPackageSummarySchema = z.object({
+  id: z.string(),
+  packageName: z.string().max(200),
+  serviceId: z.string(),
+  serviceName: z.string().max(200),
+  remainingSessions: z.number().int().min(1),
+  expiresAt: z.string().nullable(),
+});
+
+export type RedeemableClientPackageSummary = z.infer<
+  typeof RedeemableClientPackageSummarySchema
+>;
+
 export const ClientPortalProfileSchema = z.object({
   fullName: z.string().max(200),
   phoneE164: z.string().min(8).max(20),
@@ -70,6 +84,7 @@ export const ClientPortalProfileSchema = z.object({
   lastServiceName: z.string().max(200).nullable().optional(),
   lastStaffSlug: z.string().max(160).nullable().optional(),
   lastStaffName: z.string().max(200).nullable().optional(),
+  redeemablePackages: z.array(RedeemableClientPackageSummarySchema).optional(),
 });
 
 export type ClientPortalProfile = z.infer<typeof ClientPortalProfileSchema>;

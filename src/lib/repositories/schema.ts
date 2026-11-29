@@ -74,6 +74,7 @@ const SalonSettingsSchema = z.object({
   slotIntervalMinutes: SlotIntervalMinutesSchema,
   enableSlotHold: z.boolean(),
   slotHoldMinutes: z.number(),
+  unpaidDepositExpireMinutes: z.number().int().min(0).max(2880).optional(),
   minBookingNoticeMinutes: z.number(),
   maxBookingDaysAhead: z.number(),
   minCancelHours: z.number(),
@@ -303,6 +304,8 @@ const BookingSchema = z.object({
   internalNotes: z.string(),
   inspoPhotoUrl: z.string().nullable(),
   paymentProofUrl: z.string().nullable(),
+  speiTrackingKey: z.string().nullable().optional(),
+  resultPhotoUrl: z.string().nullable().optional(),
   proofDeliveryMethod: ProofDeliveryMethodSchema.optional(),
   proofRejectedAt: z.string().nullable().optional(),
   proofRejectionReason: z.string().nullable().optional(),
@@ -680,6 +683,19 @@ const FunnelEventRecordSchema = z.object({
   createdAt: z.string(),
 });
 
+const PushSubscriptionRecordSchema = z.object({
+  id: z.string(),
+  adminEmail: z.string(),
+  adminRole: AdminRoleSchema,
+  staffMemberId: z.string().nullable(),
+  endpoint: z.string(),
+  p256dh: z.string(),
+  auth: z.string(),
+  userAgent: z.string().nullable(),
+  createdAt: z.string(),
+  lastNotifiedAt: z.string().nullable(),
+});
+
 export const DemoDatabaseSchema = z.object({
   settings: SalonSettingsSchema,
   staff: z.array(StaffMemberSchema),
@@ -720,6 +736,7 @@ export const DemoDatabaseSchema = z.object({
   whatsappMessages: z.array(WhatsAppMessageSchema).default([]),
   webhookEvents: z.array(WebhookEventRecordSchema).default([]),
   funnelEvents: z.array(FunnelEventRecordSchema).default([]),
+  pushSubscriptions: z.array(PushSubscriptionRecordSchema).default([]),
 });
 
 export function parseDemoDatabase(raw: unknown): DemoDatabase {

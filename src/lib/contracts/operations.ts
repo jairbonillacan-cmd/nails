@@ -257,3 +257,28 @@ export const AdminWhatsAppActionSchema = z.discriminatedUnion('action', [
     })
     .strict(),
 ]);
+
+export const PushSubscriptionInputSchema = z
+  .object({
+    endpoint: z
+      .string()
+      .trim()
+      .url('Endpoint de notificación inválido.')
+      .max(1024)
+      .refine((value) => value.startsWith('https://'), {
+        message: 'El endpoint debe usar HTTPS.',
+      }),
+    keys: z
+      .object({
+        p256dh: z.string().trim().min(16).max(256),
+        auth: z.string().trim().min(8).max(128),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const PushSubscriptionDeleteSchema = z
+  .object({
+    endpoint: z.string().trim().url().max(1024),
+  })
+  .strict();

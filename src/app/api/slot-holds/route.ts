@@ -13,7 +13,11 @@ import {
   PolicyError,
   SlotConflictError,
 } from '@/lib/repositories/db';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import {
+  checkEdgeAwareRateLimit,
+  checkRateLimit,
+  getRequestIp,
+} from '@/lib/security/rate-limit';
 
 const PRIVATE_NO_STORE = 'private, no-store';
 
@@ -35,11 +39,12 @@ function createRateLimitedResponse(retryAfterSeconds: number): NextResponse {
 }
 
 export async function POST(request: NextRequest) {
-  const ipRate = checkRateLimit({
+  const ipRate = await checkEdgeAwareRateLimit({
     bucket: 'public:slot-holds',
     key: getRequestIp(request),
     limit: 60,
     windowMs: 60_000,
+    bindingName: 'PUBLIC_WRITE_LIMITER',
   });
   if (!ipRate.allowed) {
     return createRateLimitedResponse(ipRate.retryAfterSeconds);
