@@ -22,6 +22,10 @@
     "resend:preview-templates": "node scripts/sync-resend-templates.mjs --serve",
     "whatsapp:check": "node scripts/sync-whatsapp-templates.mjs",
     "whatsapp:sync-templates": "node scripts/sync-whatsapp-templates.mjs --apply",
+    "sim:reset": "node scripts/simulate-week-demo.mjs --reset-http",
+    "sim:week-sql": "node scripts/simulate-week-demo.mjs --emit-week-sql",
+    "sim:week-http": "node scripts/simulate-week-demo.mjs --run-live-actions",
+    "sim:test": "node --test scripts/simulate-week-demo.test.mjs",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
   },
   "keywords": [],

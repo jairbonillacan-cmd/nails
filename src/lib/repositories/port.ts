@@ -447,6 +447,12 @@ export interface CleanupExpiredSlotHoldsResult {
   dbAlive: boolean;
 }
 
+export interface ResetClientDataResult {
+  clearedClients: boolean;
+  restoredInventoryCount: number;
+  resetAt: string;
+}
+
 export interface ListWhatsAppThreadsParams {
   filter?: 'all' | 'unread' | 'window_open' | 'failed';
   q?: string;
@@ -898,4 +904,5 @@ export interface SalonRepository {
     nowMs?: number,
   ): Promise<{ drainedCount: number }>;
   pruneOldFunnelEvents(olderThanIso: string): Promise<number>;
+  resetClientOperationalData(): Promise<ResetClientDataResult>;
 }

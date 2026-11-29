@@ -19,7 +19,7 @@ import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
-import { logError } from '@/lib/logger';
+import { logError, logInfo } from '@/lib/logger';
 import { toAdminCalendarConnectionDTO } from '@/lib/public-dto';
 import {
   addCashEntry,
@@ -29,6 +29,7 @@ import {
   getRepository,
   PolicyError,
   recordAuditEvent,
+  resetClientOperationalData,
   updateCalendarConnection,
   updateCashEntry,
   updateWaitlistStatus,
@@ -38,6 +39,57 @@ import {
 } from '@/lib/repositories/db';
 import { serializeCsv } from '@/lib/sanitize';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+
+async function enforceOwnerPinGate(
+  request: NextRequest,
+  sessionUserId: string,
+  requiredMessage: string,
+): Promise<NextResponse | null> {
+  const settings = await getRepository().getSalonSettings();
+  const providedPin = request.headers.get('x-owner-pin') ?? undefined;
+  const ownerPinGateActive = Boolean(
+    (settings.ownerPinEnabled && settings.ownerPinHash) || providedPin?.trim(),
+  );
+  if (ownerPinGateActive) {
+    const pinRate = checkRateLimit({
+      bucket: 'admin:owner-pin',
+      key: `${sessionUserId}:${getRequestIp(request)}`,
+      limit: 10,
+      windowMs: 5 * 60_000,
+    });
+    if (!pinRate.allowed) {
+      return NextResponse.json(
+        {
+          code: 'RATE_LIMITED',
+          error:
+            'Demasiados intentos de PIN de autorización. Espera unos minutos e intenta de nuevo.',
+        },
+        {
+          status: 429,
+          headers: withAdminPrivateHeaders({
+            'Retry-After': String(pinRate.retryAfterSeconds),
+            'X-RateLimit-Remaining': '0',
+          }),
+        },
+      );
+    }
+  }
+
+  const pinCheck = await verifyStoredOwnerPinAsync(providedPin);
+  if (pinCheck.required && !pinCheck.valid) {
+    const hasAttempt = Boolean(providedPin?.trim());
+    return NextResponse.json(
+      {
+        code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
+        error: hasAttempt
+          ? 'El PIN de autorización de dueña es incorrecto.'
+          : requiredMessage,
+      },
+      { status: 403, headers: ADMIN_PRIVATE_HEADERS },
+    );
+  }
+  return null;
+}
 
 export async function GET(request: NextRequest) {
   const session = await requireAdmin(['owner', 'admin'], request);
@@ -55,52 +107,18 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   if (searchParams.get('export') === 'csv') {
-    const repo = getRepository();
-    const settings = await repo.getSalonSettings();
-    const providedPin = request.headers.get('x-owner-pin') ?? undefined;
-    const ownerPinGateActive = Boolean(
-      (settings.ownerPinEnabled && settings.ownerPinHash) || providedPin?.trim(),
+    const pinBlock = await enforceOwnerPinGate(
+      request,
+      session.user.id,
+      'Descargar el archivo para Excel requiere el PIN de autorización de dueña.',
     );
-    if (ownerPinGateActive) {
-      const pinRate = checkRateLimit({
-        bucket: 'admin:owner-pin',
-        key: `${session.user.id}:${getRequestIp(request)}`,
-        limit: 10,
-        windowMs: 5 * 60_000,
-      });
-      if (!pinRate.allowed) {
-        return NextResponse.json(
-          {
-            code: 'RATE_LIMITED',
-            error:
-              'Demasiados intentos de PIN de autorización. Espera unos minutos e intenta de nuevo.',
-          },
-          {
-            status: 429,
-            headers: withAdminPrivateHeaders({
-              'Retry-After': String(pinRate.retryAfterSeconds),
-              'X-RateLimit-Remaining': '0',
-            }),
-          },
-        );
-      }
-    }
+    if (pinBlock) return pinBlock;
 
-    const pinCheck = await verifyStoredOwnerPinAsync(providedPin);
-    if (pinCheck.required && !pinCheck.valid) {
-      const hasAttempt = Boolean(providedPin?.trim());
-      return NextResponse.json(
-        {
-          code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
-          error: hasAttempt
-            ? 'El PIN de autorización de dueña es incorrecto.'
-            : 'Descargar el archivo para Excel requiere el PIN de autorización de dueña.',
-        },
-        { status: 403, headers: ADMIN_PRIVATE_HEADERS },
-      );
-    }
-
-    const cashEntries = await repo.listCashEntries();
+    const repo = getRepository();
+    const [settings, cashEntries] = await Promise.all([
+      repo.getSalonSettings(),
+      repo.listCashEntries(),
+    ]);
     const currency = settings.currency || 'MXN';
     const headers = [
       'Fecha',
@@ -244,6 +262,56 @@ export async function POST(request: NextRequest) {
     if (parsed.kind === 'waitlist') {
       const entry = await updateWaitlistStatus(parsed.id, parsed.status);
       return NextResponse.json({ entry }, { headers: ADMIN_PRIVATE_HEADERS });
+    }
+
+    if (parsed.kind === 'reset_client_data') {
+      if (session.user.role !== 'owner') {
+        return NextResponse.json(
+          {
+            error:
+              'Solo la dueña del salón puede reiniciar la lista de clientas y citas.',
+          },
+          { status: 403, headers: ADMIN_PRIVATE_HEADERS },
+        );
+      }
+      const resetRate = checkRateLimit({
+        bucket: 'admin:reset-client-data',
+        key: `${session.user.id}:${getRequestIp(request)}`,
+        limit: 3,
+        windowMs: 5 * 60_000,
+      });
+      if (!resetRate.allowed) {
+        return NextResponse.json(
+          {
+            code: 'RATE_LIMITED',
+            error:
+              'Demasiados intentos de reinicio seguidos. Espera unos minutos e intenta de nuevo.',
+          },
+          {
+            status: 429,
+            headers: withAdminPrivateHeaders({
+              'Retry-After': String(resetRate.retryAfterSeconds),
+              'X-RateLimit-Remaining': '0',
+            }),
+          },
+        );
+      }
+      const pinBlock = await enforceOwnerPinGate(
+        request,
+        session.user.id,
+        'Reiniciar las clientas y citas requiere el PIN de autorización de dueña.',
+      );
+      if (pinBlock) return pinBlock;
+
+      const result = await resetClientOperationalData();
+      logInfo('admin_client_data_reset', {
+        actorId: session.user.id,
+        restoredInventoryCount: result.restoredInventoryCount,
+      });
+      return NextResponse.json(
+        { ok: true, result },
+        { headers: ADMIN_PRIVATE_HEADERS },
+      );
     }
 
     if (session.user.role !== 'owner') {

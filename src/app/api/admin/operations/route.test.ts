@@ -5,7 +5,8 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_SESSION_COOKIE, createAdminSessionToken } from '@/lib/auth/admin-session';
-import { getSnapshot } from '@/lib/repositories/db';
+import { getSnapshot, updateSalonSettings } from '@/lib/repositories/db';
+import { hashOwnerPin } from '@/lib/security/auth-pin';
 import type { AdminRole } from '@/lib/types';
 import { POST as postAdminOperations } from '@/app/api/admin/operations/route';
 
@@ -83,5 +84,102 @@ describe('POST /api/admin/operations calendar RBAC', () => {
 
     const ownerRes = await postAdminOperations(calendarRequest('owner', otherStaff.id));
     expect(ownerRes.status).toBe(200);
+  });
+});
+
+function resetClientDataRequest(
+  role: AdminRole,
+  confirmationText: string,
+  options?: { pin?: string; ip?: string },
+): NextRequest {
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    cookie: cookieFor(role),
+  };
+  if (options?.pin !== undefined) {
+    headers['x-owner-pin'] = options.pin;
+  }
+  if (options?.ip) {
+    headers['x-forwarded-for'] = options.ip;
+  }
+  return new NextRequest('http://localhost:3000/api/admin/operations', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      kind: 'reset_client_data',
+      confirmationText,
+    }),
+  });
+}
+
+describe('POST /api/admin/operations reset_client_data', () => {
+  it('blocks admin and specialist with 403 and rejects invalid confirmation text with 400', async () => {
+    const adminRes = await postAdminOperations(
+      resetClientDataRequest('admin', 'BORRAR CLIENTAS', { ip: '10.0.1.1' }),
+    );
+    expect(adminRes.status).toBe(403);
+
+    const specialistRes = await postAdminOperations(
+      resetClientDataRequest('specialist', 'BORRAR CLIENTAS', { ip: '10.0.1.2' }),
+    );
+    expect(specialistRes.status).toBe(403);
+
+    const badTextRes = await postAdminOperations(
+      resetClientDataRequest('owner', 'CONFIRMAR', { ip: '10.0.1.3' }),
+    );
+    expect(badTextRes.status).toBe(400);
+
+    const before = getSnapshot();
+    expect(before.clients.length).toBeGreaterThan(0);
+    expect(before.bookings.length).toBeGreaterThan(0);
+  });
+
+  it('enforces Owner PIN when enabled and clears client/operational collections while keeping studio config', async () => {
+    await updateSalonSettings({
+      ownerPinEnabled: true,
+      ownerPinHash: hashOwnerPin('4321'),
+    });
+
+    const missingPinRes = await postAdminOperations(
+      resetClientDataRequest('owner', 'BORRAR CLIENTAS', { ip: '10.0.2.1' }),
+    );
+    expect(missingPinRes.status).toBe(403);
+    const missingPinJson = (await missingPinRes.json()) as { code?: string };
+    expect(missingPinJson.code).toBe('OWNER_PIN_REQUIRED');
+
+    const wrongPinRes = await postAdminOperations(
+      resetClientDataRequest('owner', 'BORRAR CLIENTAS', { pin: '9999', ip: '10.0.2.2' }),
+    );
+    expect(wrongPinRes.status).toBe(403);
+    const wrongPinJson = (await wrongPinRes.json()) as { code?: string };
+    expect(wrongPinJson.code).toBe('OWNER_PIN_INVALID');
+
+    const okRes = await postAdminOperations(
+      resetClientDataRequest('owner', 'BORRAR CLIENTAS', { pin: '4321', ip: '10.0.2.3' }),
+    );
+    expect(okRes.status).toBe(200);
+    const okJson = (await okRes.json()) as {
+      ok: boolean;
+      result: { clearedClients: boolean; restoredInventoryCount: number };
+    };
+    expect(okJson.ok).toBe(true);
+    expect(okJson.result.clearedClients).toBe(true);
+    expect(okJson.result.restoredInventoryCount).toBe(4);
+
+    const after = getSnapshot();
+    expect(after.clients).toHaveLength(0);
+    expect(after.bookings).toHaveLength(0);
+    expect(after.cashEntries).toHaveLength(0);
+    expect(after.waitlist).toHaveLength(0);
+    expect(after.reviews).toHaveLength(0);
+    expect(after.inventoryMovements).toHaveLength(0);
+    expect(after.whatsappThreads ?? []).toHaveLength(0);
+    expect(after.whatsappMessages ?? []).toHaveLength(0);
+    expect(after.funnelEvents ?? []).toHaveLength(0);
+    expect(after.inventory).toHaveLength(4);
+    expect(after.services).toHaveLength(9);
+    expect(after.staff).toHaveLength(3);
+    expect(after.adminUsers.length).toBeGreaterThanOrEqual(3);
+    expect(after.coupons.every((c) => c.usedCount === 0)).toBe(true);
   });
 });

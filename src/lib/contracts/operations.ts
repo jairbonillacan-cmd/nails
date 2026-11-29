@@ -181,6 +181,10 @@ export const AdminOperationsPostSchema = z.discriminatedUnion('kind', [
     id: NonEmptyIdSchema,
     patch: WorkflowPatchSchema,
   }),
+  z.object({
+    kind: z.literal('reset_client_data'),
+    confirmationText: z.literal('BORRAR CLIENTAS'),
+  }),
 ]);
 
 export const AdminOperationsPatchSchema = z.discriminatedUnion('kind', [

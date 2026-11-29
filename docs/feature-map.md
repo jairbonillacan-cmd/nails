@@ -225,6 +225,7 @@ Mapa determinista de rutas, precondiciones, selectores accesibles y flujos crít
     1. Cancelar una cita (`PATCH /api/admin/bookings` con `status: 'canceled'`, campo `ownerPin` o header `x-owner-pin`).
     2. Anular/ajustar precio manualmente en nueva cita (`POST /api/admin/bookings` con `customPriceCents`).
     3. Exportar reporte CSV en `/admin/caja` (`GET /api/admin/operations?export=csv` con header `x-owner-pin`).
+    4. Reiniciar base de clientas y operación (`POST /api/admin/operations` con `kind: 'reset_client_data'`, `confirmationText: 'BORRAR CLIENTAS'` y `ownerPin` / `x-owner-pin` cuando el PIN está activo; exclusivo `owner`).
 
 ---
 
@@ -314,8 +315,9 @@ Mapa determinista de rutas, precondiciones, selectores accesibles y flujos crít
 Antes de dar cualquier cambio por terminado debe pasar en verde con **0 errores y 0 warnings**, seguido del build de Cloudflare Workers y la suite E2E:
 ```bash
 npm run verify
+npm run sim:test
 npm run cf:build
 E2E_BASE_URL=http://127.0.0.1:3000 npm run test:e2e
 ```
 `npm run verify` ejecuta secuencialmente:
-`typecheck` -> `guardrails` (self-test + AST + seed parity + `oxlint --deny-warnings`) -> `deadcode` (`knip`) -> `test` (unitarios + DST + concurrencia + seguridad + analítica + paquetes + `fast-check` property tests) -> `build` (`next build`) -> `doctor` (`astryx doctor --built .next`).
+`typecheck` -> `guardrails` (self-test + AST + seed parity + `oxlint --deny-warnings`) -> `deadcode` (`knip`) -> `test` (unitarios + DST + concurrencia + seguridad + analítica + paquetes + `fast-check` property tests) -> `build` (`next build`) -> `doctor` (`astryx doctor --built .next`). Ver también la guía de preparación y simulación en [simulacion-semana-demo.md](simulacion-semana-demo.md).

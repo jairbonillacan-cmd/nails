@@ -171,6 +171,7 @@ import {
   type RecordPaymentSplitsInput,
   type RecordWhatsAppMessageInput,
   type RegisterMediaAssetInput,
+  type ResetClientDataResult,
   type ResolveRetriedWhatsAppMessageInput,
   type SalonRepository,
   type SlotHoldResult,
@@ -10033,6 +10034,181 @@ export function createSupabaseRepository(
         return 0;
       }
       return count ?? 0;
+    },
+
+    async resetClientOperationalData(): Promise<ResetClientDataResult> {
+      const supabase = getClient();
+      const nowIso = clock.now().toISOString();
+
+      const assertStep = async (
+        op: PromiseLike<{ error: { message?: string } | null }>,
+      ): Promise<void> => {
+        const { error } = await op;
+        if (error) {
+          throw new PolicyError(
+            'RESET_CLIENT_DATA_FAILED',
+            humanizeError(
+              error.message,
+              'No pudimos reiniciar los datos de clientas en este momento.',
+            ),
+          );
+        }
+      };
+
+      const { data: mediaRows } = await supabase
+        .from('media_assets')
+        .select('storage_path, folder')
+        .in('folder', ['proofs', 'inspo']);
+      for (const row of mediaRows ?? []) {
+        await deleteStoredMedia(row.storage_path).catch(() => {});
+      }
+
+      const idDeleteTables = [
+        'whatsapp_messages',
+        'scheduled_notifications',
+        'outbox_events',
+        'payment_splits',
+        'booking_payments',
+        'booking_addons',
+        'booking_reviews',
+        'loyalty_stamps',
+        'coupon_redemptions',
+        'consents',
+        'cash_register_entries',
+        'inventory_movements',
+        'media_assets',
+        'slot_holds',
+        'waitlist_entries',
+        'funnel_events',
+        'audit_logs',
+        'date_overrides',
+      ] as const;
+
+      for (const table of idDeleteTables) {
+        await assertStep(supabase.from(table).delete().not('id', 'is', null));
+      }
+
+      await assertStep(
+        supabase.from('whatsapp_sessions').delete().not('phone_e164', 'is', null),
+      );
+      await assertStep(
+        supabase.from('webhook_events').delete().not('event_id', 'is', null),
+      );
+      await assertStep(
+        supabase.from('whatsapp_threads').delete().not('id', 'is', null),
+      );
+      await assertStep(
+        supabase
+          .from('bookings')
+          .update({ rescheduled_from_id: null })
+          .not('rescheduled_from_id', 'is', null),
+      );
+      await assertStep(supabase.from('bookings').delete().not('id', 'is', null));
+      await assertStep(
+        supabase.from('public_busy_intervals').delete().not('id', 'is', null),
+      );
+      await assertStep(supabase.from('clients').delete().not('id', 'is', null));
+      await assertStep(
+        supabase
+          .from('recurring_blocks')
+          .delete()
+          .neq('id', '10000000-0000-4000-8000-000000001101'),
+      );
+      await assertStep(supabase.from('inventory_items').delete().not('id', 'is', null));
+
+      const baseInventoryRows: Tables['inventory_items']['Insert'][] = [
+        {
+          id: '10000000-0000-4000-8000-000000001301',
+          sku: 'RB-MILKY-04',
+          name: 'Rubber Base Milky #04 (15ml)',
+          category: 'Gel / Esmalte',
+          unit: 'frasco',
+          stock_quantity: 6,
+          min_stock_alert: 3,
+          cost_cents: 18500,
+          retail_price_cents: 0,
+          is_for_retail: false,
+          is_active: true,
+          updated_at: nowIso,
+        },
+        {
+          id: '10000000-0000-4000-8000-000000001302',
+          sku: 'GEL-CHERRY-08',
+          name: 'Gel Color Cherry Lacquer #08',
+          category: 'Gel / Esmalte',
+          unit: 'frasco',
+          stock_quantity: 8,
+          min_stock_alert: 2,
+          cost_cents: 14000,
+          retail_price_cents: 0,
+          is_for_retail: false,
+          is_active: true,
+          updated_at: nowIso,
+        },
+        {
+          id: '10000000-0000-4000-8000-000000001303',
+          sku: 'OIL-CUT-BOT',
+          name: 'Aceite de Cutícula Botánico (Reventa)',
+          category: 'Reventa',
+          unit: 'pza',
+          stock_quantity: 10,
+          min_stock_alert: 4,
+          cost_cents: 9500,
+          retail_price_cents: 24000,
+          is_for_retail: true,
+          is_active: true,
+          updated_at: nowIso,
+        },
+        {
+          id: '10000000-0000-4000-8000-000000001304',
+          sku: 'TIP-SOFT-ALM',
+          name: 'Tips Softgel Almendra Corta (Caja 240)',
+          category: 'Insumo',
+          unit: 'caja',
+          stock_quantity: 4,
+          min_stock_alert: 2,
+          cost_cents: 26000,
+          retail_price_cents: 0,
+          is_for_retail: false,
+          is_active: true,
+          updated_at: nowIso,
+        },
+      ];
+      await assertStep(supabase.from('inventory_items').insert(baseInventoryRows));
+
+      await assertStep(
+        supabase
+          .from('coupons')
+          .update({ used_count: 0, is_active: true })
+          .not('id', 'is', null),
+      );
+      await assertStep(
+        supabase
+          .from('coupons')
+          .update({
+            remaining_balance_cents: 30000,
+            expires_at: new Date(clock.nowMs() + 90 * 86_400_000).toISOString(),
+            is_active: true,
+          })
+          .eq('id', '10000000-0000-4000-8000-000000000702'),
+      );
+      await assertStep(
+        supabase
+          .from('whatsapp_monthly_usage')
+          .update({
+            sent_count: 0,
+            warned_80_at: null,
+            warned_100_at: null,
+            updated_at: nowIso,
+          })
+          .not('month_key', 'is', null),
+      );
+
+      return {
+        clearedClients: true,
+        restoredInventoryCount: baseInventoryRows.length,
+        resetAt: nowIso,
+      };
     },
   };
 }

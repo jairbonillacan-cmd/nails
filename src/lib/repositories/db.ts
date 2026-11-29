@@ -191,6 +191,7 @@ import {
   type WhatsAppRemindersSnapshotData,
   type RecordWhatsAppMessageInput,
   type RegisterMediaAssetInput,
+  type ResetClientDataResult,
   type ResolveRetriedWhatsAppMessageInput,
   type SalonRepository,
   type SlotHoldResult,
@@ -8200,6 +8201,139 @@ export async function pruneOldFunnelEvents(olderThanIso: string): Promise<number
   });
 }
 
+export async function resetClientOperationalData(): Promise<ResetClientDataResult> {
+  if (isSupabaseEnabled()) {
+    return createSupabaseRepository().resetClientOperationalData();
+  }
+
+  const pathsToDelete: string[] = [];
+  const resetAt = new Date().toISOString();
+
+  const result = await withWriteLock((db) => {
+    for (const asset of db.mediaAssets ?? []) {
+      if (asset.folder === 'proofs' || asset.folder === 'inspo') {
+        pathsToDelete.push(asset.storagePath);
+      }
+    }
+
+    db.clients = [];
+    db.slotHolds = [];
+    db.bookings = [];
+    db.notifications = [];
+    db.waitlist = [];
+    db.reviews = [];
+    db.inventoryMovements = [];
+    db.cashEntries = [];
+    db.dateOverrides = [];
+    db.paymentSplits = [];
+    db.loyaltyStamps = [];
+    db.couponRedemptions = [];
+    db.consents = [];
+    db.auditLogs = [];
+    db.bookingPayments = [];
+    db.clientPackages = [];
+    db.campaignDispatches = [];
+    db.mediaAssets = [];
+    db.whatsappThreads = [];
+    db.whatsappMessages = [];
+    db.webhookEvents = [];
+    db.funnelEvents = [];
+
+    const existingLunchBlock = (db.recurringBlocks ?? []).find(
+      (b) => b.id === 'rblk-karla-lunch',
+    );
+    db.recurringBlocks = existingLunchBlock
+      ? [existingLunchBlock]
+      : (createInitialDemoDatabase().recurringBlocks ?? []);
+
+    db.inventory = [
+      {
+        id: 'inv-1',
+        sku: 'RB-MILKY-04',
+        name: 'Rubber Base Milky #04 (15ml)',
+        category: 'Gel / Esmalte',
+        unit: 'frasco',
+        stockQuantity: 6,
+        minStockAlert: 3,
+        costCents: 18500,
+        retailPriceCents: 0,
+        isForRetail: false,
+        isActive: true,
+        updatedAt: resetAt,
+      },
+      {
+        id: 'inv-2',
+        sku: 'GEL-CHERRY-08',
+        name: 'Gel Color Cherry Lacquer #08',
+        category: 'Gel / Esmalte',
+        unit: 'frasco',
+        stockQuantity: 8,
+        minStockAlert: 2,
+        costCents: 14000,
+        retailPriceCents: 0,
+        isForRetail: false,
+        isActive: true,
+        updatedAt: resetAt,
+      },
+      {
+        id: 'inv-3',
+        sku: 'OIL-CUT-BOT',
+        name: 'Aceite de Cutícula Botánico (Reventa)',
+        category: 'Reventa',
+        unit: 'pza',
+        stockQuantity: 10,
+        minStockAlert: 4,
+        costCents: 9500,
+        retailPriceCents: 24000,
+        isForRetail: true,
+        isActive: true,
+        updatedAt: resetAt,
+      },
+      {
+        id: 'inv-4',
+        sku: 'TIP-SOFT-ALM',
+        name: 'Tips Softgel Almendra Corta (Caja 240)',
+        category: 'Insumo',
+        unit: 'caja',
+        stockQuantity: 4,
+        minStockAlert: 2,
+        costCents: 26000,
+        retailPriceCents: 0,
+        isForRetail: false,
+        isActive: true,
+        updatedAt: resetAt,
+      },
+    ];
+
+    for (const coupon of db.coupons) {
+      coupon.usedCount = 0;
+      coupon.isActive = true;
+      if (coupon.kind === 'gift_card') {
+        coupon.remainingBalanceCents = coupon.discountValue;
+      }
+    }
+
+    for (const usage of db.whatsappMonthlyUsage ?? []) {
+      usage.sentCount = 0;
+      usage.warned80At = null;
+      usage.warned100At = null;
+      usage.updatedAt = resetAt;
+    }
+
+    return {
+      clearedClients: true,
+      restoredInventoryCount: db.inventory.length,
+      resetAt,
+    };
+  });
+
+  for (const storagePath of pathsToDelete) {
+    await deleteStoredMedia(storagePath).catch(() => {});
+  }
+
+  return result;
+}
+
 function createDemoRepository(clock: Clock = systemClock): SalonRepository {
   return {
     async getSalonSettings() {
@@ -9000,6 +9134,7 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
     getOutboxSummary,
     drainStaleOutboxEvents,
     pruneOldFunnelEvents,
+    resetClientOperationalData,
   };
 }
 
