@@ -392,6 +392,13 @@ export function validateCouponEditorInput(
         : discountValue
       : null;
 
+  if (remainingBalanceCents !== null && remainingBalanceCents > discountValue) {
+    return {
+      ok: false,
+      error: 'El saldo disponible no puede superar el valor inicial de la tarjeta.',
+    };
+  }
+
   const minSubtotalCents = Math.max(
     0,
     Math.round((Number.isFinite(input.minSubtotalMxn) ? input.minSubtotalMxn : 0) * 100),

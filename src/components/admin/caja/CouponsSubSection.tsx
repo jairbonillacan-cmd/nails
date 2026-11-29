@@ -257,7 +257,7 @@ export function CouponsSubSection({
                                   {formatCurrency(remaining, currency)}
                                 </Text>
                                 <Text type="supporting" color="secondary" hasTabularNumbers>
-                                  de {formatCurrency(c.discountValue, currency)}
+                                  de {formatCurrency(initial, currency)}
                                 </Text>
                               </HStack>
                               <VStack className="ad-thin-track" gap={0} aria-hidden="true">
@@ -430,7 +430,7 @@ export function CouponsSubSection({
                         />
                         <Text weight="bold" hasTabularNumbers>
                           {c.kind === 'gift_card'
-                            ? `${formatCurrency(remaining, currency)} / ${formatCurrency(c.discountValue, currency)}`
+                            ? `${formatCurrency(remaining, currency)} / ${formatCurrency(initial, currency)}`
                             : c.discountType === 'percent'
                               ? `${c.discountValue}% de descuento`
                               : formatCurrency(c.discountValue, currency)}

@@ -357,12 +357,58 @@ export async function fetchBlobWithTimeout(
   }
 }
 
+interface FetchLaterInit extends RequestInit {
+  activateAfter?: number;
+}
+
+type FetchLaterFn = (
+  input: RequestInfo | URL,
+  init?: FetchLaterInit,
+) => { readonly activated: boolean };
+
+function resolveFetchLaterFn(): FetchLaterFn | undefined {
+  const host: typeof globalThis & { fetchLater?: FetchLaterFn } = globalThis;
+  return typeof host.fetchLater === 'function' ? host.fetchLater.bind(host) : undefined;
+}
+
 export function sendBestEffortRequest(
   input: string | URL,
   options: ClientFetchOptions = {},
 ): void {
   const { timeoutMs = BEST_EFFORT_TIMEOUT_MS, signal: callerSignal, ...init } = options;
   if (callerSignal?.aborted) return;
+
+  if (init.keepalive === true && !callerSignal) {
+    const fetchLaterFn = resolveFetchLaterFn();
+    if (fetchLaterFn) {
+      const { keepalive: _keepalive, ...laterInit } = init;
+      let queued = false;
+      try {
+        fetchLaterFn(input, { ...laterInit, activateAfter: 0 });
+        queued = true;
+      } catch {
+        queued = false;
+      }
+      if (queued) return;
+    }
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function' &&
+      (init.method ?? 'GET').toUpperCase() === 'POST' &&
+      typeof init.body === 'string'
+    ) {
+      const target = typeof input === 'string' ? input : input.toString();
+      const payload = new Blob([init.body], { type: 'application/json' });
+      if (navigator.sendBeacon(target, payload)) {
+        return;
+      }
+    }
+
+    void fetch(input, init).catch(() => undefined);
+    return;
+  }
+
   const { signal } = buildCombinedSignal(callerSignal, timeoutMs);
   void fetch(input, {
     ...init,

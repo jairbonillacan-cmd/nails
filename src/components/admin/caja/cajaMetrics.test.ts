@@ -604,6 +604,25 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
         isActive: true,
       },
     });
+
+    expect(
+      validateCouponEditorInput({
+        id: 'gc-over',
+        code: 'REGALO-EXCESO',
+        kind: 'gift_card',
+        discountType: 'fixed_cents',
+        value: 100,
+        remainingBalanceMxn: 300,
+        minSubtotalMxn: 0,
+        maxUses: 1,
+        expiresDate: '',
+        recipientName: '',
+        isActive: true,
+      }),
+    ).toEqual({
+      ok: false,
+      error: 'El saldo disponible no puede superar el valor inicial de la tarjeta.',
+    });
   });
 
   it('computes today expected cash, reconciliation status, and WhatsApp summary text', () => {

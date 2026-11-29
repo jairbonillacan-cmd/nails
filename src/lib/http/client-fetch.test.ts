@@ -304,7 +304,75 @@ describe('fetchBlobWithTimeout & sendBestEffortRequest', () => {
     }
   });
 
-  it('swallows rejections safely in sendBestEffortRequest and attaches AbortSignal', async () => {
+  it('uses fetchLater with activateAfter: 0 when available and falls back on quota errors', async () => {
+    const fetchLaterMock = vi.fn().mockReturnValue({ activated: true });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }));
+    vi.stubGlobal('fetchLater', fetchLaterMock);
+    vi.stubGlobal('fetch', fetchMock);
+
+    sendBestEffortRequest('/api/analytics/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventType: 'page_view' }),
+      keepalive: true,
+    });
+
+    expect(fetchLaterMock).toHaveBeenCalledTimes(1);
+    expect(fetchLaterMock.mock.calls[0]?.[0]).toBe('/api/analytics/events');
+    expect(fetchLaterMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      activateAfter: 0,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const sendBeaconMock = vi.fn().mockReturnValue(true);
+    vi.stubGlobal(
+      'fetchLater',
+      vi.fn(() => {
+        throw new RangeError('Quota exceeded');
+      }),
+    );
+    vi.stubGlobal('navigator', { sendBeacon: sendBeaconMock });
+
+    sendBestEffortRequest('/api/analytics/events', {
+      method: 'POST',
+      body: JSON.stringify({ eventType: 'booking_started' }),
+      keepalive: true,
+    });
+
+    expect(sendBeaconMock).toHaveBeenCalledTimes(1);
+    expect(sendBeaconMock.mock.calls[0]?.[0]).toBe('/api/analytics/events');
+    expect(sendBeaconMock.mock.calls[0]?.[1]).toBeInstanceOf(Blob);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses navigator.sendBeacon for POST keepalive and falls back to fetch when sendBeacon returns false', async () => {
+    vi.stubGlobal('fetchLater', undefined);
+    const sendBeaconMock = vi.fn().mockReturnValue(false);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }));
+    vi.stubGlobal('navigator', { sendBeacon: sendBeaconMock });
+    vi.stubGlobal('fetch', fetchMock);
+
+    sendBestEffortRequest(new URL('https://laikona.devand.net/api/analytics/events'), {
+      method: 'POST',
+      body: JSON.stringify({ eventType: 'slot_held' }),
+      keepalive: true,
+    });
+
+    await Promise.resolve();
+    expect(sendBeaconMock).toHaveBeenCalledTimes(1);
+    expect(sendBeaconMock.mock.calls[0]?.[0]).toBe(
+      'https://laikona.devand.net/api/analytics/events',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    expect(init?.keepalive).toBe(true);
+    expect(init?.signal).toBeUndefined();
+  });
+
+  it('swallows rejections safely in sendBestEffortRequest and only attaches AbortSignal when needed', async () => {
+    vi.stubGlobal('fetchLater', undefined);
+    vi.stubGlobal('navigator', undefined);
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('Offline'));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -318,8 +386,14 @@ describe('fetchBlobWithTimeout & sendBestEffortRequest', () => {
 
     await Promise.resolve();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
-    expect(init?.signal).toBeDefined();
-    expect(init?.keepalive).toBe(true);
+    const keepaliveInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    expect(keepaliveInit?.keepalive).toBe(true);
+    expect(keepaliveInit?.signal).toBeUndefined();
+
+    sendBestEffortRequest('/api/slot-holds', { method: 'DELETE' });
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const nonKeepaliveInit = fetchMock.mock.calls[1]?.[1] as RequestInit | undefined;
+    expect(nonKeepaliveInit?.signal).toBeDefined();
   });
 });

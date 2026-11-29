@@ -15,7 +15,7 @@ El reinicio de clientas (`POST /api/admin/operations` con `kind: 'reset_client_d
   - `GEL-CHERRY-08` (Gel Color Cherry Lacquer #08): `8` frascos (`min_stock_alert: 2`)
   - `OIL-CUT-BOT` (Aceite de Cutícula Botánico Reventa): `10` piezas (`min_stock_alert: 4`, `$240`)
   - `TIP-SOFT-ALM` (Tips Softgel Almendra Corta): `4` cajas (`min_stock_alert: 2`)
-- **Contadores reiniciados:** `BIENVENIDA10` (`used_count = 0`), tarjeta de regalo (`remaining_balance_cents = 30000`, vigencia `+90 días`) y `whatsapp_monthly_usage.sent_count = 0`.
+- **Contadores reiniciados:** `BIENVENIDA10` (`used_count = 0`), tarjetas de regalo (`used_count = 0`, `remaining_balance_cents = discount_value`, vigencia `+90 días` en `REGALO-BDPWD` o tarjetas con fecha) y `whatsapp_monthly_usage.sent_count = 0`.
 - **Configuración intacta:** `salon_settings`, las 4 cuentas `admin_users`, 3 especialistas (`Karla`, `Paty`, `Tere`), 9 servicios, 5 extras, horarios base (`availability_schedules` y `availability_rules`), galería, programa de sellos, 8 flujos automáticos y 9 plantillas WhatsApp.
 
 Comando para repetir el reinicio en cualquier momento (solo rol `owner`; si el PIN de Dueña está activo, agregar `--owner-pin <pin>`):

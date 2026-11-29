@@ -483,6 +483,30 @@ describe('Pure-domain shared Zod contracts', () => {
         },
       }).success,
     ).toBe(false);
+    expect(
+      AdminOperationsPostSchema.safeParse({
+        kind: 'coupon',
+        data: {
+          code: 'REGALO-EXCESO',
+          kind: 'gift_card',
+          discountType: 'fixed_cents',
+          discountValue: 10_000,
+          remainingBalanceCents: 30_000,
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      AdminOperationsPostSchema.safeParse({
+        kind: 'coupon',
+        data: {
+          code: 'REGALO-OK',
+          kind: 'gift_card',
+          discountType: 'fixed_cents',
+          discountValue: 30_000,
+          remainingBalanceCents: 30_000,
+        },
+      }).success,
+    ).toBe(true);
 
     expect(ReportPeriodSchema.safeParse('30d').success).toBe(true);
     expect(ReportPeriodSchema.safeParse('365d').success).toBe(false);

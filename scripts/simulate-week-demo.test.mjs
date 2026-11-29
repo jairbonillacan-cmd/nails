@@ -102,6 +102,7 @@ test('renderResetSql clears client/operational tables and preserves studio confi
   assert.ok(sql.includes('RB-MILKY-04'));
   assert.ok(sql.includes('TIP-SOFT-ALM'));
   assert.ok(sql.includes('UPDATE public.coupons'));
+  assert.ok(sql.includes('remaining_balance_cents = discount_value'));
   assert.ok(sql.includes('UPDATE public.whatsapp_monthly_usage'));
 
   const preservedTables = [

@@ -105,6 +105,17 @@ function extractSqlSchema(rawSql: string): {
     fnMatch = fnRe.exec(sql);
   }
 
+  const dropFnRe =
+    /(?:DROP\s+FUNCTION\s+(?:IF\s+EXISTS\s+)?public\.([a-z0-9_]+)\s*\(|ALTER\s+FUNCTION\s+public\.([a-z0-9_]+)\s*\([^)]*\)\s+SET\s+SCHEMA\s+(?!public\b)[a-z0-9_]+)/gi;
+  let dropFnMatch = dropFnRe.exec(sql);
+  while (dropFnMatch !== null) {
+    const movedOrDropped = dropFnMatch[1] ?? dropFnMatch[2];
+    if (movedOrDropped) {
+      functions.delete(movedOrDropped.toLowerCase());
+    }
+    dropFnMatch = dropFnRe.exec(sql);
+  }
+
   return { tables, views, functions };
 }
 
@@ -573,6 +584,22 @@ describe('DemoDatabase Zod Schema & SQL-to-TS Parity (A4 / M1 / M2 / S5 / S6)', 
     expect(sqlSchema.tables.get('bookings')?.has('utm_source')).toBe(true);
     expect(sqlSchema.tables.get('bookings')?.has('utm_medium')).toBe(true);
     expect(sqlSchema.tables.get('bookings')?.has('utm_campaign')).toBe(true);
+
+    const migration0015 = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        'supabase',
+        'migrations',
+        '0015_advisor_hardening_and_coupon_check.sql',
+      ),
+      'utf-8',
+    );
+    expect(migration0015).toContain('ALTER EXTENSION btree_gist SET SCHEMA extensions');
+    expect(migration0015).toContain('ALTER FUNCTION public.current_admin_role() SET SCHEMA private');
+    expect(migration0015).toContain('CREATE OR REPLACE FUNCTION private.current_admin_role()');
+    expect(migration0015).toContain('coupons_gift_card_balance_le_value_chk');
+    expect(tsSchema.functions.has('current_admin_role')).toBe(false);
+    expect(tsSchema.functions.has('current_admin_staff_id')).toBe(false);
   });
 
   it('keeps Database and SalonRepository type contracts compile-time valid', () => {

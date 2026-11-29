@@ -126,6 +126,17 @@ const CouponInputSchema = z
         message: 'El descuento porcentual debe estar entre 1% y 100%.',
       });
     }
+    if (
+      val.kind === 'gift_card' &&
+      typeof val.remainingBalanceCents === 'number' &&
+      val.remainingBalanceCents > val.discountValue
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['remainingBalanceCents'],
+        message: 'El saldo disponible no puede superar el valor inicial de la tarjeta de regalo.',
+      });
+    }
   });
 
 const WorkflowPatchSchema = z

@@ -10176,22 +10176,39 @@ export function createSupabaseRepository(
       ];
       await assertStep(supabase.from('inventory_items').insert(baseInventoryRows));
 
+      const couponsRes = await supabase
+        .from('coupons')
+        .select('id, kind, discount_value, expires_at');
+      if (couponsRes.error) {
+        throw couponsRes.error;
+      }
+
+      const giftCardExpiryIso = new Date(clock.nowMs() + 90 * 86_400_000).toISOString();
       await assertStep(
         supabase
           .from('coupons')
           .update({ used_count: 0, is_active: true })
-          .not('id', 'is', null),
+          .eq('kind', 'coupon'),
       );
-      await assertStep(
-        supabase
-          .from('coupons')
-          .update({
-            remaining_balance_cents: 30000,
-            expires_at: new Date(clock.nowMs() + 90 * 86_400_000).toISOString(),
-            is_active: true,
-          })
-          .eq('id', '10000000-0000-4000-8000-000000000702'),
-      );
+
+      for (const coupon of couponsRes.data ?? []) {
+        if (coupon.kind !== 'gift_card') continue;
+        const nextExpiresAt =
+          coupon.id === '10000000-0000-4000-8000-000000000702' || coupon.expires_at !== null
+            ? giftCardExpiryIso
+            : null;
+        await assertStep(
+          supabase
+            .from('coupons')
+            .update({
+              used_count: 0,
+              remaining_balance_cents: coupon.discount_value,
+              expires_at: nextExpiresAt,
+              is_active: true,
+            })
+            .eq('id', coupon.id),
+        );
+      }
       await assertStep(
         supabase
           .from('whatsapp_monthly_usage')

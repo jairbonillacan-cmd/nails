@@ -200,6 +200,7 @@ function CouponEditorForm({
                     label={`Saldo disponible (${currency})`}
                     value={input.remainingBalanceMxn}
                     min={0}
+                    max={Math.max(0, input.value)}
                     onChange={(next) => update({ remainingBalanceMxn: next })}
                   />
                 ) : (

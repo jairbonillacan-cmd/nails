@@ -1059,14 +1059,6 @@ export interface Database {
         };
         Returns: string;
       };
-      current_admin_role: {
-        Args: Record<string, never>;
-        Returns: string | null;
-      };
-      current_admin_staff_id: {
-        Args: Record<string, never>;
-        Returns: string | null;
-      };
       purge_expired_slot_holds: {
         Args: Record<string, never>;
         Returns: number;
