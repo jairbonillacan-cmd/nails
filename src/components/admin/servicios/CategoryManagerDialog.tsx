@@ -2,9 +2,6 @@
 
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
-import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Save } from 'lucide-react';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -87,9 +84,19 @@ export function CategoryManagerDialog({
       title="Categorías del menú"
       subtitle="Así se agrupan tus servicios en tu página. Cambia un nombre o agrega una nueva."
       width="min(30rem, 94vw)"
+      submitFooter={{
+        formId: 'category-manager-form',
+        submitLabel: 'Guardar',
+        submitIcon: <Save size={15} aria-hidden="true" />,
+        isSubmitDisabled: !canSave,
+        disabledHint: !canSave
+          ? 'Cambia un nombre o escribe una nueva categoría (mínimo 2 letras) para guardar.'
+          : null,
+      }}
     >
       {(controls) => (
         <form
+          id="category-manager-form"
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSave) return;
@@ -114,28 +121,6 @@ export function CategoryManagerDialog({
               isOptional
               isDisabled={controls.isSubmitting}
             />
-            {!canSave ? (
-              <Text type="supporting" color="secondary" role="status">
-                Cambia un nombre o escribe una nueva categoría (mínimo 2 letras) para guardar.
-              </Text>
-            ) : null}
-            <HStack gap={2} justify="end" wrap="wrap">
-              <Button
-                type="button"
-                label="Cancelar"
-                variant="secondary"
-                isDisabled={controls.isSubmitting}
-                onClick={controls.close}
-              />
-              <Button
-                type="submit"
-                label="Guardar"
-                variant="primary"
-                icon={<Save size={15} aria-hidden="true" />}
-                isLoading={controls.isSubmitting}
-                isDisabled={!canSave || controls.isSubmitting}
-              />
-            </HStack>
           </VStack>
         </form>
       )}
