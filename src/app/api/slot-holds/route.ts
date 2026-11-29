@@ -17,34 +17,55 @@ import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 const PRIVATE_NO_STORE = 'private, no-store';
 
+function createRateLimitedResponse(retryAfterSeconds: number): NextResponse {
+  return NextResponse.json(
+    {
+      code: 'RATE_LIMITED',
+      error: 'Demasiados apartados de horario en poco tiempo. Espera unos segundos e intenta de nuevo.',
+    },
+    {
+      status: 429,
+      headers: {
+        'Cache-Control': PRIVATE_NO_STORE,
+        'Retry-After': String(retryAfterSeconds),
+        'X-RateLimit-Remaining': '0',
+      },
+    },
+  );
+}
+
 export async function POST(request: NextRequest) {
-  const rate = checkRateLimit({
+  const ipRate = checkRateLimit({
     bucket: 'public:slot-holds',
     key: getRequestIp(request),
-    limit: 20,
+    limit: 60,
     windowMs: 60_000,
   });
-  if (!rate.allowed) {
-    return NextResponse.json(
-      {
-        code: 'RATE_LIMITED',
-        error: 'Demasiados apartados de horario en poco tiempo. Espera unos segundos e intenta de nuevo.',
-      },
-      {
-        status: 429,
-        headers: {
-          'Cache-Control': PRIVATE_NO_STORE,
-          'Retry-After': String(rate.retryAfterSeconds),
-          'X-RateLimit-Remaining': '0',
-        },
-      },
-    );
+  if (!ipRate.allowed) {
+    return createRateLimitedResponse(ipRate.retryAfterSeconds);
   }
+
+  const existingSessionToken = await readClientSessionToken(request);
+  const sessionRate = existingSessionToken
+    ? checkRateLimit({
+        bucket: 'public:slot-holds:session',
+        key: existingSessionToken,
+        limit: 20,
+        windowMs: 60_000,
+      })
+    : null;
+  if (sessionRate && !sessionRate.allowed) {
+    return createRateLimitedResponse(sessionRate.retryAfterSeconds);
+  }
+
+  const effectiveRemaining = sessionRate
+    ? Math.min(ipRate.remaining, sessionRate.remaining)
+    : ipRate.remaining;
 
   const baseHeaders = {
     'Cache-Control': PRIVATE_NO_STORE,
     Vary: 'Cookie',
-    'X-RateLimit-Remaining': String(rate.remaining),
+    'X-RateLimit-Remaining': String(effectiveRemaining),
   };
 
   try {
