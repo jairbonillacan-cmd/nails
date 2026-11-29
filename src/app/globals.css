@@ -1820,3 +1820,7 @@ a.lk-profile-portfolio-tile:focus-visible {
     display: none !important;
   }
 }
+
+dialog.astryx-dialog:modal {
+  overscroll-behavior: contain;
+}
