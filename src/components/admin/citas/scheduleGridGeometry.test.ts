@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { AvailabilitySchedule, DateOverride } from '@/lib/types';
+import type { AvailabilitySchedule, BookingWithRelations, DateOverride } from '@/lib/types';
 import {
   buildStaffOpenSlots,
   buildZonedIsoForDateAndMinutes,
+  computeDayOverlapLanes,
   computeElapsedMinutesForDate,
   computeElapsedPercent,
   computeBlockGeometryPercent,
@@ -157,5 +158,47 @@ describe('scheduleGridGeometry', () => {
     expect(formatCompactWeekRange('2026-11-29', 'America/Mexico_City')).toBe('29 nov – 5 dic');
     expect(formatCompactWeekRange('2026-11-02', 'America/Mexico_City')).toBe('2 nov – 8 nov');
     expect(formatCompactWeekRange('', 'America/Mexico_City')).toBe('Semana');
+  });
+
+  it('packs simultaneous and staggered bookings into non-overlapping side-by-side lanes', () => {
+    const makeBooking = (
+      id: string,
+      startHHMM: string,
+      durationMinutes: number,
+    ): Pick<BookingWithRelations, 'id' | 'startAt' | 'totalDurationMinutes'> => ({
+      id,
+      startAt: buildZonedIsoForDateAndMinutes(
+        '2026-12-01',
+        Number(startHHMM.slice(0, 2)) * 60 + Number(startHHMM.slice(3, 5)),
+        tz,
+      ),
+      totalDurationMinutes: durationMinutes,
+    });
+
+    const lanes = computeDayOverlapLanes(
+      [
+        makeBooking('karla-1000', '10:00', 135),
+        makeBooking('paty-1000', '10:00', 165),
+        makeBooking('karla-1330', '13:30', 60),
+        makeBooking('paty-1330', '13:30', 150),
+        makeBooking('tere-1400', '14:00', 90),
+        makeBooking('tere-1600', '16:00', 30),
+      ],
+      tz,
+    );
+
+    expect(lanes.get('karla-1000')).toEqual({ laneIndex: 1, laneCount: 2 });
+    expect(lanes.get('paty-1000')).toEqual({ laneIndex: 0, laneCount: 2 });
+    expect(lanes.get('karla-1330')?.laneCount).toBe(3);
+    expect(lanes.get('paty-1330')?.laneCount).toBe(3);
+    expect(lanes.get('tere-1400')?.laneCount).toBe(3);
+    expect(
+      new Set([
+        lanes.get('karla-1330')?.laneIndex,
+        lanes.get('paty-1330')?.laneIndex,
+        lanes.get('tere-1400')?.laneIndex,
+      ]).size,
+    ).toBe(3);
+    expect(lanes.get('tere-1600')).toEqual({ laneIndex: 0, laneCount: 1 });
   });
 });

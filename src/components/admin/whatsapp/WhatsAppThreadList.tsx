@@ -370,21 +370,24 @@ export function WhatsAppThreadList({
                         ) : null}
                       </HStack>
 
-                      <HStack justify="between" align="center" gap={2} style={{ minWidth: 0 }}>
+                      <HStack justify="between" align="start" gap={2} style={{ minWidth: 0 }}>
                         <HStack
                           gap={1}
-                          align="center"
+                          align="start"
                           className="ad-wa-thread-snippet"
-                          style={{ flex: '1 1 0%', minWidth: 0 }}
+                          style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden' }}
                         >
                           {showTick ? (
-                            <ThreadDeliveryTick status={thread.lastDeliveryStatus} />
+                            <HStack gap={0} style={{ flexShrink: 0, paddingTop: '0.1875rem' }}>
+                              <ThreadDeliveryTick status={thread.lastDeliveryStatus} />
+                            </HStack>
                           ) : null}
                           <Text
                             type="supporting"
                             color={isUnread ? 'primary' : 'secondary'}
                             weight={isUnread ? 'medium' : 'normal'}
-                            textWrap="pretty"
+                            maxLines={2}
+                            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
                           >
                             {snippetPrefix}
                             {snippetText}

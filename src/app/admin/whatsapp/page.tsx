@@ -277,15 +277,15 @@ export default function AdminWhatsAppPage() {
             className="ad-cal-strip-btn"
             onClick={() => workspace.setActiveTab('conexion')}
           >
-            <Text type="supporting" color="secondary">
-              Usados este mes
-            </Text>
             <Text
               className="lk-serif ad-cal-strip-num"
               color={quota.alertLevel !== 'ok' ? 'accent' : 'primary'}
               hasTabularNumbers
             >
               {quota.sentCount}/{quota.quotaLimit}
+            </Text>
+            <Text type="supporting" color="secondary">
+              Usados este mes
             </Text>
           </button>
         </HStack>
