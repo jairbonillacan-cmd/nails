@@ -326,6 +326,7 @@ export default function AdminLoginPage() {
                         icon={showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                         label={showPassword ? 'Ocultar' : 'Mostrar'}
                         aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        aria-pressed={showPassword}
                         onClick={() => setShowPassword((prev) => !prev)}
                       />
                     </HStack>
