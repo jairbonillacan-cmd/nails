@@ -20,6 +20,7 @@ import {
   buildActiveBlocksByStaff,
   CALENDAR_HOURS,
   computeBlockGeometryPercent,
+  computeDayOverlapLanes,
   computeElapsedMinutesForDate,
   computeElapsedPercent,
   computeNowIndicator,
@@ -176,6 +177,7 @@ export function ScheduleWeekView({
             closedStaffOverrides.length === activeStaff.length
               ? (closedStaffOverrides[0] ?? null)
               : null;
+          const dayLanes = computeDayOverlapLanes(day.items, timezone);
           const isDropTarget =
             Boolean(drag.activeDrag?.isDragging) &&
             drag.activeDrag?.targetDateKey === day.dateKey;
@@ -310,6 +312,7 @@ export function ScheduleWeekView({
                   columnDateKey={day.dateKey}
                   columnStaffId={booking.staffId}
                   compact
+                  lane={dayLanes.get(booking.id)}
                   timezone={timezone}
                   nowMs={nowMs}
                   colorIdx={allStaffColorIndex.get(booking.staffId) ?? 0}

@@ -34,6 +34,7 @@ import type {
 import {
   computeBlockGeometryPercent,
   getLocalMinutesInTimezone,
+  type ScheduleOverlapLane,
 } from './scheduleGridGeometry';
 
 type ScheduleDragController = Pick<
@@ -64,6 +65,7 @@ interface ScheduleEventCardProps {
   columnDateKey: string;
   columnStaffId: string;
   compact?: boolean;
+  lane?: ScheduleOverlapLane;
   showResizeHandle?: boolean;
   timezone: string;
   nowMs: number;
@@ -85,6 +87,7 @@ export function ScheduleEventCard({
   columnDateKey,
   columnStaffId,
   compact = false,
+  lane,
   showResizeHandle = true,
   timezone,
   nowMs,
@@ -109,6 +112,10 @@ export function ScheduleEventCard({
   const effectiveDuration =
     isThisDragging && drag.activeDrag ? drag.activeDrag.targetDurationMinutes : durationMin;
   const geo = computeBlockGeometryPercent(effectiveStart, effectiveDuration);
+  const isSplitLane = Boolean(lane && lane.laneCount > 1);
+  const isShortCard = effectiveDuration < 60;
+  const isMediumCard = !compact && effectiveDuration >= 60 && effectiveDuration < 90;
+  const isTallCard = !compact && effectiveDuration >= 90;
   const isBusy =
     busyBookingId === booking.id || reschedulingBookingId === booking.id;
   const canDrag = isActiveBookingStatus(booking.status) && !isBusy;
@@ -124,6 +131,55 @@ export function ScheduleEventCard({
   const extraNames = (booking.extraServiceIds ?? [])
     .map((id) => serviceNameById.get(id))
     .filter((n): n is string => Boolean(n));
+  const serviceSummary = `${booking.service.name}${
+    extraNames.length > 0 ? ` + ${extraNames.join(' + ')}` : ''
+  }`;
+  const cardStyle =
+    lane && lane.laneCount > 1
+      ? {
+          top: `${geo.topPct}%`,
+          height: `${geo.heightPct}%`,
+          left: `calc(${(lane.laneIndex / lane.laneCount) * 100}% + 0.1875rem)`,
+          width: `calc(${100 / lane.laneCount}% - 0.375rem)`,
+          right: 'auto',
+        }
+      : {
+          top: `${geo.topPct}%`,
+          height: `${geo.heightPct}%`,
+        };
+
+  const renderPrimaryQuickAction = () => {
+    if (isPending) {
+      return (
+        <Button
+          type="button"
+          data-no-drag="true"
+          label={busyBookingId === booking.id && busyStatus === 'confirmed' ? '…' : 'Confirmar'}
+          size="sm"
+          variant="primary"
+          icon={<Check size={12} aria-hidden="true" />}
+          isLoading={busyBookingId === booking.id && busyStatus === 'confirmed'}
+          isDisabled={isBusy}
+          onClick={() => onUpdateStatus(booking.id, 'confirmed')}
+        />
+      );
+    }
+    if (canCollect) {
+      return (
+        <Button
+          type="button"
+          data-no-drag="true"
+          label="Cobrar"
+          size="sm"
+          variant={isPastUnclosed ? 'primary' : 'secondary'}
+          icon={<DollarSign size={12} aria-hidden="true" />}
+          isDisabled={isBusy}
+          onClick={() => onOpenCheckout(booking)}
+        />
+      );
+    }
+    return null;
+  };
 
   return (
     <article
@@ -132,11 +188,11 @@ export function ScheduleEventCard({
       data-status={booking.status}
       data-past-unclosed={isPastUnclosed ? 'true' : undefined}
       data-draggable={canDrag ? 'true' : 'false'}
+      data-short={isShortCard ? 'true' : undefined}
+      data-medium={isMediumCard ? 'true' : undefined}
+      data-split-lane={isSplitLane ? 'true' : undefined}
       aria-busy={isBusy || undefined}
-      style={{
-        top: `${geo.topPct}%`,
-        height: `${geo.heightPct}%`,
-      }}
+      style={cardStyle}
       onPointerDown={(event) => {
         if (!canDrag || event.button !== 0 || event.pointerType === 'touch') return;
         if ((event.target as HTMLElement).closest('button[data-no-drag="true"]')) return;
@@ -155,23 +211,30 @@ export function ScheduleEventCard({
         });
       }}
     >
-      <button
-        type="button"
-        className="ad-cal-event-trigger"
-        onClick={() => {
-          if (drag.consumeJustDragged()) return;
-          onSelectBooking(booking);
-        }}
-      >
-        <VStack gap={0.5} align="start" width="100%">
-          <HStack justify="between" align="center" gap={1} width="100%">
-            <Text size="sm" weight="semibold" hasTabularNumbers className="ad-cal-event-time">
-              {isThisDragging
-                ? `${formatMinutes12h(effectiveStart)} – ${formatMinutes12h(effectiveStart + effectiveDuration)}`
-                : `${formatTimeInTimezone(booking.startAt, timezone)} – ${formatTimeInTimezone(booking.endAt, timezone)}`}
-            </Text>
-            {!compact ? (
-              <HStack gap={1} align="center" wrap="wrap">
+      {isMediumCard ? (
+        <>
+          <button
+            type="button"
+            className="ad-cal-event-trigger ad-cal-event-medium-trigger"
+            onClick={() => {
+              if (drag.consumeJustDragged()) return;
+              onSelectBooking(booking);
+            }}
+          >
+            <VStack gap={0.5} align="start" width="100%" className="ad-cal-event-medium-stack">
+              <HStack
+                justify="between"
+                align="center"
+                gap={1}
+                width="100%"
+                wrap="wrap"
+                className="ad-cal-event-medium-head"
+              >
+                <Text size="sm" weight="semibold" hasTabularNumbers className="ad-cal-event-time">
+                  {isThisDragging
+                    ? `${formatMinutes12h(effectiveStart)} – ${formatMinutes12h(effectiveStart + effectiveDuration)}`
+                    : `${formatTimeInTimezone(booking.startAt, timezone)} – ${formatTimeInTimezone(booking.endAt, timezone)}`}
+                </Text>
                 {isPastUnclosed ? (
                   <StatusTag tone="warning" showDot label="Pasada sin cerrar" />
                 ) : (
@@ -181,42 +244,114 @@ export function ScheduleEventCard({
                     showDot
                   />
                 )}
-                {isActiveBookingStatus(booking.status) &&
-                booking.attendanceStatus === 'confirmed' ? (
-                  <StatusTag tone="success" label="Confirmó" />
-                ) : isActiveBookingStatus(booking.status) &&
-                  booking.attendanceStatus === 'rescheduled' ? (
-                  <StatusTag tone="accent" label="Reagendó" />
-                ) : null}
               </HStack>
-            ) : isPastUnclosed ? (
-              <StatusTag tone="warning" label="Pasada sin cerrar" />
-            ) : null}
+              <VStack gap={0.5} align="start" width="100%" className="ad-cal-event-medium-body">
+                <Text weight="semibold" size="sm" maxLines={1} className="ad-cal-event-client">
+                  {booking.client.fullName}
+                </Text>
+                <Text
+                  type="supporting"
+                  color="secondary"
+                  maxLines={1}
+                  className="ad-cal-event-service"
+                >
+                  {serviceSummary}
+                </Text>
+              </VStack>
+            </VStack>
+          </button>
+          <HStack gap={1} className="ad-cal-event-inline-action">
+            {renderPrimaryQuickAction()}
           </HStack>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="ad-cal-event-trigger"
+          onClick={() => {
+            if (drag.consumeJustDragged()) return;
+            onSelectBooking(booking);
+          }}
+        >
+          <VStack gap={isShortCard ? 0 : 0.5} align="start" width="100%" style={{ minWidth: 0 }}>
+            <HStack
+              justify="between"
+              align="center"
+              gap={1}
+              width="100%"
+              wrap="wrap"
+              style={{ minWidth: 0 }}
+            >
+              <Text size="sm" weight="semibold" hasTabularNumbers maxLines={1} className="ad-cal-event-time">
+                {isThisDragging
+                  ? `${formatMinutes12h(effectiveStart)} – ${formatMinutes12h(effectiveStart + effectiveDuration)}`
+                  : isSplitLane
+                    ? formatTimeInTimezone(booking.startAt, timezone)
+                    : `${formatTimeInTimezone(booking.startAt, timezone)} – ${formatTimeInTimezone(booking.endAt, timezone)}`}
+              </Text>
+              {!compact ? (
+                <HStack gap={1} align="center" wrap="wrap" style={{ minWidth: 0 }}>
+                  {isPastUnclosed ? (
+                    <StatusTag tone="warning" showDot label="Pasada sin cerrar" />
+                  ) : (
+                    <BookingStatusTag
+                      status={booking.status}
+                      hasPaymentProof={Boolean(booking.paymentProofUrl)}
+                      showDot
+                    />
+                  )}
+                  {!isShortCard &&
+                  isActiveBookingStatus(booking.status) &&
+                  booking.attendanceStatus === 'confirmed' ? (
+                    <StatusTag tone="success" label="Confirmó" />
+                  ) : !isShortCard &&
+                    isActiveBookingStatus(booking.status) &&
+                    booking.attendanceStatus === 'rescheduled' ? (
+                    <StatusTag tone="accent" label="Reagendó" />
+                  ) : null}
+                </HStack>
+              ) : isPastUnclosed ? (
+                <StatusTag tone="warning" label="Pasada sin cerrar" />
+              ) : null}
+            </HStack>
 
-          <Text
-            weight="semibold"
-            size="sm"
-            maxLines={durationMin >= 60 ? 2 : 1}
-            className="ad-cal-event-client"
-          >
-            {booking.client.fullName}
-          </Text>
+            {isShortCard ? (
+              <Text
+                weight="semibold"
+                size="sm"
+                maxLines={1}
+                className="ad-cal-event-client"
+              >
+                {booking.client.fullName} · {serviceSummary}
+                {compact ? ` · ${booking.staff.name.split(' ')[0]}` : ''}
+              </Text>
+            ) : (
+              <>
+                <Text
+                  weight="semibold"
+                  size="sm"
+                  maxLines={compact ? 1 : 2}
+                  className="ad-cal-event-client"
+                >
+                  {booking.client.fullName}
+                </Text>
 
-          <Text
-            type="supporting"
-            color="secondary"
-            maxLines={durationMin >= 60 ? 2 : 1}
-            className="ad-cal-event-service"
-          >
-            {booking.service.name}
-            {extraNames.length > 0 ? ` + ${extraNames.join(' + ')}` : ''}
-            {compact ? ` · ${booking.staff.name.split(' ')[0]}` : ''}
-          </Text>
-        </VStack>
-      </button>
+                <Text
+                  type="supporting"
+                  color="secondary"
+                  maxLines={compact || isSplitLane ? 1 : 2}
+                  className="ad-cal-event-service"
+                >
+                  {serviceSummary}
+                  {compact ? ` · ${booking.staff.name.split(' ')[0]}` : ''}
+                </Text>
+              </>
+            )}
+          </VStack>
+        </button>
+      )}
 
-      {!compact && durationMin >= 60 ? (
+      {isTallCard ? (
         <HStack gap={1} wrap="wrap" className="ad-cal-event-actions">
           {isPastUnclosed ? (
             <>
@@ -272,30 +407,9 @@ export function ScheduleEventCard({
                 />
               ) : null}
             </>
-          ) : isPending ? (
-            <Button
-              type="button"
-              data-no-drag="true"
-              label={busyBookingId === booking.id && busyStatus === 'confirmed' ? '…' : 'Confirmar'}
-              size="sm"
-              variant="primary"
-              icon={<Check size={12} aria-hidden="true" />}
-              isLoading={busyBookingId === booking.id && busyStatus === 'confirmed'}
-              isDisabled={isBusy}
-              onClick={() => onUpdateStatus(booking.id, 'confirmed')}
-            />
-          ) : canCollect ? (
-            <Button
-              type="button"
-              data-no-drag="true"
-              label="Cobrar"
-              size="sm"
-              variant="secondary"
-              icon={<DollarSign size={12} aria-hidden="true" />}
-              isDisabled={isBusy}
-              onClick={() => onOpenCheckout(booking)}
-            />
-          ) : null}
+          ) : (
+            renderPrimaryQuickAction()
+          )}
         </HStack>
       ) : null}
 

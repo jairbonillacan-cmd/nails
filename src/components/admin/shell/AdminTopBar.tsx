@@ -32,6 +32,7 @@ interface AdminTopBarProps {
   brandLogo: string;
   mobileMenuOpen: boolean;
   soundActive: boolean;
+  hideQuickNewBooking?: boolean;
   onOpenMobileMenu: () => void;
   onOpenQuickSearch: () => void;
   onToggleMute: () => void;
@@ -42,6 +43,7 @@ export function AdminTopBar({
   brandLogo,
   mobileMenuOpen,
   soundActive,
+  hideQuickNewBooking = false,
   onOpenMobileMenu,
   onOpenQuickSearch,
   onToggleMute,
@@ -276,14 +278,16 @@ export function AdminTopBar({
           </button>
         </Popover>
 
-        <Button
-          label="Nueva cita"
-          variant="primary"
-          size="md"
-          className="ad-topbar-cta fx-press"
-          icon={<Plus size={15} aria-hidden="true" />}
-          href={agendaHref({ new: true })}
-        />
+        {!hideQuickNewBooking ? (
+          <Button
+            label="Nueva cita"
+            variant="primary"
+            size="md"
+            className="ad-topbar-cta fx-press"
+            icon={<Plus size={15} aria-hidden="true" />}
+            href={agendaHref({ new: true })}
+          />
+        ) : null}
       </HStack>
     </HStack>
   );

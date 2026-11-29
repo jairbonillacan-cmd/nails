@@ -44,6 +44,68 @@ export interface CalendarNowIndicator {
   label: string;
 }
 
+export interface ScheduleOverlapLane {
+  readonly laneIndex: number;
+  readonly laneCount: number;
+}
+
+export function computeDayOverlapLanes(
+  bookings: readonly Pick<BookingWithRelations, 'id' | 'startAt' | 'totalDurationMinutes'>[],
+  timezone: string,
+): Map<string, ScheduleOverlapLane> {
+  const result = new Map<string, ScheduleOverlapLane>();
+  if (bookings.length === 0) return result;
+
+  const intervals = bookings
+    .map((booking) => {
+      const start = getLocalMinutesInTimezone(booking.startAt, timezone);
+      const duration = Math.max(30, booking.totalDurationMinutes);
+      return {
+        id: booking.id,
+        start,
+        end: start + duration,
+      };
+    })
+    .toSorted((a, b) => {
+      if (a.start !== b.start) return a.start - b.start;
+      if (a.end !== b.end) return b.end - a.end;
+      return a.id.localeCompare(b.id);
+    });
+
+  let cluster: Array<{ id: string; start: number; end: number; laneIndex: number }> = [];
+  let clusterMaxEnd = -1;
+  let laneEnds: number[] = [];
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const laneCount = Math.max(1, laneEnds.length);
+    for (const item of cluster) {
+      result.set(item.id, { laneIndex: item.laneIndex, laneCount });
+    }
+    cluster = [];
+    laneEnds = [];
+    clusterMaxEnd = -1;
+  };
+
+  for (const item of intervals) {
+    if (cluster.length > 0 && item.start >= clusterMaxEnd) {
+      flushCluster();
+    }
+    let assignedLane = laneEnds.findIndex((endMin) => endMin <= item.start);
+    if (assignedLane === -1) {
+      assignedLane = laneEnds.length;
+      laneEnds.push(item.end);
+    } else {
+      laneEnds[assignedLane] = item.end;
+    }
+    cluster.push({ ...item, laneIndex: assignedLane });
+    clusterMaxEnd = Math.max(clusterMaxEnd, item.end);
+  }
+
+  flushCluster();
+  return result;
+}
+
 export function shiftDateKey(dateKey: string, deltaDays: number): string {
   const [y = 2026, m = 1, d = 1] = dateKey.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));

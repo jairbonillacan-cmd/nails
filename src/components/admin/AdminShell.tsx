@@ -305,6 +305,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             brandLogo={brandLogo}
             mobileMenuOpen={mobileMenuOpen}
             soundActive={soundActive}
+            hideQuickNewBooking={pathname === '/admin/citas'}
             onOpenMobileMenu={handleOpenMobileMenu}
             onOpenQuickSearch={handleOpenQuickSearch}
             onToggleMute={toggleMute}

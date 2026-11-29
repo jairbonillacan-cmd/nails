@@ -166,10 +166,11 @@ export async function POST(request: NextRequest) {
     const parsed = AdminOperationsPostSchema.parse(rawBody);
 
     if (parsed.kind === 'calendar') {
-      if (
+      const canManageOwnCalendar =
         session.user.role === 'specialist' &&
-        (!session.user.staffMemberId || parsed.staffId !== session.user.staffMemberId)
-      ) {
+        Boolean(session.user.staffMemberId) &&
+        parsed.staffId === session.user.staffMemberId;
+      if (session.user.role !== 'owner' && !canManageOwnCalendar) {
         return NextResponse.json(
           { error: ADMIN_ERROR_MESSAGES.forbidden },
           { status: 403, headers: ADMIN_PRIVATE_HEADERS },
