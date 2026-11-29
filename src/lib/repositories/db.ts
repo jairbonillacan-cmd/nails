@@ -5882,26 +5882,40 @@ export async function upsertStaffMember(
 }
 
 export async function upsertAdminUser(
-  input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string },
+  input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string; password?: string },
 ): Promise<AdminUser> {
   if (isSupabaseEnabled()) {
     return createSupabaseRepository().upsertAdminUser(input);
   }
+  const safeInput = {
+    ...(input.id ? { id: input.id } : {}),
+    email: input.email.trim().toLowerCase(),
+    fullName: input.fullName.trim(),
+    role: input.role,
+    staffMemberId: input.staffMemberId ?? null,
+    isActive: input.isActive ?? true,
+  };
   return withWriteLock((db) => {
-    const existing = input.id
-      ? db.adminUsers.find((u) => u.id === input.id)
-      : db.adminUsers.find((u) => u.email.toLowerCase() === input.email.toLowerCase());
+    const existing = safeInput.id
+      ? db.adminUsers.find((u) => u.id === safeInput.id)
+      : db.adminUsers.find((u) => u.email.toLowerCase() === safeInput.email);
     if (existing) {
-      Object.assign(existing, input);
+      Object.assign(existing, {
+        email: safeInput.email,
+        fullName: safeInput.fullName,
+        role: safeInput.role,
+        staffMemberId: safeInput.staffMemberId,
+        isActive: safeInput.isActive,
+      });
       return existing;
     }
     const created: AdminUser = {
       id: `adm-${crypto.randomUUID().slice(0, 8)}`,
-      email: input.email.trim().toLowerCase(),
-      fullName: input.fullName.trim(),
-      role: input.role,
-      staffMemberId: input.staffMemberId ?? null,
-      isActive: input.isActive ?? true,
+      email: safeInput.email,
+      fullName: safeInput.fullName,
+      role: safeInput.role,
+      staffMemberId: safeInput.staffMemberId,
+      isActive: safeInput.isActive,
       createdAt: new Date().toISOString(),
     };
     db.adminUsers.push(created);

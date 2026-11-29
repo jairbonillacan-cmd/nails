@@ -2,6 +2,16 @@ import { z } from 'zod';
 import { AdminRoleSchema } from './enums';
 import { NonEmptyIdSchema } from './primitives';
 
+const AdminPasswordSchema = z
+  .string()
+  .max(128, 'La contraseña no puede tener más de 128 caracteres.')
+  .refine(
+    (value) => value.length === 0 || value.length >= 8,
+    'La contraseña debe tener al menos 8 caracteres.',
+  )
+  .transform((value) => (value.length > 0 ? value : undefined))
+  .optional();
+
 const UpsertAdminUserSchema = z
   .object({
     id: NonEmptyIdSchema.optional(),
@@ -10,6 +20,7 @@ const UpsertAdminUserSchema = z
     role: AdminRoleSchema,
     staffMemberId: NonEmptyIdSchema.nullable().default(null),
     isActive: z.boolean().default(true),
+    password: AdminPasswordSchema,
   })
   .strict();
 

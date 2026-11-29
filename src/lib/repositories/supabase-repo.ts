@@ -1379,6 +1379,94 @@ function isSlotConflictPgError(error: { code?: string; message?: string } | null
   return false;
 }
 
+function isUniqueViolationPgError(
+  error: { code?: string; message?: string; details?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.code === '23505') return true;
+  const combined = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return combined.includes('duplicate key value violates unique constraint');
+}
+
+function buildBookingClientPatch(
+  existing: Tables['clients']['Row'],
+  params: {
+    clientName: string;
+    clientEmail?: string | null;
+    clientBirthday?: string | null;
+    normalizedInstagram: string | null;
+    nowIso: string;
+  },
+): Tables['clients']['Update'] {
+  const patch: Tables['clients']['Update'] = {
+    full_name: params.clientName.trim() || existing.full_name,
+    email: params.clientEmail?.trim() || existing.email,
+    birthday: params.clientBirthday || existing.birthday,
+    updated_at: params.nowIso,
+  };
+  if (params.normalizedInstagram) {
+    patch.instagram_handle = params.normalizedInstagram;
+  }
+  return patch;
+}
+
+function applyBookingClientPatchResult(
+  existing: Tables['clients']['Row'],
+  patch: Tables['clients']['Update'],
+  nowIso: string,
+): ClientProfile {
+  return mapClientRow({
+    ...existing,
+    full_name: patch.full_name ?? existing.full_name,
+    email: patch.email !== undefined ? patch.email : existing.email,
+    instagram_handle:
+      patch.instagram_handle !== undefined
+        ? patch.instagram_handle
+        : existing.instagram_handle,
+    birthday: patch.birthday !== undefined ? patch.birthday : existing.birthday,
+    updated_at: nowIso,
+  });
+}
+
+const MAX_BOOKING_ATOMIC_ATTEMPTS = 5;
+
+function isAuthUserAlreadyRegisteredError(
+  error: { message?: string; code?: string; status?: number } | null | undefined,
+): boolean {
+  if (!error) return false;
+  const code = (error.code ?? '').toLowerCase();
+  if (code === 'email_exists' || code === 'user_already_exists') return true;
+  const msg = (error.message ?? '').toLowerCase();
+  return (
+    msg.includes('already been registered') ||
+    msg.includes('already registered') ||
+    msg.includes('already exists')
+  );
+}
+
+async function findSupabaseAuthUserIdByEmail(
+  authAdmin: SupabaseClient<Database>['auth']['admin'],
+  normalizedEmail: string,
+): Promise<string | null> {
+  const perPage = 1000;
+  for (let page = 1; page <= 10; page += 1) {
+    const { data, error } = await authAdmin.listUsers({ page, perPage });
+    if (error || !data?.users) {
+      return null;
+    }
+    const matched = data.users.find(
+      (candidate) => candidate.email?.trim().toLowerCase() === normalizedEmail,
+    );
+    if (matched?.id) {
+      return matched.id;
+    }
+    if (data.users.length < perPage) {
+      return null;
+    }
+  }
+  return null;
+}
+
 function findNearestAfterConflict(
   ctx: AvailabilityContext,
   conflictedSlot: AvailableSlot,
@@ -3919,8 +4007,7 @@ export function createSupabaseRepository(
         phonesMatchE164(row.phone_e164, normalized),
       );
 
-      let savedRow: Tables['clients']['Row'];
-      if (matchedRow) {
+      const buildPortalClientPatch = (): Tables['clients']['Update'] => {
         const patch: Tables['clients']['Update'] = {
           full_name: trimmedName,
           updated_at: nowIso,
@@ -3928,11 +4015,16 @@ export function createSupabaseRepository(
         if (cleanEmail !== undefined) patch.email = cleanEmail;
         if (cleanInstagram !== undefined) patch.instagram_handle = cleanInstagram;
         if (cleanBirthday !== undefined) patch.birthday = cleanBirthday;
+        return patch;
+      };
 
+      const updateMatchedPortalClient = async (
+        rowId: string,
+      ): Promise<Tables['clients']['Row']> => {
         const { data, error } = await supabase
           .from('clients')
-          .update(patch)
-          .eq('id', matchedRow.id)
+          .update(buildPortalClientPatch())
+          .eq('id', rowId)
           .select('*')
           .single();
         if (error || !data) {
@@ -3941,7 +4033,12 @@ export function createSupabaseRepository(
             humanizeError(error?.message, 'No se pudo actualizar tu perfil.'),
           );
         }
-        savedRow = data;
+        return data;
+      };
+
+      let savedRow: Tables['clients']['Row'];
+      if (matchedRow) {
+        savedRow = await updateMatchedPortalClient(matchedRow.id);
       } else {
         const { data, error } = await supabase
           .from('clients')
@@ -3956,13 +4053,29 @@ export function createSupabaseRepository(
           })
           .select('*')
           .single();
-        if (error || !data) {
+        if (!error && data) {
+          savedRow = data;
+        } else if (isUniqueViolationPgError(error)) {
+          const raceRes = await supabase
+            .from('clients')
+            .select('*')
+            .in('phone_e164', phoneLookupVariants(normalized));
+          const raceRow = (raceRes.data ?? []).find((row) =>
+            phonesMatchE164(row.phone_e164, normalized),
+          );
+          if (!raceRow) {
+            throw new PolicyError(
+              'CLIENT_CREATE_FAILED',
+              humanizeError(error?.message, 'No se pudo guardar tu perfil.'),
+            );
+          }
+          savedRow = await updateMatchedPortalClient(raceRow.id);
+        } else {
           throw new PolicyError(
             'CLIENT_CREATE_FAILED',
             humanizeError(error?.message, 'No se pudo guardar tu perfil.'),
           );
         }
-        savedRow = data;
       }
 
       const client = mapClientRow(savedRow);
@@ -4580,34 +4693,29 @@ export function createSupabaseRepository(
         .eq('phone_e164', phoneE164)
         .maybeSingle();
 
-      let clientId: string;
-      let clientProfile: ClientProfile;
-      if (existingClientRes.data) {
-        clientId = existingClientRes.data.id;
-        const clientPatch: Tables['clients']['Update'] = {
-          full_name: params.clientName.trim() || existingClientRes.data.full_name,
-          email: params.clientEmail?.trim() || existingClientRes.data.email,
-          birthday: params.clientBirthday || existingClientRes.data.birthday,
-          updated_at: nowIso,
-        };
-        if (normalizedInstagram) {
-          clientPatch.instagram_handle = normalizedInstagram;
-        }
-        await supabase.from('clients').update(clientPatch).eq('id', clientId);
-        clientProfile = mapClientRow({
-          ...existingClientRes.data,
-          full_name: clientPatch.full_name ?? existingClientRes.data.full_name,
-          email: clientPatch.email !== undefined ? clientPatch.email : existingClientRes.data.email,
-          instagram_handle:
-            clientPatch.instagram_handle !== undefined
-              ? clientPatch.instagram_handle
-              : existingClientRes.data.instagram_handle,
-          birthday:
-            clientPatch.birthday !== undefined
-              ? clientPatch.birthday
-              : existingClientRes.data.birthday,
-          updated_at: nowIso,
+      let clientId = '';
+      let clientProfile: ClientProfile | null = null;
+      const syncExistingBookingClient = async (
+        row: Tables['clients']['Row'],
+      ): Promise<{ clientId: string; clientProfile: ClientProfile }> => {
+        const clientPatch = buildBookingClientPatch(row, {
+          clientName: params.clientName,
+          clientEmail: params.clientEmail,
+          clientBirthday: params.clientBirthday,
+          normalizedInstagram,
+          nowIso,
         });
+        await supabase.from('clients').update(clientPatch).eq('id', row.id);
+        return {
+          clientId: row.id,
+          clientProfile: applyBookingClientPatchResult(row, clientPatch, nowIso),
+        };
+      };
+
+      if (existingClientRes.data) {
+        const synced = await syncExistingBookingClient(existingClientRes.data);
+        clientId = synced.clientId;
+        clientProfile = synced.clientProfile;
       } else {
         const insertedClient = await supabase
           .from('clients')
@@ -4622,14 +4730,27 @@ export function createSupabaseRepository(
           })
           .select('*')
           .single();
-        if (insertedClient.error || !insertedClient.data) {
+        if (!insertedClient.error && insertedClient.data) {
+          clientId = insertedClient.data.id;
+          clientProfile = mapClientRow(insertedClient.data);
+        } else if (isUniqueViolationPgError(insertedClient.error)) {
+          const racedClientRes = await supabase
+            .from('clients')
+            .select('*')
+            .eq('phone_e164', phoneE164)
+            .maybeSingle();
+          if (racedClientRes.data) {
+            const synced = await syncExistingBookingClient(racedClientRes.data);
+            clientId = synced.clientId;
+            clientProfile = synced.clientProfile;
+          }
+        }
+        if (!clientId || !clientProfile) {
           throw new PolicyError(
             'CLIENT_UPSERT_FAILED',
             humanizeError(insertedClient.error?.message, 'No se pudo registrar a la clienta.'),
           );
         }
-        clientId = insertedClient.data.id;
-        clientProfile = mapClientRow(insertedClient.data);
       }
 
       const needsManualConfirm =
@@ -4637,8 +4758,8 @@ export function createSupabaseRepository(
         (service.requiresConfirmation ||
           (service.depositRequired && settings.paymentMode === 'manual_transfer'));
       const status = needsManualConfirm ? 'pending_confirmation' : 'confirmed';
-      const bookingCode = generateBookingCode(clock);
-      const manageToken = clock.randomUUID().replace(/-/g, '');
+      let bookingCode = generateBookingCode(clock);
+      let manageToken = clock.randomUUID().replace(/-/g, '');
       const totalPriceCents = Math.max(0, subtotalCents - discountCents);
       const depositAmountCents = service.depositRequired ? service.depositAmountCents : 0;
 
@@ -4647,9 +4768,12 @@ export function createSupabaseRepository(
       const initialPaymentProofUrl =
         validatedProof.kind === 'url' ? validatedProof.url : null;
 
-      const { data: createdBookingId, error: rpcError } = await supabase.rpc(
-        'create_booking_atomic',
-        {
+      let createdBookingId: string | null = null;
+      let rpcError: { code?: string; message?: string; details?: string; hint?: string } | null =
+        null;
+
+      for (let attempt = 0; attempt < MAX_BOOKING_ATOMIC_ATTEMPTS; attempt += 1) {
+        const rpcRes = await supabase.rpc('create_booking_atomic', {
           p_booking_code: bookingCode,
           p_manage_token: manageToken,
           p_idempotency_key: params.idempotencyKey || null,
@@ -4680,10 +4804,12 @@ export function createSupabaseRepository(
             extra_minutes: addon.extraMinutes,
             extra_price_cents: addon.extraPriceCents,
           })),
-        },
-      );
-
-      if (rpcError || !createdBookingId) {
+        });
+        createdBookingId = rpcRes.data ?? null;
+        rpcError = rpcRes.error;
+        if (!rpcError && createdBookingId) {
+          break;
+        }
         if (isSlotConflictPgError(rpcError)) {
           const suggestions = findNearestAfterConflict(ctxForSlot, slot, slot.staffId);
           throw new SlotConflictError(
@@ -4691,6 +4817,26 @@ export function createSupabaseRepository(
             suggestions,
           );
         }
+        if (!isUniqueViolationPgError(rpcError)) {
+          break;
+        }
+        if (params.idempotencyKey) {
+          const existingByKey = await supabase
+            .from('bookings')
+            .select('id')
+            .eq('idempotency_key', params.idempotencyKey)
+            .maybeSingle();
+          if (existingByKey.data?.id) {
+            return getBookingByIdHydrated(existingByKey.data.id);
+          }
+        }
+        if (attempt + 1 < MAX_BOOKING_ATOMIC_ATTEMPTS) {
+          bookingCode = generateBookingCode(clock);
+          manageToken = clock.randomUUID().replace(/-/g, '');
+        }
+      }
+
+      if (rpcError || !createdBookingId) {
         const pgErr = extractPgErrorCode(
           rpcError,
           'No se pudo guardar la cita. Intenta de nuevo.',
@@ -6631,28 +6777,178 @@ export function createSupabaseRepository(
     },
 
     async upsertAdminUser(
-      input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string },
+      input: Omit<AdminUser, 'id' | 'createdAt'> & { id?: string; password?: string },
     ): Promise<AdminUser> {
       const supabase = getClient();
-      const payload = {
-        email: input.email.trim().toLowerCase(),
-        full_name: input.fullName.trim(),
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const trimmedName = input.fullName.trim();
+      const suppliedPassword =
+        typeof input.password === 'string' && input.password.length > 0
+          ? input.password
+          : undefined;
+
+      let existingRow: { id: string; email: string; auth_user_id: string | null } | null = null;
+      if (input.id) {
+        const existingRes = await supabase
+          .from('admin_users')
+          .select('id, email, auth_user_id')
+          .eq('id', input.id)
+          .maybeSingle();
+        if (existingRes.error) {
+          throw new PolicyError(
+            'ADMIN_USER_UPSERT_FAILED',
+            humanizeError(existingRes.error.message, 'No se pudo consultar el acceso al panel.'),
+          );
+        }
+        if (!existingRes.data) {
+          throw new PolicyError(
+            'ADMIN_USER_NOT_FOUND',
+            'No encontramos ese acceso en el equipo.',
+          );
+        }
+        existingRow = existingRes.data;
+      } else {
+        const duplicateRes = await supabase
+          .from('admin_users')
+          .select('id')
+          .eq('email', normalizedEmail)
+          .maybeSingle();
+        if (duplicateRes.data) {
+          throw new PolicyError(
+            'ADMIN_USER_EXISTS',
+            'Ya existe un acceso registrado con ese correo. Edítalo en la lista.',
+          );
+        }
+      }
+
+      const serviceRoleConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+      const authAdmin = serviceRoleConfigured
+        ? (clientOverride?.auth?.admin ?? createSupabaseAdminClient().auth.admin)
+        : null;
+      let resolvedAuthUserId: string | null | undefined = existingRow?.auth_user_id;
+
+      if (authAdmin && (suppliedPassword !== undefined || !input.id)) {
+        const targetEmail = existingRow
+          ? existingRow.email.trim().toLowerCase()
+          : normalizedEmail;
+        try {
+          if (resolvedAuthUserId) {
+            if (suppliedPassword !== undefined) {
+              const { error: updateErr } = await authAdmin.updateUserById(
+                resolvedAuthUserId,
+                {
+                  password: suppliedPassword,
+                  email_confirm: true,
+                  user_metadata: { full_name: trimmedName },
+                },
+              );
+              if (updateErr) {
+                throw new PolicyError(
+                  'ADMIN_USER_AUTH_SYNC_FAILED',
+                  humanizeError(
+                    updateErr.message,
+                    'No se pudo actualizar la contraseña del acceso.',
+                  ),
+                );
+              }
+            }
+          } else {
+            const { data: createdAuth, error: createAuthErr } =
+              await authAdmin.createUser({
+                email: targetEmail,
+                ...(suppliedPassword !== undefined ? { password: suppliedPassword } : {}),
+                email_confirm: true,
+                user_metadata: { full_name: trimmedName },
+              });
+            if (!createAuthErr && createdAuth.user?.id) {
+              resolvedAuthUserId = createdAuth.user.id;
+            } else if (isAuthUserAlreadyRegisteredError(createAuthErr)) {
+              const matchedAuthUserId = await findSupabaseAuthUserIdByEmail(
+                authAdmin,
+                targetEmail,
+              );
+              if (!matchedAuthUserId) {
+                throw new PolicyError(
+                  'ADMIN_USER_AUTH_SYNC_FAILED',
+                  'Ya existe una cuenta con ese correo, pero no pudimos vincularla. Intenta de nuevo.',
+                );
+              }
+              if (suppliedPassword !== undefined) {
+                const { error: updateErr } = await authAdmin.updateUserById(
+                  matchedAuthUserId,
+                  {
+                    password: suppliedPassword,
+                    email_confirm: true,
+                    user_metadata: { full_name: trimmedName },
+                  },
+                );
+                if (updateErr) {
+                  throw new PolicyError(
+                    'ADMIN_USER_AUTH_SYNC_FAILED',
+                    humanizeError(
+                      updateErr.message,
+                      'No se pudo actualizar la contraseña del acceso.',
+                    ),
+                  );
+                }
+              }
+              resolvedAuthUserId = matchedAuthUserId;
+            } else {
+              throw new PolicyError(
+                'ADMIN_USER_AUTH_SYNC_FAILED',
+                humanizeError(
+                  createAuthErr?.message,
+                  'No se pudo crear el acceso con contraseña.',
+                ),
+              );
+            }
+          }
+        } catch (err) {
+          if (err instanceof PolicyError) {
+            throw err;
+          }
+          throw new PolicyError(
+            'ADMIN_USER_AUTH_SYNC_FAILED',
+            'No se pudo configurar la contraseña del acceso. Intenta de nuevo.',
+          );
+        }
+      }
+
+      const updatePayload: Tables['admin_users']['Update'] = {
+        email: normalizedEmail,
+        full_name: trimmedName,
         role: input.role,
         staff_member_id: input.staffMemberId ?? null,
         is_active: input.isActive ?? true,
         updated_at: clock.now().toISOString(),
+        ...(resolvedAuthUserId ? { auth_user_id: resolvedAuthUserId } : {}),
       };
       const query = input.id
         ? supabase
             .from('admin_users')
-            .update(payload)
+            .update(updatePayload)
             .eq('id', input.id)
             .select('*')
             .single()
-        : supabase.from('admin_users').insert(payload).select('*').single();
+        : supabase
+            .from('admin_users')
+            .insert({
+              ...updatePayload,
+              email: normalizedEmail,
+              full_name: trimmedName,
+              role: input.role,
+            })
+            .select('*')
+            .single();
 
       const { data, error } = await query;
       if (error || !data) {
+        if (isUniqueViolationPgError(error)) {
+          throw new PolicyError(
+            'ADMIN_USER_EXISTS',
+            'Ya existe un acceso registrado con ese correo. Edítalo en la lista.',
+          );
+        }
         throw new PolicyError(
           'ADMIN_USER_UPSERT_FAILED',
           humanizeError(error?.message, 'No se pudo guardar el acceso al panel.'),

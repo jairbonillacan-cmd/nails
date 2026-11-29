@@ -5,6 +5,7 @@ import {
   findActiveSupabaseAdminByAuthUserId,
   getAdminCookieOptions,
   getAdminSession,
+  getConfirmedAuthUserEmail,
   isLocalDemoAuthEnabled,
 } from '@/lib/auth/admin-session';
 import { DemoLoginSchema, SupabaseLoginSchema } from '@/lib/contracts';
@@ -121,7 +122,10 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const adminUser = await findActiveSupabaseAdminByAuthUserId(data.user.id);
+      const adminUser = await findActiveSupabaseAdminByAuthUserId(
+        data.user.id,
+        getConfirmedAuthUserEmail(data.user),
+      );
       if (!adminUser) {
         try {
           await supabase.auth.signOut();

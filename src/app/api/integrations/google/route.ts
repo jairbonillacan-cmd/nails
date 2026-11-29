@@ -19,6 +19,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (session.user.role !== 'owner' && session.user.role !== 'specialist') {
+    return NextResponse.json(
+      {
+        error:
+          'Solo la dueña o la profesional de su propia agenda pueden conectar Google Calendar.',
+      },
+      { status: 403, headers: PRIVATE_HEADERS },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const requestedStaffId = searchParams.get('staffId')?.trim() || '';
 
