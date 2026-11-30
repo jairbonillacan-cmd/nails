@@ -11,19 +11,15 @@ import { ActionRow, StatusTag, SurfaceCard } from '@/components/ui';
 
 interface InventoryLowStockAlertProps {
   lowStock: readonly InventoryItem[];
-  isFilteredLow: boolean;
   busyByItem: Readonly<Record<string, string>>;
   optimisticDeltas: Readonly<Record<string, number>>;
-  onToggleFilterLow: () => void;
   onRestock: (itemId: string) => void;
 }
 
 export function InventoryLowStockAlert({
   lowStock,
-  isFilteredLow,
   busyByItem,
   optimisticDeltas,
-  onToggleFilterLow,
   onRestock,
 }: InventoryLowStockAlertProps) {
   if (lowStock.length === 0) return null;
@@ -35,15 +31,6 @@ export function InventoryLowStockAlert({
       icon={<AlertTriangle size={16} aria-hidden="true" />}
       title={`${lowStock.length} ${lowStock.length === 1 ? 'producto por acabarse' : 'productos por acabarse'}`}
       subtitle="Cuando compres más, toca «+1 Compré»."
-      actions={
-        <Button
-          type="button"
-          label={isFilteredLow ? 'Ver todo' : 'Ver solo por acabarse'}
-          variant="secondary"
-          size="sm"
-          onClick={onToggleFilterLow}
-        />
-      }
     >
       <VStack gap={2} width="100%">
         {lowStock.map((item) => {
@@ -52,7 +39,6 @@ export function InventoryLowStockAlert({
           return (
             <ActionRow
               key={item.id}
-              className="ad-subpanel"
               title={
                 <HStack gap={2} align="center" wrap="wrap">
                   <Text size="sm" weight="semibold">

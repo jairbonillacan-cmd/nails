@@ -157,20 +157,10 @@ export default function AdminReportsPage() {
           tone: 'default',
         },
         {
-          id: 'completion-rate',
-          label: 'Asistencia',
-          value: `${report.summary.completionRatePercent}%`,
-          sub: `${report.summary.totalBookings} cita${report.summary.totalBookings === 1 ? '' : 's'} en este período`,
-          tone: report.summary.completionRatePercent >= 80 ? 'success' : 'default',
-        },
-        {
           id: 'noshow-rate',
-          label: 'Inasistencias',
+          label: 'No llegaron',
           value: `${report.summary.noShowRatePercent}%`,
-          sub:
-            report.summary.noShowCount === 1
-              ? '1 no llegó'
-              : `${report.summary.noShowCount} no llegaron`,
+          sub: `${report.summary.noShowCount} de ${report.summary.totalBookings} cita${report.summary.totalBookings === 1 ? '' : 's'}`,
           tone: report.summary.noShowRatePercent >= 15 ? 'warning' : 'default',
         },
         {
@@ -295,9 +285,6 @@ export default function AdminReportsPage() {
             focusedStaffId={isSpecialistScope ? null : focusedStaffId}
             onClearStaffFocus={handleClearStaffFocus}
             canViewTeam={canViewTeam}
-            canViewLoyalty={canViewLoyalty}
-            canViewCash={canViewCash}
-            cajaPeriod={cajaPeriod}
           />
 
           <section

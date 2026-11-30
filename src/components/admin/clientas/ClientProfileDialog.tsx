@@ -40,7 +40,7 @@ import {
 } from '@/lib/format';
 import type { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { BookingWithRelations, ClientProfile, ServicePackage } from '@/lib/types';
-import { ConfirmActionDialog, StatusTag, SurfaceCard } from '@/components/ui';
+import { InlineConfirm, StatusTag, SurfaceCard } from '@/components/ui';
 import type { ClientNoShowStats } from './clientasActions';
 import {
   buildClientNewBookingUrl,
@@ -710,21 +710,32 @@ export function ClientProfileDialog({
                                 ? 'No se puede eliminar porque tiene citas o paquetes registrados en el historial del salón.'
                                 : 'Elimina permanentemente esta ficha si fue creada por error y no tiene citas ni paquetes.'}
                             </Text>
-                            <HStack justify="start">
-                              <Button
-                                type="button"
-                                label="Eliminar clienta"
-                                variant="destructive"
-                                size="sm"
-                                icon={<Trash2 size={14} aria-hidden="true" />}
-                                isDisabled={hasHistory || savingEdit || deletingClient}
-                                onClick={() => {
-                                  if (hasHistory) return;
-                                  setDeleteError(null);
-                                  setConfirmDeleteOpen(true);
-                                }}
+                            {confirmDeleteOpen && !hasHistory ? (
+                              <InlineConfirm
+                                title={`¿Borrar la ficha de ${client.fullName}?`}
+                                description="No se puede deshacer."
+                                confirmLabel="Sí, borrar ficha"
+                                isLoading={deletingClient}
+                                onCancel={() => setConfirmDeleteOpen(false)}
+                                onConfirm={() => void handleConfirmDelete()}
                               />
-                            </HStack>
+                            ) : (
+                              <HStack justify="start">
+                                <Button
+                                  type="button"
+                                  label="Eliminar clienta"
+                                  variant="destructive"
+                                  size="sm"
+                                  icon={<Trash2 size={14} aria-hidden="true" />}
+                                  isDisabled={hasHistory || savingEdit || deletingClient}
+                                  onClick={() => {
+                                    if (hasHistory) return;
+                                    setDeleteError(null);
+                                    setConfirmDeleteOpen(true);
+                                  }}
+                                />
+                              </HStack>
+                            )}
                           </VStack>
                         ) : null}
                       </VStack>
@@ -777,26 +788,6 @@ export function ClientProfileDialog({
           }
         />
       </Dialog>
-
-      {client && onDeleteClient ? (
-        <ConfirmActionDialog
-          isOpen={confirmDeleteOpen}
-          onOpenChange={(open) => {
-            if (!open && !deletingClient) setConfirmDeleteOpen(false);
-          }}
-          title={`¿Eliminar a ${client.fullName}?`}
-          description={
-            hasHistory
-              ? 'Esta clienta ya tiene citas o paquetes registrados; el sistema conservará su historial y bloqueará el borrado.'
-              : 'Se eliminará permanentemente esta ficha del directorio del salón. Esta acción no se puede deshacer.'
-          }
-          confirmLabel="Sí, eliminar clienta"
-          cancelLabel="Cancelar"
-          variant="destructive"
-          isLoading={deletingClient}
-          onConfirm={handleConfirmDelete}
-        />
-      ) : null}
     </>
   );
 }

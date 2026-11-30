@@ -172,13 +172,6 @@ export function DashboardAgendaCard({
     <SurfaceCard
       id="ad-ag"
       title={day === 'hoy' ? 'Próximas 3 citas' : 'Próximas de mañana'}
-      subtitle={
-        day === 'hoy'
-          ? `${metrics.headerDateLabel} · Resumen rápido`
-          : autoShowingTomorrow
-            ? 'Sin citas hoy · Vista rápida de mañana'
-            : 'Vista anticipada de mañana'
-      }
       count={filteredBookings.length > 0 ? filteredBookings.length : undefined}
       className="ad-card"
       actions={

@@ -4,6 +4,7 @@ import {
   cajaHref,
   clientasHref,
   fidelizacionHref,
+  horariosHref,
   inventarioHref,
   marcaHref,
   serviciosHref,
@@ -344,6 +345,15 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'availability'),
     },
     {
+      id: 'availability-diagnostic',
+      label: '¿Por qué no sale una hora?',
+      description: 'Revisa qué bloquea un horario en la página de reservas',
+      href: horariosHref({ tab: 'diagnostico' }),
+      keywords:
+        'no sale hora horario no aparece no hay lugar bloqueado diagnostico disponibilidad ocupado lleno',
+      visible: roleCanAccess(role, 'availability'),
+    },
+    {
       id: 'team',
       label: 'Equipo',
       description: 'Profesionales, comisiones y accesos del salón (G Q)',
@@ -412,7 +422,8 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       label: 'Insumos por acabarse',
       description: 'Revisar materiales por debajo del stock mínimo',
       href: inventarioHref({ filter: 'low_stock' }),
-      keywords: 'stock bajo acabarse alerta material comprar insumos',
+      keywords:
+        'stock bajo acabarse alerta material comprar insumos agotado agotados se acabo existencias reponer surtir faltante',
       visible: roleCanAccess(role, 'inventory'),
     },
     {

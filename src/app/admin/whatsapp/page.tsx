@@ -193,7 +193,6 @@ export default function AdminWhatsAppPage() {
       <VStack gap={4} className="ad-page">
         <PageHeader
           title="WhatsApp"
-          subtitle="Conversaciones con clientas, recordatorios automáticos y conexión con WhatsApp Business."
           actions={
             <Button
               type="button"

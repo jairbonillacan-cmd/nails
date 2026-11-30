@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Package, Pencil, Scissors, Search, ShoppingBag, Wallet } from 'lucide-react';
+import { Package, Pencil, Search, ShoppingBag } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
@@ -41,7 +41,6 @@ import {
   cajaHref,
   inventarioHref,
   parseInventarioParams,
-  serviciosHref,
   type InventarioFilterParam,
 } from '@/lib/admin-links';
 import { formatCurrency, formatUnitCount } from '@/lib/format';
@@ -101,7 +100,6 @@ export default function AdminInventoryPage() {
   const currency = data.settings.currency;
   const role = data.session.user.role;
   const canViewCash = roleCanAccess(role, 'cash');
-  const canViewServices = roleCanAccess(role, 'services');
   const effectiveInventory = data.inventory.map((item) => {
     const pendingDelta = optimisticDeltas[item.id] ?? 0;
     if (pendingDelta === 0) return item;
@@ -191,39 +189,13 @@ export default function AdminInventoryPage() {
         <PageHeader
           title="Inventario"
           subtitle="Te avisamos cuando algo se esté acabando."
-          actions={
-            <>
-              {canViewCash ? (
-                <Button
-                  label="Ir a Caja"
-                  variant="secondary"
-                  size="sm"
-                  icon={<Wallet size={14} aria-hidden="true" />}
-                  href={cajaHref({ tab: 'resumen' })}
-                />
-              ) : null}
-              {canViewServices ? (
-                <Button
-                  label="Servicios"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Scissors size={14} aria-hidden="true" />}
-                  href={serviciosHref()}
-                />
-              ) : null}
-              <InventoryItemForm currency={currency} onCreateItem={handleCreateItem} />
-            </>
-          }
+          actions={<InventoryItemForm currency={currency} onCreateItem={handleCreateItem} />}
         />
 
         <InventoryLowStockAlert
           lowStock={lowStock}
-          isFilteredLow={filterMode === 'low_stock'}
           busyByItem={busyByItem}
           optimisticDeltas={optimisticDeltas}
-          onToggleFilterLow={() =>
-            handleFilterChange(filterMode === 'low_stock' ? 'all' : 'low_stock')
-          }
           onRestock={(itemId) => void adjust(itemId, 1, 'restock', 'Reposición rápida desde alerta')}
         />
 

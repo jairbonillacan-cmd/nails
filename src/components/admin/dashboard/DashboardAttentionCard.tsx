@@ -83,6 +83,7 @@ export function DashboardAttentionCard({
 }: DashboardAttentionCardProps) {
   const [previewDeposit, setPreviewDeposit] = useState<DepositProofReviewItem | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [brokenProofUrls, setBrokenProofUrls] = useState<ReadonlySet<string>>(() => new Set());
   const currency = data.settings.currency;
   const role = data.session.user.role;
   const tz = metrics.tz;
@@ -172,7 +173,10 @@ export function DashboardAttentionCard({
                     deposit.paymentProofUrl?.startsWith('https://')),
               );
               const proofImageUrl =
-                deposit && !isExternalProofLink && isDisplayableProofUrl(deposit.paymentProofUrl)
+                deposit &&
+                !isExternalProofLink &&
+                isDisplayableProofUrl(deposit.paymentProofUrl) &&
+                !brokenProofUrls.has(deposit.paymentProofUrl ?? '')
                   ? deposit.paymentProofUrl
                   : null;
               const isConfirming = Boolean(deposit && confirmingBookingId === deposit.bookingId);
@@ -199,6 +203,9 @@ export function DashboardAttentionCard({
                         <img
                           src={proofImageUrl}
                           alt={`Comprobante de anticipo de ${deposit.clientName}`}
+                          onError={() =>
+                            setBrokenProofUrls((prev) => new Set(prev).add(proofImageUrl))
+                          }
                         />
                       </button>
                     ) : (

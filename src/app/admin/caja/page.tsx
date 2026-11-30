@@ -491,7 +491,6 @@ export default function AdminCashPage() {
       <PageHeader
         title="Caja"
         className="ad-caja-head"
-        subtitle="Cobros, gastos, corte del día y comisiones."
         actions={
           canManageCaja ? (
             <>
@@ -579,9 +578,7 @@ export default function AdminCashPage() {
           filteredCashEntries={filteredCashEntries}
           periodSummary={periodSummary}
           periodLabel={activePeriodText}
-          commissionsByStaff={commissionsByStaff}
           uncollectedBookings={uncollectedBookings}
-          uncollectedTotalCents={uncollectedTotalCents}
           splitDetails={filteredSplitDetails}
           bookingLookup={bookingLookup}
           cajaPeriod={cajaPeriod}
@@ -593,7 +590,6 @@ export default function AdminCashPage() {
           currency={currency}
           canRecordCash={canManageCaja}
           canViewClients={canViewClients}
-          isSpecialistView={isSpecialistView}
           deletingEntryId={deletingCashEntryId}
           highlightUncollected={highlightUncollected}
           onChangePeriod={handleChangePeriod}
@@ -601,7 +597,6 @@ export default function AdminCashPage() {
           onToggleMethodFilter={toggleMethodFilter}
           onChangeSearchQuery={setSearchQuery}
           onResetFilters={handleResetFilters}
-          onOpenCommissions={() => handleSelectTab('commissions')}
           onEditCashEntry={setEditingCashEntry}
           onRequestDeleteCashEntry={setDeleteCashTarget}
         />

@@ -19,8 +19,6 @@ import {
   MessageCircle,
   RotateCcw,
   Save,
-  Users,
-  Wallet,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
@@ -73,7 +71,6 @@ import {
   type InactiveClientRow,
 } from '@/components/admin/clientas/clientasTypes';
 import {
-  cajaHref,
   clientasHref,
   fidelizacionHref,
   parseFidelizacionParams,
@@ -630,7 +627,6 @@ export default function AdminLoyaltyPage() {
       <VStack className="ad-page" gap={5}>
         <PageHeader
           title="Fidelización"
-          subtitle="Sellos, paquetes de sesiones, cupones y campañas de retorno en un solo lugar."
           meta={
             savingLoyalty ? (
               <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
@@ -642,24 +638,6 @@ export default function AdminLoyaltyPage() {
                 {saveNotice.message}
               </Text>
             ) : undefined
-          }
-          actions={
-            <HStack gap={2} wrap="wrap">
-              <Button
-                label="Clientas"
-                variant="secondary"
-                size="sm"
-                icon={<Users size={14} aria-hidden="true" />}
-                href={clientasHref()}
-              />
-              <Button
-                label="Caja"
-                variant="ghost"
-                size="sm"
-                icon={<Wallet size={14} aria-hidden="true" />}
-                href={cajaHref({ tab: 'resumen' })}
-              />
-            </HStack>
           }
         />
 

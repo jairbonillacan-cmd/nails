@@ -7,7 +7,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
-import { OwnerPinDialog } from '@/components/admin/config/OwnerPinDialog';
+import { InlineConfirm, OwnerPinField } from '@/components/ui';
+import { isOwnerPinReady } from '@/lib/forms/owner-pin';
 import { parseNailTechNotes } from '@/components/admin/clientas/nailTechProfile';
 import { phonesMatchE164 } from '@/lib/format';
 import type { ClientProfile, Service, ServiceAddon, StaffMember } from '@/lib/types';
@@ -104,6 +105,7 @@ export function NewBookingDialog({
   );
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [ownerPinDraft, setOwnerPinDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -258,6 +260,7 @@ export function NewBookingDialog({
       setAddonIds([]);
       setAdvanced(createInitialAdvancedState());
       setPinDialogOpen(false);
+      setOwnerPinDraft('');
       onOpenChange(false);
       try {
         await onCreated(result.message, result.description);
@@ -403,42 +406,55 @@ export function NewBookingDialog({
           }
           footer={
             <LayoutFooter hasDivider>
-              <Button
-                type="submit"
-                form="new-booking-form"
-                label={
-                  saving
-                    ? advanced.isRecurring
-                      ? 'Agendando retoques…'
-                      : 'Guardando cita…'
-                    : advanced.isRecurring
-                      ? `Guardar serie (${advanced.recurrenceCount} citas)`
-                      : 'Guardar cita'
-                }
-                variant="primary"
-                size="md"
-                width="100%"
-                isLoading={saving}
-                isDisabled={!selectedSlot || saving}
-              />
+              {pinDialogOpen ? (
+                <InlineConfirm
+                  title="Cambiaste el precio del catálogo"
+                  description="La dueña debe autorizarlo con su PIN."
+                  confirmLabel="Autorizar y guardar"
+                  variant="primary"
+                  isLoading={saving}
+                  isConfirmDisabled={!isOwnerPinReady(ownerPinDraft)}
+                  error={pinError}
+                  onCancel={() => {
+                    setPinDialogOpen(false);
+                    setPinError(null);
+                    setOwnerPinDraft('');
+                  }}
+                  onConfirm={() => void submitBookingRequest(ownerPinDraft)}
+                >
+                  <OwnerPinField
+                    value={ownerPinDraft}
+                    onChange={setOwnerPinDraft}
+                    isDisabled={saving}
+                    onEnter={() => {
+                      if (isOwnerPinReady(ownerPinDraft)) void submitBookingRequest(ownerPinDraft);
+                    }}
+                  />
+                </InlineConfirm>
+              ) : (
+                <Button
+                  type="submit"
+                  form="new-booking-form"
+                  label={
+                    saving
+                      ? advanced.isRecurring
+                        ? 'Agendando retoques…'
+                        : 'Guardando cita…'
+                      : advanced.isRecurring
+                        ? `Guardar serie (${advanced.recurrenceCount} citas)`
+                        : 'Guardar cita'
+                  }
+                  variant="primary"
+                  size="md"
+                  width="100%"
+                  isLoading={saving}
+                  isDisabled={!selectedSlot || saving}
+                />
+              )}
             </LayoutFooter>
           }
         />
       </Dialog>
-
-      <OwnerPinDialog
-        isOpen={pinDialogOpen}
-        onOpenChange={(open) => {
-          setPinDialogOpen(open);
-          if (!open) setPinError(null);
-        }}
-        title="Autorizar cambio de precio"
-        description="Cambiar el precio respecto al catálogo requiere el PIN de autorización de Dueña."
-        actionLabel="Autorizar y guardar cita"
-        isSubmitting={saving}
-        error={pinError}
-        onConfirm={(pin) => submitBookingRequest(pin)}
-      />
     </>
   );
 }

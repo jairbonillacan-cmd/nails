@@ -11,16 +11,18 @@ import { Link } from '@astryxdesign/core/Link';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
-import { AtSign, ExternalLink, XCircle } from 'lucide-react';
+import { AtSign, FileCheck2 } from 'lucide-react';
 import {
   BookingStatusTag,
-  ConfirmActionDialog,
   CopyableField,
+  InlineConfirm,
+  OwnerPinField,
   StatusTag,
   SurfaceCard,
   type DepositProofReviewItem,
   type StatusTagTone,
 } from '@/components/ui';
+import { isOwnerPinReady } from '@/lib/forms/owner-pin';
 import { clientasHref, integracionesHref, whatsappHref } from '@/lib/admin-links';
 import { computeBookingBalance } from '@/lib/booking/balance';
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
@@ -87,8 +89,14 @@ interface BookingQuickPopoverProps {
   isRejectingDeposit?: boolean;
   isReminding: boolean;
   isRequestingReschedule: boolean;
+  isOwnerPinRequiredToCancel?: boolean;
+  ownerPinError?: string | null;
   onClose: () => void;
-  onUpdateStatus: (bookingId: string, status: BookingStatus) => Promise<boolean>;
+  onUpdateStatus: (
+    bookingId: string,
+    status: BookingStatus,
+    ownerPin?: string,
+  ) => Promise<boolean>;
   onCheckIn?: (bookingId: string) => Promise<boolean>;
   onRejectDeposit?: (bookingId: string, bookingCode: string, reason?: string) => Promise<boolean>;
   onOpenCheckout: (booking: BookingWithRelations) => void;
@@ -128,6 +136,8 @@ export function BookingQuickPopover({
   isRejectingDeposit = false,
   isReminding,
   isRequestingReschedule,
+  isOwnerPinRequiredToCancel = false,
+  ownerPinError = null,
   onClose,
   onUpdateStatus,
   onCheckIn,
@@ -148,9 +158,9 @@ export function BookingQuickPopover({
       (adminData.session.user.role === 'owner' || adminData.session.user.role === 'admin'),
   );
   const [proofZoomOpen, setProofZoomOpen] = useState(false);
-  const [pendingConfirm, setPendingConfirm] = useState<
-    'canceled' | 'no_show' | 'reject_deposit' | null
-  >(null);
+  const [pendingConfirm, setPendingConfirm] = useState<'canceled' | 'no_show' | null>(null);
+  const [cancelPin, setCancelPin] = useState('');
+  const [brokenProofUrl, setBrokenProofUrl] = useState<string | null>(null);
   const [actionError, setActionError] = useState<{
     bookingId: string;
     message: string;
@@ -252,21 +262,29 @@ export function BookingQuickPopover({
   const handleClose = () => {
     setProofZoomOpen(false);
     setPendingConfirm(null);
+    setCancelPin('');
     setActionError(null);
     onClose();
   };
 
-  const handleStatusAction = async (nextStatus: BookingStatus): Promise<boolean> => {
+  const handleStatusAction = async (
+    nextStatus: BookingStatus,
+    ownerPin?: string,
+  ): Promise<boolean> => {
     if (isBusy) return false;
     setActionError(null);
     try {
-      const ok = await onUpdateStatus(booking.id, nextStatus);
+      const ok = await onUpdateStatus(booking.id, nextStatus, ownerPin);
       if (ok) {
         handleClose();
         return true;
       }
-      setPendingConfirm(null);
       setProofZoomOpen(false);
+      if (nextStatus === 'canceled' && isOwnerPinRequiredToCancel) {
+        setCancelPin('');
+        return false;
+      }
+      setPendingConfirm(null);
       if (nextStatus !== 'canceled') {
         setActionError({
           bookingId: booking.id,
@@ -324,7 +342,6 @@ export function BookingQuickPopover({
     setActionError(null);
     try {
       const ok = await onRejectDeposit(booking.id, booking.bookingCode, reason);
-      setPendingConfirm(null);
       if (ok) {
         handleClose();
         return true;
@@ -335,7 +352,6 @@ export function BookingQuickPopover({
       });
       return false;
     } catch {
-      setPendingConfirm(null);
       setActionError({
         bookingId: booking.id,
         message: 'Error de conexión al rechazar el comprobante.',
@@ -420,10 +436,39 @@ export function BookingQuickPopover({
     onRequestCancel: () => setPendingConfirm('canceled'),
   };
 
+  const firstName = booking.client.fullName.split(' ')[0] || booking.client.fullName;
+  const needsCancelPin = pendingConfirm === 'canceled' && isOwnerPinRequiredToCancel;
+  const confirmCopy =
+    pendingConfirm === 'no_show'
+      ? {
+          title: `¿${firstName} no llegó a su cita?`,
+          description: 'Quedará como falta y cuenta para la regla de anticipo obligatorio.',
+          confirmLabel: 'Sí, no llegó',
+        }
+      : pendingConfirm === 'canceled'
+        ? {
+            title: `¿Cancelar la cita de ${firstName}?`,
+            description: 'El horario quedará libre en la agenda.',
+            confirmLabel: 'Sí, cancelar cita',
+          }
+        : null;
+  const isConfirmBlocked = needsCancelPin && !isOwnerPinReady(cancelPin);
+  const runPendingConfirm = () => {
+    if (!pendingConfirm || isConfirmBlocked) return;
+    void handleStatusAction(pendingConfirm, needsCancelPin ? cancelPin : undefined);
+  };
+  const hasProofToReview =
+    (Boolean(booking.paymentProofUrl) && (hasDisplayableProof || hasExternalProofLink)) ||
+    (isPending && booking.depositAmountCents > 0);
+  const showProofThumb =
+    hasDisplayableProof &&
+    Boolean(booking.paymentProofUrl) &&
+    booking.paymentProofUrl !== brokenProofUrl;
+
   return (
     <>
       <Dialog
-        isOpen={Boolean(booking)}
+        isOpen={Boolean(booking) && !proofReviewItem}
         onOpenChange={handleDialogOpenChange}
         purpose="info"
         width="min(32.5rem, 94vw)"
@@ -465,9 +510,7 @@ export function BookingQuickPopover({
                       hasPaymentProof={Boolean(booking.paymentProofUrl)}
                     />
                   )}
-                  {isCheckedIn ? (
-                    <StatusTag tone="success" label="En salón" />
-                  ) : null}
+                  {isCheckedIn ? <StatusTag tone="success" label="En salón" /> : null}
                   {isBusy ? (
                     <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
                       Actualizando…
@@ -507,90 +550,33 @@ export function BookingQuickPopover({
                       copyLabel="Copiar WhatsApp"
                       feedbackMessage="Número de WhatsApp copiado"
                     />
-                    {hasDisplayableProof && booking.paymentProofUrl ? (
+                    {hasProofToReview ? (
                       <HStack gap={3} align="center" wrap="wrap" paddingBlockStart={1}>
-                        <button
-                          type="button"
-                          className="ad-proof-thumb"
-                          aria-label={`Ampliar comprobante de ${booking.client.fullName}`}
-                          onClick={() => setProofZoomOpen(true)}
-                        >
-                          <img
-                            src={booking.paymentProofUrl}
-                            alt={`Comprobante de anticipo de ${booking.client.fullName}`}
-                            width={72}
-                            height={72}
-                            decoding="async"
-                          />
-                        </button>
-                        <VStack gap={1} className="rb-grow">
-                          <Text size="sm" weight="semibold">
-                            Comprobante de anticipo
-                          </Text>
-                          <HStack gap={1.5} wrap="wrap">
-                            <Button
-                              type="button"
-                              label="Ver comprobante"
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => setProofZoomOpen(true)}
+                        {showProofThumb && booking.paymentProofUrl ? (
+                          <button
+                            type="button"
+                            className="ad-proof-thumb"
+                            aria-label={`Ampliar comprobante de ${booking.client.fullName}`}
+                            onClick={() => setProofZoomOpen(true)}
+                          >
+                            <img
+                              src={booking.paymentProofUrl}
+                              alt={`Comprobante de anticipo de ${booking.client.fullName}`}
+                              width={72}
+                              height={72}
+                              decoding="async"
+                              onError={() => setBrokenProofUrl(booking.paymentProofUrl)}
                             />
-                            {canRejectProof ? (
-                              <Button
-                                type="button"
-                                label="Rechazar comprobante"
-                                variant="ghost"
-                                size="sm"
-                                icon={<XCircle size={14} aria-hidden="true" />}
-                                isDisabled={isBusy}
-                                onClick={() => setPendingConfirm('reject_deposit')}
-                              />
-                            ) : null}
-                          </HStack>
-                        </VStack>
-                      </HStack>
-                    ) : hasExternalProofLink && booking.paymentProofUrl ? (
-                      <HStack gap={2} align="center" wrap="wrap" paddingBlockStart={1}>
+                          </button>
+                        ) : null}
                         <Button
                           type="button"
-                          label="Revisar comprobante"
+                          label={isPending ? 'Revisar anticipo' : 'Ver comprobante'}
                           variant="secondary"
                           size="sm"
-                          icon={<ExternalLink size={14} aria-hidden="true" />}
+                          icon={<FileCheck2 size={14} aria-hidden="true" />}
                           onClick={() => setProofZoomOpen(true)}
                         />
-                        {canRejectProof ? (
-                          <Button
-                            type="button"
-                            label="Rechazar comprobante"
-                            variant="ghost"
-                            size="sm"
-                            icon={<XCircle size={14} aria-hidden="true" />}
-                            isDisabled={isBusy}
-                            onClick={() => setPendingConfirm('reject_deposit')}
-                          />
-                        ) : null}
-                      </HStack>
-                    ) : isPending && booking.depositAmountCents > 0 ? (
-                      <HStack gap={2} align="center" wrap="wrap" paddingBlockStart={1}>
-                        <Button
-                          type="button"
-                          label="Revisar anticipo"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setProofZoomOpen(true)}
-                        />
-                        {canRejectProof ? (
-                          <Button
-                            type="button"
-                            label="Rechazar comprobante"
-                            variant="ghost"
-                            size="sm"
-                            icon={<XCircle size={14} aria-hidden="true" />}
-                            isDisabled={isBusy}
-                            onClick={() => setPendingConfirm('reject_deposit')}
-                          />
-                        ) : null}
                       </HStack>
                     ) : null}
                   </VStack>
@@ -657,13 +643,40 @@ export function BookingQuickPopover({
                   />
                 ) : null}
 
-                <BookingPopoverActions section="secondary" {...sharedActionProps} />
+                {confirmCopy ? null : (
+                  <BookingPopoverActions section="secondary" {...sharedActionProps} />
+                )}
               </VStack>
             </LayoutContent>
           }
           footer={
             <LayoutFooter hasDivider>
-              <BookingPopoverActions section="primary" {...sharedActionProps} />
+              {confirmCopy ? (
+                <InlineConfirm
+                  title={confirmCopy.title}
+                  description={confirmCopy.description}
+                  confirmLabel={confirmCopy.confirmLabel}
+                  isLoading={isBusy}
+                  isConfirmDisabled={isConfirmBlocked}
+                  error={needsCancelPin ? ownerPinError : null}
+                  onCancel={() => {
+                    setPendingConfirm(null);
+                    setCancelPin('');
+                  }}
+                  onConfirm={runPendingConfirm}
+                >
+                  {needsCancelPin ? (
+                    <OwnerPinField
+                      value={cancelPin}
+                      onChange={setCancelPin}
+                      isDisabled={isBusy}
+                      onEnter={runPendingConfirm}
+                    />
+                  ) : null}
+                </InlineConfirm>
+              ) : (
+                <BookingPopoverActions section="primary" {...sharedActionProps} />
+              )}
             </LayoutFooter>
           }
         />
@@ -684,43 +697,6 @@ export function BookingQuickPopover({
           }
         />
       ) : null}
-
-      <ConfirmActionDialog
-        isOpen={pendingConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open && !isBusy) setPendingConfirm(null);
-        }}
-        title={
-          pendingConfirm === 'reject_deposit'
-            ? '¿Rechazar este comprobante?'
-            : pendingConfirm === 'no_show'
-              ? `¿Marcar a ${booking.client.fullName} como no asistió?`
-              : `¿Cancelar la cita de ${booking.client.fullName}?`
-        }
-        description={
-          pendingConfirm === 'reject_deposit'
-            ? `Le avisaremos a ${booking.client.fullName} que no pudimos validar su comprobante para que suba uno nuevo. Su horario seguirá apartado mientras tanto.`
-            : pendingConfirm === 'no_show'
-              ? 'La cita quedará registrada como inasistencia (no llegó) y contará para la política de faltas.'
-              : 'Se liberará este horario en la agenda y la cita cambiará a estado cancelada.'
-        }
-        confirmLabel={
-          pendingConfirm === 'reject_deposit'
-            ? 'Sí, rechazar'
-            : pendingConfirm === 'no_show'
-              ? 'Sí, marcar no llegó'
-              : 'Sí, cancelar cita'
-        }
-        variant="destructive"
-        isLoading={isBusy}
-        onConfirm={async () => {
-          if (pendingConfirm === 'reject_deposit') {
-            await handleRejectDepositAction();
-          } else if (pendingConfirm) {
-            await handleStatusAction(pendingConfirm);
-          }
-        }}
-      />
     </>
   );
 }

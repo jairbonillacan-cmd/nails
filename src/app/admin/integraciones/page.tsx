@@ -328,7 +328,6 @@ export default function AdminIntegrationsPage() {
       <VStack className="ad-page">
         <PageHeader
           title="Conexiones"
-          subtitle="Calendario, resumen de WhatsApp y estado de integraciones."
           meta={
             isAnyMutationBusy ? (
               <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">

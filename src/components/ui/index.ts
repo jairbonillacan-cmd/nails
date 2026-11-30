@@ -12,6 +12,8 @@ export { EmptyStateCard } from './EmptyStateCard';
 export { CopyableField } from './CopyableField';
 export { ActionRow } from './ActionRow';
 export { ConfirmActionDialog } from './ConfirmActionDialog';
+export { InlineConfirm } from './InlineConfirm';
+export { OwnerPinField } from './OwnerPinField';
 export { FilterPillBar, type FilterPillOption } from './FilterPillBar';
 export { SkeletonBlock, PageSkeleton } from './SkeletonBlock';
 export {

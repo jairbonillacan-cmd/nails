@@ -174,7 +174,6 @@ export default function AdminSettingsPage() {
       <VStack className="ad-page" gap={5}>
         <PageHeader
           title="Ajustes del salón"
-          subtitle="Cobro y anticipos, políticas de reserva y seguridad."
           meta={
             saving ? (
               <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">

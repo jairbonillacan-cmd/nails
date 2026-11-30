@@ -10,13 +10,11 @@ import { Link } from '@astryxdesign/core/Link';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  ArrowRight,
   Banknote,
   CheckCircle2,
   CreditCard,
   RotateCcw,
   Search,
-  Users,
 } from 'lucide-react';
 import { agendaHref } from '@/lib/admin-links';
 import {
@@ -39,7 +37,6 @@ import {
 import {
   formatInstagramDisplay,
   formatInstagramUrl,
-  type CommissionStaffRow,
   type SplitDetailRow,
   type UncollectedBookingRow,
 } from './cajaTypes';
@@ -49,9 +46,7 @@ interface CajaSummaryTabProps {
   filteredCashEntries: readonly CashRegisterEntry[];
   periodSummary: CajaPeriodSummary;
   periodLabel: string;
-  commissionsByStaff: readonly CommissionStaffRow[];
   uncollectedBookings: readonly UncollectedBookingRow[];
-  uncollectedTotalCents: number;
   splitDetails: readonly SplitDetailRow[];
   bookingLookup?: ReadonlyMap<string, CajaBookingSearchMeta>;
   cajaPeriod: CajaPeriod;
@@ -63,7 +58,6 @@ interface CajaSummaryTabProps {
   currency: 'MXN' | 'USD';
   canRecordCash: boolean;
   canViewClients?: boolean;
-  isSpecialistView: boolean;
   deletingEntryId: string | null;
   highlightUncollected: boolean;
   onChangePeriod: (next: CajaPeriod) => void;
@@ -71,7 +65,6 @@ interface CajaSummaryTabProps {
   onToggleMethodFilter: (next: CajaMethodFilter) => void;
   onChangeSearchQuery: (next: string) => void;
   onResetFilters: () => void;
-  onOpenCommissions: () => void;
   onEditCashEntry: (entry: CashRegisterEntry) => void;
   onRequestDeleteCashEntry: (entry: CashRegisterEntry) => void;
 }
@@ -99,9 +92,7 @@ export function CajaSummaryTab({
   filteredCashEntries,
   periodSummary,
   periodLabel,
-  commissionsByStaff,
   uncollectedBookings,
-  uncollectedTotalCents,
   splitDetails,
   bookingLookup,
   cajaPeriod,
@@ -113,7 +104,6 @@ export function CajaSummaryTab({
   currency,
   canRecordCash,
   canViewClients = false,
-  isSpecialistView,
   deletingEntryId,
   highlightUncollected,
   onChangePeriod,
@@ -121,12 +111,9 @@ export function CajaSummaryTab({
   onToggleMethodFilter,
   onChangeSearchQuery,
   onResetFilters,
-  onOpenCommissions,
   onEditCashEntry,
   onRequestDeleteCashEntry,
 }: CajaSummaryTabProps) {
-  const teamTotalCents = commissionsByStaff.reduce((sum, row) => sum + row.totalPayout, 0);
-
   return (
     <VStack gap={4}>
       {uncollectedBookings.length > 0 ? (
@@ -134,7 +121,6 @@ export function CajaSummaryTab({
           id="citas-sin-cobrar"
           title="Citas sin cobrar"
           count={uncollectedBookings.length}
-          subtitle={`Faltan ${formatCurrency(uncollectedTotalCents, currency)} por cobrar.`}
           tone={highlightUncollected ? 'accent' : 'warning'}
           icon={
             <VStack
@@ -372,36 +358,6 @@ export function CajaSummaryTab({
         onEditEntry={onEditCashEntry}
         onRequestDeleteEntry={onRequestDeleteCashEntry}
       />
-
-      {commissionsByStaff.length > 0 ? (
-        <SurfaceCard tone="subtle" padded>
-          <HStack justify="between" align="center" wrap="wrap" gap={3}>
-            <HStack gap={2} align="center" className="rb-grow">
-              <Users size={16} aria-hidden="true" />
-              <VStack gap={0.5} className="rb-grow">
-                <Text weight="semibold" size="sm">
-                  {isSpecialistView
-                    ? `Tus comisiones · ${periodLabel}`
-                    : `Comisiones del equipo · ${periodLabel}`}
-                </Text>
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {teamTotalCents > 0
-                    ? `Total acumulado: ${formatCurrency(teamTotalCents, currency)} entre comisiones y propinas.`
-                    : 'Sin comisiones ni propinas registradas en este periodo.'}
-                </Text>
-              </VStack>
-            </HStack>
-            <Button
-              type="button"
-              label="Ir a Comisiones"
-              variant="secondary"
-              size="sm"
-              icon={<ArrowRight size={14} aria-hidden="true" />}
-              onClick={onOpenCommissions}
-            />
-          </HStack>
-        </SurfaceCard>
-      ) : null}
     </VStack>
   );
 }

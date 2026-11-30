@@ -19,7 +19,7 @@ import type {
   WhatsAppThreadsListResponseDTO,
   WhatsAppThreadSummaryDTO,
 } from '@/lib/contracts';
-import { whatsappHref, type WhatsAppFilterParam } from '@/lib/admin-links';
+import { parseWhatsAppParams, whatsappHref, type WhatsAppFilterParam } from '@/lib/admin-links';
 import type { AdminOverviewPayload } from '@/lib/admin/overview-types';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { canonicalizeWhatsAppPhoneE164 } from '@/lib/notifications/whatsapp-inbox';
@@ -223,12 +223,13 @@ export function useWhatsAppWorkspace({
 }: UseWhatsAppWorkspaceOptions): UseWhatsAppWorkspaceReturn {
   const searchParams = useSearchParams();
 
+  const linkParams = parseWhatsAppParams(searchParams);
   const paramTab = searchParams.get('tab');
-  const paramPhone = searchParams.get('phone')?.trim() ?? '';
-  const paramClientId = searchParams.get('clientId')?.trim() ?? '';
-  const paramBookingId = searchParams.get('bookingId')?.trim() ?? '';
+  const paramPhone = linkParams.phone ?? '';
+  const paramClientId = linkParams.clientId ?? '';
+  const paramBookingId = linkParams.bookingId ?? '';
   const paramFilter = searchParams.get('filter')?.trim() ?? '';
-  const paramQ = searchParams.get('q')?.trim() ?? '';
+  const paramQ = linkParams.q ?? '';
 
   const [activeTab, setActiveTabState] = useState<WhatsAppTabId>(() =>
     parseWhatsAppTabParam(paramTab),

@@ -163,6 +163,22 @@ describe('parseAdminDateJump & quick search', () => {
     const cashMoveResults = buildQuickSearchResults(payload, 'movimiento de caja');
     expect(cashMoveResults.matchedNav.some((n) => n.id === 'caja-movement' && n.href === '/admin/caja?action=movement')).toBe(true);
 
+    const soldOutResults = buildQuickSearchResults(payload, 'agotado');
+    expect(
+      soldOutResults.matchedNav.some(
+        (n) => n.id === 'inventory-low' && n.href === '/admin/inventario?filter=low_stock',
+      ),
+    ).toBe(true);
+
+    const missingSlotResults = buildQuickSearchResults(payload, 'no sale hora');
+    expect(
+      missingSlotResults.matchedNav.some(
+        (n) =>
+          n.id === 'availability-diagnostic' &&
+          n.href === '/admin/disponibilidad?tab=diagnostico',
+      ),
+    ).toBe(true);
+
     const pkgResults = buildQuickSearchResults(payload, 'paquete prepagado');
     expect(pkgResults.matchedNav.some((n) => n.id === 'assign-package' && n.href === '/admin/fidelizacion?tab=paquetes')).toBe(true);
 
