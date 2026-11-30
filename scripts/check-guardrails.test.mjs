@@ -1355,3 +1355,54 @@ test('admin-human-errors: blocks raw Zod issues[0].message and technical jargon 
     'admin-human-errors',
   ]);
 });
+
+test('no-worker-cross-request-promise-cache: blocks Promise properties in Worker cache interfaces, allows method signatures', () => {
+  const badCache = [
+    'interface CacheEntry<T> {',
+    '  inFlight: Promise<T> | null;',
+    '  byKey: Map<string, Promise<T>>;',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(
+    rulesOf('src/lib/public/public-cache.ts', badCache),
+    ['no-worker-cross-request-promise-cache', 'no-worker-cross-request-promise-cache'],
+  );
+
+  const okInterface = [
+    'interface EdgeRateLimiter {',
+    '  limit(options: { key: string }): Promise<{ success: boolean }>;',
+    '  loader: () => Promise<string>;',
+    '}',
+    'interface PureValueCache<T> {',
+    '  value: T;',
+    '  fetchedAtMs: number;',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/lib/security/rate-limit.ts', okInterface), []);
+  assert.deepEqual(rulesOf('src/lib/public/public-cache.ts', okInterface), []);
+});
+
+test('shallow-history-null-state: requires null first arg in window.history.pushState/replaceState', () => {
+  const badShallow = [
+    'export function go(href: string) {',
+    '  window.history.replaceState(window.history.state, "", href);',
+    '  window.history.pushState({}, "", href);',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(
+    rulesOf('src/lib/hooks/useShallowUrlSync.ts', badShallow),
+    ['shallow-history-null-state', 'shallow-history-null-state'],
+  );
+
+  const okShallow = [
+    'export function go(href: string) {',
+    '  window.history.replaceState(null, "", href);',
+    '  window.history.pushState(null, "", href);',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/lib/hooks/useShallowUrlSync.ts', okShallow), []);
+});

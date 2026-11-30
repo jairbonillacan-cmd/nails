@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parseAgendaParams } from '@/lib/admin-links';
 import {
   buildAgendaNextHref,
+  extractAgendaQueryFromHref,
   normalizeAgendaUrlState,
+  resolveAgendaEffectiveSearchParams,
 } from './useAgendaUrlState';
 
 const TODAY = '2026-11-27';
@@ -91,5 +93,38 @@ describe('useAgendaUrlState pure URL normalization & transitions', () => {
       { todayKey: TODAY, lockedStaffId: 'staff-tere' },
     );
     expect(href).toBe('/admin/citas?view=day&panel=waitlist');
+  });
+
+  it('applies optimistic agenda query state synchronously before router searchParams reconcile', () => {
+    const initialParams = new URLSearchParams('view=day');
+    const initialState = normalizeAgendaUrlState(parseAgendaParams(initialParams), {
+      todayKey: TODAY,
+      lockedStaffId: null,
+      validStaffIds: STAFF_IDS,
+    });
+    const nextHref = buildAgendaNextHref(
+      initialState,
+      { view: 'week', dateKey: '2026-12-01' },
+      { todayKey: TODAY, lockedStaffId: null },
+    );
+    const optimisticQuery = extractAgendaQueryFromHref(nextHref);
+    const effective = resolveAgendaEffectiveSearchParams(
+      optimisticQuery,
+      initialParams,
+    );
+    const nextState = normalizeAgendaUrlState(parseAgendaParams(effective), {
+      todayKey: TODAY,
+      lockedStaffId: null,
+      validStaffIds: STAFF_IDS,
+    });
+
+    expect(nextState.explicitView).toBe('week');
+    expect(nextState.dateKey).toBe('2026-12-01');
+
+    const cleared = resolveAgendaEffectiveSearchParams(
+      null,
+      new URLSearchParams(optimisticQuery),
+    );
+    expect(parseAgendaParams(cleared).view).toBe('week');
   });
 });

@@ -24,7 +24,7 @@ export function LandingConnect({
   const [leftTop, leftBottom] = INSTAGRAM_PHOTOS.left;
   const [rightTop, rightBottom] = INSTAGRAM_PHOTOS.right;
   return (
-    <VStack as="section" aria-labelledby="ig-t" className="lk-section">
+    <VStack as="section" id="conecta" aria-labelledby="ig-t" className="lk-section">
       <VStack gap={6} align="center" className="lk-wrap">
         <VStack gap={2} align="center">
           <img

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as fc from 'fast-check';
+import { agendaHref, fidelizacionHref } from '@/lib/admin-links';
 import { shallowPushUrl, shallowReplaceUrl } from './useShallowUrlSync';
 
 describe('useShallowUrlSync helpers', () => {
@@ -17,7 +19,7 @@ describe('useShallowUrlSync helpers', () => {
     }
   });
 
-  it('uses history.replaceState/pushState synchronously on same pathname without calling Next router', () => {
+  it('passes null state to history.replaceState/pushState so Next App Router updates useSearchParams cleanly', () => {
     const replaceState = vi.fn();
     const pushState = vi.fn();
     Object.defineProperty(globalThis, 'window', {
@@ -29,7 +31,7 @@ describe('useShallowUrlSync helpers', () => {
           hash: '',
         },
         history: {
-          state: { idx: 1 },
+          state: { __NA: true, _N: true, idx: 1 },
           replaceState,
           pushState,
         },
@@ -39,29 +41,69 @@ describe('useShallowUrlSync helpers', () => {
     });
 
     const fallback = vi.fn();
-    shallowReplaceUrl('/admin/citas?view=day', fallback);
+    shallowReplaceUrl(agendaHref({ view: 'day' }), fallback);
     expect(replaceState).not.toHaveBeenCalled();
     expect(fallback).not.toHaveBeenCalled();
 
-    shallowReplaceUrl('/admin/citas?view=week', fallback);
-    expect(replaceState).toHaveBeenCalledWith(
-      { idx: 1 },
-      '',
-      '/admin/citas?view=week',
-    );
+    const weekUrl = agendaHref({ view: 'week' });
+    shallowReplaceUrl(weekUrl, fallback);
+    expect(replaceState).toHaveBeenCalledWith(null, '', weekUrl);
     expect(fallback).not.toHaveBeenCalled();
 
-    shallowPushUrl('/admin/citas?view=list&date=2026-12-01', fallback);
-    expect(pushState).toHaveBeenCalledWith(
-      { idx: 1 },
-      '',
-      '/admin/citas?view=list&date=2026-12-01',
-    );
+    const listUrl = agendaHref({ view: 'list', date: '2026-12-01' });
+    shallowPushUrl(listUrl, fallback);
+    expect(pushState).toHaveBeenCalledWith(null, '', listUrl);
     expect(fallback).not.toHaveBeenCalled();
 
-    shallowReplaceUrl('/admin/fidelizacion?tab=cupones', fallback);
-    expect(fallback).toHaveBeenCalledWith('/admin/fidelizacion?tab=cupones', {
+    const loyaltyUrl = fidelizacionHref({ tab: 'cupones' });
+    shallowReplaceUrl(loyaltyUrl, fallback);
+    expect(fallback).toHaveBeenCalledWith(loyaltyUrl, {
       scroll: false,
     });
+  });
+
+  it('satisfies same-route null state and cross-route fallback across arbitrary agenda transitions', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<'day' | 'week' | 'list'>('day', 'week', 'list'),
+        fc.constantFrom('2026-11-30', '2026-12-01', '2026-12-05'),
+        (view, date) => {
+          const replaceState = vi.fn();
+          const pushState = vi.fn();
+          Object.defineProperty(globalThis, 'window', {
+            value: {
+              location: {
+                origin: 'https://laikona.devand.net',
+                pathname: '/admin/citas',
+                search: '',
+                hash: '',
+              },
+              history: {
+                state: { __NA: true, _N: true },
+                replaceState,
+                pushState,
+              },
+            },
+            configurable: true,
+            writable: true,
+          });
+
+          const fallback = vi.fn();
+          const sameHref = agendaHref({ view, date });
+          shallowPushUrl(sameHref, fallback);
+          expect(pushState).toHaveBeenCalledWith(null, '', sameHref);
+          expect(fallback).not.toHaveBeenCalled();
+
+          shallowReplaceUrl(sameHref, fallback);
+          expect(replaceState).toHaveBeenCalledWith(null, '', sameHref);
+          expect(fallback).not.toHaveBeenCalled();
+
+          const crossHref = fidelizacionHref({ tab: 'paquetes' });
+          shallowReplaceUrl(crossHref, fallback);
+          expect(fallback).toHaveBeenCalledWith(crossHref, { scroll: false });
+        },
+      ),
+      { numRuns: 20 },
+    );
   });
 });

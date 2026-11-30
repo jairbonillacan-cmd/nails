@@ -35,7 +35,7 @@ export function shallowReplaceUrl(
   const { isSameRoute, isNoop } = isSamePathnameClientUrl(nextHref);
   if (isSameRoute) {
     if (!isNoop) {
-      window.history.replaceState(window.history.state, '', nextHref);
+      window.history.replaceState(null, '', nextHref);
     }
     return;
   }
@@ -49,7 +49,7 @@ export function shallowPushUrl(
   const { isSameRoute, isNoop } = isSamePathnameClientUrl(nextHref);
   if (isSameRoute) {
     if (!isNoop) {
-      window.history.pushState(window.history.state, '', nextHref);
+      window.history.pushState(null, '', nextHref);
     }
     return;
   }

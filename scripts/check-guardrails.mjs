@@ -71,6 +71,37 @@ function getJsxStringAttrValue(attrs, attrName) {
   return null;
 }
 
+function isDirectPromiseCachePropertyType(typeRefNode) {
+  let seenPropertySignature = false;
+  let cur = typeRefNode.parent;
+  while (cur) {
+    if (ts.isFunctionTypeNode(cur) || ts.isMethodSignature(cur)) {
+      return false;
+    }
+    if (ts.isPropertySignature(cur)) {
+      seenPropertySignature = true;
+    } else if (
+      seenPropertySignature &&
+      (ts.isInterfaceDeclaration(cur) || ts.isTypeLiteralNode(cur))
+    ) {
+      return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function isHistoryStateCall(expr) {
+  const callee = unwrapExpression(expr);
+  if (!ts.isPropertyAccessExpression(callee)) return false;
+  const methodName = callee.name.text;
+  if (methodName !== 'pushState' && methodName !== 'replaceState') return false;
+  const target = unwrapExpression(callee.expression);
+  if (ts.isIdentifier(target) && target.text === 'history') return true;
+  if (ts.isPropertyAccessExpression(target) && target.name.text === 'history') return true;
+  return false;
+}
+
 const PUBLIC_UI_DTO_BOUNDARY_FILES = new Set([
   'src/app/page.tsx',
   'src/components/LandingView.tsx',
@@ -1981,6 +2012,16 @@ export function checkSourceText(rawRel, text) {
   const isSeoNoLocalhost = isSeoNoLocalhostFile(rel);
   const isApiRoute = rel.startsWith('src/app/api/') && !testFile;
   const hasCsvContentType = !testFile && text.toLowerCase().includes('text/csv');
+  const checkWorkerCachePromises =
+    !testFile &&
+    (rel.startsWith('src/lib/public/') ||
+      rel.startsWith('src/lib/auth/') ||
+      rel.startsWith('src/lib/security/'));
+  const checkShallowHistoryNullState =
+    !testFile &&
+    (rel === 'src/lib/hooks/useShallowUrlSync.ts' ||
+      rel.startsWith('src/app/') ||
+      rel.startsWith('src/components/'));
 
   if (isAdminRouteRequiringAuth(rel)) {
     checkAdminAuthRequired(rel, sf, addViolation);
@@ -2546,6 +2587,40 @@ export function checkSourceText(rawRel, text) {
             `Unidad px inline prohibida en UI ("${val}"). Usa props de escala de Astryx, tokens o AspectRatio.`,
           );
         }
+      }
+    }
+
+    if (
+      checkWorkerCachePromises &&
+      ts.isTypeReferenceNode(node) &&
+      getEntityNameRightmostText(node.typeName) === 'Promise' &&
+      isDirectPromiseCachePropertyType(node)
+    ) {
+      const { line, col } = getLineCol(sf, node.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'no-worker-cross-request-promise-cache',
+        'Prohibido almacenar Promise en estructuras/interfaces de caché compartidas en Cloudflare Workers (provoca errores I/O entre requests). Cachea solo valores ya resueltos.',
+      );
+    }
+
+    if (
+      checkShallowHistoryNullState &&
+      ts.isCallExpression(node) &&
+      isHistoryStateCall(node.expression)
+    ) {
+      const firstArg = node.arguments[0] ? unwrapExpression(node.arguments[0]) : null;
+      if (!firstArg || firstArg.kind !== ts.SyntaxKind.NullKeyword) {
+        const { line, col } = getLineCol(sf, node.getStart(sf));
+        addViolation(
+          rel,
+          line,
+          col,
+          'shallow-history-null-state',
+          'window.history.pushState/replaceState debe pasar null como primer argumento para que Next.js App Router sincronice useSearchParams().',
+        );
       }
     }
 

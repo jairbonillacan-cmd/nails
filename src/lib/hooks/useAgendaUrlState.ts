@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   agendaHref,
@@ -170,6 +170,20 @@ export function buildAgendaNextHref(
   return agendaHref(linkParams);
 }
 
+export function extractAgendaQueryFromHref(href: string): string {
+  const idx = href.indexOf('?');
+  return idx >= 0 ? href.slice(idx + 1) : '';
+}
+
+export function resolveAgendaEffectiveSearchParams(
+  optimisticSearch: string | null,
+  serverSearchParams: URLSearchParams,
+): URLSearchParams {
+  return optimisticSearch !== null
+    ? new URLSearchParams(optimisticSearch)
+    : serverSearchParams;
+}
+
 export function useAgendaUrlState(params: {
   todayKey: string;
   lockedStaffId: string | null;
@@ -177,13 +191,25 @@ export function useAgendaUrlState(params: {
   mobileQuery?: string;
 }) {
   const searchParams = useSearchParams();
+  const serverSearch = searchParams.toString();
+  const [prevServerSearch, setPrevServerSearch] = useState(serverSearch);
+  const [optimisticSearch, setOptimisticSearch] = useState<string | null>(null);
+
+  if (prevServerSearch !== serverSearch) {
+    setPrevServerSearch(serverSearch);
+    setOptimisticSearch(null);
+  }
+
   const isNarrow = useMediaQueryHydrated(
     params.mobileQuery ?? ADMIN_MOBILE_MEDIA_QUERY,
   );
 
   const parsedParams = useMemo(
-    () => parseAgendaParams(searchParams),
-    [searchParams],
+    () =>
+      parseAgendaParams(
+        resolveAgendaEffectiveSearchParams(optimisticSearch, searchParams),
+      ),
+    [optimisticSearch, searchParams],
   );
 
   const state = useMemo(
@@ -216,6 +242,7 @@ export function useAgendaUrlState(params: {
       if (!state.hasOneShotParams && nextHref === currentHref) {
         return;
       }
+      setOptimisticSearch(extractAgendaQueryFromHref(nextHref));
       const mode = options?.history ?? 'push';
       if (mode === 'replace') {
         shallowReplaceUrl(nextHref);
@@ -274,6 +301,7 @@ export function useAgendaUrlState(params: {
       todayKey: params.todayKey,
       lockedStaffId: params.lockedStaffId,
     });
+    setOptimisticSearch(extractAgendaQueryFromHref(cleanHref));
     shallowReplaceUrl(cleanHref);
   }, [params.lockedStaffId, params.todayKey, state]);
 
