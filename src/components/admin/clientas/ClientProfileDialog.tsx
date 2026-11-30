@@ -299,7 +299,7 @@ export function ClientProfileDialog({
       <Dialog
         isOpen={Boolean(client)}
         onOpenChange={handleOpenChange}
-        width="min(42rem, 96vw)"
+        width="min(42rem, 94vw)"
         maxHeight="min(92dvh, calc(100dvh - 2rem))"
         padding={5}
       >

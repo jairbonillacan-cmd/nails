@@ -2077,6 +2077,7 @@ export function checkSourceText(rawRel, text) {
   }
 
   const testFile = isTestFile(rel);
+  const usesFormDialogInFile = /<FormDialog(?:Launcher)?[\s>]/.test(text);
   const productUi = isProductUiFile(rel);
   const checkAstryx = productUi && !isAstryxBoundaryExempt(rel);
   const pureDomain = isPureDomainFile(rel);
@@ -2569,6 +2570,25 @@ export function checkSourceText(rawRel, text) {
         col,
         'admin-form-dialog',
         'Formulario en modal con <Dialog purpose="form"> crudo en admin. Usa FormDialog o FormDialogLauncher (@/components/ui/FormDialog): bloquea doble envío, muestra el error dentro del modal, solo cierra si se guardó y limpia el formulario al reabrir.',
+      );
+    }
+
+    if (
+      isAdminUiFile(rel) &&
+      !testFile &&
+      usesFormDialogInFile &&
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      node.tagName.text === 'Button' &&
+      getJsxStringAttrValue(node.attributes, 'type') === 'submit'
+    ) {
+      const { line, col } = getLineCol(sf, node.tagName.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'admin-form-dialog-fixed-footer',
+        'Botón type="submit" dentro del contenido de un FormDialog. Usa submitFooter={{ formId, submitLabel }} para que Guardar quede fijo y visible sin desplazar (móvil 390×844) y valida al enviar en lugar de desactivar el botón sin explicación.',
       );
     }
 

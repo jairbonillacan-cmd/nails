@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Plus } from 'lucide-react';
-import { FormDialog, type FormDialogControls } from './FormDialog';
+import { FormDialog, type FormDialogControls, type FormDialogSubmitFooter } from './FormDialog';
 
 interface FormDialogLauncherProps {
+  submitFooter?: FormDialogSubmitFooter;
   triggerLabel: string;
   title: string;
   subtitle?: string;
@@ -29,6 +30,7 @@ export function FormDialogLauncher({
   isTriggerFullWidth = false,
   isDisabled = false,
   width,
+  submitFooter,
   children,
 }: FormDialogLauncherProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -52,6 +54,7 @@ export function FormDialogLauncher({
         title={title}
         subtitle={subtitle}
         width={width}
+        submitFooter={submitFooter}
       >
         {children}
       </FormDialog>

@@ -1458,3 +1458,40 @@ test('no-server-import-client-hooks: blocks runtime hook imports from Server Com
   assert.deepEqual(rulesOf('src/lib/hooks/useOtherHook.ts', badServerLibRelative), []);
 });
 
+
+test('admin-form-dialog-fixed-footer: submit buttons in FormDialog content are banned, submitFooter is required', () => {
+  const linesOf = (rel, text) =>
+    checkSourceText(rel, text)
+      .filter((v) => v.rule === 'admin-form-dialog-fixed-footer')
+      .map((v) => v.line);
+  const inlineSubmit = [
+    "import { Button } from '@astryxdesign/core/Button';",
+    "import { FormDialog } from '@/components/ui/FormDialog';",
+    'export function X() {',
+    '  return (',
+    '    <FormDialog isOpen onOpenChange={() => {}} title="Editar">',
+    '      {() => <form id="f"><Button type="submit" label="Guardar" /></form>}',
+    '    </FormDialog>',
+    '  );',
+    '}',
+  ].join('\n');
+  const footerSubmit = [
+    "import { FormDialog } from '@/components/ui/FormDialog';",
+    'export function X() {',
+    '  return (',
+    "    <FormDialog isOpen onOpenChange={() => {}} title=\"Editar\" submitFooter={{ formId: 'f', submitLabel: 'Guardar' }}>",
+    '      {() => <form id="f" />}',
+    '    </FormDialog>',
+    '  );',
+    '}',
+  ].join('\n');
+  const noDialogSubmit = [
+    "import { Button } from '@astryxdesign/core/Button';",
+    'export function X() { return <form><Button type="submit" label="Entrar" /></form>; }',
+  ].join('\n');
+
+  assert.deepEqual(linesOf('src/components/admin/inventario/InventoryItemForm.tsx', inlineSubmit), [6]);
+  assert.deepEqual(linesOf('src/components/admin/inventario/InventoryItemForm.tsx', footerSubmit), []);
+  assert.deepEqual(linesOf('src/app/admin/login/page.tsx', noDialogSubmit), []);
+  assert.deepEqual(linesOf('src/components/booking/BookingForm.tsx', inlineSubmit), []);
+});

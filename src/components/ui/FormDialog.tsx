@@ -17,7 +17,7 @@ export interface FormDialogControls {
   readonly close: () => void;
 }
 
-interface FormDialogSubmitFooter {
+export interface FormDialogSubmitFooter {
   readonly formId: string;
   readonly submitLabel: string;
   readonly submitIcon?: ReactNode;
