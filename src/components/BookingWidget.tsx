@@ -10,7 +10,11 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Text } from '@astryxdesign/core/Text';
 import { RotateCcw, X } from 'lucide-react';
 import { useBookingAttribution } from '@/lib/hooks/useBookingAttribution';
-import { isAvailabilityRealtimeEvent, useBookingAvailability } from '@/lib/hooks/useBookingAvailability';
+import {
+  isAvailabilityRealtimeEvent,
+  useBookingAvailability,
+  useIdleDefaultServicePrefetch,
+} from '@/lib/hooks/useBookingAvailability';
 import { useBookingDraft } from '@/lib/hooks/useBookingDraft';
 import { useBookingFlowActions, useInitialSlotAutoHold } from '@/lib/hooks/useBookingFlowActions';
 import { useBookingFunnelTracker } from '@/lib/hooks/useBookingFunnelTracker';
@@ -227,8 +231,19 @@ export function BookingWidget(props: BookingWidgetProps) {
     addonIds: selection.activeAddonIds,
     staffId: selection.pinnedStaffId,
     windowStartDate: selection.windowStartDate,
-    nextWindowStartDate: flow.step === 'schedule' && selection.canAdvanceMonth ? selection.nextMonthStartKey : null,
+    nextWindowStartDate:
+      Boolean(selection.selectedService) && selection.canAdvanceMonth
+        ? selection.nextMonthStartKey
+        : null,
     offer: waitlistOfferToken,
+  });
+
+  useIdleDefaultServicePrefetch({
+    enabled: !selection.selectedService && flow.step === 'service',
+    serviceId: services[0]?.id ?? null,
+    windowStartDate: selection.windowStartDate,
+    offer: waitlistOfferToken,
+    prefetchWindow,
   });
 
   const effectiveSelectedDate = useMemo(

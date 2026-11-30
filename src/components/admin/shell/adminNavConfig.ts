@@ -298,6 +298,9 @@ export function prefetchAdminRoute(
     void prefetchAdminData(ADMIN_CACHE_KEYS.reports('month'), (signal) =>
       fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.reports('month'), signal),
     );
+    void prefetchAdminData(ADMIN_CACHE_KEYS.reports('week'), (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.reports('week'), signal),
+    );
     return;
   }
 

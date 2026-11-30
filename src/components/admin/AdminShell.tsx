@@ -151,6 +151,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               item.id === 'cash' ||
               item.id === 'clients' ||
               item.id === 'reports' ||
+              item.id === 'services' ||
+              item.id === 'availability' ||
+              item.id === 'inventory' ||
+              item.id === 'loyalty' ||
               item.id === 'overview'),
         )
         .map((item) => item.href),
@@ -180,12 +184,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const allowedShortcutRoutes = useMemo(
     () =>
-      new Set(
-        primaryNavGroups
-          .flatMap((group) => group.items)
-          .map((item) => item.href),
-      ),
-    [primaryNavGroups],
+      new Set([
+        ...primaryNavGroups.flatMap((group) => group.items).map((item) => item.href),
+        ...footerNavItems.map((item) => item.href),
+      ]),
+    [primaryNavGroups, footerNavItems],
   );
 
   const handleOpenQuickSearch = useCallback(() => setQuickSearchOpen(true), []);
@@ -366,6 +369,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           isOpen={quickSearchOpen}
           onOpenChange={setQuickSearchOpen}
           data={data}
+          onToggleTheme={handleToggleTheme}
         />
       ) : null}
     </VStack>

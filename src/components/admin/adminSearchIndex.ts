@@ -1,16 +1,35 @@
-import { agendaHref, clientasHref, serviciosHref } from '@/lib/admin-links';
+import {
+  agendaHref,
+  ajustesHref,
+  clientasHref,
+  fidelizacionHref,
+  inventarioHref,
+  marcaHref,
+  serviciosHref,
+} from '@/lib/admin-links';
 import { formatDateShortInTimezone, getDateKeyInTimezone } from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
-import type { AdminRole, BookingWithRelations, ClientProfile, Service } from '@/lib/types';
+import type {
+  AdminRole,
+  BookingWithRelations,
+  ClientProfile,
+  InventoryItem,
+  Service,
+  StaffMember,
+} from '@/lib/types';
 import type { AdminOverviewPayload } from './AdminProvider';
 import { getDayOfWeekFromDateKey, shiftDateKey } from './citas/scheduleGridGeometry';
 
+export type QuickSearchActionId = 'copy-booking-link' | 'toggle-theme';
+
 interface QuickNavTarget {
+  id: string;
   label: string;
   description: string;
   href: string;
   keywords: string;
   visible: boolean;
+  action?: QuickSearchActionId;
 }
 
 export interface QuickDateJumpTarget {
@@ -24,6 +43,7 @@ export interface QuickDateJumpTarget {
 interface FlatSearchOption {
   optionId: string;
   href: string;
+  action?: QuickSearchActionId;
 }
 
 export interface QuickSearchResults {
@@ -31,6 +51,8 @@ export interface QuickSearchResults {
   matchedBookings: BookingWithRelations[];
   matchedClients: ClientProfile[];
   matchedServices: Service[];
+  matchedInventory: InventoryItem[];
+  matchedStaff: StaffMember[];
   matchedNav: QuickNavTarget[];
   flatOptions: FlatSearchOption[];
 }
@@ -199,6 +221,7 @@ export function parseAdminDateJump(
 function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
   return [
     {
+      id: 'new-booking',
       label: 'Nueva cita',
       description: 'Registrar una cita nueva en la agenda (atajo N)',
       href: agendaHref({ new: true }),
@@ -206,6 +229,33 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: true,
     },
     {
+      id: 'copy-booking-link',
+      label: 'Copiar enlace de reservas',
+      description: 'Copia /reservar al portapapeles para enviar por Instagram o WhatsApp',
+      href: '#copy-booking-link',
+      keywords: 'copiar enlace link reservas compartir instagram bio',
+      visible: true,
+      action: 'copy-booking-link',
+    },
+    {
+      id: 'toggle-theme',
+      label: 'Alternar modo claro / oscuro',
+      description: 'Cambia al instante la apariencia visual del panel',
+      href: '#toggle-theme',
+      keywords: 'tema modo oscuro claro noche apariencia dark light',
+      visible: true,
+      action: 'toggle-theme',
+    },
+    {
+      id: 'pending-deposits',
+      label: 'Anticipos por revisar',
+      description: 'Filtra las citas con comprobante SPEI o confirmación pendiente',
+      href: agendaHref({ status: 'pending' }),
+      keywords: 'anticipos pendientes revisar comprobante spei transferencia',
+      visible: true,
+    },
+    {
+      id: 'agenda',
       label: 'Agenda',
       description: 'Horarios por profesional, mover citas y cobrar (G A)',
       href: '/admin/citas',
@@ -213,6 +263,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: true,
     },
     {
+      id: 'whatsapp',
       label: 'WhatsApp',
       description: 'Mensajes con clientas y recordatorios automáticos (G W)',
       href: '/admin/whatsapp',
@@ -220,6 +271,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'whatsapp'),
     },
     {
+      id: 'overview',
       label: 'Resumen',
       description: 'Resumen del día, pendientes y tus citas de hoy (G R)',
       href: '/admin',
@@ -227,6 +279,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: true,
     },
     {
+      id: 'clients',
       label: 'Clientas',
       description: 'Directorio, ficha técnica e historial de visitas (G C)',
       href: '/admin/clientas',
@@ -234,6 +287,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'clients'),
     },
     {
+      id: 'cash',
       label: 'Caja',
       description: 'Corte del día, cobros, anticipos y comisiones (G J)',
       href: '/admin/caja',
@@ -241,41 +295,71 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'cash'),
     },
     {
+      id: 'services',
       label: 'Servicios',
-      description: 'Precios, duraciones, fotos y extras',
+      description: 'Precios, duraciones, fotos y extras (G S)',
       href: '/admin/servicios',
       keywords: 'servicios catalogo precios extras disenos',
       visible: roleCanAccess(role, 'services'),
     },
     {
+      id: 'availability',
       label: 'Horarios',
-      description: 'Turnos de trabajo, descansos, vacaciones y festivos',
+      description: 'Turnos de trabajo, descansos, vacaciones y festivos (G H)',
       href: '/admin/disponibilidad',
       keywords: 'horarios disponibilidad turnos descansos vacaciones festivos',
       visible: roleCanAccess(role, 'availability'),
     },
     {
+      id: 'team',
       label: 'Equipo',
-      description: 'Profesionales, comisiones y accesos del salón',
+      description: 'Profesionales, comisiones y accesos del salón (G Q)',
       href: '/admin/equipo',
       keywords: 'equipo profesionales comisiones accesos roles',
       visible: roleCanAccess(role, 'team'),
     },
     {
+      id: 'loyalty',
       label: 'Fidelización',
-      description: 'Tarjeta de sellos, paquetes de sesiones, cupones y campañas',
+      description: 'Tarjeta de sellos, paquetes de sesiones, cupones y campañas (G F)',
       href: '/admin/fidelizacion',
       keywords: 'fidelizacion sellos paquetes cupones tarjetas regalo campanas cumpleanos retencion',
       visible: roleCanAccess(role, 'loyalty'),
     },
     {
+      id: 'loyalty-packages',
+      label: 'Paquetes de sesiones',
+      description: 'Administrar combos prepagados y sesiones de clientas',
+      href: fidelizacionHref({ tab: 'paquetes' }),
+      keywords: 'paquetes prepagados sesiones combo bonos',
+      visible: roleCanAccess(role, 'loyalty'),
+    },
+    {
+      id: 'loyalty-coupons',
+      label: 'Cupones y descuentos',
+      description: 'Crear o pausar códigos promocionales',
+      href: fidelizacionHref({ tab: 'cupones' }),
+      keywords: 'cupones promo codigo descuento',
+      visible: roleCanAccess(role, 'loyalty'),
+    },
+    {
+      id: 'brand',
       label: 'Mi página',
-      description: 'Portada, galería, colores, código QR y botón para otra web',
+      description: 'Portada, galería, colores, código QR y botón para otra web (G M)',
       href: '/admin/marca',
       keywords: 'mi pagina marca colores qr logo galeria portada embed',
       visible: roleCanAccess(role, 'brand'),
     },
     {
+      id: 'brand-gallery',
+      label: 'Galería de diseños',
+      description: 'Subir y ordenar fotos de trabajos en tu página pública',
+      href: marcaHref({ tab: 'galeria' }),
+      keywords: 'galeria fotos disenos trabajos portada',
+      visible: roleCanAccess(role, 'brand'),
+    },
+    {
+      id: 'reports',
       label: 'Reportes',
       description: 'Días con más citas, ocupación y servicios rentables (G E)',
       href: '/admin/reportes',
@@ -283,13 +367,23 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'reports'),
     },
     {
+      id: 'inventory',
       label: 'Inventario',
-      description: 'Productos, existencias y alertas de poco material',
+      description: 'Productos, existencias y alertas de poco material (G I)',
       href: '/admin/inventario',
       keywords: 'inventario stock material productos insumos',
       visible: roleCanAccess(role, 'inventory'),
     },
     {
+      id: 'inventory-low',
+      label: 'Insumos por acabarse',
+      description: 'Revisar materiales por debajo del stock mínimo',
+      href: inventarioHref({ filter: 'low_stock' }),
+      keywords: 'stock bajo acabarse alerta material comprar insumos',
+      visible: roleCanAccess(role, 'inventory'),
+    },
+    {
+      id: 'integrations',
       label: 'Conexiones',
       description: 'Google Calendar, resumen de WhatsApp y enlaces técnicos',
       href: '/admin/integraciones',
@@ -297,13 +391,31 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: roleCanAccess(role, 'integrations'),
     },
     {
+      id: 'settings',
       label: 'Ajustes del salón',
-      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y cambios',
+      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y cambios (G X)',
       href: '/admin/ajustes',
       keywords: 'ajustes configuracion cobro anticipo clabe politicas cancelacion noshow pin duena seguridad auditoria',
       visible: roleCanAccess(role, 'settings'),
     },
     {
+      id: 'settings-spei',
+      label: 'Cobro, anticipos y CLABE SPEI',
+      description: 'Actualizar cuenta receptora, banco y monto de anticipo',
+      href: ajustesHref({ tab: 'cobro' }),
+      keywords: 'clabe banco spei cuenta cobro anticipo transferencia',
+      visible: roleCanAccess(role, 'settings'),
+    },
+    {
+      id: 'settings-policies',
+      label: 'Políticas de cancelación y avisos',
+      description: 'Tiempos mínimos para cancelar, reagendar y reglas de reserva',
+      href: ajustesHref({ tab: 'politicas' }),
+      keywords: 'politicas cancelar reagendar tolerancia no show avisos',
+      visible: roleCanAccess(role, 'settings'),
+    },
+    {
+      id: 'onboarding',
       label: 'Guía inicial',
       description: 'Pasos rápidos para dejar listo tu salón',
       href: '/admin/onboarding',
@@ -311,6 +423,7 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: role === 'owner',
     },
     {
+      id: 'portal',
       label: 'Portal de clientas',
       description: 'Página donde tus clientas consultan sus citas y sellos',
       href: '/mis-citas',
@@ -346,6 +459,14 @@ export function buildQuickSearchServiceHref(
   return roleCanAccess(role, 'services')
     ? serviciosHref({ id: serviceId })
     : agendaHref({ new: true, serviceId });
+}
+
+export function buildQuickSearchInventoryHref(item: Pick<InventoryItem, 'id' | 'name'>): string {
+  return inventarioHref({ itemId: item.id, q: item.name });
+}
+
+export function buildQuickSearchStaffHref(member: Pick<StaffMember, 'id'>): string {
+  return agendaHref({ staff: member.id });
 }
 
 export function buildQuickSearchResults(
@@ -436,9 +557,29 @@ export function buildQuickSearchResults(
         )
         .slice(0, 5);
 
+  const matchedInventory =
+    !normalized || !roleCanAccess(role, 'inventory')
+      ? []
+      : data.inventory
+          .filter((item) => item.isActive)
+          .filter((item) =>
+            stripAccents(`${item.name} ${item.sku} ${item.category}`).includes(normalized),
+          )
+          .slice(0, 4);
+
+  const matchedStaff =
+    !normalized || role === 'specialist'
+      ? []
+      : data.staff
+          .filter((member) => member.isActive)
+          .filter((member) =>
+            stripAccents(`${member.name} ${member.roleTitle}`).includes(normalized),
+          )
+          .slice(0, 4);
+
   const allowedNav = getQuickNavTargets(role).filter((item) => item.visible);
   const matchedNav = !normalized
-    ? allowedNav.slice(0, 4)
+    ? allowedNav.slice(0, 5)
     : allowedNav
         .filter((item) =>
           stripAccents(`${item.label} ${item.description} ${item.keywords}`).includes(
@@ -472,10 +613,23 @@ export function buildQuickSearchResults(
       href: buildQuickSearchServiceHref(s.id, role),
     });
   }
+  for (const item of matchedInventory) {
+    flatOptions.push({
+      optionId: `ad-search-opt-inv-${item.id}`,
+      href: buildQuickSearchInventoryHref(item),
+    });
+  }
+  for (const member of matchedStaff) {
+    flatOptions.push({
+      optionId: `ad-search-opt-staff-${member.id}`,
+      href: buildQuickSearchStaffHref(member),
+    });
+  }
   matchedNav.forEach((item, idx) => {
     flatOptions.push({
       optionId: `ad-search-opt-nav-${idx}`,
       href: item.href,
+      ...(item.action ? { action: item.action } : {}),
     });
   });
 
@@ -484,6 +638,8 @@ export function buildQuickSearchResults(
     matchedBookings,
     matchedClients,
     matchedServices,
+    matchedInventory,
+    matchedStaff,
     matchedNav,
     flatOptions,
   };

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useDeferredValue, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -50,7 +51,6 @@ import { roleCanAccess } from '@/lib/rbac';
 import type { InventoryItem } from '@/lib/types';
 
 export default function AdminInventoryPage() {
-  const router = useRouter();
   const { data, loading, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseInventarioParams(searchParams);
@@ -63,6 +63,7 @@ export default function AdminInventoryPage() {
     () => parsedParams.itemId ?? null,
   );
   const [searchQuery, setSearchQuery] = useState(() => parsedParams.q ?? '');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [busyByItem, setBusyByItem] = useState<Record<string, string>>({});
   const [optimisticDeltas, setOptimisticDeltas] = useState<Record<string, number>>({});
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
@@ -83,12 +84,11 @@ export default function AdminInventoryPage() {
 
   const syncInventoryUrl = (nextFilter: InventarioFilterParam, nextQuery = searchQuery) => {
     const cleanQ = nextQuery.trim();
-    router.replace(
+    shallowReplaceUrl(
       inventarioHref({
         ...(nextFilter !== 'all' ? { filter: nextFilter } : {}),
         ...(cleanQ ? { q: cleanQ } : {}),
       }),
-      { scroll: false },
     );
   };
 
@@ -121,7 +121,7 @@ export default function AdminInventoryPage() {
     { value: 'cabin', label: 'Uso en salón', count: cabinCount },
   ];
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedQuery = deferredSearchQuery.trim().toLowerCase();
   const filteredInventory = effectiveInventory
     .filter((item) => {
       if (

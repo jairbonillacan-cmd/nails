@@ -12,6 +12,7 @@ import {
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { toAdminSettingsDTO } from '@/lib/public-dto';
 import {
   deleteGalleryItem,
@@ -142,6 +143,7 @@ export async function PATCH(request: NextRequest) {
       ? await upsertLoyaltyProgram(loyaltyProgram)
       : undefined;
 
+    invalidatePublicEdgeCache('all');
     return NextResponse.json(
       {
         settings: toAdminSettingsDTO(settings),
@@ -204,6 +206,7 @@ export async function POST(request: NextRequest) {
       ...parsed,
       imageUrl: storedImageUrl,
     });
+    invalidatePublicEdgeCache('all');
     return NextResponse.json({ item }, { headers: ADMIN_PRIVATE_HEADERS });
   } catch (err) {
     if (err instanceof PolicyError) {
@@ -244,6 +247,9 @@ export async function DELETE(request: NextRequest) {
   }
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
-  if (id) await deleteGalleryItem(id);
+  if (id) {
+    await deleteGalleryItem(id);
+    invalidatePublicEdgeCache('all');
+  }
   return NextResponse.json({ ok: true }, { headers: ADMIN_PRIVATE_HEADERS });
 }

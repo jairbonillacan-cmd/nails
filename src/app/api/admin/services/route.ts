@@ -9,6 +9,7 @@ import {
 } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import {
   persistBrandMediaField,
   PolicyError,
@@ -45,10 +46,12 @@ export async function POST(request: NextRequest) {
 
     if (parsed.kind === 'category') {
       const category = await upsertServiceCategory(parsed.data);
+      invalidatePublicEdgeCache('all');
       return NextResponse.json({ category }, { headers: ADMIN_PRIVATE_HEADERS });
     }
     if (parsed.kind === 'addon') {
       const addon = await upsertAddon(parsed.data);
+      invalidatePublicEdgeCache('all');
       return NextResponse.json({ addon }, { headers: ADMIN_PRIVATE_HEADERS });
     }
     const serviceInput =
@@ -56,6 +59,7 @@ export async function POST(request: NextRequest) {
         ? parsed.data
         : { ...parsed.data, imageUrl: await persistBrandMediaField(parsed.data.imageUrl) };
     const service = await upsertService(serviceInput);
+    invalidatePublicEdgeCache('all');
     return NextResponse.json({ service }, { headers: ADMIN_PRIVATE_HEADERS });
   } catch (err) {
     if (err instanceof PolicyError) {

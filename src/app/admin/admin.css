@@ -2162,7 +2162,15 @@ section:first-child > .ad-letter-divider {
   height: calc(11 * var(--ad-cal-hour-h));
   border-inline-end: 1px solid var(--ad-border-soft);
   box-sizing: border-box;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 12rem auto calc(11 * var(--ad-cal-hour-h));
   transition: background-color 150ms var(--ad-ease);
+}
+
+@supports not (content-visibility: auto) {
+  .ad-cal-col-body {
+    contain: layout style paint;
+  }
 }
 
 .ad-cal-col-body:last-child {

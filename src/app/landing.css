@@ -529,10 +529,22 @@ a.lk-hero-sub:focus-visible,
 #galeria,
 #resenas,
 #equipo,
+#conecta,
 #preguntas,
 #visitanos {
   content-visibility: auto;
-  contain-intrinsic-size: auto 38rem;
+  contain-intrinsic-size: auto none auto 38rem;
+}
+
+@supports not (content-visibility: auto) {
+  #galeria,
+  #resenas,
+  #equipo,
+  #conecta,
+  #preguntas,
+  #visitanos {
+    contain: layout style paint;
+  }
 }
 
 .lk-cereza {

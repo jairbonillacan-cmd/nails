@@ -36,6 +36,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+button,
+a,
+summary,
+[role='tab'],
+[role='button'] {
+  touch-action: manipulation;
+}
+
 :where(html, body, .lk-root, .lk-portal, .lk-root *, .lk-portal *) {
   scrollbar-width: thin;
   scrollbar-color: var(--lk-scroll-thumb) transparent;

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -71,7 +72,6 @@ function resolveAjustesFocusElementId(focus: string | null): string | null {
 }
 
 export default function AdminSettingsPage() {
-  const router = useRouter();
   const { data, loading, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseAjustesParams(searchParams);
@@ -124,7 +124,7 @@ export default function AdminSettingsPage() {
 
   const handleChangeTab = (nextTab: AjustesTabParam) => {
     setActiveTab(nextTab);
-    router.replace(ajustesHref({ tab: nextTab }), { scroll: false });
+    shallowReplaceUrl(ajustesHref({ tab: nextTab }));
   };
 
   const updateDraft = (patch: Partial<SalonSettings>) => {

@@ -20,6 +20,45 @@ const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 declare global {
   var nailsEphemeralSessionSecret: string | undefined;
   var nailsConsumedGoogleOAuthNonces: Map<string, number> | undefined;
+  var nailsAdminUserSessionCache:
+    | Map<string, { user: AdminUser; expiresAtMs: number }>
+    | undefined;
+}
+
+const ADMIN_USER_SESSION_CACHE_TTL_MS = 15_000;
+
+function readCachedAdminUser(authUserId: string): AdminUser | undefined {
+  if (process.env.NODE_ENV === 'test') return undefined;
+  const cache = globalThis.nailsAdminUserSessionCache;
+  if (!cache) return undefined;
+  const entry = cache.get(authUserId);
+  if (!entry) return undefined;
+  if (entry.expiresAtMs <= Date.now()) {
+    cache.delete(authUserId);
+    return undefined;
+  }
+  return entry.user;
+}
+
+function writeCachedAdminUser(authUserId: string, user: AdminUser): void {
+  if (process.env.NODE_ENV === 'test') return;
+  if (!globalThis.nailsAdminUserSessionCache) {
+    globalThis.nailsAdminUserSessionCache = new Map();
+  }
+  if (globalThis.nailsAdminUserSessionCache.size >= 64) {
+    const oldest = globalThis.nailsAdminUserSessionCache.keys().next().value;
+    if (oldest !== undefined) {
+      globalThis.nailsAdminUserSessionCache.delete(oldest);
+    }
+  }
+  globalThis.nailsAdminUserSessionCache.set(authUserId, {
+    user,
+    expiresAtMs: Date.now() + ADMIN_USER_SESSION_CACHE_TTL_MS,
+  });
+}
+
+export function invalidateAdminUserSessionCache(): void {
+  globalThis.nailsAdminUserSessionCache?.clear();
 }
 
 const adminSessionPayloadSchema = z.object({
@@ -322,6 +361,10 @@ export async function findActiveSupabaseAdminByAuthUserId(
   authUserId: string,
   email?: string | null,
 ): Promise<AdminUser | null> {
+  const cached = readCachedAdminUser(authUserId);
+  if (cached) {
+    return cached;
+  }
   try {
     const adminClient = createSupabaseAdminClient();
     const { data, error } = await adminClient
@@ -334,7 +377,9 @@ export async function findActiveSupabaseAdminByAuthUserId(
     if (!error && data) {
       const parsed = supabaseAdminUserRowSchema.safeParse(data);
       if (parsed.success && parsed.data.is_active) {
-        return mapParsedSupabaseAdminUser(parsed.data);
+        const mapped = mapParsedSupabaseAdminUser(parsed.data);
+        writeCachedAdminUser(authUserId, mapped);
+        return mapped;
       }
       return null;
     }
@@ -376,7 +421,9 @@ export async function findActiveSupabaseAdminByAuthUserId(
     if (!linkError && linkedData) {
       const linkedParsed = supabaseAdminUserRowSchema.safeParse(linkedData);
       if (linkedParsed.success && linkedParsed.data.is_active) {
-        return mapParsedSupabaseAdminUser(linkedParsed.data);
+        const mapped = mapParsedSupabaseAdminUser(linkedParsed.data);
+        writeCachedAdminUser(authUserId, mapped);
+        return mapped;
       }
       return null;
     }
@@ -395,7 +442,9 @@ export async function findActiveSupabaseAdminByAuthUserId(
     if (!concurrentParsed.success || !concurrentParsed.data.is_active) {
       return null;
     }
-    return mapParsedSupabaseAdminUser(concurrentParsed.data);
+    const mapped = mapParsedSupabaseAdminUser(concurrentParsed.data);
+    writeCachedAdminUser(authUserId, mapped);
+    return mapped;
   } catch {
     return null;
   }

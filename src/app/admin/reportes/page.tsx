@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -60,7 +61,6 @@ interface AdminReportsResponse extends ExecutiveReport {
 }
 
 export default function AdminReportsPage() {
-  const router = useRouter();
   const { data, bookingEventSeq } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseReportesParams(searchParams);
@@ -81,18 +81,17 @@ export default function AdminReportsPage() {
 
   const handleChangePeriod = (nextPeriod: ReportPeriod) => {
     setPeriod(nextPeriod);
-    router.replace(
+    shallowReplaceUrl(
       reportesHref({
         period: nextPeriod,
         ...(focusedStaffId ? { staff: focusedStaffId } : {}),
       }),
-      { scroll: false },
     );
   };
 
   const handleClearStaffFocus = () => {
     setFocusedStaffId(null);
-    router.replace(reportesHref({ period }), { scroll: false });
+    shallowReplaceUrl(reportesHref({ period }));
   };
 
   const reportUrl = ADMIN_CACHE_KEYS.reports(period);

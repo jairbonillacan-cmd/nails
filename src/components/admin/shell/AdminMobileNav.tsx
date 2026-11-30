@@ -115,6 +115,7 @@ export function AdminMobileNav({
               className="ad-bottom-item fx-press"
               data-on={isCurrent ? 'true' : 'false'}
               aria-current={isCurrent ? 'page' : undefined}
+              onPointerDown={() => onPrefetchRoute(item.id, item.href)}
               onTouchStart={() => onPrefetchRoute(item.id, item.href)}
             >
               <VStack className="ad-bottom-icon" align="center" justify="center" gap={0}>

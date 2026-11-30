@@ -13,6 +13,7 @@ import {
 } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import {
   assignClientPackage,
   cancelClientPackage,
@@ -125,6 +126,7 @@ export async function POST(request: NextRequest) {
       validDays: parsed.validDays,
       isActive: parsed.isActive,
     });
+    invalidatePublicEdgeCache('all');
     return NextResponse.json(
       { servicePackage },
       { status: 201, headers: ADMIN_PRIVATE_HEADERS },
@@ -184,6 +186,7 @@ export async function PATCH(request: NextRequest) {
         parsed.packageId,
         parsed.isActive,
       );
+      invalidatePublicEdgeCache('all');
       return NextResponse.json({ servicePackage }, { headers: ADMIN_PRIVATE_HEADERS });
     }
     if (parsed.action === 'redeem') {

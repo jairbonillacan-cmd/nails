@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -83,7 +84,6 @@ const AddonsManagerSection = dynamic(
 
 export default function AdminServicesPage() {
   const { data, loading, refresh } = useAdminData();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const parsedParams = parseServiciosParams(searchParams);
   const [section, setSection] = useState(() =>
@@ -200,12 +200,11 @@ export default function AdminServicesPage() {
 
   const handleChangeSection = (nextSection: string) => {
     setSection(nextSection);
-    router.replace(
+    shallowReplaceUrl(
       serviciosHref({
         tab: nextSection === 'addons' ? 'extras' : 'servicios',
         ...(parsedParams.q ? { q: parsedParams.q } : {}),
       }),
-      { scroll: false },
     );
   };
 
@@ -221,12 +220,11 @@ export default function AdminServicesPage() {
           : parsedParams.tab && parsedParams.tab !== 'categorias'
             ? parsedParams.tab
             : undefined;
-      router.replace(
+      shallowReplaceUrl(
         serviciosHref({
           ...(preservedTab ? { tab: preservedTab } : {}),
           ...(parsedParams.q ? { q: parsedParams.q } : {}),
         }),
-        { scroll: false },
       );
     }
   };

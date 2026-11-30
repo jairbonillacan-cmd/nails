@@ -837,3 +837,46 @@ export function useBookingAvailability(
     revalidateActive,
   };
 }
+
+export function useIdleDefaultServicePrefetch(params: {
+  enabled: boolean;
+  serviceId: string | null;
+  windowStartDate: string;
+  offer: string | null;
+  prefetchWindow: (query: BookingAvailabilityQuery) => void;
+}): void {
+  const { enabled, serviceId, windowStartDate, offer, prefetchWindow } = params;
+
+  useEffect(() => {
+    if (!enabled || !serviceId || !windowStartDate) return;
+    if (typeof window === 'undefined') return;
+
+    const trigger = () => {
+      prefetchWindow({
+        serviceId,
+        extraServiceIds: [],
+        addonIds: [],
+        staffId: 'any',
+        windowStartDate,
+        ...(offer ? { offer } : {}),
+      });
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      const idleId = idleWindow.requestIdleCallback(trigger, { timeout: 900 });
+      return () => {
+        idleWindow.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(trigger, 250);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [enabled, serviceId, windowStartDate, offer, prefetchWindow]);
+}

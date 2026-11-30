@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
@@ -9,15 +9,27 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
-import { Calendar, CalendarDays, Search, Sparkles, Tag, Users } from 'lucide-react';
+import {
+  Calendar,
+  CalendarDays,
+  Check,
+  Package,
+  Search,
+  Sparkles,
+  Tag,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import {
   formatCurrency,
   formatDateShortInTimezone,
   formatDuration,
   formatPhoneDisplay,
   formatTimeInTimezone,
+  formatUnitCount,
 } from '@/lib/format';
 import { useQuickSearchKeyboardNav } from '@/lib/hooks/useAdminCache';
+import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { roleCanAccess } from '@/lib/rbac';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { BookingStatusTag } from '@/components/ui/StatusTag';
@@ -25,25 +37,33 @@ import type { AdminOverviewPayload } from './AdminProvider';
 import {
   buildQuickSearchBookingHref,
   buildQuickSearchClientHref,
+  buildQuickSearchInventoryHref,
   buildQuickSearchResults,
   buildQuickSearchServiceHref,
+  buildQuickSearchStaffHref,
+  type QuickSearchActionId,
 } from './adminSearchIndex';
+import { getBookingCopyUrl } from './shell/adminNavConfig';
 
 interface AdminQuickSearchDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   data: AdminOverviewPayload;
+  onToggleTheme?: () => void;
 }
 
 export function AdminQuickSearchDialog({
   isOpen,
   onOpenChange,
   data,
+  onToggleTheme,
 }: AdminQuickSearchDialogProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [activeIndex, setActiveIndex] = useState(0);
+  const copyFeedback = useCopyToClipboard(2000);
   const tz = data.settings.timezone || 'America/Mexico_City';
   const currency = data.settings.currency;
   const role = data.session.user.role;
@@ -54,9 +74,11 @@ export function AdminQuickSearchDialog({
     matchedBookings,
     matchedClients,
     matchedServices,
+    matchedInventory,
+    matchedStaff,
     matchedNav,
     flatOptions,
-  } = useMemo(() => buildQuickSearchResults(data, query), [data, query]);
+  } = useMemo(() => buildQuickSearchResults(data, deferredQuery), [data, deferredQuery]);
 
   const safeActiveIndex =
     flatOptions.length === 0 ? -1 : Math.min(activeIndex, flatOptions.length - 1);
@@ -68,12 +90,21 @@ export function AdminQuickSearchDialog({
     setActiveIndex(0);
   }, [onOpenChange]);
 
-  const handleNavigate = useCallback(
-    (href: string) => {
+  const executeSelection = useCallback(
+    (href: string, action?: QuickSearchActionId) => {
+      if (action === 'copy-booking-link') {
+        void copyFeedback.copy(getBookingCopyUrl(data.integration.appUrl));
+        return;
+      }
+      if (action === 'toggle-theme') {
+        onToggleTheme?.();
+        handleClose();
+        return;
+      }
       handleClose();
       router.push(href);
     },
-    [handleClose, router],
+    [copyFeedback, data.integration.appUrl, handleClose, onToggleTheme, router],
   );
 
   const handleQueryChange = (nextQuery: string) => {
@@ -107,9 +138,9 @@ export function AdminQuickSearchDialog({
 
   const handleSelectActive = useCallback(() => {
     if (activeOption) {
-      handleNavigate(activeOption.href);
+      executeSelection(activeOption.href, activeOption.action);
     }
-  }, [activeOption, handleNavigate]);
+  }, [activeOption, executeSelection]);
 
   useQuickSearchKeyboardNav({
     isOpen,
@@ -124,7 +155,9 @@ export function AdminQuickSearchDialog({
   const bookingsOffset = dateJumps.length;
   const clientsOffset = bookingsOffset + matchedBookings.length;
   const servicesOffset = clientsOffset + matchedClients.length;
-  const navOffset = servicesOffset + matchedServices.length;
+  const inventoryOffset = servicesOffset + matchedServices.length;
+  const staffOffset = inventoryOffset + matchedInventory.length;
+  const navOffset = staffOffset + matchedStaff.length;
 
   return (
     <Dialog
@@ -144,7 +177,7 @@ export function AdminQuickSearchDialog({
         header={
           <DialogHeader
             title="Buscar en tu salón"
-            subtitle="Escribe un nombre, un teléfono o una fecha como «mañana» o «15 dic»."
+            subtitle="Escribe un nombre, teléfono, insumo, acción rápida o fecha como «mañana» o «15 dic»."
             hasDivider
             onOpenChange={onOpenChange}
           />
@@ -158,8 +191,8 @@ export function AdminQuickSearchDialog({
                 isLabelHidden
                 placeholder={
                   canViewClients
-                    ? 'Clienta, teléfono, servicio, folio, fecha (mañana, 15 dic) o sección…'
-                    : 'Cita, servicio, folio, fecha (mañana, 15 dic) o sección…'
+                    ? 'Clienta, insumo, servicio, folio, fecha (mañana) o acción rápida…'
+                    : 'Cita, servicio, folio, fecha (mañana) o sección…'
                 }
                 value={query}
                 onChange={handleQueryChange}
@@ -181,7 +214,7 @@ export function AdminQuickSearchDialog({
                     title="Sin coincidencias"
                     description={
                       canViewClients
-                        ? `No encontramos resultados para «${query}». Prueba con una clienta, servicio, teléfono, fecha (ejemplo: viernes o 15 dic) o sección.`
+                        ? `No encontramos resultados para «${query}». Prueba con una clienta, insumo, servicio, fecha (ejemplo: viernes o 15 dic) o sección.`
                         : `No encontramos resultados para «${query}». Prueba con una cita, servicio, fecha (ejemplo: viernes o 15 dic) o sección.`
                     }
                   />
@@ -230,7 +263,7 @@ export function AdminQuickSearchDialog({
                                 </Text>
                               }
                               onMouseEnter={() => setActiveIndex(idx)}
-                              onClick={() => handleNavigate(jump.href)}
+                              onClick={() => executeSelection(jump.href)}
                             />
                           );
                         })}
@@ -284,7 +317,7 @@ export function AdminQuickSearchDialog({
                               }
                               onMouseEnter={() => setActiveIndex(flatIdx)}
                               onClick={() =>
-                                handleNavigate(buildQuickSearchBookingHref(b, tz))
+                                executeSelection(buildQuickSearchBookingHref(b, tz))
                               }
                             />
                           );
@@ -333,7 +366,7 @@ export function AdminQuickSearchDialog({
                               }
                               onMouseEnter={() => setActiveIndex(flatIdx)}
                               onClick={() =>
-                                handleNavigate(buildQuickSearchClientHref(c))
+                                executeSelection(buildQuickSearchClientHref(c))
                               }
                             />
                           );
@@ -382,7 +415,103 @@ export function AdminQuickSearchDialog({
                               }
                               onMouseEnter={() => setActiveIndex(flatIdx)}
                               onClick={() =>
-                                handleNavigate(buildQuickSearchServiceHref(s.id, role))
+                                executeSelection(buildQuickSearchServiceHref(s.id, role))
+                              }
+                            />
+                          );
+                        })}
+                      </List>
+                    </VStack>
+                  ) : null}
+
+                  {matchedInventory.length > 0 ? (
+                    <VStack className="ad-surface" gap={0} role="group" aria-labelledby="ad-search-grp-inventory">
+                      <HStack gap={1.5} align="center" justify="between" className="ad-section-head">
+                        <HStack gap={1.5} align="center">
+                          <Package size={14} aria-hidden="true" />
+                          <Text id="ad-search-grp-inventory" type="label" color="secondary" weight="semibold">
+                            Inventario
+                          </Text>
+                        </HStack>
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {matchedInventory.length}
+                        </Text>
+                      </HStack>
+                      <List hasDividers density="compact" role="presentation">
+                        {matchedInventory.map((item, idx) => {
+                          const flatIdx = inventoryOffset + idx;
+                          const isActive = safeActiveIndex === flatIdx;
+                          const optionId = `ad-search-opt-inv-${item.id}`;
+                          return (
+                            <ListItem
+                              key={item.id}
+                              id={optionId}
+                              role="option"
+                              aria-selected={isActive}
+                              isSelected={isActive}
+                              className="ad-search-item"
+                              data-active={isActive ? 'true' : 'false'}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {item.name}
+                                </Text>
+                              }
+                              description={
+                                <Text type="supporting" color="secondary" hasTabularNumbers>
+                                  {formatUnitCount(item.stockQuantity, item.unit)} · SKU {item.sku || '—'}
+                                </Text>
+                              }
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={() =>
+                                executeSelection(buildQuickSearchInventoryHref(item))
+                              }
+                            />
+                          );
+                        })}
+                      </List>
+                    </VStack>
+                  ) : null}
+
+                  {matchedStaff.length > 0 ? (
+                    <VStack className="ad-surface" gap={0} role="group" aria-labelledby="ad-search-grp-staff">
+                      <HStack gap={1.5} align="center" justify="between" className="ad-section-head">
+                        <HStack gap={1.5} align="center">
+                          <UserCheck size={14} aria-hidden="true" />
+                          <Text id="ad-search-grp-staff" type="label" color="secondary" weight="semibold">
+                            Profesionales
+                          </Text>
+                        </HStack>
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {matchedStaff.length}
+                        </Text>
+                      </HStack>
+                      <List hasDividers density="compact" role="presentation">
+                        {matchedStaff.map((member, idx) => {
+                          const flatIdx = staffOffset + idx;
+                          const isActive = safeActiveIndex === flatIdx;
+                          const optionId = `ad-search-opt-staff-${member.id}`;
+                          return (
+                            <ListItem
+                              key={member.id}
+                              id={optionId}
+                              role="option"
+                              aria-selected={isActive}
+                              isSelected={isActive}
+                              className="ad-search-item"
+                              data-active={isActive ? 'true' : 'false'}
+                              label={
+                                <Text weight="medium" maxLines={2}>
+                                  {member.name}
+                                </Text>
+                              }
+                              description={
+                                <Text type="supporting" color="secondary">
+                                  Ver su agenda · {member.roleTitle}
+                                </Text>
+                              }
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={() =>
+                                executeSelection(buildQuickSearchStaffHref(member))
                               }
                             />
                           );
@@ -404,9 +533,11 @@ export function AdminQuickSearchDialog({
                           const flatIdx = navOffset + idx;
                           const isActive = safeActiveIndex === flatIdx;
                           const optionId = `ad-search-opt-nav-${idx}`;
+                          const isCopiedBookingAction =
+                            item.action === 'copy-booking-link' && copyFeedback.copied;
                           return (
                             <ListItem
-                              key={item.href}
+                              key={item.id}
                               id={optionId}
                               role="option"
                               aria-selected={isActive}
@@ -423,8 +554,18 @@ export function AdminQuickSearchDialog({
                                   {item.description}
                                 </Text>
                               }
+                              endContent={
+                                isCopiedBookingAction ? (
+                                  <HStack gap={1} align="center">
+                                    <Check size={14} aria-hidden="true" />
+                                    <Text type="supporting" weight="semibold" color="accent">
+                                      Copiado
+                                    </Text>
+                                  </HStack>
+                                ) : undefined
+                              }
                               onMouseEnter={() => setActiveIndex(flatIdx)}
-                              onClick={() => handleNavigate(item.href)}
+                              onClick={() => executeSelection(item.href, item.action)}
                             />
                           );
                         })}
@@ -449,7 +590,7 @@ export function AdminQuickSearchDialog({
                 <HStack gap={1} align="center">
                   <kbd className="ad-kbd">Enter</kbd>
                   <Text type="supporting" color="secondary">
-                    abrir
+                    ejecutar
                   </Text>
                 </HStack>
                 <HStack gap={1} align="center">

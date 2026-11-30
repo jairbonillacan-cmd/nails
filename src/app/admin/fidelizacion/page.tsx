@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -347,17 +348,17 @@ export default function AdminLoyaltyPage() {
 
   const handleChangeTab = (nextTab: FidelizacionTabParam) => {
     setActiveTab(nextTab);
-    router.replace(
+    shallowReplaceUrl(
       fidelizacionHref({
         tab: nextTab,
         ...(urlQuery ? { q: urlQuery } : {}),
       }),
-      { scroll: false },
+      router.replace,
     );
   };
 
   const handleClearQuery = () => {
-    router.replace(fidelizacionHref({ tab: activeTab }), { scroll: false });
+    shallowReplaceUrl(fidelizacionHref({ tab: activeTab }), router.replace);
   };
 
   const kpiItems: MetricTileItem[] = [

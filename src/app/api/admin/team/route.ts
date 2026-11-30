@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAdmin } from '@/lib/auth/admin-session';
+import { invalidateAdminUserSessionCache, requireAdmin } from '@/lib/auth/admin-session';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { AdminTeamPostSchema } from '@/lib/contracts';
 import {
   ADMIN_ERROR_MESSAGES,
@@ -81,6 +82,7 @@ export async function POST(request: NextRequest) {
         );
       }
       const adminUser = await upsertAdminUser(parsed.data);
+      invalidateAdminUserSessionCache();
       return NextResponse.json({ adminUser }, { headers: ADMIN_PRIVATE_HEADERS });
     }
 
@@ -96,6 +98,7 @@ export async function POST(request: NextRequest) {
         ? parsed.data
         : { ...parsed.data, avatarUrl: await persistBrandMediaField(parsed.data.avatarUrl) };
     const staff = await upsertStaffMember(staffInput);
+    invalidatePublicEdgeCache('all');
     return NextResponse.json({ staff }, { headers: ADMIN_PRIVATE_HEADERS });
   } catch (err) {
     if (err instanceof PolicyError) {

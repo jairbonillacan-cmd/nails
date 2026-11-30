@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -257,9 +258,10 @@ export default function AdminBrandPage() {
 
   const handleChangeTab = (nextTab: BrandEditorTab) => {
     setActiveTab(nextTab);
-    router.replace(marcaHref({ tab: nextTab === 'portada' ? undefined : nextTab }), {
-      scroll: false,
-    });
+    shallowReplaceUrl(
+      marcaHref({ tab: nextTab === 'portada' ? undefined : nextTab }),
+      router.replace,
+    );
   };
 
   return (

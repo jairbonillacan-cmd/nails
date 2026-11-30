@@ -61,6 +61,13 @@ const G_CHORD_ROUTES: Record<string, string> = {
   c: '/admin/clientas',
   j: '/admin/caja',
   e: '/admin/reportes',
+  s: '/admin/servicios',
+  h: '/admin/disponibilidad',
+  q: '/admin/equipo',
+  i: '/admin/inventario',
+  f: '/admin/fidelizacion',
+  m: '/admin/marca',
+  x: '/admin/ajustes',
 };
 
 export function useAdminGlobalShortcuts({

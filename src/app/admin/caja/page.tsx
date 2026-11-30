@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -227,7 +228,7 @@ export default function AdminCashPage() {
       ...parsedParams,
       ...patch,
     };
-    router.replace(cajaHref(next), { scroll: false });
+    shallowReplaceUrl(cajaHref(next));
   };
 
   const handleSelectTab = (nextTab: ActiveCajaTab) => {
@@ -262,7 +263,7 @@ export default function AdminCashPage() {
     setQuickSaleProductId(null);
     if (parsedParams.quickSaleProductId) {
       const { quickSaleProductId: _removed, ...rest } = parsedParams;
-      router.replace(cajaHref(rest), { scroll: false });
+      shallowReplaceUrl(cajaHref(rest));
     }
   };
 
@@ -614,7 +615,7 @@ export default function AdminCashPage() {
             setFocusedCommissionStaffId(null);
             if (parsedParams.staff) {
               const { staff: _removed, ...rest } = parsedParams;
-              router.replace(cajaHref(rest), { scroll: false });
+              shallowReplaceUrl(cajaHref(rest));
             }
           }}
           onChangeCommissionPeriod={handleChangePeriod}

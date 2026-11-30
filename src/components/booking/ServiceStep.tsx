@@ -101,6 +101,7 @@ export function ServiceStep({
                   className="rb-opt rb-service fx-card-lift fx-press"
                   aria-pressed={isSelected}
                   onMouseEnter={() => onPrefetchService?.(service.id)}
+                  onPointerDown={() => onPrefetchService?.(service.id)}
                   onFocus={() => onPrefetchService?.(service.id)}
                   onClick={() => onSelectService(service.id)}
                 >

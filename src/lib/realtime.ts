@@ -1,3 +1,4 @@
+import { invalidatePublicEdgeCache } from './public/public-cache';
 import {
   createSupabaseAdminClient,
   isSupabaseEnabled,
@@ -155,6 +156,19 @@ export function publishRealtimeEvent(
   type: PublishableRealtimeEventType,
   payload?: Record<string, unknown>,
 ): PublicRealtimeEvent {
+  if (
+    type === 'slot_changed' ||
+    type === 'hold_changed' ||
+    type === 'booking_created' ||
+    type === 'booking_updated' ||
+    type === 'slot_hold_updated' ||
+    type === 'waitlist_updated'
+  ) {
+    invalidatePublicEdgeCache('availability');
+  } else {
+    invalidatePublicEdgeCache('all');
+  }
+
   const evt = toPublicRealtimeEvent(type, payload);
   for (const listener of listeners) {
     try {

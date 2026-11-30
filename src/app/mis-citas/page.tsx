@@ -3,21 +3,18 @@ import type { Metadata } from 'next';
 import '../portal.css';
 import { readClientPortalSession } from '@/lib/auth/client-portal-otp';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
+import { getCachedPublicSettings } from '@/lib/public/bootstrap';
 import {
   ClientPortalSnapshotDTOSchema,
-  toPublicSettingsDTO,
   type ClientPortalSnapshotDTO,
 } from '@/lib/public-dto';
-import {
-  getClientPortalSnapshotByPhoneAsync,
-  getRepository,
-} from '@/lib/repositories/db';
+import { getClientPortalSnapshotByPhoneAsync } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
 import { ClientPortalView } from '@/components/portal/ClientPortalView';
 
 export const dynamic = 'force-dynamic';
 
-const getPortalSettings = cache(async () => getRepository().getSalonSettings());
+const getPortalSettings = cache(async () => getCachedPublicSettings());
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getPortalSettings();
@@ -29,8 +26,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MisCitasPage() {
-  const settings = toPublicSettingsDTO(await getPortalSettings());
-  const session = await readClientPortalSession();
+  const [settings, session] = await Promise.all([
+    getPortalSettings(),
+    readClientPortalSession(),
+  ]);
 
   let initialSnapshot: ClientPortalSnapshotDTO | null = null;
   if (session) {

@@ -8,6 +8,7 @@ import { buildBookingWhatsAppFallbackUrl } from '@/lib/integrations/notification
 import { createDepositCheckout } from '@/lib/integrations/payments';
 import { notifyTeamWebPush } from '@/lib/integrations/web-push';
 import { logError } from '@/lib/logger';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { toPublicBookingDTO, toPublicSettingsDTO } from '@/lib/public-dto';
 import {
   getClientLoyaltySummaryAsync,
@@ -254,6 +255,7 @@ export async function POST(
       manageToken: token,
       ...body,
     });
+    invalidatePublicEdgeCache('all');
     return NextResponse.json({ review }, { headers });
   } catch (err) {
     if (err instanceof PolicyError) {

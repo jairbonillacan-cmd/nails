@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { AgendaViewParam } from '@/lib/admin-links';
 import { isMetricDateKey } from '@/lib/metrics';
 import type {
@@ -12,6 +12,7 @@ import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
   invalidateAdminCache,
+  prefetchAdminData,
   useAdminCachedQuery,
 } from './useAdminCache';
 
@@ -214,6 +215,49 @@ export function useAgendaRangeBookings({
       revalidateKey: bookingEventSeq,
     },
   );
+
+  useEffect(() => {
+    if (!enabled || !windowRange || !query.data) return;
+    if (typeof window === 'undefined') return;
+    const stepDays = view === 'week' ? 7 : view === 'day' ? 7 : 14;
+    const prevDateKey = shiftCalendarDateKey(dateKey, -stepDays);
+    const nextDateKey = shiftCalendarDateKey(dateKey, stepDays);
+    const adjacentUrls = [prevDateKey, nextDateKey]
+      .map((targetDate) => computeAgendaFetchWindow(view, targetDate))
+      .filter((win): win is AgendaFetchWindow => Boolean(win))
+      .map((win) =>
+        buildAgendaBookingsRangeUrl({
+          from: win.from,
+          to: win.to,
+          staffFilter,
+        }),
+      );
+
+    const run = () => {
+      for (const adjUrl of adjacentUrls) {
+        void prefetchAdminData(
+          adjUrl,
+          (signal) => fetchAdminJson<AdminBookingsRangeResponse>(adjUrl, signal),
+          { staleTimeMs: 30_000 },
+        );
+      }
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      const idleId = idleWindow.requestIdleCallback(run, { timeout: 1200 });
+      return () => {
+        idleWindow.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timerId = window.setTimeout(run, 180);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [enabled, windowRange, query.data, view, dateKey, staffFilter]);
 
   const merged = useMemo(
     () =>

@@ -9,6 +9,7 @@ import {
 } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
+import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { toAdminSettingsDTO } from '@/lib/public-dto';
 import {
   getRepository,
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = OnboardingPostSchema.parse(rawBody);
     const result = await saveOnboardingSetup(parsed);
+    invalidatePublicEdgeCache('all');
     return NextResponse.json(
       {
         ...result,

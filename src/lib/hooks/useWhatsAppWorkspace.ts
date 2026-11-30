@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from './useShallowUrlSync';
 import type { z } from 'zod';
 import type {
   WhatsAppInboxSummaryDTO,
@@ -220,7 +221,6 @@ export function useWhatsAppWorkspace({
   onRefreshOverview,
   pollIntervalMs = DEFAULT_POLL_MS,
 }: UseWhatsAppWorkspaceOptions): UseWhatsAppWorkspaceReturn {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const paramTab = searchParams.get('tab');
@@ -499,9 +499,9 @@ export function useWhatsAppWorkspace({
         targetFilter ?? ''
       }|${targetQ}`;
       setExpectedUrlSignature(nextSig);
-      router.replace(nextUrl, { scroll: false });
+      shallowReplaceUrl(nextUrl);
     },
-    [activeTab, router, searchQuery],
+    [activeTab, searchQuery],
   );
 
   const setActiveTab = useCallback(

@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -32,7 +33,6 @@ type PendingDeactivateTarget =
 
 export default function AdminTeamPage() {
   const { data, loading, refresh } = useAdminData();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const parsedParams = parseEquipoParams(searchParams);
   const isAccessFocused = parsedParams.tab === 'accesos';
@@ -199,9 +199,8 @@ export default function AdminTeamPage() {
           focusStaffId={parsedParams.staffId ?? null}
           onClearFocusStaffId={() => {
             if (parsedParams.staffId) {
-              router.replace(
+              shallowReplaceUrl(
                 equipoHref(isAccessFocused ? { tab: 'accesos' } : undefined),
-                { scroll: false },
               );
             }
           }}

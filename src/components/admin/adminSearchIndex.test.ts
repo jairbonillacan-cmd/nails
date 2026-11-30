@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { createInitialDemoDatabase } from '@/lib/demo-seed';
+import { getRuntimeIntegrationStatus } from '@/lib/env';
+import { toAdminSettingsDTO } from '@/lib/public-dto';
 import {
   buildQuickSearchBookingHref,
   buildQuickSearchClientHref,
+  buildQuickSearchInventoryHref,
+  buildQuickSearchResults,
   buildQuickSearchServiceHref,
+  buildQuickSearchStaffHref,
   parseAdminDateJump,
 } from './adminSearchIndex';
+import type { AdminOverviewPayload } from './AdminProvider';
 
-describe('parseAdminDateJump', () => {
+describe('parseAdminDateJump & quick search', () => {
   const todayKey = '2026-11-26';
   const tz = 'America/Mexico_City';
 
@@ -38,7 +45,7 @@ describe('parseAdminDateJump', () => {
     expect(parseAdminDateJump('NL-X7X475', todayKey, tz)).toBeNull();
   });
 
-  it('builds deep links with booking date, clientId, and role-aware service targets', () => {
+  it('builds deep links with booking date, clientId, inventory, staff, and role-aware service targets', () => {
     expect(
       buildQuickSearchBookingHref(
         { bookingCode: 'NL-1042', startAt: '2026-11-29T16:00:00.000Z' },
@@ -56,5 +63,95 @@ describe('parseAdminDateJump', () => {
     expect(buildQuickSearchServiceHref('srv-rubber', 'specialist')).toBe(
       '/admin/citas?new=1&serviceId=srv-rubber',
     );
+
+    expect(buildQuickSearchInventoryHref({ id: 'inv-1', name: 'Rubber Base' })).toBe(
+      '/admin/inventario?itemId=inv-1&q=Rubber+Base',
+    );
+    expect(buildQuickSearchStaffHref({ id: 'stf-1' })).toBe('/admin/citas?staff=stf-1');
+  });
+
+  it('returns quick actions, inventory items, staff matches, and deep section jumps', () => {
+    const db = createInitialDemoDatabase();
+    const owner = db.adminUsers.find((u) => u.role === 'owner');
+    if (!owner) throw new Error('Expected seed owner');
+    const payload: AdminOverviewPayload = {
+      session: { user: owner, isDemo: true },
+      integration: getRuntimeIntegrationStatus(),
+      serverNowIso: '2026-11-26T16:00:00.000Z',
+      serverTodayKey: '2026-11-26',
+      settings: {
+        ...db.settings,
+        ...toAdminSettingsDTO(db.settings),
+      },
+      kpis: {
+        todayBookingsCount: 0,
+        pendingConfirmationsCount: 0,
+        totalRevenueCents: 0,
+        totalTipsCents: 0,
+        totalExpensesCents: 0,
+        netCashCents: 0,
+        lowStockCount: 0,
+        waitlistCount: 0,
+        noShowRatePercent: 0,
+        avgRating: 5,
+        reviewsCount: 0,
+      },
+      onboardingChecklist: { completedCount: 0, totalCount: 0, steps: [] },
+      pendingDeposits: [],
+      retention: { returningClientsCount: 0, inactiveClients: [] },
+      uncollectedBookings: [],
+      nearRewardClients: [],
+      paymentSplits: [],
+      recurringBlocks: [],
+      loyaltyProgram: null,
+      loyaltyStamps: [],
+      recentAuditLogs: [],
+      bookings: [],
+      services: db.services,
+      categories: db.categories,
+      addons: db.addons,
+      staff: db.staff,
+      adminUsers: db.adminUsers,
+      schedules: [],
+      dateOverrides: [],
+      calendarConnections: [],
+      clients: db.clients,
+      workflows: [],
+      notifications: [],
+      gallery: [],
+      coupons: [],
+      waitlist: [],
+      reviews: [],
+      inventory: [
+        {
+          id: 'inv-top-coat',
+          name: 'Top Coat Brillante',
+          sku: 'TC-01',
+          category: 'Gel / Esmalte',
+          stockQuantity: 2,
+          minStockAlert: 3,
+          unit: 'frasco',
+          costCents: 15000,
+          retailPriceCents: 0,
+          isForRetail: false,
+          isActive: true,
+          updatedAt: '2026-11-26T10:00:00.000Z',
+        },
+      ],
+      inventoryMovements: [],
+      cashEntries: [],
+    };
+
+    const copyResults = buildQuickSearchResults(payload, 'copiar enlace');
+    expect(copyResults.matchedNav.some((n) => n.action === 'copy-booking-link')).toBe(true);
+
+    const invResults = buildQuickSearchResults(payload, 'Top Coat');
+    expect(invResults.matchedInventory).toHaveLength(1);
+    expect(invResults.flatOptions.some((o) => o.href.includes('inventario'))).toBe(true);
+
+    const firstStaff = db.staff.find((s) => s.isActive);
+    if (!firstStaff) throw new Error('Expected active staff member');
+    const staffResults = buildQuickSearchResults(payload, firstStaff.name.split(' ')[0] ?? '');
+    expect(staffResults.matchedStaff.some((s) => s.id === firstStaff.id)).toBe(true);
   });
 });

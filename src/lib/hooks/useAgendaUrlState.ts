@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   agendaHref,
   parseAgendaParams,
@@ -14,6 +14,7 @@ import {
   ADMIN_MOBILE_MEDIA_QUERY,
   useMediaQueryHydrated,
 } from './useIsNarrowScreen';
+import { shallowPushUrl, shallowReplaceUrl } from './useShallowUrlSync';
 
 interface AgendaOneShotParams {
   isNew: boolean;
@@ -175,7 +176,6 @@ export function useAgendaUrlState(params: {
   validStaffIds?: ReadonlySet<string>;
   mobileQuery?: string;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const isNarrow = useMediaQueryHydrated(
     params.mobileQuery ?? ADMIN_MOBILE_MEDIA_QUERY,
@@ -218,12 +218,12 @@ export function useAgendaUrlState(params: {
       }
       const mode = options?.history ?? 'push';
       if (mode === 'replace') {
-        router.replace(nextHref, { scroll: false });
+        shallowReplaceUrl(nextHref);
       } else {
-        router.push(nextHref, { scroll: false });
+        shallowPushUrl(nextHref);
       }
     },
-    [params.lockedStaffId, params.todayKey, router, state],
+    [params.lockedStaffId, params.todayKey, state],
   );
 
   const setView = useCallback(
@@ -274,8 +274,8 @@ export function useAgendaUrlState(params: {
       todayKey: params.todayKey,
       lockedStaffId: params.lockedStaffId,
     });
-    router.replace(cleanHref, { scroll: false });
-  }, [params.lockedStaffId, params.todayKey, router, state]);
+    shallowReplaceUrl(cleanHref);
+  }, [params.lockedStaffId, params.todayKey, state]);
 
   return {
     ...state,

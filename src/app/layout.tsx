@@ -3,8 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { DM_Sans, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
 import { isSiteNoIndexEnabled } from '@/lib/env';
-import { getRepository } from '@/lib/repositories/db';
-import { toPublicSettingsDTO, type PublicSettingsDTO } from '@/lib/public-dto';
+import { getCachedPublicSettings } from '@/lib/public/bootstrap';
 import { getSiteMetadataBase } from '@/lib/seo/site-url';
 import {
   DEFAULT_BRAND_ACCENT_DARK,
@@ -45,6 +44,8 @@ function normalizeHexColor(value: string | undefined | null, fallback: string): 
   return SAFE_HEX_COLOR_RE.test(trimmed) ? trimmed : fallback;
 }
 
+import type { PublicSettingsDTO } from '@/lib/public-dto';
+
 function resolveInitialThemeName(settings: PublicSettingsDTO): string {
   const accentLight = normalizeHexColor(
     settings.brandAccentLight,
@@ -65,7 +66,21 @@ function resolveInitialThemeName(settings: PublicSettingsDTO): string {
   return `salon-${cornerStyle}-${accentLight.slice(1).toLowerCase()}-${accentDark.slice(1).toLowerCase()}`;
 }
 
-const getLayoutSettings = cache(async () => getRepository().getSalonSettings());
+function resolveSupabasePreconnectOrigin(): string | null {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const getLayoutSettings = cache(async () => getCachedPublicSettings());
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getLayoutSettings();
@@ -133,9 +148,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getLayoutSettings();
-  const publicSettings = toPublicSettingsDTO(settings);
+  const publicSettings = await getLayoutSettings();
   const initialThemeName = resolveInitialThemeName(publicSettings);
+  const supabasePreconnectOrigin = resolveSupabasePreconnectOrigin();
 
   return (
     <html
@@ -148,6 +163,9 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {supabasePreconnectOrigin ? (
+          <link rel="preconnect" href={supabasePreconnectOrigin} crossOrigin="" />
+        ) : null}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>

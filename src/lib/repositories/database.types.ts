@@ -1156,6 +1156,20 @@ export interface Database {
         };
         Returns: Json;
       };
+      get_public_bootstrap_bundle: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      get_availability_context_bundle: {
+        Args: {
+          p_service_id: string;
+          p_extra_service_ids: string[] | null;
+          p_now: string;
+          p_busy_from: string | null;
+          p_busy_to: string | null;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

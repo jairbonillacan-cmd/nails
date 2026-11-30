@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -90,7 +91,6 @@ const VisualTroubleshooter = dynamic(
 
 export default function AdminAvailabilityPage() {
   const { data, loading, refresh } = useAdminData();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const parsedParams = parseHorariosParams(searchParams);
 
@@ -176,7 +176,7 @@ export default function AdminAvailabilityPage() {
       ...(nextTab === 'help' && parsedParams.date ? { date: parsedParams.date } : {}),
       ...(nextTab === 'help' && parsedParams.serviceId ? { serviceId: parsedParams.serviceId } : {}),
     });
-    router.replace(nextHref, { scroll: false });
+    shallowReplaceUrl(nextHref);
   };
 
   const handleSelectStaff = (nextId: string) => {

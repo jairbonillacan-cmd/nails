@@ -105,6 +105,23 @@ export function useCitasBookingActions({
       setPinError(null);
     }
 
+    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+      applyOptimisticBookingStatus(current ?? prevOverview, bookingId, status),
+    );
+    mutateAdminCache<{ bookings: BookingWithRelations[] }>(
+      ADMIN_CACHE_KEYS.bookings,
+      (current) =>
+        applyOptimisticBookingStatusToList(current ?? prevBookings, bookingId, status),
+    );
+
+    const rollbackOptimisticCaches = () => {
+      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, () => prevOverview);
+      mutateAdminCache<{ bookings: BookingWithRelations[] }>(
+        ADMIN_CACHE_KEYS.bookings,
+        () => prevBookings,
+      );
+    };
+
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (ownerPin) headers['x-owner-pin'] = ownerPin;
@@ -122,14 +139,6 @@ export function useCitasBookingActions({
         },
       );
       if (res.ok) {
-        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
-          applyOptimisticBookingStatus(current ?? prevOverview, bookingId, status),
-        );
-        mutateAdminCache<{ bookings: BookingWithRelations[] }>(
-          ADMIN_CACHE_KEYS.bookings,
-          (current) =>
-            applyOptimisticBookingStatusToList(current ?? prevBookings, bookingId, status),
-        );
         setPendingCancelBookingId(null);
         setPinError(null);
         invalidateAdminDomain('bookings');
@@ -153,6 +162,8 @@ export function useCitasBookingActions({
         void refresh();
         return true;
       }
+
+      rollbackOptimisticCaches();
 
       if (res.reason === 'timeout') {
         setFeedback({
@@ -193,6 +204,9 @@ export function useCitasBookingActions({
             : res.error || 'No se pudo actualizar el estado de la cita.',
       });
       return false;
+    } catch (err) {
+      rollbackOptimisticCaches();
+      throw err;
     } finally {
       setBusyAction(null);
       if (ownerPin) setPinSubmitting(false);

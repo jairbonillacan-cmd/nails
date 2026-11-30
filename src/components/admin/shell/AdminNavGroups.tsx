@@ -150,6 +150,7 @@ export function AdminNavGroups({
         aria-current={isSelected ? 'page' : undefined}
         aria-label={isCompactRail ? tooltipText : undefined}
         onMouseEnter={() => onPrefetchRoute(item.id, item.href)}
+        onPointerDown={() => onPrefetchRoute(item.id, item.href)}
         onFocus={() => onPrefetchRoute(item.id, item.href)}
         onClick={onItemClick}
       >
@@ -263,6 +264,7 @@ export function AdminNavGroups({
                     data-on={isStaffSelected ? 'true' : 'false'}
                     aria-current={isStaffSelected ? 'page' : undefined}
                     onMouseEnter={() => onPrefetchRoute('bookings', member.href)}
+                    onPointerDown={() => onPrefetchRoute('bookings', member.href)}
                     onFocus={() => onPrefetchRoute('bookings', member.href)}
                     onClick={onItemClick}
                   >

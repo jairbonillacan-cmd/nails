@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -94,7 +95,6 @@ function extractOptimisticSettingsPatch(
 }
 
 export default function AdminIntegrationsPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const parsed = parseIntegracionesParams(searchParams);
   const initialOpenMore = shouldOpenAdvancedIntegraciones(parsed);
@@ -132,13 +132,12 @@ export default function AdminIntegrationsPage() {
             text: 'No se pudo completar la conexión con Google Calendar. Intenta de nuevo.',
           },
     );
-    router.replace(
+    shallowReplaceUrl(
       integracionesHref({
         ...(parsed.tab ? { tab: parsed.tab } : {}),
         ...(parsed.focus ? { focus: parsed.focus } : {}),
         ...(parsed.section ? { section: parsed.section } : {}),
       }),
-      { scroll: false },
     );
   });
 

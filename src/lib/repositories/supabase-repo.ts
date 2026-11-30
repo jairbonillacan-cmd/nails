@@ -68,6 +68,12 @@ import type {
   WhatsAppThreadSummaryDTO,
 } from '../contracts/whatsapp';
 import {
+  buildPublicServiceReviews,
+  getOrLoadPublicBundleSWR,
+  type PublicBundleWithReviews,
+  type PublicCompletedReviewEntry,
+} from '../public/public-cache';
+import {
   ClientPortalSnapshotDTOSchema,
   PublicLoyaltySummarySchema,
   toPublicClientPackageDTO,
@@ -78,7 +84,6 @@ import {
   type ClientPortalBookingDTO,
   type ClientPortalSnapshotDTO,
   type PublicLoyaltySummaryDTO,
-  type PublicReviewDTO,
   type PublicServiceDTO,
 } from '../public-dto';
 import { dispatchOutboxEvent } from '../use-cases/outbox';
@@ -1845,21 +1850,246 @@ async function countOutboxEventsByStatus(
   };
 }
 
+interface BusyIntervalSummaryRow {
+  source_kind: string;
+  source_id: string;
+  staff_id: string;
+  occupied_range: string;
+  updated_at: string;
+}
+
+async function loadPublicBootstrapViaTables(
+  supabase: SupabaseClient<Database>,
+): Promise<PublicBootstrapData> {
+  const [
+    settingsRes,
+    categoriesRes,
+    servicesRes,
+    addonsRes,
+    staffRes,
+    staffServicesRes,
+    galleryRes,
+    reviewsRes,
+  ] = await Promise.all([
+    supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
+    supabase.from('service_categories').select('*'),
+    supabase.from('services').select('*').eq('is_active', true),
+    supabase.from('service_addons').select('*').eq('is_active', true),
+    supabase.from('staff_members').select('*').eq('is_active', true),
+    supabase.from('staff_services').select('*'),
+    supabase.from('gallery_items').select('*'),
+    supabase.from('booking_reviews').select('rating'),
+  ]);
+
+  if (!settingsRes.data) {
+    throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
+  }
+
+  const staffLinks = staffServicesRes.data ?? [];
+  const ratings = reviewsRes.data ?? [];
+  const count = ratings.length;
+  const average =
+    count > 0
+      ? Number(
+          (ratings.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1),
+        )
+      : 5.0;
+
+  return {
+    settings: toPublicSettingsDTO(mapSettingsRow(settingsRes.data)),
+    categories: (categoriesRes.data ?? [])
+      .map(mapCategoryRow)
+      .toSorted((a, b) => a.displayOrder - b.displayOrder),
+    services: (servicesRes.data ?? [])
+      .map(mapServiceRow)
+      .filter((s) => s.isPrivate !== true)
+      .toSorted((a, b) => a.displayOrder - b.displayOrder)
+      .map(toPublicServiceDTO),
+    addons: (addonsRes.data ?? [])
+      .map(mapAddonRow)
+      .toSorted((a, b) => a.displayOrder - b.displayOrder),
+    staff: (staffRes.data ?? [])
+      .map((row) => mapStaffRow(row, staffLinks))
+      .toSorted((a, b) => a.displayOrder - b.displayOrder)
+      .map(toPublicStaffDTO),
+    gallery: (galleryRes.data ?? [])
+      .map(mapGalleryRow)
+      .toSorted((a, b) => a.displayOrder - b.displayOrder),
+    reviewsSummary: { count, average },
+  };
+}
+
+async function loadPublicReviewsViaTables(
+  supabase: SupabaseClient<Database>,
+): Promise<PublicCompletedReviewEntry[]> {
+  const reviewsRes = await supabase.from('booking_reviews').select('*');
+  const reviews = (reviewsRes.data ?? []).map(mapReviewRow);
+  if (reviews.length === 0) {
+    return [];
+  }
+
+  const bookingIds = Array.from(new Set(reviews.map((review) => review.bookingId)));
+  const bookingsRes = await supabase
+    .from('bookings')
+    .select('*')
+    .in('id', bookingIds)
+    .eq('status', 'completed');
+  const completedBookings = (bookingsRes.data ?? [])
+    .map((row) => mapBookingRow(row, []))
+    .filter((booking) => booking.status === 'completed');
+  if (completedBookings.length === 0) {
+    return [];
+  }
+
+  const bookingById = new Map(
+    completedBookings.map((booking) => [booking.id, booking]),
+  );
+  const clientIds = Array.from(
+    new Set(
+      reviews.flatMap((review) => {
+        const booking = bookingById.get(review.bookingId);
+        if (!booking) return [];
+        const targetId = review.clientId ?? booking.clientId;
+        return targetId ? [targetId] : [];
+      }),
+    ),
+  );
+  const clientsRes =
+    clientIds.length > 0
+      ? await supabase.from('clients').select('*').in('id', clientIds)
+      : { data: [] as Tables['clients']['Row'][] };
+  const clientById = new Map(
+    (clientsRes.data ?? []).map((row) => [row.id, mapClientRow(row)]),
+  );
+
+  const entries: PublicCompletedReviewEntry[] = [];
+  for (const review of reviews) {
+    const booking = bookingById.get(review.bookingId);
+    if (!booking) continue;
+    const client = clientById.get(review.clientId ?? booking.clientId);
+    entries.push({
+      review: toPublicReviewDTO(review, {
+        serviceId: booking.serviceId,
+        clientFullName: client?.fullName ?? null,
+      }),
+      extraServiceIds: booking.extraServiceIds ?? [],
+    });
+  }
+  return entries;
+}
+
+async function loadPublicBundleViaRpcOrFallback(
+  supabase: SupabaseClient<Database>,
+): Promise<PublicBundleWithReviews> {
+  const rpcRes = await supabase.rpc('get_public_bootstrap_bundle');
+  const rpcData = rpcRes.data;
+  if (!rpcRes.error && isRecord(rpcData)) {
+    const rawSettings = rpcData.settings;
+    if (!isTypedRow<Tables['salon_settings']['Row']>(rawSettings)) {
+      throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
+    }
+    const staffLinks = asBundleRows<Tables['staff_services']['Row']>(
+      rpcData.staff_services,
+    );
+    const rawSummary = isRecord(rpcData.reviews_summary) ? rpcData.reviews_summary : null;
+    const count =
+      rawSummary && typeof rawSummary.count === 'number' ? rawSummary.count : 0;
+    const average =
+      rawSummary && typeof rawSummary.average === 'number'
+        ? Number(rawSummary.average.toFixed(1))
+        : 5.0;
+
+    const bootstrap: PublicBootstrapData = {
+      settings: toPublicSettingsDTO(mapSettingsRow(rawSettings)),
+      categories: asBundleRows<Tables['service_categories']['Row']>(rpcData.categories)
+        .map(mapCategoryRow)
+        .toSorted((a, b) => a.displayOrder - b.displayOrder),
+      services: asBundleRows<Tables['services']['Row']>(rpcData.services)
+        .map(mapServiceRow)
+        .filter((s) => s.isActive && s.isPrivate !== true)
+        .toSorted((a, b) => a.displayOrder - b.displayOrder)
+        .map(toPublicServiceDTO),
+      addons: asBundleRows<Tables['service_addons']['Row']>(rpcData.addons)
+        .map(mapAddonRow)
+        .filter((a) => a.isActive)
+        .toSorted((a, b) => a.displayOrder - b.displayOrder),
+      staff: asBundleRows<Tables['staff_members']['Row']>(rpcData.staff)
+        .map((row) => mapStaffRow(row, staffLinks))
+        .filter((st) => st.isActive)
+        .toSorted((a, b) => a.displayOrder - b.displayOrder)
+        .map(toPublicStaffDTO),
+      gallery: asBundleRows<Tables['gallery_items']['Row']>(rpcData.gallery)
+        .map(mapGalleryRow)
+        .toSorted((a, b) => a.displayOrder - b.displayOrder),
+      reviewsSummary: { count, average },
+    };
+
+    const rawCompleted = asBundleRows<{
+      review?: unknown;
+      service_id?: unknown;
+      extra_service_ids?: unknown;
+      client_full_name?: unknown;
+    }>(rpcData.completed_reviews);
+    const completedReviews: PublicCompletedReviewEntry[] = [];
+    for (const item of rawCompleted) {
+      if (!isTypedRow<Tables['booking_reviews']['Row']>(item.review)) continue;
+      const mappedReview = mapReviewRow(item.review);
+      const primaryServiceId = asString(item.service_id, '');
+      const extraIds = Array.isArray(item.extra_service_ids)
+        ? item.extra_service_ids.filter((id): id is string => typeof id === 'string')
+        : [];
+      const clientFullName =
+        typeof item.client_full_name === 'string' ? item.client_full_name : null;
+      completedReviews.push({
+        review: toPublicReviewDTO(mappedReview, {
+          serviceId: primaryServiceId,
+          clientFullName,
+        }),
+        extraServiceIds: extraIds,
+      });
+    }
+
+    return { bootstrap, completedReviews };
+  }
+
+  const [bootstrap, completedReviews] = await Promise.all([
+    loadPublicBootstrapViaTables(supabase),
+    loadPublicReviewsViaTables(supabase),
+  ]);
+  return { bootstrap, completedReviews };
+}
+
 export function createSupabaseRepository(
   clock: Clock = systemClock,
   clientOverride?: SupabaseClient<Database>,
+  repoOptions?: { usePublicRpcBundles?: boolean },
 ): SalonRepository {
   const getClient = (): SupabaseClient<Database> =>
     clientOverride ?? createSupabaseAdminClient();
+  const usePublicRpcBundles = repoOptions?.usePublicRpcBundles ?? !clientOverride;
 
-  async function loadPublicAvailabilityContext(params: {
-    serviceId: string;
-    extraServiceIds?: string[];
+  async function hydrateAvailabilityContextResult(params: {
+    supabase: SupabaseClient<Database>;
+    serviceRow: Tables['services']['Row'];
+    settingsRow: Tables['salon_settings']['Row'];
+    extraServiceRows: Tables['services']['Row'][];
+    uniqueExtraIds: string[];
+    addonRows: Tables['service_addons']['Row'][];
     addonIds: string[];
+    staffRows: Tables['staff_members']['Row'][];
+    staffLinks: Tables['staff_services']['Row'][];
+    scheduleRows: Tables['availability_schedules']['Row'][];
+    ruleRows: Tables['availability_rules']['Row'][];
+    publicOverrideRows: Views['public_busy_overrides']['Row'][];
+    recurringBlockRows: Tables['recurring_blocks']['Row'][];
+    busyIntervalRows: BusyIntervalSummaryRow[];
+    holdRows: Tables['slot_holds']['Row'][];
+    calendarRows: Tables['calendar_connections']['Row'][];
+    waitlistOfferRows: Tables['waitlist_entries']['Row'][];
+    offerServiceRows?: Tables['services']['Row'][];
     sessionToken?: string | null;
     ignoreBookingId?: string | null;
     waitlistOfferToken?: string | null;
-    busyRange?: { fromIso: string; toIso: string };
   }): Promise<{
     settings: SalonSettings;
     service: Service;
@@ -1868,101 +2098,46 @@ export function createSupabaseRepository(
     eligibleStaff: StaffMember[];
     ctx: AvailabilityContext;
   }> {
-    const supabase = getClient();
-    const nowIso = clock.now().toISOString();
-    const uniqueExtraIds = Array.from(
-      new Set(
-        (params.extraServiceIds ?? [])
-          .map((id) => id.trim())
-          .filter((id) => id.length > 0 && id !== params.serviceId),
-      ),
-    );
-
-    const [settingsRes, servicesRes, extraServicesRes, addonsRes, staffRes] =
-      await Promise.all([
-        supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
-        supabase.from('services').select('*').eq('id', params.serviceId).maybeSingle(),
-        uniqueExtraIds.length > 0
-          ? supabase.from('services').select('*').in('id', uniqueExtraIds).eq('is_active', true)
-          : Promise.resolve({ data: [] as Tables['services']['Row'][] }),
-        supabase.from('service_addons').select('*').eq('is_active', true),
-        supabase.from('staff_members').select('*').eq('is_active', true),
-      ]);
-
-    const [staffServicesRes, schedulesRes, rulesRes, publicOverridesRes] =
-      await Promise.all([
-        supabase.from('staff_services').select('*'),
-        supabase.from('availability_schedules').select('*'),
-        supabase.from('availability_rules').select('*'),
-        supabase.from('public_busy_overrides').select('*'),
-      ]);
-
-    let busyIntervalsQuery = supabase
-      .from('public_busy_intervals')
-      .select('source_kind, source_id, staff_id, occupied_range, updated_at');
-    if (params.busyRange) {
-      busyIntervalsQuery = busyIntervalsQuery.filter(
-        'occupied_range',
-        'ov',
-        `[${params.busyRange.fromIso},${params.busyRange.toIso}]`,
-      );
-    }
-
-    const [recurringBlocksRes, busyIntervalsRes, holdsRes, calRes, waitlistOffersRes] =
-      await Promise.all([
-        supabase.from('recurring_blocks').select('*').eq('is_active', true),
-        busyIntervalsQuery,
-        supabase.from('slot_holds').select('*').gt('expires_at', nowIso),
-        supabase.from('calendar_connections').select('*').eq('is_connected', true),
-        supabase
-          .from('waitlist_entries')
-          .select('*')
-          .eq('status', 'notified')
-          .gt('priority_offer_expires_at', nowIso),
-      ]);
-
-    if (!settingsRes.data) {
-      throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
-    }
-    if (!servicesRes.data) {
-      throw new PolicyError('SERVICE_NOT_FOUND', 'Servicio no encontrado.');
-    }
-
-    const settings = mapSettingsRow(settingsRes.data);
-    const service = mapServiceRow(servicesRes.data);
-    const extraServices = (extraServicesRes.data ?? [])
-      .filter((row) => uniqueExtraIds.includes(row.id) && row.is_active)
+    const settings = mapSettingsRow(params.settingsRow);
+    const service = mapServiceRow(params.serviceRow);
+    const extraServices = params.extraServiceRows
+      .filter((row) => params.uniqueExtraIds.includes(row.id) && row.is_active)
       .map(mapServiceRow);
-    if (extraServices.length !== uniqueExtraIds.length) {
+    if (extraServices.length !== params.uniqueExtraIds.length) {
       throw new PolicyError(
         'SERVICE_NOT_FOUND',
         'Uno de los servicios adicionales seleccionados no está disponible.',
       );
     }
 
-    const addons = (addonsRes.data ?? [])
+    const addons = params.addonRows
       .filter((a) => params.addonIds.includes(a.id))
       .map(mapAddonRow);
 
     const requiredServiceIds = [service.id, ...extraServices.map((s) => s.id)];
-    const staffLinks = staffServicesRes.data ?? [];
-    const allActiveStaff = (staffRes.data ?? []).map((row) => mapStaffRow(row, staffLinks));
+    const allActiveStaff = params.staffRows.map((row) =>
+      mapStaffRow(row, params.staffLinks),
+    );
     const eligibleStaff = allActiveStaff.filter(
       (st) =>
         st.serviceIds.length === 0 ||
         requiredServiceIds.every((id) => st.serviceIds.includes(id)),
     );
-    const schedules = (schedulesRes.data ?? []).map((row) =>
-      mapScheduleRow(row, rulesRes.data ?? []),
+    const schedules = params.scheduleRows.map((row) =>
+      mapScheduleRow(row, params.ruleRows),
     );
-    const dateOverrides = (publicOverridesRes.data ?? []).map(mapPublicOverrideRow);
-    const recurringBlocks = (recurringBlocksRes.data ?? []).map(mapRecurringBlockRow);
-    const baseSlotHolds = (holdsRes.data ?? []).map(mapSlotHoldRow);
-    const activeWaitlistOffers = (waitlistOffersRes.data ?? []).map(mapWaitlistRow);
+    const dateOverrides = params.publicOverrideRows.map(mapPublicOverrideRow);
+    const recurringBlocks = params.recurringBlockRows.map(mapRecurringBlockRow);
+    const baseSlotHolds = params.holdRows.map(mapSlotHoldRow);
+    const activeWaitlistOffers = params.waitlistOfferRows.map(mapWaitlistRow);
     const servicesById = new Map<string, Service>([
       [service.id, service],
       ...extraServices.map((srv): [string, Service] => [srv.id, srv]),
     ]);
+    for (const offerSvcRow of params.offerServiceRows ?? []) {
+      const mapped = mapServiceRow(offerSvcRow);
+      servicesById.set(mapped.id, mapped);
+    }
     const missingOfferServiceIds = Array.from(
       new Set(
         activeWaitlistOffers
@@ -1980,7 +2155,7 @@ export function createSupabaseRepository(
       ),
     );
     if (missingOfferServiceIds.length > 0) {
-      const extraOfferServicesRes = await supabase
+      const extraOfferServicesRes = await params.supabase
         .from('services')
         .select('*')
         .in('id', missingOfferServiceIds);
@@ -1996,10 +2171,10 @@ export function createSupabaseRepository(
       params.waitlistOfferToken,
     );
     const slotHolds = [...baseSlotHolds, ...waitlistOfferHolds];
-    const calendarConnections = (calRes.data ?? []).map(mapCalendarConnectionRow);
+    const calendarConnections = params.calendarRows.map(mapCalendarConnectionRow);
 
     const busyBookings: Booking[] = [];
-    for (const interval of busyIntervalsRes.data ?? []) {
+    for (const interval of params.busyIntervalRows) {
       if (interval.source_kind !== 'booking') continue;
       if (params.ignoreBookingId && interval.source_id === params.ignoreBookingId) continue;
       const parsedRange = parsePgTstzRange(interval.occupied_range);
@@ -2055,6 +2230,168 @@ export function createSupabaseRepository(
     };
 
     return { settings, service, extraServices, addons, eligibleStaff, ctx };
+  }
+
+  async function loadPublicAvailabilityContext(params: {
+    serviceId: string;
+    extraServiceIds?: string[];
+    addonIds: string[];
+    sessionToken?: string | null;
+    ignoreBookingId?: string | null;
+    waitlistOfferToken?: string | null;
+    busyRange?: { fromIso: string; toIso: string };
+  }): Promise<{
+    settings: SalonSettings;
+    service: Service;
+    extraServices: Service[];
+    addons: ServiceAddon[];
+    eligibleStaff: StaffMember[];
+    ctx: AvailabilityContext;
+  }> {
+    const supabase = getClient();
+    const nowIso = clock.now().toISOString();
+    const uniqueExtraIds = Array.from(
+      new Set(
+        (params.extraServiceIds ?? [])
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0 && id !== params.serviceId),
+      ),
+    );
+
+    if (
+      usePublicRpcBundles &&
+      UUID_RE.test(params.serviceId) &&
+      uniqueExtraIds.every((id) => UUID_RE.test(id))
+    ) {
+      const rpcRes = await supabase.rpc('get_availability_context_bundle', {
+        p_service_id: params.serviceId,
+        p_extra_service_ids: uniqueExtraIds.length > 0 ? uniqueExtraIds : null,
+        p_now: nowIso,
+        p_busy_from: params.busyRange?.fromIso ?? null,
+        p_busy_to: params.busyRange?.toIso ?? null,
+      });
+      const bundle = rpcRes.data;
+      if (!rpcRes.error && isRecord(bundle)) {
+        const rawSettings = bundle.settings;
+        const rawService = bundle.service;
+        if (!isTypedRow<Tables['salon_settings']['Row']>(rawSettings)) {
+          throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
+        }
+        if (!isTypedRow<Tables['services']['Row']>(rawService)) {
+          throw new PolicyError('SERVICE_NOT_FOUND', 'Servicio no encontrado.');
+        }
+        return hydrateAvailabilityContextResult({
+          supabase,
+          settingsRow: rawSettings,
+          serviceRow: rawService,
+          extraServiceRows: asBundleRows<Tables['services']['Row']>(bundle.extra_services),
+          uniqueExtraIds,
+          addonRows: asBundleRows<Tables['service_addons']['Row']>(bundle.addons),
+          addonIds: params.addonIds,
+          staffRows: asBundleRows<Tables['staff_members']['Row']>(bundle.staff),
+          staffLinks: asBundleRows<Tables['staff_services']['Row']>(bundle.staff_services),
+          scheduleRows: asBundleRows<Tables['availability_schedules']['Row']>(bundle.schedules),
+          ruleRows: asBundleRows<Tables['availability_rules']['Row']>(bundle.rules),
+          publicOverrideRows: asBundleRows<Views['public_busy_overrides']['Row']>(
+            bundle.public_overrides,
+          ),
+          recurringBlockRows: asBundleRows<Tables['recurring_blocks']['Row']>(
+            bundle.recurring_blocks,
+          ),
+          busyIntervalRows: asBundleRows<BusyIntervalSummaryRow>(bundle.busy_intervals),
+          holdRows: asBundleRows<Tables['slot_holds']['Row']>(bundle.slot_holds),
+          calendarRows: asBundleRows<Tables['calendar_connections']['Row']>(
+            bundle.calendar_connections,
+          ),
+          waitlistOfferRows: asBundleRows<Tables['waitlist_entries']['Row']>(
+            bundle.waitlist_offers,
+          ),
+          offerServiceRows: asBundleRows<Tables['services']['Row']>(bundle.offer_services),
+          sessionToken: params.sessionToken,
+          ignoreBookingId: params.ignoreBookingId,
+          waitlistOfferToken: params.waitlistOfferToken,
+        });
+      }
+    }
+
+    let busyIntervalsQuery = supabase
+      .from('public_busy_intervals')
+      .select('source_kind, source_id, staff_id, occupied_range, updated_at');
+    if (params.busyRange) {
+      busyIntervalsQuery = busyIntervalsQuery.filter(
+        'occupied_range',
+        'ov',
+        `[${params.busyRange.fromIso},${params.busyRange.toIso}]`,
+      );
+    }
+
+    const [
+      settingsRes,
+      servicesRes,
+      extraServicesRes,
+      addonsRes,
+      staffRes,
+      staffServicesRes,
+      schedulesRes,
+      rulesRes,
+      publicOverridesRes,
+      recurringBlocksRes,
+      busyIntervalsRes,
+      holdsRes,
+      calRes,
+      waitlistOffersRes,
+    ] = await Promise.all([
+      supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
+      supabase.from('services').select('*').eq('id', params.serviceId).maybeSingle(),
+      uniqueExtraIds.length > 0
+        ? supabase.from('services').select('*').in('id', uniqueExtraIds).eq('is_active', true)
+        : Promise.resolve({ data: [] as Tables['services']['Row'][] }),
+      supabase.from('service_addons').select('*').eq('is_active', true),
+      supabase.from('staff_members').select('*').eq('is_active', true),
+      supabase.from('staff_services').select('*'),
+      supabase.from('availability_schedules').select('*'),
+      supabase.from('availability_rules').select('*'),
+      supabase.from('public_busy_overrides').select('*'),
+      supabase.from('recurring_blocks').select('*').eq('is_active', true),
+      busyIntervalsQuery,
+      supabase.from('slot_holds').select('*').gt('expires_at', nowIso),
+      supabase.from('calendar_connections').select('*').eq('is_connected', true),
+      supabase
+        .from('waitlist_entries')
+        .select('*')
+        .eq('status', 'notified')
+        .gt('priority_offer_expires_at', nowIso),
+    ]);
+
+    if (!settingsRes.data) {
+      throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
+    }
+    if (!servicesRes.data) {
+      throw new PolicyError('SERVICE_NOT_FOUND', 'Servicio no encontrado.');
+    }
+
+    return hydrateAvailabilityContextResult({
+      supabase,
+      settingsRow: settingsRes.data,
+      serviceRow: servicesRes.data,
+      extraServiceRows: extraServicesRes.data ?? [],
+      uniqueExtraIds,
+      addonRows: addonsRes.data ?? [],
+      addonIds: params.addonIds,
+      staffRows: staffRes.data ?? [],
+      staffLinks: staffServicesRes.data ?? [],
+      scheduleRows: schedulesRes.data ?? [],
+      ruleRows: rulesRes.data ?? [],
+      publicOverrideRows: publicOverridesRes.data ?? [],
+      recurringBlockRows: recurringBlocksRes.data ?? [],
+      busyIntervalRows: busyIntervalsRes.data ?? [],
+      holdRows: holdsRes.data ?? [],
+      calendarRows: calRes.data ?? [],
+      waitlistOfferRows: waitlistOffersRes.data ?? [],
+      sessionToken: params.sessionToken,
+      ignoreBookingId: params.ignoreBookingId,
+      waitlistOfferToken: params.waitlistOfferToken,
+    });
   }
 
   async function getSalonSettings(): Promise<SalonSettings> {
@@ -3947,55 +4284,13 @@ export function createSupabaseRepository(
 
     async getPublicBootstrap(): Promise<PublicBootstrapData> {
       const supabase = getClient();
-      const [settingsRes, categoriesRes, servicesRes, addonsRes] = await Promise.all([
-        supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
-        supabase.from('service_categories').select('*'),
-        supabase.from('services').select('*').eq('is_active', true),
-        supabase.from('service_addons').select('*').eq('is_active', true),
-      ]);
-      const [staffRes, staffServicesRes, galleryRes, reviewsRes] = await Promise.all([
-        supabase.from('staff_members').select('*').eq('is_active', true),
-        supabase.from('staff_services').select('*'),
-        supabase.from('gallery_items').select('*'),
-        supabase.from('booking_reviews').select('rating'),
-      ]);
-
-      if (!settingsRes.data) {
-        throw new PolicyError('SETTINGS_NOT_FOUND', 'Configuración del salón no encontrada.');
+      if (!usePublicRpcBundles) {
+        return loadPublicBootstrapViaTables(supabase);
       }
-
-      const staffLinks = staffServicesRes.data ?? [];
-      const ratings = reviewsRes.data ?? [];
-      const count = ratings.length;
-      const average =
-        count > 0
-          ? Number(
-              (ratings.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1),
-            )
-          : 5.0;
-
-      return {
-        settings: toPublicSettingsDTO(mapSettingsRow(settingsRes.data)),
-        categories: (categoriesRes.data ?? [])
-          .map(mapCategoryRow)
-          .toSorted((a, b) => a.displayOrder - b.displayOrder),
-        services: (servicesRes.data ?? [])
-          .map(mapServiceRow)
-          .filter((s) => s.isPrivate !== true)
-          .toSorted((a, b) => a.displayOrder - b.displayOrder)
-          .map(toPublicServiceDTO),
-        addons: (addonsRes.data ?? [])
-          .map(mapAddonRow)
-          .toSorted((a, b) => a.displayOrder - b.displayOrder),
-        staff: (staffRes.data ?? [])
-          .map((row) => mapStaffRow(row, staffLinks))
-          .toSorted((a, b) => a.displayOrder - b.displayOrder)
-          .map(toPublicStaffDTO),
-        gallery: (galleryRes.data ?? [])
-          .map(mapGalleryRow)
-          .toSorted((a, b) => a.displayOrder - b.displayOrder),
-        reviewsSummary: { count, average },
-      };
+      const bundle = await getOrLoadPublicBundleSWR(() =>
+        loadPublicBundleViaRpcOrFallback(supabase),
+      );
+      return bundle.bootstrap;
     },
 
     async getPublicServiceBySlug(slug: string): Promise<PublicServiceDTO | null> {
@@ -4018,81 +4313,16 @@ export function createSupabaseRepository(
       serviceId: string | null,
     ): Promise<PublicServiceReviewsData> {
       const supabase = getClient();
-      const reviewsRes = await supabase.from('booking_reviews').select('*');
-      const reviews = (reviewsRes.data ?? []).map(mapReviewRow);
-      if (reviews.length === 0) {
-        return { studioReviews: [], serviceReviews: [] };
+      if (!usePublicRpcBundles) {
+        return buildPublicServiceReviews(
+          await loadPublicReviewsViaTables(supabase),
+          serviceId,
+        );
       }
-
-      const bookingIds = Array.from(new Set(reviews.map((review) => review.bookingId)));
-      const bookingsRes = await supabase
-        .from('bookings')
-        .select('*')
-        .in('id', bookingIds)
-        .eq('status', 'completed');
-      const completedBookings = (bookingsRes.data ?? [])
-        .map((row) => mapBookingRow(row, []))
-        .filter((booking) => booking.status === 'completed');
-      if (completedBookings.length === 0) {
-        return { studioReviews: [], serviceReviews: [] };
-      }
-
-      const bookingById = new Map(
-        completedBookings.map((booking) => [booking.id, booking]),
+      const bundle = await getOrLoadPublicBundleSWR(() =>
+        loadPublicBundleViaRpcOrFallback(supabase),
       );
-      const clientIds = Array.from(
-        new Set(
-          reviews.flatMap((review) => {
-            const booking = bookingById.get(review.bookingId);
-            if (!booking) return [];
-            const targetId = review.clientId ?? booking.clientId;
-            return targetId ? [targetId] : [];
-          }),
-        ),
-      );
-      const clientsRes =
-        clientIds.length > 0
-          ? await supabase.from('clients').select('*').in('id', clientIds)
-          : { data: [] as Tables['clients']['Row'][] };
-      const clientById = new Map(
-        (clientsRes.data ?? []).map((row) => [row.id, mapClientRow(row)]),
-      );
-
-      const studioReviews: PublicReviewDTO[] = reviews
-        .flatMap((review) => {
-          const booking = bookingById.get(review.bookingId);
-          if (!booking) return [];
-          const client = clientById.get(review.clientId ?? booking.clientId);
-          return [
-            toPublicReviewDTO(review, {
-              serviceId: booking.serviceId,
-              clientFullName: client?.fullName ?? null,
-            }),
-          ];
-        })
-        .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-      const serviceReviews: PublicReviewDTO[] = serviceId
-        ? reviews
-            .flatMap((review) => {
-              const booking = bookingById.get(review.bookingId);
-              if (!booking) return [];
-              const matchesService =
-                booking.serviceId === serviceId ||
-                Boolean(booking.extraServiceIds?.includes(serviceId));
-              if (!matchesService) return [];
-              const client = clientById.get(review.clientId ?? booking.clientId);
-              return [
-                toPublicReviewDTO(review, {
-                  serviceId,
-                  clientFullName: client?.fullName ?? null,
-                }),
-              ];
-            })
-            .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-        : [];
-
-      return { studioReviews, serviceReviews };
+      return buildPublicServiceReviews(bundle.completedReviews, serviceId);
     },
 
     async getClientPortalRecordByPhone(

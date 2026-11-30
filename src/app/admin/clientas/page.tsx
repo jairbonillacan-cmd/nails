@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
@@ -211,18 +212,20 @@ export default function AdminClientsPage() {
     [data, metricsByClientId],
   );
 
+  const deferredQuery = useDeferredValue(query);
+
   const filteredClients = useMemo(
     () =>
       data
         ? filterAndSortClients({
             clients: data.clients,
             metricsByClientId,
-            query,
+            query: deferredQuery,
             filter: directoryFilter,
             sort: directorySort,
           })
         : [],
-    [data, metricsByClientId, query, directoryFilter, directorySort],
+    [data, metricsByClientId, deferredQuery, directoryFilter, directorySort],
   );
 
   if (legacyRedirectHref || !data || !data.retention) {
@@ -255,13 +258,13 @@ export default function AdminClientsPage() {
     const nextFilter = next.filter ?? directoryFilter;
     const nextClientId =
       next.clientId === undefined ? parsedParams.clientId : (next.clientId ?? undefined);
-    router.replace(
+    shallowReplaceUrl(
       clientasHref({
         ...(nextQ ? { q: nextQ } : {}),
         ...(nextFilter !== 'all' ? { filter: nextFilter } : {}),
         ...(nextClientId ? { clientId: nextClientId } : {}),
       }),
-      { scroll: false },
+      router.replace,
     );
   };
 

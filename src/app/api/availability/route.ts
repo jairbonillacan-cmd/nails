@@ -3,6 +3,8 @@ import { readClientSessionToken } from '@/lib/auth/client-session';
 import { PublicAvailabilityQuerySchema } from '@/lib/contracts';
 import { humanizeZodError } from '@/lib/errors/humanize';
 import { getDateKeyInTimezone } from '@/lib/format';
+import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
+import { getOrLoadAvailabilityMicroCache } from '@/lib/public/public-cache';
 import {
   getRepository,
   PolicyError,
@@ -112,11 +114,13 @@ export async function GET(request: NextRequest) {
 
     const query = queryResult.data;
     const repo = getRepository();
-    const bootstrap =
+    const needsBootstrap =
       !query.serviceId ||
-      ((query.mode === 'range' || query.mode === 'quick_search') && !query.startDate)
-        ? await repo.getPublicBootstrap()
-        : null;
+      ((query.mode === 'range' || query.mode === 'quick_search') && !query.startDate);
+    const [bootstrap, sessionToken] = await Promise.all([
+      needsBootstrap ? getCachedPublicBootstrap() : Promise.resolve(null),
+      query.mode === 'quick' ? Promise.resolve(null) : readClientSessionToken(request),
+    ]);
     const serviceId = query.serviceId || bootstrap?.services[0]?.id;
     const staffId = query.staffId || null;
 
@@ -140,23 +144,30 @@ export async function GET(request: NextRequest) {
         new Date(),
         bootstrap?.settings.timezone || 'America/Mexico_City',
       );
-    const sessionToken = await readClientSessionToken(request);
     const waitlistOfferToken = query.offer ?? null;
+    const normalizedExtraIds = query.extraServiceIds.filter((id) => id !== serviceId);
+    const isMicroCacheable =
+      !sessionToken && !waitlistOfferToken && !query.manageToken;
 
     if (query.mode === 'quick_search') {
       const days = Math.min(query.days ?? 14, 45);
       const limit = query.limit ?? 12;
-      const quickResult = await quickSearchAvailabilityAsync({
-        serviceId,
-        extraServiceIds: query.extraServiceIds.filter((id) => id !== serviceId),
-        addonIds: query.addonIds,
-        staffId,
-        startDate,
-        days,
-        limit,
-        sessionToken,
-        waitlistOfferToken,
-      });
+      const loadQuick = () =>
+        quickSearchAvailabilityAsync({
+          serviceId,
+          extraServiceIds: normalizedExtraIds,
+          addonIds: query.addonIds,
+          staffId,
+          startDate,
+          days,
+          limit,
+          sessionToken,
+          waitlistOfferToken,
+        });
+      const quickKey = `quick:${serviceId}|${normalizedExtraIds.join(',')}|${query.addonIds.join(',')}|${staffId ?? 'any'}|${startDate}|${days}|${limit}`;
+      const quickResult = isMicroCacheable
+        ? await getOrLoadAvailabilityMicroCache(quickKey, loadQuick)
+        : await loadQuick();
       return NextResponse.json(quickResult, { headers: rateHeaders });
     }
 
@@ -165,17 +176,23 @@ export async function GET(request: NextRequest) {
       ? await repo.getBookingByToken(query.manageToken)
       : null;
 
-    const data = await queryAvailabilityWithExtras({
-      serviceId,
-      extraServiceIds: query.extraServiceIds.filter((id) => id !== serviceId),
-      addonIds: query.addonIds,
-      staffId,
-      startDate,
-      days,
-      sessionToken,
-      ignoreBookingId: resolvedBooking?.id ?? null,
-      waitlistOfferToken,
-    });
+    const loadAvailability = () =>
+      queryAvailabilityWithExtras({
+        serviceId,
+        extraServiceIds: normalizedExtraIds,
+        addonIds: query.addonIds,
+        staffId,
+        startDate,
+        days,
+        sessionToken,
+        ignoreBookingId: resolvedBooking?.id ?? null,
+        waitlistOfferToken,
+      });
+
+    const availKey = `range:${serviceId}|${normalizedExtraIds.join(',')}|${query.addonIds.join(',')}|${staffId ?? 'any'}|${startDate}|${days}`;
+    const data = isMicroCacheable
+      ? await getOrLoadAvailabilityMicroCache(availKey, loadAvailability)
+      : await loadAvailability();
 
     return NextResponse.json(data, { headers: rateHeaders });
   } catch (err) {

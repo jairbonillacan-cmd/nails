@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRepository } from '@/lib/repositories/db';
+import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
@@ -26,7 +26,7 @@ export async function GET(request?: NextRequest) {
     );
   }
 
-  const bootstrap = await getRepository().getPublicBootstrap();
+  const bootstrap = await getCachedPublicBootstrap();
   const integration = getRuntimeIntegrationStatus();
 
   return NextResponse.json(
