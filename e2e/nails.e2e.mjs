@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 const BASE_URL = (process.env.E2E_BASE_URL || 'http://127.0.0.1:1717').replace(/\/$/, '');
 const RUN_BROWSER = process.env.E2E_BROWSER === '1';
+const E2E_BACKEND = process.env.E2E_BACKEND === 'supabase' ? 'supabase' : 'demo';
+let RUBBER_SERVICE_ID = 'srv-rubber';
 
 function extractCookieHeader(response) {
   const getSetCookie = response.headers.getSetCookie?.bind(response.headers);
@@ -75,7 +77,7 @@ function assertRfc5545Ics(icsText) {
 async function findFarFutureSlots(count = 2) {
   const startDate = getDateKeyOffsetDays(3);
   const res = await fetchJson(
-    `/api/availability?mode=quick_search&serviceId=srv-rubber&startDate=${encodeURIComponent(startDate)}&days=21&limit=12`,
+    `/api/availability?mode=quick_search&serviceId=${encodeURIComponent(RUBBER_SERVICE_ID)}&startDate=${encodeURIComponent(startDate)}&days=21&limit=12`,
   );
   assert.equal(res.status, 200, `quick_search falló: ${res.status} ${res.text}`);
   const slots = Array.isArray(res.json?.slots) ? res.json.slots : [];
@@ -233,14 +235,16 @@ async function testPublicRoutesAndSeo() {
   );
   assert.equal(servicePage.text.includes('commissionPercent'), false);
 
-  const managePage = await fetchText('/cita/demo-token-sofia-1042');
-  assert.equal(managePage.status, 200);
-  assert.ok(managePage.text.includes('Tarjeta de Sellos LAIKONA'));
-  assert.ok(
-    managePage.text.toLowerCase().includes('noindex'),
-    '/cita/[token] debe incluir robots noindex',
-  );
-  assert.equal(managePage.text.includes('commissionPercent'), false);
+  if (E2E_BACKEND === 'demo') {
+    const managePage = await fetchText('/cita/demo-token-sofia-1042');
+    assert.equal(managePage.status, 200);
+    assert.ok(managePage.text.includes('Tarjeta de Sellos LAIKONA'));
+    assert.ok(
+      managePage.text.toLowerCase().includes('noindex'),
+      '/cita/[token] debe incluir robots noindex',
+    );
+    assert.equal(managePage.text.includes('commissionPercent'), false);
+  }
 
   const misCitasSeo = await fetchText('/mis-citas');
   assert.equal(misCitasSeo.status, 200);
@@ -256,21 +260,23 @@ async function testPublicRoutesAndSeo() {
     '/admin/login debe incluir robots noindex',
   );
 
-  const manageReschedule = await fetchText('/cita/demo-token-sofia-1042?action=reschedule');
-  assert.equal(manageReschedule.status, 200);
+  if (E2E_BACKEND === 'demo') {
+    const manageReschedule = await fetchText('/cita/demo-token-sofia-1042?action=reschedule');
+    assert.equal(manageReschedule.status, 200);
 
-  const seededManageApi = await fetchJson('/api/bookings/manage/demo-token-sofia-1042');
-  assert.equal(seededManageApi.status, 200);
-  assert.equal(
-    seededManageApi.json?.booking?.client?.notes ?? '',
-    '',
-    'GET /api/bookings/manage/[token] (sembrada) debe devolver client.notes vacío (SEC-05)',
-  );
-  assert.equal(
-    seededManageApi.json?.booking?.internalNotes ?? '',
-    '',
-    'GET /api/bookings/manage/[token] (sembrada) no debe exponer internalNotes privadas',
-  );
+    const seededManageApi = await fetchJson('/api/bookings/manage/demo-token-sofia-1042');
+    assert.equal(seededManageApi.status, 200);
+    assert.equal(
+      seededManageApi.json?.booking?.client?.notes ?? '',
+      '',
+      'GET /api/bookings/manage/[token] (sembrada) debe devolver client.notes vacío (SEC-05)',
+    );
+    assert.equal(
+      seededManageApi.json?.booking?.internalNotes ?? '',
+      '',
+      'GET /api/bookings/manage/[token] (sembrada) no debe exponer internalNotes privadas',
+    );
+  }
 
   const bootstrap = await fetchJson('/api/public/bootstrap');
   assert.equal(bootstrap.status, 200);
@@ -298,7 +304,7 @@ async function testHappyPathConsentSpeiAndIcs(slot) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       addonIds: [],
       staffId: slot.staffId,
       startAt: slot.startAt,
@@ -316,7 +322,7 @@ async function testHappyPathConsentSpeiAndIcs(slot) {
       'Idempotency-Key': `e2e-happy-${crypto.randomUUID()}`,
     },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       addonIds: [],
       staffId: slot.staffId,
       startAt: slot.startAt,
@@ -409,7 +415,7 @@ async function testHappyPathConsentSpeiAndIcs(slot) {
 async function testConcurrentDoubleBookingRace(slot) {
   const baseNum = crypto.randomInt(100, 999);
   const payloadA = {
-    serviceId: 'srv-rubber',
+    serviceId: RUBBER_SERVICE_ID,
     addonIds: [],
     staffId: slot.staffId,
     startAt: slot.startAt,
@@ -419,7 +425,7 @@ async function testConcurrentDoubleBookingRace(slot) {
     privacyConsentAccepted: true,
   };
   const payloadB = {
-    serviceId: 'srv-rubber',
+    serviceId: RUBBER_SERVICE_ID,
     addonIds: [],
     staffId: slot.staffId,
     startAt: slot.startAt,
@@ -641,7 +647,7 @@ function toPueblaDateKey(iso) {
   }).format(new Date(iso));
 }
 
-async function fetchAvailabilityDays(serviceId = 'srv-rubber', days = 28, offsetDays = 3) {
+async function fetchAvailabilityDays(serviceId = RUBBER_SERVICE_ID, days = 28, offsetDays = 3) {
   const startDate = getDateKeyOffsetDays(offsetDays);
   const res = await fetchJson(
     `/api/availability?serviceId=${encodeURIComponent(serviceId)}&startDate=${encodeURIComponent(startDate)}&days=${days}`,
@@ -652,7 +658,7 @@ async function fetchAvailabilityDays(serviceId = 'srv-rubber', days = 28, offset
 
 async function findAvailabilityCandidate(predicate, options = {}) {
   const days = await fetchAvailabilityDays(
-    options.serviceId ?? 'srv-rubber',
+    options.serviceId ?? RUBBER_SERVICE_ID,
     options.days ?? 28,
     options.offsetDays ?? 3,
   );
@@ -692,7 +698,7 @@ async function createDemoWaitlistOfferForSlot(slot, adminAuth) {
       'Idempotency-Key': `e2e-wlo-orig-${crypto.randomUUID()}`,
     },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       addonIds: [],
       staffId: slot.staffId,
       startAt: slot.startAt,
@@ -709,7 +715,7 @@ async function createDemoWaitlistOfferForSlot(slot, adminAuth) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       preferredStaffId: slot.staffId,
       desiredDate: dateKey,
       preferredWindow: 'any',
@@ -1674,7 +1680,7 @@ async function testAdminPackagesAndCampaignsRbac() {
     body: JSON.stringify({
       kind: 'catalog',
       name: 'Paquete No Autorizado',
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       totalSessions: 4,
       priceCents: 100000,
       validDays: 90,
@@ -1762,7 +1768,7 @@ async function testPhase3EndToEndFlows(slots) {
       'Idempotency-Key': `e2e-p3-${crypto.randomUUID()}`,
     },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       addonIds: [],
       staffId: slotA.staffId,
       startAt: slotA.startAt,
@@ -1864,7 +1870,7 @@ async function testPhase3EndToEndFlows(slots) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        serviceId: 'srv-rubber',
+        serviceId: RUBBER_SERVICE_ID,
         preferredStaffId: slotB.staffId,
         desiredDate: slotBDate,
         preferredWindow: 'any',
@@ -1911,7 +1917,7 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      serviceId: 'srv-rubber',
+      serviceId: RUBBER_SERVICE_ID,
       addonIds: [],
       staffId: holdSlot.staffId,
       startAt: holdSlot.startAt,
@@ -1942,7 +1948,7 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
   const offerHandle = await createDemoWaitlistOfferForSlot(offerSlot, adminAuth);
 
   try {
-    const baseQuery = `serviceId=srv-rubber&staffId=${encodeURIComponent(offerSlot.staffId)}&startDate=${encodeURIComponent(offerHandle.dateKey)}&days=1`;
+    const baseQuery = `serviceId=${encodeURIComponent(RUBBER_SERVICE_ID)}&staffId=${encodeURIComponent(offerSlot.staffId)}&startDate=${encodeURIComponent(offerHandle.dateKey)}&days=1`;
     const publicAvail = await fetchJson(`/api/availability?${baseQuery}`);
     assert.equal(publicAvail.status, 200);
     const publicSlots = publicAvail.json?.days?.[0]?.slots ?? [];
@@ -1963,7 +1969,7 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        serviceId: 'srv-rubber',
+        serviceId: RUBBER_SERVICE_ID,
         addonIds: [],
         staffId: offerSlot.staffId,
         startAt: offerSlot.startAt,
@@ -1991,7 +1997,7 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          serviceId: 'srv-rubber',
+          serviceId: RUBBER_SERVICE_ID,
           addonIds: [],
           staffId: offerSlot.staffId,
           startAt: offerSlot.startAt,
@@ -2012,7 +2018,7 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
           'Idempotency-Key': `e2e-wlo-claim-${crypto.randomUUID()}`,
         },
         body: JSON.stringify({
-          serviceId: 'srv-rubber',
+          serviceId: RUBBER_SERVICE_ID,
           addonIds: [],
           staffId: offerSlot.staffId,
           startAt: offerSlot.startAt,
@@ -2099,12 +2105,24 @@ async function main() {
     ],
   ];
 
-  for (const [label, fn] of steps) {
+  const backendAgnosticSuites = 3;
+  if (E2E_BACKEND === 'supabase') {
+    const bootstrap = await fetchJson('/api/public/bootstrap');
+    assert.equal(bootstrap.status, 200, `bootstrap falló: ${bootstrap.status} ${bootstrap.text}`);
+    const rubber = (bootstrap.json?.services ?? []).find((service) => service.slug === 'rubber');
+    assert.ok(rubber?.id, 'supabase/seed.sql debe incluir el servicio con slug rubber');
+    RUBBER_SERVICE_ID = rubber.id;
+  }
+  const selected = E2E_BACKEND === 'supabase' ? steps.slice(0, backendAgnosticSuites) : steps;
+
+  for (const [label, fn] of selected) {
     await fn();
     console.log(`✔ ${label}`);
   }
 
-  console.log(`\n[e2e] OK — ${steps.length} suites passed against ${BASE_URL} in ${Date.now() - startedAt}ms.`);
+  console.log(
+    `\n[e2e] OK — ${selected.length}/${steps.length} suites passed against ${BASE_URL} (backend: ${E2E_BACKEND}) in ${Date.now() - startedAt}ms.`,
+  );
 }
 
 main().catch((err) => {

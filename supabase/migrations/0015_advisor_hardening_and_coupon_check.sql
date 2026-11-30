@@ -203,8 +203,10 @@ ALTER POLICY "admins_manage_coupons" ON public.coupons
   USING ((SELECT private.current_admin_role()) IN ('owner', 'admin'))
   WITH CHECK ((SELECT private.current_admin_role()) IN ('owner', 'admin'));
 
-ALTER POLICY "public_read_overrides" ON public.date_overrides
-  TO authenticated
+DROP POLICY IF EXISTS "admins_read_overrides" ON public.date_overrides;
+DROP POLICY IF EXISTS "public_read_overrides" ON public.date_overrides;
+CREATE POLICY "public_read_overrides" ON public.date_overrides
+  FOR SELECT TO authenticated
   USING ((SELECT private.current_admin_role()) IS NOT NULL);
 
 ALTER POLICY "staff_manage_own_overrides" ON public.date_overrides

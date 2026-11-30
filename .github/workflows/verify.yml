@@ -57,3 +57,98 @@ jobs:
             exit 1
           fi
           npm run test:e2e
+
+  supabase:
+    name: Supabase (migrations from scratch, RLS, E2E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start local Supabase (applies every migration + seed on an empty database)
+        run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,storage-api,postgres-meta
+
+      - name: Database tests against real Supabase Postgres
+        run: |
+          set -euo pipefail
+          for f in supabase/db-tests/*.sql; do
+            echo "::group::$f"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Lint database functions (plpgsql_check)
+        run: supabase db lint --level error --fail-on error
+
+      - name: Export local Supabase credentials
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ] || [ -z "${SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::supabase status did not return API_URL, ANON_KEY and SERVICE_ROLE_KEY"
+            exit 1
+          fi
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "ADMIN_SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CLIENT_SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "GOOGLE_TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "NEXT_PUBLIC_APP_URL=https://ci.laikona.test"
+          } >> "$GITHUB_ENV"
+
+      - name: Build against Supabase
+        run: npm run build
+
+      - name: E2E (public routes, booking happy path, concurrent 409) against Supabase backend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_BACKEND: supabase
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > next-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for i in $(seq 1 30); do
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Next.js server exited prematurely before becoming ready." >&2
+              cat next-server.log >&2
+              exit 1
+            fi
+            if curl -fsS http://127.0.0.1:3000/api/public/bootstrap > /dev/null; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Next.js server did not become ready within 30s." >&2
+            cat next-server.log >&2
+            exit 1
+          fi
+          if ! npm run test:e2e; then
+            echo "::group::Next.js server log"
+            cat next-server.log
+            echo "::endgroup::"
+            exit 1
+          fi

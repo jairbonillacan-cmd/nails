@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0018`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0021`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -110,7 +110,10 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    16. `0016_operational_upgrades_rpc_and_push.sql` — agrega `push_subscriptions` y el RPC `get_admin_overview_bundle(...)` para `/api/admin/overview` en un subrequest.
    17. `0017_public_bootstrap_and_availability_rpc.sql` — agrega índices GiST/parciales y los RPCs `get_public_bootstrap_bundle()` y `get_availability_context_bundle(...)`.
    18. `0018_indexes_and_portal_manage_admin_rpcs.sql` — agrega índices compuestos y los 4 RPCs `get_manage_booking_bundle`, `get_client_portal_bundle`, `get_admin_bookings_range_bundle` y `get_executive_report_bundle`.
-   19. _(Opcional / SQL Editor)_ `supabase/manual/rls_policy_consolidation_0019.sql` — script idempotente con `DROP POLICY IF EXISTS` para consolidar las 22 alertas `multiple_permissive_policies` del Performance Advisor en 19 tablas.
+   19. `0019_staff_notification_email.sql` — columna `notification_email` por profesional en `staff_members`.
+   20. `0020_rls_policy_consolidation.sql` — consolida las 22 alertas `multiple_permissive_policies` del Performance Advisor en 19 tablas (idempotente, `DROP POLICY IF EXISTS`; antes vivía como runbook manual).
+   21. `0021_revoke_definer_rpc_from_client_roles.sql` — revoca `EXECUTE` a `anon`/`authenticated` en `create_booking_atomic`, `increment_whatsapp_usage` y `purge_expired_slot_holds` (Supabase les otorga `EXECUTE` por privilegios por defecto; `REVOKE ... FROM PUBLIC` no basta).
+   > La cadena completa `0001`–`0021` + `seed.sql` se aplica desde una base vacía en cada `npm run db:test` (PGlite local) y en el job **Supabase** de `.github/workflows/verify.yml` (Supabase local real), junto con los tests de `supabase/db-tests/` (RLS, anti-colisión, privilegios de RPC).
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 
 ### 3.2 Usuarios Administradores (Supabase Auth + `public.admin_users`)
