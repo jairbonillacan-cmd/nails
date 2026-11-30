@@ -3,9 +3,13 @@ import path from 'node:path';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, 'src'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      {
+        find: /^(\.\.?\/)+\.open-next\/worker\.js$/,
+        replacement: path.resolve(import.meta.dirname, 'scripts/vitest/open-next-worker.stub.mjs'),
+      },
+    ],
   },
   test: {
     environment: 'node',
