@@ -966,6 +966,84 @@ function checkAdminAuthRequired(rel, sf, addViolation) {
   }
 }
 
+function hasUseClientDirective(sf) {
+  for (const stmt of sf.statements) {
+    if (ts.isExpressionStatement(stmt) && ts.isStringLiteral(stmt.expression)) {
+      if (stmt.expression.text === 'use client') return true;
+      continue;
+    }
+    break;
+  }
+  return false;
+}
+
+function isHooksModuleSpecifier(rel, specifier) {
+  if (specifier === '@/lib/hooks' || specifier.startsWith('@/lib/hooks/')) {
+    return true;
+  }
+  if (!specifier.startsWith('.')) return false;
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), specifier));
+  return resolved === 'src/lib/hooks' || resolved.startsWith('src/lib/hooks/');
+}
+
+function hasRuntimeImportClause(importClause) {
+  if (!importClause) return true;
+  if (importClause.isTypeOnly) return false;
+  if (importClause.name) return true;
+  if (!importClause.namedBindings) return true;
+  if (ts.isNamespaceImport(importClause.namedBindings)) return true;
+  return importClause.namedBindings.elements.some((el) => !el.isTypeOnly);
+}
+
+function hasRuntimeExportClause(stmt) {
+  if (stmt.isTypeOnly) return false;
+  if (!stmt.exportClause) return true;
+  if (ts.isNamespaceExport(stmt.exportClause)) return true;
+  return stmt.exportClause.elements.some((el) => !el.isTypeOnly);
+}
+
+function checkNoServerImportClientHooks(rel, sf, addViolation) {
+  const isTarget =
+    rel.startsWith('src/app/') ||
+    (rel.startsWith('src/lib/') && !rel.startsWith('src/lib/hooks/'));
+  if (!isTarget || hasUseClientDirective(sf)) return;
+
+  for (const stmt of sf.statements) {
+    if (
+      ts.isImportDeclaration(stmt) &&
+      ts.isStringLiteral(stmt.moduleSpecifier) &&
+      isHooksModuleSpecifier(rel, stmt.moduleSpecifier.text) &&
+      hasRuntimeImportClause(stmt.importClause)
+    ) {
+      const { line, col } = getLineCol(sf, stmt.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'no-server-import-client-hooks',
+        `Archivo sin 'use client' (${rel}) no puede importar runtime desde ${stmt.moduleSpecifier.text}; extrae helpers/tipos puros fuera de src/lib/hooks/.`,
+      );
+    }
+
+    if (
+      ts.isExportDeclaration(stmt) &&
+      stmt.moduleSpecifier &&
+      ts.isStringLiteral(stmt.moduleSpecifier) &&
+      isHooksModuleSpecifier(rel, stmt.moduleSpecifier.text) &&
+      hasRuntimeExportClause(stmt)
+    ) {
+      const { line, col } = getLineCol(sf, stmt.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'no-server-import-client-hooks',
+        `Archivo sin 'use client' (${rel}) no puede re-exportar runtime desde ${stmt.moduleSpecifier.text}; extrae helpers/tipos puros fuera de src/lib/hooks/.`,
+      );
+    }
+  }
+}
+
 function checkSnapshotMutation(rel, sf, addViolation) {
   const scopes = [new Map()];
 
@@ -2047,6 +2125,7 @@ export function checkSourceText(rawRel, text) {
 
   if (!testFile) {
     checkSnapshotMutation(rel, sf, addViolation);
+    checkNoServerImportClientHooks(rel, sf, addViolation);
   }
 
   if (rel.startsWith('src/app/') && !testFile) {

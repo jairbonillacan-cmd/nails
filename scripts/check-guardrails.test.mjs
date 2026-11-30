@@ -1406,3 +1406,55 @@ test('shallow-history-null-state: requires null first arg in window.history.push
 
   assert.deepEqual(rulesOf('src/lib/hooks/useShallowUrlSync.ts', okShallow), []);
 });
+
+test('no-server-import-client-hooks: blocks runtime hook imports from Server Components and server libs while allowing type-only and use client files', () => {
+  const badServerPage = [
+    "import { parseClientPortalTabParam } from '@/lib/hooks/useClientPortalTabSync';",
+    'export default function Page() { return parseClientPortalTabParam("datos"); }',
+  ].join('\n');
+
+  const badMixedImport = [
+    "import { type ClientPortalTab, parseClientPortalTabParam } from '@/lib/hooks/useClientPortalTabSync';",
+    'export const x: ClientPortalTab = parseClientPortalTabParam("datos");',
+  ].join('\n');
+
+  const badServerLibRelative = [
+    "import { buildUrl } from './hooks/useClientPortalTabSync';",
+    'export const url = buildUrl();',
+  ].join('\n');
+
+  const badReexport = [
+    "export { parseClientPortalTabParam } from '@/lib/hooks/useClientPortalTabSync';",
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/mis-citas/page.tsx', badServerPage), [
+    'no-server-import-client-hooks',
+  ]);
+  assert.deepEqual(rulesOf('src/app/mis-citas/page.tsx', badMixedImport), [
+    'no-server-import-client-hooks',
+  ]);
+  assert.deepEqual(rulesOf('src/lib/server-helper.ts', badServerLibRelative), [
+    'no-server-import-client-hooks',
+  ]);
+  assert.deepEqual(rulesOf('src/lib/server-helper.ts', badReexport), [
+    'no-server-import-client-hooks',
+  ]);
+
+  const okUseClient = [
+    "'use client';",
+    "import { useClientPortalTabSync } from '@/lib/hooks/useClientPortalTabSync';",
+    'export function Panel() { return String(typeof useClientPortalTabSync); }',
+  ].join('\n');
+
+  const okTypeOnly = [
+    "import type { ClientPortalTab } from '@/lib/hooks/useClientPortalTabSync';",
+    "import { type ClientPortalTab as AliasTab } from '@/lib/hooks/useClientPortalTabSync';",
+    "export type { ClientPortalTab as ExportedTab } from '@/lib/hooks/useClientPortalTabSync';",
+    'export const ok: AliasTab | ClientPortalTab = "upcoming";',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/admin/citas/page.tsx', okUseClient), []);
+  assert.deepEqual(rulesOf('src/app/mis-citas/page.tsx', okTypeOnly), []);
+  assert.deepEqual(rulesOf('src/lib/hooks/useOtherHook.ts', badServerLibRelative), []);
+});
+

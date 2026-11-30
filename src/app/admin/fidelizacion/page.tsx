@@ -212,11 +212,12 @@ export default function AdminLoyaltyPage() {
     [inactiveKey],
   );
 
+  const canLoadPackages = !data || data.session.user.role !== 'specialist';
   const packagesQuery = useAdminCachedQuery<PackagesQueryPayload>(
-    data ? ADMIN_CACHE_KEYS.packages : null,
+    canLoadPackages ? ADMIN_CACHE_KEYS.packages : null,
     fetchPackages,
     {
-      enabled: Boolean(data),
+      enabled: canLoadPackages,
       staleTimeMs: 10_000,
       revalidateKey: packagesSeq,
     },

@@ -20,9 +20,9 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { formatPhoneDisplay } from '@/lib/format';
 import {
   parseClientPortalTabParam,
-  useClientPortalTabSync,
   type ClientPortalTab,
-} from '@/lib/hooks/useClientPortalTabSync';
+} from '@/lib/portal-tabs';
+import { useClientPortalTabSync } from '@/lib/hooks/useClientPortalTabSync';
 import { useClientPortalProfile } from '@/lib/hooks/useClientPortalProfile';
 import { useServiceWorker } from '@/lib/hooks/useServiceWorker';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';

@@ -4,7 +4,7 @@ import '../portal.css';
 import { readClientPortalSession } from '@/lib/auth/client-portal-otp';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { getCachedPublicSettings } from '@/lib/public/bootstrap';
-import { parseClientPortalTabParam } from '@/lib/hooks/useClientPortalTabSync';
+import { parseClientPortalTabParam } from '@/lib/portal-tabs';
 import {
   ClientPortalSnapshotDTOSchema,
   type ClientPortalSnapshotDTO,
