@@ -72,6 +72,28 @@ describe('Strict Environment Validation (M5 + Wave 6 Production Hardening)', () 
       false,
     );
     expect(EnvSchema.safeParse({ WHATSAPP_MONTHLY_QUOTA: '0' }).success).toBe(false);
+    expect(EnvSchema.safeParse({ VAPID_SUBJECT: 'not-a-uri' }).success).toBe(false);
+    expect(EnvSchema.safeParse({ VAPID_SUBJECT: 'http://laikona.devand.net' }).success).toBe(
+      false,
+    );
+    expect(
+      parseEnv({ VAPID_SUBJECT: 'mailto:hola@laikonanails.mx' }).VAPID_SUBJECT,
+    ).toBe('mailto:hola@laikonanails.mx');
+    expect(
+      parseEnv({ VAPID_SUBJECT: 'hola@laikonanails.mx' }).VAPID_SUBJECT,
+    ).toBe('mailto:hola@laikonanails.mx');
+    expect(
+      assertProductionEnvValid({
+        ...BASE_PROD_SECRETS,
+        VAPID_SUBJECT: 'https://laikona.devand.net',
+      }).VAPID_SUBJECT,
+    ).toBe('https://laikona.devand.net');
+    expect(
+      assertProductionEnvValid({
+        ...BASE_PROD_SECRETS,
+        VAPID_SUBJECT: 'mailto:hola@laikonanails.mx',
+      }).VAPID_SUBJECT,
+    ).toBe('mailto:hola@laikonanails.mx');
     expect(getEnv().NODE_ENV).toBe('test');
   });
 

@@ -23,6 +23,38 @@ const optionalEmail = z.preprocess(
   z.string().trim().email().optional(),
 );
 
+const vapidEmailCheck = z.string().email();
+const vapidHttpsUrlCheck = z.string().url();
+
+const normalizeVapidSubject = (val: unknown): unknown => {
+  if (typeof val !== 'string') return val;
+  const trimmed = val.trim();
+  if (!trimmed) return undefined;
+  if (vapidEmailCheck.safeParse(trimmed).success) {
+    return `mailto:${trimmed}`;
+  }
+  return trimmed;
+};
+
+const optionalVapidSubject = z.preprocess(
+  normalizeVapidSubject,
+  z
+    .string()
+    .refine(
+      (val) => {
+        if (val.toLowerCase().startsWith('mailto:')) {
+          return vapidEmailCheck.safeParse(val.slice('mailto:'.length)).success;
+        }
+        return (
+          val.toLowerCase().startsWith('https://') &&
+          vapidHttpsUrlCheck.safeParse(val).success
+        );
+      },
+      { message: 'VAPID_SUBJECT debe ser mailto: o https://' },
+    )
+    .optional(),
+);
+
 const optionalPositiveInt = z.preprocess(
   emptyToUndefined,
   z.coerce.number().int().positive().max(100_000).optional(),
@@ -86,7 +118,7 @@ export const EnvSchema = z.object({
   MERCADOPAGO_WEBHOOK_SECRET: optionalString,
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: optionalString,
   VAPID_PRIVATE_KEY: optionalString,
-  VAPID_SUBJECT: optionalEmail,
+  VAPID_SUBJECT: optionalVapidSubject,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalString,
   TURNSTILE_SECRET_KEY: optionalString,
   NAILS_DEMO_DB_PATH: optionalString,
