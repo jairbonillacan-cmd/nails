@@ -1170,6 +1170,38 @@ export interface Database {
         };
         Returns: Json;
       };
+      get_manage_booking_bundle: {
+        Args: {
+          p_token: string;
+        };
+        Returns: Json;
+      };
+      get_client_portal_bundle: {
+        Args: {
+          p_phone_variants: string[];
+        };
+        Returns: Json;
+      };
+      get_admin_bookings_range_bundle: {
+        Args: {
+          p_role: string;
+          p_staff_member_id: string | null;
+          p_filter_staff_id: string | null;
+          p_from_date: string | null;
+          p_to_date: string | null;
+          p_include_payments: boolean;
+        };
+        Returns: Json;
+      };
+      get_executive_report_bundle: {
+        Args: {
+          p_scope_staff_id: string | null;
+          p_buffered_from: string | null;
+          p_buffered_to: string | null;
+          p_deposit_lookback_from: string | null;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

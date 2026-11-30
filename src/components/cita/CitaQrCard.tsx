@@ -5,10 +5,11 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Check, Download, QrCode } from 'lucide-react';
+import { Check, Download, QrCode, Share2 } from 'lucide-react';
 import { CopyableField } from '@/components/ui/CopyableField';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { useWebShare } from '@/lib/hooks/useWebShare';
 import { generateQrSvg } from '@/lib/qr';
 
 interface CitaQrCardProps {
@@ -19,6 +20,7 @@ interface CitaQrCardProps {
 
 export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProps) {
   const downloadFeedback = useEphemeralMessage(2600);
+  const { canShare, shareUrl } = useWebShare();
   const qrLabel = `Código QR de tu cita ${bookingCode} en ${salonName}`;
   const qrSvgMarkup = useMemo(
     () => generateQrSvg(manageUrl, qrLabel),
@@ -75,6 +77,27 @@ export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProp
             feedbackMessage="Enlace copiado ✓"
           />
           <HStack gap={2} wrap="wrap" align="center">
+            {canShare ? (
+              <Button
+                type="button"
+                label="Compartir"
+                variant="secondary"
+                size="md"
+                className="fx-press"
+                icon={<Share2 size={15} aria-hidden="true" />}
+                onClick={() => {
+                  void shareUrl({
+                    title: `Tu cita en ${salonName} (${bookingCode})`,
+                    text: `Gestiona o consulta tu cita ${bookingCode} en ${salonName}`,
+                    url: manageUrl,
+                  }).then((outcome) => {
+                    if (outcome === 'shared') {
+                      downloadFeedback.show('Enlace compartido ✓');
+                    }
+                  });
+                }}
+              />
+            ) : null}
             <Button
               type="button"
               label={isDownloadedActive ? 'QR descargado ✓' : 'Descargar QR'}

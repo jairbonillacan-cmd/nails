@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -38,13 +38,13 @@ import {
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { roleCanAccess } from '@/lib/rbac';
 import type { BookingWithRelations } from '@/lib/types';
 
 export default function AdminOverviewPage() {
   const { data: providerData, refresh } = useAdminData();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const urlPeriod = parseResumenParams(searchParams).period ?? '7d';
   const [lastUrlPeriod, setLastUrlPeriod] = useState<DashboardPeriod>(urlPeriod);
@@ -282,9 +282,9 @@ export default function AdminOverviewPage() {
               if (isMetricPeriod(next)) {
                 setPeriod(next);
                 setLastUrlPeriod(next);
-                router.replace(resumenHref({ period: next === '7d' ? undefined : next }), {
-                  scroll: false,
-                });
+                shallowReplaceUrl(
+                  resumenHref({ period: next === '7d' ? undefined : next }),
+                );
               }
             }}
           />

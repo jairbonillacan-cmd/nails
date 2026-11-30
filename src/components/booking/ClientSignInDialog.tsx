@@ -190,7 +190,13 @@ export function ClientSignInDialog({
               </VStack>
             </form>
           ) : (
-            <form onSubmit={(e) => void handleVerify(e)} noValidate key="code" className="fx-sheet-in">
+            <form
+              ref={otp.codeFormRef}
+              onSubmit={(e) => void handleVerify(e)}
+              noValidate
+              key="code"
+              className="fx-sheet-in"
+            >
               <VStack gap={4}>
                 {otp.demoCode ? (
                   <Banner
@@ -218,8 +224,18 @@ export function ClientSignInDialog({
                   size="lg"
                   placeholder="••••••"
                   hasAutoCorrect={false}
+                  hasSpellCheck={false}
                   value={otp.code}
-                  onChange={(value) => otp.setCode(value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(value) => {
+                    const clean = value.replace(/\D/g, '').slice(0, 6);
+                    const wasIncomplete = otp.code.length < 6;
+                    otp.setCode(clean);
+                    if (clean.length === 6 && wasIncomplete && !otp.isBusy) {
+                      queueMicrotask(() => {
+                        otp.codeFormRef.current?.requestSubmit();
+                      });
+                    }
+                  }}
                   isDisabled={otp.isBusy}
                   isRequired
                   status={otp.error ? { type: 'error', message: otp.error } : undefined}

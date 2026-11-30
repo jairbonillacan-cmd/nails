@@ -38,6 +38,7 @@ import {
   type WhatsAppInboxActionResult,
   type WhatsAppSendMessageInput,
 } from './whatsappUiHelpers';
+import { isImeComposingKeyEvent } from '@/lib/keyboard/ime';
 
 type ComposerMode = 'text' | 'template';
 
@@ -203,7 +204,7 @@ export function WhatsAppComposer({
   };
 
   const handleTextKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !isImeComposingKeyEvent(e)) {
       e.preventDefault();
       void submitFreeText();
     }

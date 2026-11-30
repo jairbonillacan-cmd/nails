@@ -5,6 +5,7 @@ import {
   CLIENT_PORTAL_OTP_CHALLENGE_COOKIE,
   createClientPortalOtpChallenge,
   createClientPortalSessionToken,
+  formatOriginBoundSmsOtp,
   getClientPortalCookieOptions,
   getClientPortalOtpChallengeCookieOptions,
   verifyClientPortalOtp,
@@ -149,6 +150,11 @@ export async function POST(request: NextRequest) {
             }
           : undefined;
       const messageBody = `Tu código de verificación de ${settings.name} es ${challenge.code}. Válido por 5 minutos. No lo compartas con nadie.`;
+      const smsBody = formatOriginBoundSmsOtp({
+        messageBody,
+        code: challenge.code,
+        appUrl: env.appUrl,
+      });
 
       let channel: 'whatsapp' | 'sms' | 'email' = 'whatsapp';
       if (env.whatsappCloudConfigured) {
@@ -165,7 +171,7 @@ export async function POST(request: NextRequest) {
         if (waResult.status !== 'sent' && settings.smsRemindersEnabled) {
           const smsResult = await dispatchSmsNotification({
             toPhoneE164: challenge.phoneE164,
-            bodyText: messageBody,
+            bodyText: smsBody,
           });
           if (smsResult.status === 'sent') {
             channel = 'sms';
@@ -180,7 +186,7 @@ export async function POST(request: NextRequest) {
       } else if (settings.smsRemindersEnabled && env.twilioSmsConfigured) {
         const smsResult = await dispatchSmsNotification({
           toPhoneE164: challenge.phoneE164,
-          bodyText: messageBody,
+          bodyText: smsBody,
         });
         if (smsResult.status === 'sent') {
           channel = 'sms';

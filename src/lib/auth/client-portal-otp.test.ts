@@ -7,6 +7,7 @@ import {
   CLIENT_PORTAL_OTP_CHALLENGE_COOKIE,
   createClientPortalOtpChallenge,
   createClientPortalSessionToken,
+  formatOriginBoundSmsOtp,
   readClientPortalSession,
   verifyClientPortalOtp,
   verifyClientPortalSessionToken,
@@ -416,5 +417,40 @@ describe('client-portal-otp auth', () => {
     );
     expect(crossIsolateRes.status).toBe(200);
     expect(crossIsolateRes.cookies.get(CLIENT_PORTAL_COOKIE)?.value).toBeTruthy();
+  });
+
+  it('appends @domain #code suffix for valid production URLs and skips localhost/IPs', () => {
+    const base = 'Tu código de verificación de LAIKONA NAILS es 482910. Válido por 5 minutos.';
+    expect(
+      formatOriginBoundSmsOtp({
+        messageBody: base,
+        code: '482910',
+        appUrl: 'https://laikona.devand.net/mis-citas',
+      }),
+    ).toBe(`${base}\n\n@laikona.devand.net #482910`);
+
+    expect(
+      formatOriginBoundSmsOtp({
+        messageBody: base,
+        code: '482910',
+        appUrl: 'http://localhost:3000',
+      }),
+    ).toBe(base);
+
+    expect(
+      formatOriginBoundSmsOtp({
+        messageBody: base,
+        code: '482910',
+        appUrl: 'http://127.0.0.1:1717',
+      }),
+    ).toBe(base);
+
+    expect(
+      formatOriginBoundSmsOtp({
+        messageBody: base,
+        code: '123',
+        appUrl: 'https://laikona.devand.net',
+      }),
+    ).toBe(base);
   });
 });

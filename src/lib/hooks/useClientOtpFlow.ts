@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClientPortalOtpResponseSchema, type ClientPortalOtpResponse } from '@/lib/contracts';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 
@@ -10,6 +10,10 @@ type OtpChannel = NonNullable<ClientPortalOtpResponse['channel']>;
 type RequestOtpResult =
   | { ok: true; channel: OtpChannel; phoneE164: string }
   | { ok: false };
+
+type OtpCredentialRequestOptions = CredentialRequestOptions & {
+  otp: { transport: string[] };
+};
 
 const OTP_ENDPOINT = '/api/client-portal/otp';
 
@@ -50,10 +54,58 @@ export function useClientOtpFlow(
   const [phone, setPhone] = useState(initialPhone);
   const [sentToPhone, setSentToPhone] = useState('');
   const [code, setCode] = useState('');
+  const latestCodeRef = useRef('');
+  const codeFormRef = useRef<HTMLFormElement | null>(null);
   const [channel, setChannel] = useState<OtpChannel>('whatsapp');
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      step !== 'code' ||
+      typeof window === 'undefined' ||
+      !('OTPCredential' in window) ||
+      typeof navigator === 'undefined' ||
+      !navigator.credentials ||
+      typeof navigator.credentials.get !== 'function'
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const requestOptions: OtpCredentialRequestOptions = {
+      otp: { transport: ['sms'] },
+      signal: controller.signal,
+    };
+
+    navigator.credentials
+      .get(requestOptions)
+      .then((credential) => {
+        if (controller.signal.aborted) return;
+        const rawCode =
+          typeof credential === 'object' &&
+          credential !== null &&
+          'code' in credential &&
+          typeof credential.code === 'string'
+            ? credential.code
+            : '';
+        const digits = sanitizeOtpCode(rawCode);
+        if (digits.length === 6) {
+          latestCodeRef.current = digits;
+          setCode(digits);
+          setError(null);
+          queueMicrotask(() => {
+            codeFormRef.current?.requestSubmit();
+          });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      controller.abort();
+    };
+  }, [step]);
 
   const requestCode = async (): Promise<RequestOtpResult> => {
     if (isBusy) return { ok: false };
@@ -80,6 +132,7 @@ export function useClientOtpFlow(
       setSentToPhone(nextPhone);
       setChannel(nextChannel);
       setDemoCode(res.data.demoCode ?? null);
+      latestCodeRef.current = '';
       setCode('');
       setStep('code');
       return { ok: true, channel: nextChannel, phoneE164: nextPhone };
@@ -88,16 +141,21 @@ export function useClientOtpFlow(
     }
   };
 
-  const verifyCode = async (): Promise<boolean> => {
+  const verifyCode = async (codeOverride?: string): Promise<boolean> => {
     if (isBusy) return false;
     setError(null);
-    if (code.length !== 6) {
+    const targetCode = sanitizeOtpCode(codeOverride ?? latestCodeRef.current);
+    if (targetCode.length !== 6) {
       setError('Escribe los 6 dígitos de tu código.');
       return false;
     }
     setIsBusy(true);
     try {
-      const res = await postOtp({ action: 'verify', phone: sentToPhone || phone, code });
+      const res = await postOtp({
+        action: 'verify',
+        phone: sentToPhone || phone,
+        code: targetCode,
+      });
       if (!res.ok) {
         const remaining =
           typeof res.data.attemptsRemaining === 'number' && res.data.attemptsRemaining > 0
@@ -118,6 +176,7 @@ export function useClientOtpFlow(
     phone,
     sentToPhone,
     code,
+    codeFormRef,
     channel,
     demoCode,
     isBusy,
@@ -127,19 +186,24 @@ export function useClientOtpFlow(
       setError(null);
     },
     setCode: (value: string) => {
-      setCode(sanitizeOtpCode(value));
+      const next = sanitizeOtpCode(value);
+      latestCodeRef.current = next;
+      setCode(next);
       setError(null);
     },
     clearError: () => setError(null),
     fillDemoCode: () => {
       if (demoCode) {
-        setCode(demoCode);
+        const next = sanitizeOtpCode(demoCode);
+        latestCodeRef.current = next;
+        setCode(next);
         setError(null);
       }
     },
     changePhone: () => {
       setStep('phone');
       setDemoCode(null);
+      latestCodeRef.current = '';
       setCode('');
       setError(null);
     },

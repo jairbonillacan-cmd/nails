@@ -2,7 +2,7 @@
 
 import { BrandIcon } from '@/components/brand/BrandIcon';
 import type React from 'react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -44,66 +44,14 @@ export function PortalOtpGate({
   });
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
-  const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const busy = otp.isBusy || loadingSnapshot;
   const errorMessage = snapshotError ?? otp.error;
-  const otpDigits = Array.from({ length: 6 }, (_, index) => otp.code[index] ?? '');
   const formattedSentPhone = formatMxPhoneDisplay(otp.sentToPhone || otp.phone);
 
   const clearErrors = () => {
     setSnapshotError(null);
     otp.clearError();
-  };
-
-  const focusDigit = (index: number) => {
-    const target = digitRefs.current[index];
-    if (target) {
-      target.focus();
-      target.select();
-    }
-  };
-
-  const handleDigitChange = (index: number, raw: string) => {
-    const onlyDigits = raw.replace(/\D/g, '');
-    setSnapshotError(null);
-    if (onlyDigits.length > 1) {
-      const next = [...otpDigits];
-      for (let i = 0; i < 6; i += 1) {
-        const ch = onlyDigits[i];
-        if (ch !== undefined) next[i] = ch;
-      }
-      otp.setCode(next.join(''));
-      focusDigit(Math.min(onlyDigits.length, 5));
-      return;
-    }
-    const next = [...otpDigits];
-    next[index] = onlyDigits;
-    otp.setCode(next.join(''));
-    if (onlyDigits && index < 5) {
-      focusDigit(index + 1);
-    }
-  };
-
-  const handleDigitKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      focusDigit(index - 1);
-    } else if (e.key === 'ArrowLeft' && index > 0) {
-      e.preventDefault();
-      focusDigit(index - 1);
-    } else if (e.key === 'ArrowRight' && index < 5) {
-      e.preventDefault();
-      focusDigit(index + 1);
-    }
-  };
-
-  const handleDigitPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    e.preventDefault();
-    setSnapshotError(null);
-    otp.setCode(pasted);
-    focusDigit(Math.min(pasted.length, 5));
   };
 
   const handleRequestOtp = async (e: React.FormEvent) => {
@@ -263,7 +211,7 @@ export function PortalOtpGate({
               </VStack>
             </form>
           ) : (
-            <form onSubmit={(e) => void handleVerifyOtp(e)} noValidate>
+            <form ref={otp.codeFormRef} onSubmit={(e) => void handleVerifyOtp(e)} noValidate>
               <VStack gap={4}>
                 {otp.demoCode ? (
                   <VStack gap={2}>
@@ -289,32 +237,36 @@ export function PortalOtpGate({
                   </VStack>
                 ) : null}
 
-                <VStack gap={1.5}>
-                  <Text type="label" weight="semibold">
-                    Código de 6 dígitos
-                  </Text>
-                  <HStack className="pt-otp-grid" role="group" aria-label="Código de verificación de 6 dígitos">
-                    {otpDigits.map((digit, index) => (
-                      <input
-                        key={index}
-                        ref={(el) => {
-                          digitRefs.current[index] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                        maxLength={6}
-                        aria-label={`Dígito ${index + 1} de 6`}
-                        aria-invalid={Boolean(errorMessage) || undefined}
-                        aria-describedby={errorMessage ? 'pt-otp-error' : undefined}
-                        disabled={busy}
-                        value={digit}
-                        onChange={(e) => handleDigitChange(index, e.target.value)}
-                        onKeyDown={(e) => handleDigitKeyDown(index, e)}
-                        onPaste={handleDigitPaste}
-                      />
-                    ))}
-                  </HStack>
+                <VStack gap={1.5} className="pt-otp-code">
+                  <TextInput
+                    htmlName="portalOtpCode"
+                    label="Código de 6 dígitos"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    enterKeyHint="done"
+                    size="lg"
+                    placeholder="••••••"
+                    hasAutoFocus
+                    hasAutoCorrect={false}
+                    hasSpellCheck={false}
+                    controlClassName="pt-otp-code-control"
+                    value={otp.code}
+                    onChange={(nextValue) => {
+                      const clean = nextValue.replace(/\D/g, '').slice(0, 6);
+                      setSnapshotError(null);
+                      const wasIncomplete = otp.code.length < 6;
+                      otp.setCode(clean);
+                      if (clean.length === 6 && wasIncomplete && !busy) {
+                        queueMicrotask(() => {
+                          otp.codeFormRef.current?.requestSubmit();
+                        });
+                      }
+                    }}
+                    isDisabled={busy}
+                    isRequired
+                    status={errorMessage ? { type: 'error', message: errorMessage } : undefined}
+                    statusVariant="detached"
+                  />
                 </VStack>
 
                 <Button

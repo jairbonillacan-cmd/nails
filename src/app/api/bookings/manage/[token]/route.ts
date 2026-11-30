@@ -11,7 +11,6 @@ import { logError } from '@/lib/logger';
 import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { toPublicBookingDTO, toPublicSettingsDTO } from '@/lib/public-dto';
 import {
-  getClientLoyaltySummaryAsync,
   getRepository,
   getServicesByIdsAsync,
   manageClientBookingAction,
@@ -72,17 +71,11 @@ export async function GET(
   if (!isPlausibleManageToken(token)) {
     return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
   }
-  const repo = getRepository();
-  const booking = await repo.getBookingByToken(token);
-  if (!booking) {
+  const bundle = await getRepository().getManageBookingReadBundle(token);
+  if (!bundle) {
     return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
   }
-  const extraIds = (booking.extraServiceIds ?? []).filter((id) => id !== booking.serviceId);
-  const [settings, extraServices, loyaltySummary] = await Promise.all([
-    repo.getSalonSettings(),
-    getServicesByIdsAsync(extraIds),
-    getClientLoyaltySummaryAsync(booking.clientId),
-  ]);
+  const { booking, settings, extraServices, loyaltySummary } = bundle;
   const env = getRuntimeIntegrationStatus();
   const manageUrl = `${env.appUrl}/cita/${booking.manageToken}`;
 
@@ -122,10 +115,11 @@ export async function PATCH(
     const body = ManageBookingPatchSchema.parse(await request.json());
     const repo = getRepository();
     if (body.action === 'create_checkout') {
-      const booking = await repo.getBookingByToken(token);
-      if (!booking) {
+      const bundle = await repo.getManageBookingReadBundle(token);
+      if (!bundle) {
         return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
       }
+      const { booking, settings, extraServices } = bundle;
       if (booking.status === 'canceled' || booking.status === 'no_show' || booking.status === 'completed') {
         throw new PolicyError(
           'INVALID_TRANSITION',
@@ -138,13 +132,6 @@ export async function PATCH(
           'Esta cita no requiere anticipo en línea.',
         );
       }
-      const extraIds = (booking.extraServiceIds ?? []).filter(
-        (id) => id !== booking.serviceId,
-      );
-      const [settings, extraServices] = await Promise.all([
-        repo.getSalonSettings(),
-        getServicesByIdsAsync(extraIds),
-      ]);
       const env = getRuntimeIntegrationStatus();
       const manageUrl = `${env.appUrl}/cita/${booking.manageToken}`;
       const checkout = await createDepositCheckout({

@@ -149,7 +149,6 @@ import {
   fetchSupabaseBookingStaffId,
   fetchSupabaseClientIdsByPhone,
   fetchSupabaseClientLoyaltyStamps,
-  fetchSupabaseClientLoyaltySummary,
   fetchSupabaseDateOverrideStaffId,
   fetchSupabaseHasOverlappingBooking,
   fetchSupabaseOverdueWaitlistContext,
@@ -180,6 +179,7 @@ import {
   type InactiveClientRecord,
   type ListScheduledNotificationsParams,
   type ListWhatsAppThreadsParams,
+  type ManageBookingReadBundle,
   type NearRewardClientRecord,
   type NotificationDispatcher,
   type OutboxEventRecord,
@@ -616,6 +616,31 @@ export function getBookingByToken(token: string): BookingWithRelations | null {
   const db = getSnapshot();
   const found = db.bookings.find((b) => b.manageToken === token);
   return found ? hydrateBooking(db, found) : null;
+}
+
+function getManageBookingReadBundleFromDemo(token: string): ManageBookingReadBundle | null {
+  const db = getSnapshot();
+  const raw = db.bookings.find((b) => b.manageToken === token);
+  if (!raw) return null;
+  const booking = hydrateBooking(db, raw);
+  const extraIds = Array.from(
+    new Set(
+      (booking.extraServiceIds ?? [])
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0 && id !== booking.serviceId),
+    ),
+  );
+  const extraIdSet = new Set(extraIds);
+  const extraServices =
+    extraIdSet.size > 0
+      ? db.services.filter((srv) => extraIdSet.has(srv.id))
+      : [];
+  return {
+    booking,
+    settings: db.settings,
+    extraServices,
+    loyaltySummary: computeClientLoyaltySummaryFromDb(db, booking.clientId),
+  };
 }
 
 const INSTAGRAM_HANDLE_RE = /^[a-zA-Z0-9._]{1,30}$/;
@@ -5785,15 +5810,6 @@ export async function getServicesByIdsAsync(
   return db.services.filter((srv) => idSet.has(srv.id));
 }
 
-export async function getClientLoyaltySummaryAsync(
-  clientId: string,
-): Promise<PublicLoyaltySummaryDTO | null> {
-  if (isSupabaseEnabled()) {
-    return fetchSupabaseClientLoyaltySummary(clientId);
-  }
-  return computeClientLoyaltySummaryFromDb(getSnapshot(), clientId);
-}
-
 function computeNearRewardClientsFromDb(db: Readonly<DemoDatabase>): Array<{
   clientId: string;
   fullName: string;
@@ -9296,6 +9312,9 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
     },
     async getBookingByToken(token) {
       return getBookingByToken(token);
+    },
+    async getManageBookingReadBundle(token) {
+      return getManageBookingReadBundleFromDemo(token);
     },
     async queryAvailability(params) {
       return queryAvailability(params);

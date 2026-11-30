@@ -37,6 +37,32 @@ const publicSerif = Source_Serif_4({
 const THEME_BOOT_SCRIPT =
   "(function(){try{var d=document.documentElement;var p=new URLSearchParams(location.search).get('paleta');if(p==='laikona'||p==='monochrome'){d.dataset.palette=p;}if(!location.pathname.startsWith('/admin'))return;var m=localStorage.getItem('laikona.themeMode');if(m==='dark'||m==='light'){d.dataset.theme=m;}}catch(e){}})();";
 
+const PUBLIC_SPECULATION_RULES_JSON = JSON.stringify({
+  prefetch: [
+    {
+      source: 'document',
+      where: {
+        and: [
+          {
+            href_matches: ['/', '/reservar', '/reservar/*', '/links', '/mis-citas'],
+          },
+          {
+            not: {
+              href_matches: ['/admin', '/admin/*', '/api/*', '/cita/*', '/*\\?*'],
+            },
+          },
+          {
+            not: {
+              selector_matches: '[rel~=nofollow], [download], [data-no-prefetch]',
+            },
+          },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+});
+
 const SAFE_HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function normalizeHexColor(value: string | undefined | null, fallback: string): string {
@@ -167,6 +193,10 @@ export default async function RootLayout({
           <link rel="preconnect" href={supabasePreconnectOrigin} crossOrigin="" />
         ) : null}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{ __html: PUBLIC_SPECULATION_RULES_JSON }}
+        />
       </head>
       <body>
         <SalonThemeProvider initialSettings={publicSettings}>

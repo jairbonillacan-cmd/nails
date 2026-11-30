@@ -110,6 +110,15 @@ export interface ClientConfirmStepProps {
   onSubmit: (e: React.FormEvent) => void;
 }
 
+type BlurTrackedField = 'name' | 'phone' | 'email' | 'birthday';
+
+const BLUR_FIELD_NAME_MAP: Record<string, BlurTrackedField> = {
+  clientName: 'name',
+  clientPhone: 'phone',
+  clientEmail: 'email',
+  clientBirthday: 'birthday',
+};
+
 function resolveErrorTitle(code: string | null): string {
   if (code === 'MAX_ACTIVE_BOOKINGS') return 'Límite de citas activas alcanzado';
   if (code === 'PRIVACY_CONSENT_REQUIRED') return 'Confirma el Aviso de Privacidad';
@@ -134,15 +143,35 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const privacyCheckboxRef = useRef<HTMLInputElement>(null);
+  const [blurredFields, setBlurredFields] = useState<
+    Partial<Record<BlurTrackedField, boolean>>
+  >({});
 
   const showDepositCard =
     !props.redeemClientPackageId && hasConfiguredDeposit(props.settings, props.depositAmountCents);
   const timezone = props.settings.timezone || 'America/Mexico_City';
+  const liveFieldErrors = validateClientBookingFields(
+    {
+      name: props.clientName,
+      phone: props.clientPhone,
+      email: props.clientEmail,
+      birthday: props.clientBirthday,
+    },
+    props.todayKey,
+  );
+  const effectiveErrors: ClientFieldErrors = {
+    name: props.fieldErrors.name ?? (blurredFields.name ? liveFieldErrors.name : null),
+    phone: props.fieldErrors.phone ?? (blurredFields.phone ? liveFieldErrors.phone : null),
+    email: props.fieldErrors.email ?? (blurredFields.email ? liveFieldErrors.email : null),
+    birthday:
+      props.fieldErrors.birthday ??
+      (blurredFields.birthday ? liveFieldErrors.birthday : null),
+  };
   const showFormBanner =
     Boolean(props.formError) &&
     props.formErrorCode !== 'PRIVACY_CONSENT_REQUIRED' &&
-    !props.fieldErrors.name &&
-    !props.fieldErrors.phone;
+    !effectiveErrors.name &&
+    !effectiveErrors.phone;
 
   const todayKey = props.todayKey;
   const contactInput = {
@@ -150,6 +179,20 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
     phone: props.clientPhone,
     email: props.clientEmail,
     birthday: props.clientBirthday,
+  };
+  const handleFormBlurCapture = (e: React.FocusEvent<HTMLFormElement>) => {
+    if (!(e.target instanceof HTMLInputElement)) return;
+    const fieldKey = BLUR_FIELD_NAME_MAP[e.target.name];
+    if (!fieldKey) return;
+    const hasContent = e.target.value.trim().length > 0;
+    setBlurredFields((prev) =>
+      prev[fieldKey] === hasContent ? prev : { ...prev, [fieldKey]: hasContent },
+    );
+  };
+  const resetBlurIfEmpty = (fieldKey: BlurTrackedField, value: string) => {
+    if (value.trim().length === 0 && blurredFields[fieldKey]) {
+      setBlurredFields((prev) => ({ ...prev, [fieldKey]: false }));
+    }
   };
   const profile = props.account.profile;
   const phoneMatchesSession = profile
@@ -228,7 +271,12 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
   };
 
   return (
-    <form id={props.formId} onSubmit={handleFormSubmit} noValidate>
+    <form
+      id={props.formId}
+      onSubmit={handleFormSubmit}
+      onBlurCapture={handleFormBlurCapture}
+      noValidate
+    >
       <VStack
         gap={5}
         className="fx-step-in fx-busy"
@@ -426,16 +474,21 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 placeholder="Nombre y apellido"
                 autoComplete="name"
                 autoCapitalize="words"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
                 enterKeyHint="next"
                 size="lg"
                 startIcon={<BrandIcon name="iniciar-sesion" size={1.375} />}
                 value={props.clientName}
-                onChange={props.onChangeClientName}
+                onChange={(value) => {
+                  resetBlurIfEmpty('name', value);
+                  props.onChangeClientName(value);
+                }}
                 isDisabled={props.isSubmitting}
                 isRequired
                 status={
-                  props.fieldErrors.name
-                    ? { type: 'error', message: props.fieldErrors.name }
+                  effectiveErrors.name
+                    ? { type: 'error', message: effectiveErrors.name }
                     : undefined
                 }
                 statusVariant="detached"
@@ -448,17 +501,22 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel-national"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
                 enterKeyHint="done"
                 size="lg"
                 placeholder="10 dígitos"
                 startIcon={<Text weight="semibold">+52</Text>}
                 value={props.clientPhone}
-                onChange={props.onChangeClientPhone}
+                onChange={(value) => {
+                  resetBlurIfEmpty('phone', value);
+                  props.onChangeClientPhone(value);
+                }}
                 isDisabled={props.isSubmitting}
                 isRequired
                 status={
-                  props.fieldErrors.phone
-                    ? { type: 'error', message: props.fieldErrors.phone }
+                  effectiveErrors.phone
+                    ? { type: 'error', message: effectiveErrors.phone }
                     : undefined
                 }
                 statusVariant="detached"
@@ -469,12 +527,18 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
               clientInstagram={props.clientInstagram}
               clientEmail={props.clientEmail}
               clientBirthday={props.clientBirthday}
-              emailError={props.fieldErrors.email}
-              birthdayError={props.fieldErrors.birthday}
+              emailError={effectiveErrors.email}
+              birthdayError={effectiveErrors.birthday}
               isDisabled={props.isSubmitting}
               onChangeClientInstagram={props.onChangeClientInstagram}
-              onChangeClientEmail={props.onChangeClientEmail}
-              onChangeClientBirthday={props.onChangeClientBirthday}
+              onChangeClientEmail={(value) => {
+                resetBlurIfEmpty('email', value);
+                props.onChangeClientEmail(value);
+              }}
+              onChangeClientBirthday={(value) => {
+                resetBlurIfEmpty('birthday', value);
+                props.onChangeClientBirthday(value);
+              }}
             />
           </>
         ) : null}

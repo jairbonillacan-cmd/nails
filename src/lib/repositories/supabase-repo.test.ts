@@ -5017,4 +5017,316 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     expect(requests[2]?.path).toBe('/rest/v1/rpc/get_availability_context_bundle');
     expect(avail.days[0]?.slots.some((s) => s.startAt === startAt)).toBe(false);
   });
+
+  it('uses single-RPC bundles for manage booking, client portal, admin range, and executive reports with table fallbacks on error', async () => {
+    const startAt = '2026-12-03T16:00:00.000Z';
+    const endAt = '2026-12-03T17:00:00.000Z';
+    const baseBookingRow: Database['public']['Tables']['bookings']['Row'] = {
+      id: BOOKING_ID,
+      booking_code: 'NL-RPC01',
+      manage_token: 'tok-rpc-1',
+      idempotency_key: 'idem-rpc-1',
+      service_id: SERVICE_ID,
+      extra_service_ids: [EXTRA_SERVICE_ID],
+      staff_id: STAFF_ID,
+      client_id: CLIENT_ID,
+      start_at: startAt,
+      end_at: endAt,
+      occupied_start_at: startAt,
+      occupied_end_at: endAt,
+      occupied_range: `[${startAt},${endAt})`,
+      total_duration_minutes: 60,
+      subtotal_cents: 45000,
+      discount_cents: 0,
+      total_price_cents: 45000,
+      deposit_amount_cents: 20000,
+      coupon_code: null,
+      status: 'confirmed',
+      source: 'web',
+      client_notes: '',
+      internal_notes: '',
+      inspo_photo_url: null,
+      payment_proof_url: null,
+      google_event_id: null,
+      cancellation_reason: null,
+      rescheduled_from_id: null,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+    const settingsRow = {
+      id: 'default',
+      name: 'LAIKONA RPC 0018',
+      tagline: 'Nail Studio',
+      description: '',
+      logo_url: null,
+      cover_image_url: null,
+      address: 'Puebla',
+      maps_url: '',
+      instagram_handle: '@laikonanails',
+      whatsapp_number: '+522223410101',
+      contact_email: 'hola@laikona.devand.net',
+      timezone: TZ,
+      brand_accent_light: '#9A634E',
+      brand_accent_dark: '#D4A894',
+      default_public_mode: 'light',
+      default_admin_mode: 'light',
+      corner_style: 'soft',
+      public_palette: 'laikona',
+      default_booking_layout: 'week',
+      enabled_booking_layouts: ['month', 'week', 'column'],
+      lock_timezone: true,
+      slot_interval_minutes: 30,
+      enable_slot_hold: true,
+      slot_hold_minutes: 10,
+      min_booking_notice_minutes: 60,
+      max_booking_days_ahead: 45,
+      min_cancel_hours: 12,
+      min_reschedule_hours: 12,
+      cancellation_policy_text: '',
+      booking_instructions_text: '',
+      payment_mode: 'manual_transfer',
+      deposit_bank_name: null,
+      deposit_account_holder: null,
+      deposit_clabe: null,
+      deposit_instructions: null,
+      currency: 'MXN',
+      landing_content: {},
+      whatsapp_booking_enabled: false,
+      sms_reminders_enabled: false,
+      meta_pixel_id: null,
+      ga4_measurement_id: null,
+      google_review_url: null,
+      default_commission_percent: 40,
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+    const serviceRow: Database['public']['Tables']['services']['Row'] = {
+      id: SERVICE_ID,
+      category_id: 'cat-1',
+      name: 'Rubber Base',
+      slug: 'rubber',
+      description: '',
+      duration_minutes: 60,
+      price_cents: 45000,
+      buffer_before_minutes: 0,
+      buffer_after_minutes: 0,
+      requires_confirmation: false,
+      deposit_required: true,
+      deposit_amount_cents: 20000,
+      allow_inspo_photo: true,
+      is_active: true,
+      is_featured: true,
+      display_order: 0,
+      image_url: null,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+    const extraServiceRow: Database['public']['Tables']['services']['Row'] = {
+      ...serviceRow,
+      id: EXTRA_SERVICE_ID,
+      name: 'Retiro Gel',
+      slug: 'retiro-gel',
+      duration_minutes: 30,
+      price_cents: 15000,
+    };
+    const staffRow: Database['public']['Tables']['staff_members']['Row'] = {
+      id: STAFF_ID,
+      name: 'Karla',
+      role_title: 'Nail Artist',
+      bio: '',
+      avatar_url: null,
+      booking_slug: 'karla',
+      commission_percent: 40,
+      is_active: true,
+      display_order: 0,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+    const clientRow: Database['public']['Tables']['clients']['Row'] = {
+      id: CLIENT_ID,
+      full_name: 'Sofía Mendoza',
+      phone_e164: '+522223410101',
+      email: 'sofia@ejemplo.mx',
+      notes: '',
+      no_show_count: 0,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+      birthday: null,
+      instagram_handle: '@sofia',
+    };
+
+    const mock = buildMockSupabase({
+      bookingsRows: [baseBookingRow],
+      extraServicesRows: [extraServiceRow],
+      rpcHandlers: {
+        get_manage_booking_bundle: (body) => {
+          const payload = (body ?? {}) as { p_token?: string };
+          if (payload.p_token === 'missing-tok') {
+            return { data: { found: false } };
+          }
+          if (payload.p_token === 'fallback-tok') {
+            return { status: 500, data: { message: 'rpc unavailable' } };
+          }
+          return {
+            data: {
+              found: true,
+              booking: baseBookingRow,
+              booking_addons: [],
+              service: serviceRow,
+              extra_services: [extraServiceRow],
+              staff: staffRow,
+              staff_services: [],
+              client: clientRow,
+              review: null,
+              settings: settingsRow,
+              loyalty_program: {
+                id: PROGRAM_ID,
+                is_active: true,
+                name: 'Sello Laikona',
+                stamps_required: 8,
+                reward_type: 'percent_discount',
+                reward_service_id: null,
+                discount_percent: 50,
+                max_discount_cents: 25000,
+                valid_days: 90,
+                created_at: '2026-12-01T10:00:00.000Z',
+              },
+              loyalty_stamps: [
+                {
+                  id: STAMP_ID,
+                  client_id: CLIENT_ID,
+                  booking_id: BOOKING_ID,
+                  program_id: PROGRAM_ID,
+                  stamped_date: '2026-12-01',
+                  created_at: '2026-12-01T10:00:00.000Z',
+                },
+              ],
+              reward_service_name: null,
+            },
+          };
+        },
+        get_client_portal_bundle: (body) => {
+          const payload = (body ?? {}) as { p_phone_variants?: string[] };
+          if (!payload.p_phone_variants?.includes('+522223410101')) {
+            return { data: { found: false } };
+          }
+          return {
+            data: {
+              found: true,
+              client: clientRow,
+              timezone: TZ,
+              bookings: [baseBookingRow],
+              booking_addons: [],
+              services: [serviceRow, extraServiceRow],
+              staff: [staffRow],
+              client_packages: [],
+              loyalty_program: null,
+              loyalty_stamps: [],
+            },
+          };
+        },
+        get_admin_bookings_range_bundle: () => ({
+          data: {
+            timezone: TZ,
+            default_commission_percent: 40,
+            bookings: [baseBookingRow],
+            services: [serviceRow],
+            staff: [staffRow],
+            clients: [clientRow],
+            booking_addons: [],
+            payment_splits: [],
+            cash_entries: [],
+          },
+        }),
+        get_executive_report_bundle: () => ({
+          data: {
+            settings: { timezone: TZ, currency: 'MXN' },
+            bookings: [
+              {
+                id: BOOKING_ID,
+                booking_code: 'NL-RPC01',
+                service_id: SERVICE_ID,
+                staff_id: STAFF_ID,
+                client_id: CLIENT_ID,
+                start_at: startAt,
+                end_at: endAt,
+                occupied_start_at: startAt,
+                occupied_end_at: endAt,
+                total_duration_minutes: 60,
+                subtotal_cents: 45000,
+                discount_cents: 0,
+                total_price_cents: 45000,
+                deposit_amount_cents: 20000,
+                status: 'confirmed',
+                source: 'web',
+                utm_source: null,
+                utm_medium: null,
+                utm_campaign: null,
+                cancellation_reason: null,
+                created_at: '2026-12-01T10:00:00.000Z',
+                updated_at: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            services: [serviceRow],
+            staff: [staffRow],
+            schedules: [
+              {
+                id: SCHEDULE_ID,
+                staff_id: STAFF_ID,
+                name: 'Habitual',
+                timezone: TZ,
+                is_default: true,
+                created_at: '2026-12-01T10:00:00.000Z',
+              },
+            ],
+            rules: [],
+            reviews: [],
+            payment_splits: [],
+            cash_entries: [],
+            funnel_events: [],
+          },
+        }),
+      },
+    });
+
+    const repo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'wave4-rpc-bundles'),
+      mock.client,
+      { usePublicRpcBundles: true },
+    );
+
+    const manageFound = await repo.getManageBookingReadBundle('tok-rpc-1');
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]?.path).toBe('/rest/v1/rpc/get_manage_booking_bundle');
+    expect(manageFound?.booking.bookingCode).toBe('NL-RPC01');
+    expect(manageFound?.extraServices).toHaveLength(1);
+    expect(manageFound?.loyaltySummary?.currentStamps).toBe(1);
+
+    const manageMissing = await repo.getManageBookingReadBundle('missing-tok');
+    expect(manageMissing).toBeNull();
+    expect(mock.requests).toHaveLength(2);
+
+    const portalFound = await repo.getClientPortalSnapshotByPhone('+522223410101');
+    expect(portalFound.clientId).toBe(CLIENT_ID);
+    expect(portalFound.bookings).toHaveLength(1);
+    expect(mock.requests).toHaveLength(3);
+    expect(mock.requests[2]?.path).toBe('/rest/v1/rpc/get_client_portal_bundle');
+
+    const portalMissing = await repo.getClientPortalSnapshotByPhone('+522220000000');
+    expect(portalMissing.clientId).toBeNull();
+    expect(mock.requests).toHaveLength(4);
+
+    const rangeData = await repo.getAdminBookingsRange({ role: 'owner' });
+    expect(rangeData.bookings).toHaveLength(1);
+    expect(mock.requests).toHaveLength(5);
+    expect(mock.requests[4]?.path).toBe('/rest/v1/rpc/get_admin_bookings_range_bundle');
+
+    const reportData = await repo.getExecutiveReportData({ scopeStaffId: null });
+    expect(reportData.bookings).toHaveLength(1);
+    expect(mock.requests).toHaveLength(6);
+    expect(mock.requests[5]?.path).toBe('/rest/v1/rpc/get_executive_report_bundle');
+
+    const fallbackMissing = await repo.getManageBookingReadBundle('fallback-tok');
+    expect(fallbackMissing).toBeNull();
+    expect(mock.requests.length).toBeGreaterThan(7);
+  });
 });

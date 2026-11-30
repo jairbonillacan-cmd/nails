@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } 
 import { getDateKeyInTimezone } from '@/lib/format';
 import { humanizeError } from '@/lib/errors/humanize';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
+import { isImeComposingKeyEvent } from '@/lib/keyboard/ime';
 import type { BookingStatus, BookingWithRelations } from '@/lib/types';
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 
@@ -894,6 +895,7 @@ export function useQuickSearchKeyboardNav({
 
       if (
         event.key === 'Enter' &&
+        !isImeComposingKeyEvent(event) &&
         !(event.target instanceof HTMLButtonElement) &&
         !(event.target instanceof HTMLAnchorElement)
       ) {

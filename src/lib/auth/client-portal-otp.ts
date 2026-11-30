@@ -459,6 +459,32 @@ export function getClientPortalOtpChallengeCookieOptions(maxAge = OTP_TTL_SECOND
   };
 }
 
+export function formatOriginBoundSmsOtp(params: {
+  messageBody: string;
+  code: string;
+  appUrl?: string | null;
+}): string {
+  const cleanDigits = params.code.replace(/\D/g, '').slice(0, 6);
+  const rawUrl = params.appUrl?.trim();
+  if (cleanDigits.length !== 6 || !rawUrl) {
+    return params.messageBody;
+  }
+  try {
+    const hostname = new URL(rawUrl).hostname.toLowerCase();
+    if (
+      !hostname ||
+      hostname === 'localhost' ||
+      hostname.includes(':') ||
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname)
+    ) {
+      return params.messageBody;
+    }
+    return `${params.messageBody}\n\n@${hostname} #${cleanDigits}`;
+  } catch {
+    return params.messageBody;
+  }
+}
+
 export function clearClientPortalOtpStoreForTests(): void {
   globalThis.nailsClientPortalOtpChallenges?.clear();
   globalThis.nailsBurnedOtpChallengeSalts?.clear();

@@ -6,9 +6,7 @@ import { requireAdmin } from '@/lib/auth/admin-session';
 import { resolveStudioBarContext } from '@/lib/cita/studio-bar';
 import {
   getBookingPaymentSummaryAsync,
-  getClientLoyaltySummaryAsync,
   getRepository,
-  getServicesByIdsAsync,
 } from '@/lib/repositories/db';
 import { buildCalendarAddLinks } from '@/lib/ics';
 import { buildBookingWhatsAppFallbackUrl } from '@/lib/integrations/notifications';
@@ -22,8 +20,8 @@ import { ManageBookingView } from '@/components/ManageBookingView';
 
 export const dynamic = 'force-dynamic';
 
-const getManageBookingByToken = cache(async (token: string) =>
-  getRepository().getBookingByToken(token),
+const getManageBookingBundle = cache(async (token: string) =>
+  getRepository().getManageBookingReadBundle(token),
 );
 
 export async function generateMetadata({
@@ -32,8 +30,8 @@ export async function generateMetadata({
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
-  const booking = await getManageBookingByToken(token);
-  if (!booking) {
+  const bundle = await getManageBookingBundle(token);
+  if (!bundle) {
     notFound();
   }
   return {
@@ -53,20 +51,22 @@ export default async function ManageBookingPage({
 }) {
   const { token } = await params;
   const query = await searchParams;
-  const repo = getRepository();
-  const booking = await getManageBookingByToken(token);
-  if (!booking) {
+  const [bundle, adminSession] = await Promise.all([
+    getManageBookingBundle(token),
+    requireAdmin(),
+  ]);
+  if (!bundle) {
     notFound();
   }
+  const {
+    booking,
+    settings,
+    extraServices: extraServiceRecords,
+    loyaltySummary: initialLoyaltySummary,
+  } = bundle;
   const extraIds = (booking.extraServiceIds ?? []).filter(
     (id) => id !== booking.serviceId,
   );
-  const [settings, extraServiceRecords, initialLoyaltySummary, adminSession] = await Promise.all([
-    repo.getSalonSettings(),
-    getServicesByIdsAsync(extraIds),
-    getClientLoyaltySummaryAsync(booking.clientId),
-    requireAdmin(),
-  ]);
   const isAuthorizedStudioSession =
     adminSession !== null &&
     (adminSession.user.role === 'owner' ||

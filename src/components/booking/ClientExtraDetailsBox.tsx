@@ -37,7 +37,6 @@ export function ClientExtraDetailsBox({
 
   return (
     <Collapsible
-      key={hasError ? 'extras-error' : 'extras'}
       className="rb-extras"
       defaultIsOpen={hasAnyValue || hasError}
       trigger={
@@ -63,6 +62,7 @@ export function ClientExtraDetailsBox({
           placeholder="tu.usuario"
           autoCapitalize="off"
           hasAutoCorrect={false}
+          hasSpellCheck={false}
           startIcon={<BrandIcon name="instagram" size={1.25} />}
           description="Para etiquetarte cuando subamos tus uñas."
           value={clientInstagram}
@@ -77,6 +77,7 @@ export function ClientExtraDetailsBox({
           autoComplete="email"
           autoCapitalize="off"
           hasAutoCorrect={false}
+          hasSpellCheck={false}
           startIcon={<BrandIcon name="contacto" size={1.25} />}
           description="Te mandamos la cita para agregarla a tu calendario."
           value={clientEmail}

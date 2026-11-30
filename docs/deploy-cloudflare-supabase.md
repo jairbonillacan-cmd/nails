@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0014`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0018`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -106,6 +106,11 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    12. `0012_whatsapp_inbox_and_reminders.sql` — tablas `whatsapp_threads` y `whatsapp_messages` (inbox, ecos Coexistence y ventana de atención 24 h), índices/columnas de reintentos y `delivery_status` en `scheduled_notifications` y workflows completos para `/admin/whatsapp`.
    13. `0013_booking_attribution.sql` — columnas `utm_source`, `utm_medium` y `utm_campaign` en `public.bookings` para atribución de canales (`/links`, Reels, códigos QR del salón y retoques) en `/admin/reportes`.
    14. `0014_security_advisor_rls_hardening.sql` — revoca `EXECUTE` de `PUBLIC` y `anon` en `current_admin_role()`, `current_admin_staff_id()` y funciones trigger `SECURITY DEFINER`, y define políticas RLS explícitas `TO authenticated` con mínimo privilegio en `booking_addons`, `booking_payments`, `slot_holds` y `whatsapp_sessions`.
+   15. `0015_advisor_hardening_and_coupon_check.sql` — mueve `btree_gist` a `extensions`, mueve helpers RLS a `private`, endurece políticas con `(SELECT private.current_admin_*())` e índices de FK.
+   16. `0016_operational_upgrades_rpc_and_push.sql` — agrega `push_subscriptions` y el RPC `get_admin_overview_bundle(...)` para `/api/admin/overview` en un subrequest.
+   17. `0017_public_bootstrap_and_availability_rpc.sql` — agrega índices GiST/parciales y los RPCs `get_public_bootstrap_bundle()` y `get_availability_context_bundle(...)`.
+   18. `0018_indexes_and_portal_manage_admin_rpcs.sql` — agrega índices compuestos y los 4 RPCs `get_manage_booking_bundle`, `get_client_portal_bundle`, `get_admin_bookings_range_bundle` y `get_executive_report_bundle`.
+   19. _(Opcional / SQL Editor)_ `supabase/manual/rls_policy_consolidation_0019.sql` — script idempotente con `DROP POLICY IF EXISTS` para consolidar las 22 alertas `multiple_permissive_policies` del Performance Advisor en 19 tablas.
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 
 ### 3.2 Usuarios Administradores (Supabase Auth + `public.admin_users`)

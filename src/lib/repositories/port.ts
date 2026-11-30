@@ -584,6 +584,13 @@ export interface ExecutiveReportData {
   funnelEvents: FunnelEventRecord[];
 }
 
+export interface ManageBookingReadBundle {
+  booking: BookingWithRelations;
+  settings: SalonSettings;
+  extraServices: Service[];
+  loyaltySummary: PublicLoyaltySummaryDTO | null;
+}
+
 export interface AdminOverviewDataParams {
   role: AdminRole;
   staffMemberId: string | null;
@@ -718,6 +725,7 @@ export interface SalonRepository {
     toDate?: string | null;
   }): Promise<ExecutiveReportData>;
   getBookingByToken(token: string): Promise<BookingWithRelations | null>;
+  getManageBookingReadBundle(token: string): Promise<ManageBookingReadBundle | null>;
   queryAvailability(params: QueryAvailabilityInput): Promise<QueryAvailabilityOutput>;
   quickSearchAvailability(
     params: QuickSearchAvailabilityInput,

@@ -5,7 +5,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Check, Download, ExternalLink, QrCode } from 'lucide-react';
+import { Check, Download, ExternalLink, QrCode, Share2 } from 'lucide-react';
 import {
   CopyableField,
   FilterPillBar,
@@ -16,6 +16,7 @@ import { appendUtmParams } from '@/lib/attribution';
 import { generateQrSvg } from '@/lib/qr';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
+import { useWebShare } from '@/lib/hooks/useWebShare';
 
 interface QrShareCardProps {
   appUrl: string;
@@ -50,6 +51,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
   const [lastAction, setLastAction] = useState<'svg' | 'png' | null>(null);
   const feedback = useEphemeralMessage(2600);
   const isNarrow = useIsNarrowScreen();
+  const { canShare, shareUrl } = useWebShare();
 
   const baseOrigin = (
     appUrl.trim() ||
@@ -235,6 +237,26 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
             }
             onClick={handleDownloadSvg}
           />
+          {canShare ? (
+            <Button
+              type="button"
+              label="Compartir"
+              variant="secondary"
+              size="sm"
+              icon={<Share2 size={14} aria-hidden="true" />}
+              onClick={() => {
+                void shareUrl({
+                  title: qrLabel,
+                  text: `Agenda tu cita en ${salonName}`,
+                  url: targetUrl,
+                }).then((outcome) => {
+                  if (outcome === 'shared') {
+                    feedback.show('Enlace compartido.');
+                  }
+                });
+              }}
+            />
+          ) : null}
           <Button
             label="Abrir página"
             variant="ghost"

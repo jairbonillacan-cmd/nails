@@ -168,6 +168,7 @@ import {
   type InactiveClientRecord,
   type ListScheduledNotificationsParams,
   type ListWhatsAppThreadsParams,
+  type ManageBookingReadBundle,
   type ManageClientBookingInput,
   type NearRewardClientRecord,
   type NotificationDispatcher,
@@ -2059,6 +2060,355 @@ async function loadPublicBundleViaRpcOrFallback(
   return { bootstrap, completedReviews };
 }
 
+const RPC_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeRpcUuid(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return RPC_UUID_RE.test(trimmed) ? trimmed : null;
+}
+
+interface ExecutiveReportBookingRow {
+  id: string;
+  booking_code: string;
+  service_id: string;
+  staff_id: string;
+  client_id: string;
+  start_at: string;
+  end_at: string;
+  occupied_start_at: string;
+  occupied_end_at: string;
+  total_duration_minutes: number;
+  subtotal_cents: number;
+  discount_cents: number;
+  total_price_cents: number;
+  deposit_amount_cents: number;
+  status: Database['public']['Tables']['bookings']['Row']['status'];
+  source: Database['public']['Tables']['bookings']['Row']['source'];
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  cancellation_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function buildEmptyClientPortalSnapshot(phoneE164: string): ClientPortalSnapshotDTO {
+  return ClientPortalSnapshotDTOSchema.parse({
+    phoneE164,
+    clientId: null,
+    clientName: null,
+    bookings: [],
+    loyaltySummary: null,
+    packages: [],
+  });
+}
+
+function assembleClientPortalSnapshot(params: {
+  client: ClientProfile;
+  timezone: string;
+  bookingRows: Tables['bookings']['Row'][];
+  bookingAddonRows: Tables['booking_addons']['Row'][];
+  serviceRows: Tables['services']['Row'][];
+  staffRows: Tables['staff_members']['Row'][];
+  packageRows: Tables['client_packages']['Row'][];
+  activeProgramRow: Tables['loyalty_programs']['Row'] | null;
+  stampRows: Tables['loyalty_stamps']['Row'][];
+  nowMs: number;
+}): ClientPortalSnapshotDTO {
+  const tz = params.timezone.trim() || 'America/Mexico_City';
+  const serviceById = new Map(
+    params.serviceRows.map((row) => {
+      const mapped = mapServiceRow(row);
+      return [mapped.id, mapped] as const;
+    }),
+  );
+  const staffById = new Map(
+    params.staffRows.map((row) => {
+      const mapped = mapStaffRow(row, []);
+      return [mapped.id, mapped] as const;
+    }),
+  );
+
+  const portalBookings: ClientPortalBookingDTO[] = params.bookingRows
+    .map((row) => mapBookingRow(row, params.bookingAddonRows))
+    .toSorted((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
+    .map((b) => {
+      const svc = serviceById.get(b.serviceId);
+      const st = staffById.get(b.staffId);
+      const serviceSlug = svc?.slug ?? '';
+      const staffBookingSlug = st?.bookingSlug ?? '';
+      const suggestedDateKey = computeSuggestedTouchUpDateKey({
+        startAt: b.startAt,
+        daysAhead: 21,
+        timezone: tz,
+      });
+      return {
+        id: b.id,
+        bookingCode: b.bookingCode,
+        manageToken: b.manageToken,
+        manageUrl: `/cita/${b.manageToken}`,
+        status: b.status,
+        startAt: b.startAt,
+        endAt: b.endAt,
+        totalDurationMinutes: b.totalDurationMinutes,
+        totalPriceCents: b.totalPriceCents,
+        depositAmountCents: b.depositAmountCents,
+        serviceId: b.serviceId,
+        serviceName: svc?.name ?? 'Servicio',
+        serviceSlug,
+        staffId: b.staffId,
+        staffName: st?.name ?? 'Profesional',
+        staffBookingSlug,
+        addons: b.addons.map((a) => ({
+          name: a.name,
+          extraPriceCents: a.extraPriceCents,
+        })),
+        touchUpUrl: buildTouchUpBookingUrl({
+          serviceSlug,
+          staffSlug: staffBookingSlug,
+          suggestedDateKey,
+        }),
+      };
+    });
+
+  const activeProgram = params.activeProgramRow
+    ? mapLoyaltyProgramRow(params.activeProgramRow)
+    : null;
+  const stamps = params.stampRows.map(mapLoyaltyStampRow);
+  const rewardServiceName = activeProgram?.rewardServiceId
+    ? (serviceById.get(activeProgram.rewardServiceId)?.name ?? null)
+    : null;
+  const loyaltySummary = activeProgram
+    ? PublicLoyaltySummarySchema.parse(
+        computeClientLoyaltySummary(
+          activeProgram,
+          stamps,
+          params.client.id,
+          rewardServiceName,
+        ),
+      )
+    : null;
+
+  const portalPackages = params.packageRows.map((row) => {
+    const mapped = mapClientPackageRow(row);
+    const balance = computeClientPackageBalance(mapped, params.nowMs);
+    return toPublicClientPackageDTO(mapped, {
+      serviceName: serviceById.get(mapped.serviceId)?.name ?? 'Servicio',
+      remainingSessions: balance.remainingSessions,
+      effectiveStatus: balance.effectiveStatus,
+    });
+  });
+
+  return ClientPortalSnapshotDTOSchema.parse({
+    phoneE164: params.client.phoneE164,
+    clientId: params.client.id,
+    clientName: params.client.fullName,
+    bookings: portalBookings,
+    loyaltySummary,
+    packages: portalPackages,
+  });
+}
+
+function assembleAdminBookingsRangeResult(params: {
+  timezone: string;
+  defaultCommissionPercent: number;
+  bookingRows: Tables['bookings']['Row'][];
+  bookingAddonRows: Tables['booking_addons']['Row'][];
+  serviceRows: Tables['services']['Row'][];
+  staffRows: Tables['staff_members']['Row'][];
+  clientRows: Tables['clients']['Row'][];
+  splitRows: Tables['payment_splits']['Row'][];
+  cashRows: Tables['cash_register_entries']['Row'][];
+  includePayments: boolean;
+}): AdminBookingsRangeData {
+  const timezone = params.timezone.trim() || 'America/Mexico_City';
+  if (params.bookingRows.length === 0) {
+    return { bookings: [], paymentSplits: [], cashEntries: [], timezone };
+  }
+
+  const servicesById = new Map<string, Service>(
+    params.serviceRows.map((row) => {
+      const mapped = mapServiceRow(row);
+      return [mapped.id, mapped];
+    }),
+  );
+  const staffById = new Map<string, StaffMember>(
+    params.staffRows.map((row) => {
+      const mapped = mapStaffRow(row, []);
+      return [mapped.id, mapped];
+    }),
+  );
+  const clientsById = new Map<string, ClientProfile>(
+    params.clientRows.map((row) => {
+      const mapped = mapClientRow(row);
+      return [mapped.id, mapped];
+    }),
+  );
+
+  const bookingIdSet = new Set(params.bookingRows.map((row) => row.id));
+  const bookings: BookingWithRelations[] = params.bookingRows
+    .map((row) => {
+      const mapped = mapBookingRow(row, params.bookingAddonRows);
+      const service =
+        servicesById.get(mapped.serviceId) ?? buildFallbackServiceForBooking(mapped);
+      const staff =
+        staffById.get(mapped.staffId) ??
+        buildFallbackStaffForBooking(mapped, params.defaultCommissionPercent);
+      const client =
+        clientsById.get(mapped.clientId) ?? buildFallbackClientForBooking(mapped);
+      return { ...mapped, service, staff, client, review: null };
+    })
+    .toSorted((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+
+  const paymentSplits = params.includePayments
+    ? params.splitRows
+        .map(mapPaymentSplitRow)
+        .filter((split) => bookingIdSet.has(split.bookingId))
+    : [];
+  const cashEntries = params.includePayments
+    ? params.cashRows
+        .map(mapCashEntryRow)
+        .filter((entry) => entry.bookingId !== null && bookingIdSet.has(entry.bookingId))
+    : [];
+
+  return { bookings, paymentSplits, cashEntries, timezone };
+}
+
+function assembleExecutiveReportData(params: {
+  settingsRow: { timezone?: string | null; currency?: string | null } | null;
+  bookingRows: ExecutiveReportBookingRow[];
+  serviceRows: Tables['services']['Row'][];
+  staffRows: Tables['staff_members']['Row'][];
+  scheduleRows: Tables['availability_schedules']['Row'][];
+  ruleRows: Tables['availability_rules']['Row'][];
+  reviewRows: Tables['booking_reviews']['Row'][];
+  paymentSplitRows: Tables['payment_splits']['Row'][];
+  cashRows: Tables['cash_register_entries']['Row'][];
+  funnelEventRows: Tables['funnel_events']['Row'][];
+  scopeStaffId: string | null;
+}): ExecutiveReportData {
+  const timezone =
+    typeof params.settingsRow?.timezone === 'string' && params.settingsRow.timezone.trim()
+      ? params.settingsRow.timezone.trim()
+      : 'America/Mexico_City';
+  const currency = params.settingsRow?.currency === 'USD' ? 'USD' : 'MXN';
+  const services = params.serviceRows.map(mapServiceRow);
+  const allBookings: Booking[] = params.bookingRows.map((row) => ({
+    id: row.id,
+    bookingCode: row.booking_code,
+    manageToken: '',
+    idempotencyKey: null,
+    serviceId: row.service_id,
+    extraServiceIds: [],
+    staffId: row.staff_id,
+    clientId: row.client_id,
+    startAt: row.start_at,
+    endAt: row.end_at,
+    occupiedStartAt: row.occupied_start_at,
+    occupiedEndAt: row.occupied_end_at,
+    totalDurationMinutes: row.total_duration_minutes,
+    subtotalCents: row.subtotal_cents,
+    discountCents: row.discount_cents,
+    totalPriceCents: row.total_price_cents,
+    depositAmountCents: row.deposit_amount_cents,
+    couponCode: null,
+    status: row.status,
+    source: row.source,
+    ...(row.utm_source !== undefined ? { utmSource: row.utm_source } : {}),
+    ...(row.utm_medium !== undefined ? { utmMedium: row.utm_medium } : {}),
+    ...(row.utm_campaign !== undefined ? { utmCampaign: row.utm_campaign } : {}),
+    clientNotes: '',
+    internalNotes: '',
+    inspoPhotoUrl: null,
+    paymentProofUrl: null,
+    googleEventId: null,
+    cancellationReason: row.cancellation_reason,
+    rescheduledFromId: null,
+    addons: [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+  const bookings = params.scopeStaffId
+    ? allBookings.filter((b) => b.staffId === params.scopeStaffId)
+    : allBookings;
+  const bookingIds = new Set(bookings.map((b) => b.id));
+  const allStaff = params.staffRows.map((row) => mapStaffRow(row, []));
+  const staff = params.scopeStaffId
+    ? allStaff.filter((s) => s.id === params.scopeStaffId)
+    : allStaff;
+  const allSchedules = params.scheduleRows.map((row) =>
+    mapScheduleRow(row, params.ruleRows),
+  );
+  const schedules = params.scopeStaffId
+    ? allSchedules.filter((sc) => sc.staffId === params.scopeStaffId)
+    : allSchedules;
+  const allReviews = params.reviewRows.map(mapReviewRow);
+  const reviews = params.scopeStaffId
+    ? allReviews.filter(
+        (r) =>
+          r.staffId === params.scopeStaffId ||
+          (r.staffId === null && bookingIds.has(r.bookingId)),
+      )
+    : allReviews;
+  const allSplits = params.paymentSplitRows.map(mapPaymentSplitRow);
+  const paymentSplits = params.scopeStaffId
+    ? allSplits.filter((ps) => bookingIds.has(ps.bookingId))
+    : allSplits;
+  const allCash = params.cashRows.map(mapCashEntryRow);
+  const cashEntries = params.scopeStaffId
+    ? allCash.filter(
+        (entry) =>
+          entry.staffId === params.scopeStaffId ||
+          (entry.bookingId !== null && bookingIds.has(entry.bookingId)),
+      )
+    : allCash;
+  const funnelEvents = params.scopeStaffId
+    ? []
+    : params.funnelEventRows.map(mapFunnelEventRow);
+
+  return {
+    settings: { timezone, currency },
+    bookings,
+    services,
+    staff,
+    schedules,
+    reviews,
+    paymentSplits,
+    cashEntries,
+    funnelEvents,
+  };
+}
+
+function hydrateManageBundleBooking(bundle: Record<string, unknown>): BookingWithRelations | null {
+  const rawBooking = bundle.booking;
+  if (!isTypedRow<Tables['bookings']['Row']>(rawBooking)) {
+    return null;
+  }
+  const rawSettings = bundle.settings;
+  const defaultCommission = isTypedRow<Tables['salon_settings']['Row']>(rawSettings)
+    ? rawSettings.default_commission_percent
+    : 35;
+  const mapped = mapBookingRow(
+    rawBooking,
+    asBundleRows<Tables['booking_addons']['Row']>(bundle.booking_addons),
+  );
+  const service = isTypedRow<Tables['services']['Row']>(bundle.service)
+    ? mapServiceRow(bundle.service)
+    : buildFallbackServiceForBooking(mapped);
+  const staffLinks = asBundleRows<Tables['staff_services']['Row']>(bundle.staff_services);
+  const staff = isTypedRow<Tables['staff_members']['Row']>(bundle.staff)
+    ? mapStaffRow(bundle.staff, staffLinks)
+    : buildFallbackStaffForBooking(mapped, defaultCommission);
+  const client = isTypedRow<Tables['clients']['Row']>(bundle.client)
+    ? mapClientRow(bundle.client)
+    : buildFallbackClientForBooking(mapped);
+  const review = isTypedRow<Tables['booking_reviews']['Row']>(bundle.review)
+    ? mapReviewRow(bundle.review)
+    : null;
+  return { ...mapped, service, staff, client, review };
+}
+
 export function createSupabaseRepository(
   clock: Clock = systemClock,
   clientOverride?: SupabaseClient<Database>,
@@ -2582,6 +2932,59 @@ export function createSupabaseRepository(
   ): Promise<AdminBookingsRangeData> {
     const supabase = getClient();
     const isSpecialist = filter?.role === 'specialist';
+    const rawFilterStaffId =
+      filter?.staffId && filter.staffId !== 'all' ? filter.staffId.trim() : null;
+    const rawStaffMemberId = filter?.staffMemberId?.trim() || null;
+    const fromKey = filter?.from?.trim() || null;
+    const toKey = filter?.to?.trim() || null;
+    const rpcStaffMemberId = normalizeRpcUuid(rawStaffMemberId);
+    const rpcFilterStaffId = normalizeRpcUuid(rawFilterStaffId);
+
+    if (
+      usePublicRpcBundles &&
+      (!rawStaffMemberId || rpcStaffMemberId) &&
+      (!rawFilterStaffId || rpcFilterStaffId)
+    ) {
+      const rpcRes = await supabase.rpc('get_admin_bookings_range_bundle', {
+        p_role: filter?.role ?? '',
+        p_staff_member_id: rpcStaffMemberId,
+        p_filter_staff_id: rpcFilterStaffId,
+        p_from_date: fromKey,
+        p_to_date: toKey,
+        p_include_payments: includePayments,
+      });
+      const bundle = rpcRes.data;
+      if (!rpcRes.error && isRecord(bundle)) {
+        const timezone =
+          typeof bundle.timezone === 'string' && bundle.timezone.trim()
+            ? bundle.timezone.trim()
+            : 'America/Mexico_City';
+        const defaultCommissionPercent =
+          typeof bundle.default_commission_percent === 'number' &&
+          Number.isFinite(bundle.default_commission_percent)
+            ? bundle.default_commission_percent
+            : 35;
+        return assembleAdminBookingsRangeResult({
+          timezone,
+          defaultCommissionPercent,
+          bookingRows: asBundleRows<Tables['bookings']['Row']>(bundle.bookings),
+          bookingAddonRows: asBundleRows<Tables['booking_addons']['Row']>(
+            bundle.booking_addons,
+          ),
+          serviceRows: asBundleRows<Tables['services']['Row']>(bundle.services),
+          staffRows: asBundleRows<Tables['staff_members']['Row']>(bundle.staff),
+          clientRows: asBundleRows<Tables['clients']['Row']>(bundle.clients),
+          splitRows: asBundleRows<Tables['payment_splits']['Row']>(
+            bundle.payment_splits,
+          ),
+          cashRows: asBundleRows<Tables['cash_register_entries']['Row']>(
+            bundle.cash_entries,
+          ),
+          includePayments,
+        });
+      }
+    }
+
     if (isSpecialist && !filter?.staffMemberId) {
       const settingsRes = await supabase
         .from('salon_settings')
@@ -2601,8 +3004,6 @@ export function createSupabaseRepository(
       : filter?.staffId && filter.staffId !== 'all'
         ? filter.staffId
         : null;
-    const fromKey = filter?.from?.trim() || null;
-    const toKey = filter?.to?.trim() || null;
     const bufferedFromIso = fromKey
       ? `${shiftMetricDateKey(fromKey, -1)}T00:00:00.000Z`
       : null;
@@ -2652,11 +3053,7 @@ export function createSupabaseRepository(
 
     const services = (servicesRes.data ?? []).map(mapServiceRow);
     const servicesById = new Map<string, Service>(services.map((s) => [s.id, s]));
-    const staffMembers = (staffRes.data ?? []).map((row) => mapStaffRow(row, []));
-    const staffById = new Map<string, StaffMember>(staffMembers.map((s) => [s.id, s]));
-
     const bookingIds = filteredRows.map((row) => row.id);
-    const bookingIdSet = new Set(bookingIds);
     const clientIds = Array.from(new Set(filteredRows.map((row) => row.client_id)));
 
     const candidateAddonBookingIds = includePayments
@@ -2703,45 +3100,18 @@ export function createSupabaseRepository(
         : Promise.resolve({ data: [] as Tables['cash_register_entries']['Row'][] }),
     ]);
 
-    const clientsById = new Map<string, ClientProfile>(
-      (clientsRes.data ?? []).map((row) => {
-        const mapped = mapClientRow(row);
-        return [mapped.id, mapped];
-      }),
-    );
-    const bookingAddonRows = addonsRes.data ?? [];
-
-    const bookings: BookingWithRelations[] = filteredRows
-      .map((row) => {
-        const mapped = mapBookingRow(row, bookingAddonRows);
-        const service =
-          servicesById.get(mapped.serviceId) ?? buildFallbackServiceForBooking(mapped);
-        const staff =
-          staffById.get(mapped.staffId) ??
-          buildFallbackStaffForBooking(
-            mapped,
-            settingsRes.data?.default_commission_percent ?? 35,
-          );
-        const client =
-          clientsById.get(mapped.clientId) ?? buildFallbackClientForBooking(mapped);
-        return { ...mapped, service, staff, client, review: null };
-      })
-      .toSorted(
-        (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
-      );
-
-    const paymentSplits = includePayments
-      ? (splitsRes.data ?? [])
-          .map(mapPaymentSplitRow)
-          .filter((split) => bookingIdSet.has(split.bookingId))
-      : [];
-    const cashEntries = includePayments
-      ? (cashRes.data ?? [])
-          .map(mapCashEntryRow)
-          .filter((entry) => entry.bookingId !== null && bookingIdSet.has(entry.bookingId))
-      : [];
-
-    return { bookings, paymentSplits, cashEntries, timezone };
+    return assembleAdminBookingsRangeResult({
+      timezone,
+      defaultCommissionPercent: settingsRes.data?.default_commission_percent ?? 35,
+      bookingRows: filteredRows,
+      bookingAddonRows: addonsRes.data ?? [],
+      serviceRows: servicesRes.data ?? [],
+      staffRows: staffRes.data ?? [],
+      clientRows: clientsRes.data ?? [],
+      splitRows: splitsRes.data ?? [],
+      cashRows: cashRes.data ?? [],
+      includePayments,
+    });
   }
 
   async function registerMediaAssetInternal(
@@ -4376,33 +4746,62 @@ export function createSupabaseRepository(
     ): Promise<ClientPortalSnapshotDTO> {
       const normalized = normalizePhoneE164(phoneE164);
       if (!normalized) {
-        return ClientPortalSnapshotDTOSchema.parse({
-          phoneE164: normalized,
-          clientId: null,
-          clientName: null,
-          bookings: [],
-          loyaltySummary: null,
-          packages: [],
-        });
+        return buildEmptyClientPortalSnapshot(normalized);
       }
 
       const supabase = getClient();
+      const variants = phoneLookupVariants(normalized);
+
+      if (usePublicRpcBundles) {
+        const rpcRes = await supabase.rpc('get_client_portal_bundle', {
+          p_phone_variants: variants,
+        });
+        const bundle = rpcRes.data;
+        if (!rpcRes.error && isRecord(bundle)) {
+          if (bundle.found === false) {
+            return buildEmptyClientPortalSnapshot(normalized);
+          }
+          const rawClient = bundle.client;
+          if (isTypedRow<Tables['clients']['Row']>(rawClient)) {
+            const rawProgram = bundle.loyalty_program;
+            return assembleClientPortalSnapshot({
+              client: mapClientRow(rawClient),
+              timezone:
+                typeof bundle.timezone === 'string' && bundle.timezone.trim()
+                  ? bundle.timezone.trim()
+                  : 'America/Mexico_City',
+              bookingRows: asBundleRows<Tables['bookings']['Row']>(bundle.bookings),
+              bookingAddonRows: asBundleRows<Tables['booking_addons']['Row']>(
+                bundle.booking_addons,
+              ),
+              serviceRows: asBundleRows<Tables['services']['Row']>(bundle.services),
+              staffRows: asBundleRows<Tables['staff_members']['Row']>(bundle.staff),
+              packageRows: asBundleRows<Tables['client_packages']['Row']>(
+                bundle.client_packages,
+              ),
+              activeProgramRow: isTypedRow<Tables['loyalty_programs']['Row']>(
+                rawProgram,
+              )
+                ? rawProgram
+                : null,
+              stampRows: asBundleRows<Tables['loyalty_stamps']['Row']>(
+                bundle.loyalty_stamps,
+              ),
+              nowMs: clock.nowMs(),
+            });
+          }
+        }
+      }
+
       const clientsRes = await supabase
         .from('clients')
         .select('*')
-        .in('phone_e164', phoneLookupVariants(normalized));
+        .in('phone_e164', variants);
       const matchedRow = (clientsRes.data ?? []).find((row) =>
         phonesMatchE164(row.phone_e164, normalized),
       );
       if (!matchedRow) {
-        return ClientPortalSnapshotDTOSchema.parse({
-          phoneE164: normalized,
-          clientId: null,
-          clientName: null,
-          bookings: [],
-          loyaltySummary: null,
-          packages: [],
-        });
+        return buildEmptyClientPortalSnapshot(normalized);
       }
 
       const client = mapClientRow(matchedRow);
@@ -4438,94 +4837,18 @@ export function createSupabaseRepository(
         bookingIds.length > 0
           ? await supabase.from('booking_addons').select('*').in('booking_id', bookingIds)
           : { data: [] as Tables['booking_addons']['Row'][] };
-      const bookingAddonRows = bookingAddonsRes.data ?? [];
 
-      const tz = settings.timezone || 'America/Mexico_City';
-      const serviceById = new Map(
-        (servicesRes.data ?? []).map((row) => {
-          const mapped = mapServiceRow(row);
-          return [mapped.id, mapped] as const;
-        }),
-      );
-      const staffById = new Map(
-        (staffRes.data ?? []).map((row) => {
-          const mapped = mapStaffRow(row, []);
-          return [mapped.id, mapped] as const;
-        }),
-      );
-
-      const portalBookings: ClientPortalBookingDTO[] = bookingRows
-        .map((row) => mapBookingRow(row, bookingAddonRows))
-        .toSorted((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
-        .map((b) => {
-          const svc = serviceById.get(b.serviceId);
-          const st = staffById.get(b.staffId);
-          const serviceSlug = svc?.slug ?? '';
-          const staffBookingSlug = st?.bookingSlug ?? '';
-          const suggestedDateKey = computeSuggestedTouchUpDateKey({
-            startAt: b.startAt,
-            daysAhead: 21,
-            timezone: tz,
-          });
-          return {
-            id: b.id,
-            bookingCode: b.bookingCode,
-            manageToken: b.manageToken,
-            manageUrl: `/cita/${b.manageToken}`,
-            status: b.status,
-            startAt: b.startAt,
-            endAt: b.endAt,
-            totalDurationMinutes: b.totalDurationMinutes,
-            totalPriceCents: b.totalPriceCents,
-            depositAmountCents: b.depositAmountCents,
-            serviceId: b.serviceId,
-            serviceName: svc?.name ?? 'Servicio',
-            serviceSlug,
-            staffId: b.staffId,
-            staffName: st?.name ?? 'Profesional',
-            staffBookingSlug,
-            addons: b.addons.map((a) => ({
-              name: a.name,
-              extraPriceCents: a.extraPriceCents,
-            })),
-            touchUpUrl: buildTouchUpBookingUrl({
-              serviceSlug,
-              staffSlug: staffBookingSlug,
-              suggestedDateKey,
-            }),
-          };
-        });
-
-      const activeProgramRow = (programsRes.data ?? [])[0] ?? null;
-      const activeProgram = activeProgramRow ? mapLoyaltyProgramRow(activeProgramRow) : null;
-      const stamps = (stampsRes.data ?? []).map(mapLoyaltyStampRow);
-      const rewardServiceName = activeProgram?.rewardServiceId
-        ? (serviceById.get(activeProgram.rewardServiceId)?.name ?? null)
-        : null;
-      const loyaltySummary = activeProgram
-        ? PublicLoyaltySummarySchema.parse(
-            computeClientLoyaltySummary(activeProgram, stamps, client.id, rewardServiceName),
-          )
-        : null;
-
-      const nowMs = clock.nowMs();
-      const portalPackages = (packagesRes.data ?? []).map((row) => {
-        const mapped = mapClientPackageRow(row);
-        const balance = computeClientPackageBalance(mapped, nowMs);
-        return toPublicClientPackageDTO(mapped, {
-          serviceName: serviceById.get(mapped.serviceId)?.name ?? 'Servicio',
-          remainingSessions: balance.remainingSessions,
-          effectiveStatus: balance.effectiveStatus,
-        });
-      });
-
-      return ClientPortalSnapshotDTOSchema.parse({
-        phoneE164: client.phoneE164,
-        clientId: client.id,
-        clientName: client.fullName,
-        bookings: portalBookings,
-        loyaltySummary,
-        packages: portalPackages,
+      return assembleClientPortalSnapshot({
+        client,
+        timezone: settings.timezone || 'America/Mexico_City',
+        bookingRows,
+        bookingAddonRows: bookingAddonsRes.data ?? [],
+        serviceRows: servicesRes.data ?? [],
+        staffRows: staffRes.data ?? [],
+        packageRows: packagesRes.data ?? [],
+        activeProgramRow: (programsRes.data ?? [])[0] ?? null,
+        stampRows: stampsRes.data ?? [],
+        nowMs: clock.nowMs(),
       });
     },
 
@@ -4785,6 +5108,52 @@ export function createSupabaseRepository(
         ? `${shiftMetricDateKey(fromDate, -46)}T00:00:00.000Z`
         : null;
 
+      const rpcScopeStaffId = normalizeRpcUuid(scopeStaffId);
+      if (usePublicRpcBundles && (!scopeStaffId || rpcScopeStaffId)) {
+        const rpcRes = await supabase.rpc('get_executive_report_bundle', {
+          p_scope_staff_id: rpcScopeStaffId,
+          p_buffered_from: bufferedFromIso,
+          p_buffered_to: bufferedToIso,
+          p_deposit_lookback_from: depositLookbackFromIso,
+        });
+        const bundle = rpcRes.data;
+        if (!rpcRes.error && isRecord(bundle)) {
+          const rawSettings = isRecord(bundle.settings) ? bundle.settings : null;
+          return assembleExecutiveReportData({
+            settingsRow: rawSettings
+              ? {
+                  timezone:
+                    typeof rawSettings.timezone === 'string'
+                      ? rawSettings.timezone
+                      : null,
+                  currency:
+                    typeof rawSettings.currency === 'string'
+                      ? rawSettings.currency
+                      : null,
+                }
+              : null,
+            bookingRows: asBundleRows<ExecutiveReportBookingRow>(bundle.bookings),
+            serviceRows: asBundleRows<Tables['services']['Row']>(bundle.services),
+            staffRows: asBundleRows<Tables['staff_members']['Row']>(bundle.staff),
+            scheduleRows: asBundleRows<Tables['availability_schedules']['Row']>(
+              bundle.schedules,
+            ),
+            ruleRows: asBundleRows<Tables['availability_rules']['Row']>(bundle.rules),
+            reviewRows: asBundleRows<Tables['booking_reviews']['Row']>(bundle.reviews),
+            paymentSplitRows: asBundleRows<Tables['payment_splits']['Row']>(
+              bundle.payment_splits,
+            ),
+            cashRows: asBundleRows<Tables['cash_register_entries']['Row']>(
+              bundle.cash_entries,
+            ),
+            funnelEventRows: asBundleRows<Tables['funnel_events']['Row']>(
+              bundle.funnel_events,
+            ),
+            scopeStaffId,
+          });
+        }
+      }
+
       const staffQuery = scopeStaffId
         ? supabase.from('staff_members').select('*').eq('id', scopeStaffId)
         : supabase.from('staff_members').select('*');
@@ -4863,105 +5232,128 @@ export function createSupabaseRepository(
           : funnelQuery,
       ]);
 
-      const settings: Pick<SalonSettings, 'timezone' | 'currency'> = settingsRes.data
-        ? {
-            timezone: settingsRes.data.timezone || 'America/Mexico_City',
-            currency: settingsRes.data.currency === 'USD' ? 'USD' : 'MXN',
-          }
-        : { timezone: 'America/Mexico_City', currency: 'MXN' };
-      const services = (servicesRes.data ?? []).map(mapServiceRow);
-      const allBookings: Booking[] = (bookingsRes.data ?? []).map((row) => ({
-        id: row.id,
-        bookingCode: row.booking_code,
-        manageToken: '',
-        idempotencyKey: null,
-        serviceId: row.service_id,
-        extraServiceIds: [],
-        staffId: row.staff_id,
-        clientId: row.client_id,
-        startAt: row.start_at,
-        endAt: row.end_at,
-        occupiedStartAt: row.occupied_start_at,
-        occupiedEndAt: row.occupied_end_at,
-        totalDurationMinutes: row.total_duration_minutes,
-        subtotalCents: row.subtotal_cents,
-        discountCents: row.discount_cents,
-        totalPriceCents: row.total_price_cents,
-        depositAmountCents: row.deposit_amount_cents,
-        couponCode: null,
-        status: row.status,
-        source: row.source,
-        ...(row.utm_source !== undefined ? { utmSource: row.utm_source } : {}),
-        ...(row.utm_medium !== undefined ? { utmMedium: row.utm_medium } : {}),
-        ...(row.utm_campaign !== undefined ? { utmCampaign: row.utm_campaign } : {}),
-        clientNotes: '',
-        internalNotes: '',
-        inspoPhotoUrl: null,
-        paymentProofUrl: null,
-        googleEventId: null,
-        cancellationReason: row.cancellation_reason,
-        rescheduledFromId: null,
-        addons: [],
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-      }));
-      const bookings = scopeStaffId
-        ? allBookings.filter((b) => b.staffId === scopeStaffId)
-        : allBookings;
-      const bookingIds = new Set(bookings.map((b) => b.id));
-      const allStaff = (staffRes.data ?? []).map((row) => mapStaffRow(row, []));
-      const staff = scopeStaffId
-        ? allStaff.filter((s) => s.id === scopeStaffId)
-        : allStaff;
-      const ruleRows = rulesRes.data ?? [];
-      const allSchedules = (schedulesRes.data ?? []).map((row) =>
-        mapScheduleRow(row, ruleRows),
-      );
-      const schedules = scopeStaffId
-        ? allSchedules.filter((sc) => sc.staffId === scopeStaffId)
-        : allSchedules;
-      const allReviews = (reviewsRes.data ?? []).map(mapReviewRow);
-      const reviews = scopeStaffId
-        ? allReviews.filter(
-            (r) =>
-              r.staffId === scopeStaffId ||
-              (r.staffId === null && bookingIds.has(r.bookingId)),
-          )
-        : allReviews;
-      const allSplits = (paymentSplitsRes.data ?? []).map(mapPaymentSplitRow);
-      const paymentSplits = scopeStaffId
-        ? allSplits.filter((ps) => bookingIds.has(ps.bookingId))
-        : allSplits;
-      const allCash = (cashRes.data ?? []).map(mapCashEntryRow);
-      const cashEntries = scopeStaffId
-        ? allCash.filter(
-            (entry) =>
-              entry.staffId === scopeStaffId ||
-              (entry.bookingId !== null && bookingIds.has(entry.bookingId)),
-          )
-        : allCash;
-      const funnelEvents = scopeStaffId
-        ? []
-        : (funnelEventsRes.data ?? []).map(mapFunnelEventRow);
+      return assembleExecutiveReportData({
+        settingsRow: settingsRes.data,
+        bookingRows: (bookingsRes.data ?? []) as ExecutiveReportBookingRow[],
+        serviceRows: servicesRes.data ?? [],
+        staffRows: staffRes.data ?? [],
+        scheduleRows: schedulesRes.data ?? [],
+        ruleRows: rulesRes.data ?? [],
+        reviewRows: reviewsRes.data ?? [],
+        paymentSplitRows: paymentSplitsRes.data ?? [],
+        cashRows: cashRes.data ?? [],
+        funnelEventRows: funnelEventsRes.data ?? [],
+        scopeStaffId,
+      });
+    },
 
-      return {
-        settings: {
-          timezone: settings.timezone || 'America/Mexico_City',
-          currency: settings.currency,
-        },
-        bookings,
-        services,
-        staff,
-        schedules,
-        reviews,
-        paymentSplits,
-        cashEntries,
-        funnelEvents,
+    async getManageBookingReadBundle(
+      token: string,
+    ): Promise<ManageBookingReadBundle | null> {
+      const supabase = getClient();
+      const loadViaTables = async (): Promise<ManageBookingReadBundle | null> => {
+        const bookingRes = await supabase
+          .from('bookings')
+          .select('*')
+          .eq('manage_token', token)
+          .maybeSingle();
+        if (!bookingRes.data) {
+          return null;
+        }
+        const booking = await hydrateBookingRowTargeted(bookingRes.data);
+        const extraIds = Array.from(
+          new Set(
+            (booking.extraServiceIds ?? [])
+              .map((id) => id.trim())
+              .filter((id) => id.length > 0 && id !== booking.serviceId),
+          ),
+        );
+        const [settings, extraServices, loyaltySummary] = await Promise.all([
+          getSalonSettings(),
+          fetchSupabaseServicesByIds(extraIds, supabase),
+          fetchSupabaseClientLoyaltySummary(booking.clientId, supabase),
+        ]);
+        return { booking, settings, extraServices, loyaltySummary };
       };
+
+      if (!usePublicRpcBundles) {
+        return loadViaTables();
+      }
+
+      const rpcRes = await supabase.rpc('get_manage_booking_bundle', {
+        p_token: token,
+      });
+      const bundle = rpcRes.data;
+      if (!rpcRes.error && isRecord(bundle)) {
+        if (bundle.found === false) {
+          return null;
+        }
+        const hydratedBooking = hydrateManageBundleBooking(bundle);
+        const rawSettings = bundle.settings;
+        if (
+          hydratedBooking &&
+          isTypedRow<Tables['salon_settings']['Row']>(rawSettings)
+        ) {
+          const settings = mapSettingsRow(rawSettings);
+          const extraServices = asBundleRows<Tables['services']['Row']>(
+            bundle.extra_services,
+          )
+            .map(mapServiceRow)
+            .filter((srv) => srv.id !== hydratedBooking.serviceId);
+          const rawProgram = bundle.loyalty_program;
+          const activeProgram = isTypedRow<Tables['loyalty_programs']['Row']>(rawProgram)
+            ? mapLoyaltyProgramRow(rawProgram)
+            : null;
+          const stamps = activeProgram
+            ? asBundleRows<Tables['loyalty_stamps']['Row']>(bundle.loyalty_stamps).map(
+                mapLoyaltyStampRow,
+              )
+            : [];
+          const rewardServiceName =
+            typeof bundle.reward_service_name === 'string'
+              ? bundle.reward_service_name
+              : null;
+          const loyaltySummary = activeProgram
+            ? PublicLoyaltySummarySchema.parse(
+                computeClientLoyaltySummary(
+                  activeProgram,
+                  stamps,
+                  hydratedBooking.clientId,
+                  rewardServiceName,
+                ),
+              )
+            : null;
+
+          return {
+            booking: hydratedBooking,
+            settings,
+            extraServices,
+            loyaltySummary,
+          };
+        }
+      }
+
+      return loadViaTables();
     },
 
     async getBookingByToken(token: string): Promise<BookingWithRelations | null> {
       const supabase = getClient();
+      if (usePublicRpcBundles) {
+        const rpcRes = await supabase.rpc('get_manage_booking_bundle', {
+          p_token: token,
+        });
+        const bundle = rpcRes.data;
+        if (!rpcRes.error && isRecord(bundle)) {
+          if (bundle.found === false) {
+            return null;
+          }
+          const hydrated = hydrateManageBundleBooking(bundle);
+          if (hydrated) {
+            return hydrated;
+          }
+        }
+      }
+
       const bookingRes = await supabase
         .from('bookings')
         .select('*')
