@@ -14,5 +14,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    setupFiles: ['./scripts/vitest/isolate-demo-db.mjs'],
   },
 });
