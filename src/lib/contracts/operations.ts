@@ -116,6 +116,9 @@ const CouponInputSchema = z
     expiresAt: z.string().max(64).nullable().default(null),
     recipientName: z.string().max(120).nullable().default(null),
     isActive: z.boolean().default(true),
+    recordPayment: z.boolean().optional(),
+    paymentMethod: PaymentMethodSchema.optional(),
+    staffId: NonEmptyIdSchema.nullable().optional(),
   })
   .strict()
   .superRefine((val, ctx) => {

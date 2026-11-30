@@ -94,6 +94,7 @@ export interface ClientConfirmStepProps {
   formErrorCode: string | null;
   activeBookings: ActiveBookingSummary[];
   isSubmitting: boolean;
+  onChangeSchedule?: (() => void) | null;
   onChangeCouponInput: (value: string) => void;
   onApplyCoupon: () => void;
   onRemoveCoupon: () => void;
@@ -288,7 +289,7 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
             Tus datos y apartar
           </Heading>
           <Text color="secondary">
-            Ingresa los datos de quien asistirá y acepta el aviso de privacidad para apartar tu lugar.
+            Confirma tus datos y acepta el aviso de privacidad.
           </Text>
         </VStack>
 
@@ -317,11 +318,22 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                   props.timeFormat === '24h',
                 )}
                 {props.selectedSlot.staffName
-                  ? ` · con ${props.selectedSlot.staffName.split(/\s+/)[0]}`
+                  ? ` · Te atiende ${props.selectedSlot.staffName}`
                   : ''}
               </Text>
             </VStack>
-            <BrandIcon name="calendario" size={1.625} className="rb-details-recap-icon" />
+            {props.onChangeSchedule ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                label="Cambiar"
+                isDisabled={props.isSubmitting}
+                onClick={props.onChangeSchedule}
+              />
+            ) : (
+              <BrandIcon name="calendario" size={1.625} className="rb-details-recap-icon" />
+            )}
           </HStack>
         ) : null}
 
@@ -497,7 +509,6 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 ref={phoneInputRef}
                 htmlName="clientPhone"
                 label="Tu WhatsApp"
-                description="Ahí te llegan la confirmación y tus recordatorios."
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel-national"
@@ -611,7 +622,7 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 return (
                   <Switch
                     key={pkg.id}
-                    label={`Usar 1 sesión de ${pkg.packageName} · Anticipo $0`}
+                    label={`Usar 1 sesión de ${pkg.packageName}`}
                     description={`Tienes ${sessionsLabel}${expiryText}.`}
                     value={isSelected}
                     isDisabled={props.isSubmitting}
@@ -621,13 +632,6 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                   />
                 );
               })}
-              {props.redeemClientPackageId ? (
-                <Banner
-                  status="info"
-                  title="Paquete aplicado · Anticipo $0"
-                  description="Al apartar tu cita se reserva 1 sesión de tu paquete y no necesitas subir comprobante."
-                />
-              ) : null}
             </VStack>
           </SurfaceCard>
         ) : null}
@@ -639,19 +643,19 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
           />
         ) : null}
 
-        <CouponRedeemBox
-          currency={props.settings.currency}
-          subtotalCents={props.subtotalCents}
-          totalPriceCents={props.totalPriceCents}
-          couponInput={props.couponInput}
-          appliedCoupon={props.redeemClientPackageId ? null : props.appliedCoupon}
-          couponError={props.couponError}
-          couponLoading={props.couponLoading}
-          isDisabled={props.isSubmitting || Boolean(props.redeemClientPackageId)}
-          onChangeCouponInput={props.onChangeCouponInput}
-          onApplyCoupon={props.onApplyCoupon}
-          onRemoveCoupon={props.onRemoveCoupon}
-        />
+        {!props.redeemClientPackageId ? (
+          <CouponRedeemBox
+            currency={props.settings.currency}
+            couponInput={props.couponInput}
+            appliedCoupon={props.appliedCoupon}
+            couponError={props.couponError}
+            couponLoading={props.couponLoading}
+            isDisabled={props.isSubmitting}
+            onChangeCouponInput={props.onChangeCouponInput}
+            onApplyCoupon={props.onApplyCoupon}
+            onRemoveCoupon={props.onRemoveCoupon}
+          />
+        ) : null}
 
         {props.showTurnstile && props.turnstileContainerRef ? (
           <VStack ref={props.turnstileContainerRef} align="center" />

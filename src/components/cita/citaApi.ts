@@ -129,7 +129,7 @@ export async function fetchRescheduleAvailability(params: {
     addonIds: params.addonIdsKey,
     staffId: params.staffId,
     startDate: params.startDate,
-    days: '14',
+    days: '28',
     manageToken: params.manageToken,
   });
   if (params.extraServiceIdsKey) {
@@ -153,7 +153,7 @@ export async function fetchRescheduleAvailability(params: {
     return { ok: false, aborted: true, error: 'Solicitud cancelada.' };
   }
   const days = Array.isArray(res.data.days)
-    ? res.data.days.filter((d) => d.hasSlots).slice(0, 6)
+    ? res.data.days.filter((d) => d.hasSlots).slice(0, 12)
     : [];
   return { ok: true, days };
 }

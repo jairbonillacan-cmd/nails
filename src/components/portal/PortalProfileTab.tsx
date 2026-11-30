@@ -22,6 +22,7 @@ import {
 } from '../booking/bookingHelpers';
 
 interface PortalProfileTabProps {
+  panelId?: string;
   phoneE164: string;
   fallbackClientName: string;
   timezone: string;
@@ -77,6 +78,47 @@ function PortalProfileForm({
     birthday: null,
   });
 
+  const validateField = (field: keyof ProfileFieldErrors, rawValue: string): string | null => {
+    const trimmed = rawValue.trim();
+    if (field === 'fullName') {
+      if (trimmed.length < 2) return 'Escribe tu nombre completo (mínimo 2 caracteres).';
+      if (trimmed.split(/\s+/).filter(Boolean).length < 2) {
+        return 'Escribe nombre y apellido (al menos dos palabras).';
+      }
+      if (trimmed.length > 120) return 'Tu nombre debe tener máximo 120 caracteres.';
+      return null;
+    }
+    if (field === 'email') {
+      return isAcceptableClientEmail(trimmed) ? null : 'Revisa tu correo, parece incompleto.';
+    }
+    const todayKey = getDateKeyInTimezone(new Date(), timezone);
+    const birthdayIso = trimmed ? birthdayInputToIso(trimmed, todayKey) : null;
+    return !trimmed || birthdayIso
+      ? null
+      : 'Escribe tu cumpleaños como día/mes/año, por ejemplo 15/08/1997.';
+  };
+
+  const handleFieldBlur = (e: React.FocusEvent<HTMLFormElement>) => {
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const fieldName = target.name;
+    const mappedField: keyof ProfileFieldErrors | null =
+      fieldName === 'portalFullName'
+        ? 'fullName'
+        : fieldName === 'portalEmail'
+          ? 'email'
+          : fieldName === 'portalBirthday'
+            ? 'birthday'
+            : null;
+    if (!mappedField) return;
+    if (!target.value.trim() && mappedField !== 'fullName') {
+      setFieldErrors((prev) => ({ ...prev, [mappedField]: null }));
+      return;
+    }
+    const nextMessage = validateField(mappedField, target.value);
+    setFieldErrors((prev) => ({ ...prev, [mappedField]: nextMessage }));
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSaving) return;
@@ -90,19 +132,9 @@ function PortalProfileForm({
     const birthdayIso = trimmedBirthday ? birthdayInputToIso(trimmedBirthday, todayKey) : null;
 
     const nextErrors: ProfileFieldErrors = {
-      fullName:
-        trimmedName.length < 2
-          ? 'Escribe tu nombre completo (mínimo 2 caracteres).'
-          : trimmedName.length > 120
-            ? 'Tu nombre debe tener máximo 120 caracteres.'
-            : null,
-      email: isAcceptableClientEmail(trimmedEmail)
-        ? null
-        : 'Revisa tu correo, parece incompleto.',
-      birthday:
-        !trimmedBirthday || birthdayIso
-          ? null
-          : 'Escribe tu cumpleaños como día/mes/año, por ejemplo 15/08/1997.',
+      fullName: validateField('fullName', fullName),
+      email: validateField('email', email),
+      birthday: validateField('birthday', birthday),
     };
 
     setFieldErrors(nextErrors);
@@ -130,7 +162,7 @@ function PortalProfileForm({
   };
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} noValidate>
+    <form onSubmit={(e) => void handleSubmit(e)} onBlurCapture={handleFieldBlur} noValidate>
       <VStack
         gap={4}
         className="fx-busy"
@@ -178,6 +210,8 @@ function PortalProfileForm({
           placeholder="Ej. Sofía Ramírez"
           autoComplete="name"
           autoCapitalize="words"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
           size="lg"
           value={fullName}
           onChange={(val) => {
@@ -195,6 +229,8 @@ function PortalProfileForm({
           label="Correo electrónico"
           type="email"
           autoComplete="email"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
           placeholder="sofia@ejemplo.com"
           size="lg"
           value={email}
@@ -214,6 +250,8 @@ function PortalProfileForm({
           label="Instagram"
           placeholder="@tuusuario"
           autoComplete="username"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
           size="lg"
           value={instagramHandle}
           onChange={(val) => {
@@ -229,6 +267,8 @@ function PortalProfileForm({
           htmlName="portalBirthday"
           label="Cumpleaños"
           inputMode="numeric"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
           placeholder="DD/MM/AAAA"
           size="lg"
           value={birthday}
@@ -261,6 +301,7 @@ function PortalProfileForm({
 }
 
 export function PortalProfileTab({
+  panelId,
   phoneE164,
   fallbackClientName,
   timezone,
@@ -275,62 +316,64 @@ export function PortalProfileTab({
   onDismissFeedback,
 }: PortalProfileTabProps) {
   return (
-    <SurfaceCard
-      id="pt-profile-title"
-      headingLevel={2}
-      title="Mis datos"
-      subtitle="Mantén actualizada tu información para agilizar tus próximas reservas."
-      icon={<User size={18} aria-hidden="true" className="lk-cereza-text" />}
-      padded
-      className="pt-card fx-fade-up"
-    >
-      {isLoading && !profile ? (
-        <VStack gap={3} aria-busy="true">
-          <Text type="supporting" color="secondary" role="status" aria-live="polite">
-            Cargando tus datos...
-          </Text>
-          <SkeletonBlock width="100%" height="3.25rem" radius={2} index={0} />
-          <SkeletonBlock width="100%" height="3.25rem" radius={2} index={1} />
-          <SkeletonBlock width="100%" height="3.25rem" radius={2} index={2} />
-        </VStack>
-      ) : loadError && !profile ? (
-        <Banner
-          collapsible={false}
-          status="error"
-          role="alert"
-          title="No pudimos cargar tus datos"
-          description={loadError}
-        >
-          <HStack justify="start" paddingBlockStart={2}>
-            <Button
-              type="button"
-              label="Reintentar"
-              variant="primary"
-              size="md"
-              className="fx-press"
-              onClick={onRetryLoad}
-            />
-          </HStack>
-        </Banner>
-      ) : profile ? (
-        <PortalProfileForm
-          key={`profile-${profile.phoneE164}`}
-          initialProfile={profile}
-          fallbackClientName={fallbackClientName}
-          timezone={timezone}
-          isSaving={isSaving}
-          saveError={saveError}
-          saveSuccess={saveSuccess}
-          onSave={onSave}
-          onDismissFeedback={onDismissFeedback}
-        />
-      ) : (
-        <VStack gap={2}>
-          <Text type="supporting" color="secondary">
-            Cargando perfil para +52 {formatPhoneDisplay(phoneE164)}...
-          </Text>
-        </VStack>
-      )}
-    </SurfaceCard>
+    <VStack id={panelId} role="tabpanel" aria-label="Mis datos">
+      <SurfaceCard
+        id="pt-profile-title"
+        headingLevel={2}
+        title="Mis datos"
+        subtitle="Mantén actualizada tu información para agilizar tus próximas reservas."
+        icon={<User size={18} aria-hidden="true" className="lk-cereza-text" />}
+        padded
+        className="pt-card fx-fade-up"
+      >
+        {isLoading && !profile ? (
+          <VStack gap={3} aria-busy="true">
+            <Text type="supporting" color="secondary" role="status" aria-live="polite">
+              Cargando tus datos...
+            </Text>
+            <SkeletonBlock width="100%" height="3.25rem" radius={2} index={0} />
+            <SkeletonBlock width="100%" height="3.25rem" radius={2} index={1} />
+            <SkeletonBlock width="100%" height="3.25rem" radius={2} index={2} />
+          </VStack>
+        ) : loadError && !profile ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos cargar tus datos"
+            description={loadError}
+          >
+            <HStack justify="start" paddingBlockStart={2}>
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="primary"
+                size="md"
+                className="fx-press"
+                onClick={onRetryLoad}
+              />
+            </HStack>
+          </Banner>
+        ) : profile ? (
+          <PortalProfileForm
+            key={`profile-${profile.phoneE164}`}
+            initialProfile={profile}
+            fallbackClientName={fallbackClientName}
+            timezone={timezone}
+            isSaving={isSaving}
+            saveError={saveError}
+            saveSuccess={saveSuccess}
+            onSave={onSave}
+            onDismissFeedback={onDismissFeedback}
+          />
+        ) : (
+          <VStack gap={2}>
+            <Text type="supporting" color="secondary">
+              Cargando perfil para +52 {formatPhoneDisplay(phoneE164)}...
+            </Text>
+          </VStack>
+        )}
+      </SurfaceCard>
+    </VStack>
   );
 }

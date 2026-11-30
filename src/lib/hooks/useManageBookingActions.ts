@@ -7,6 +7,7 @@ import { checkManagePolicyWindow } from '@/lib/availability/policy';
 import { getDateKeyInTimezone } from '@/lib/format';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import {
   CANCELLATION_REASON_OPTIONS,
   RESCHEDULE_REASON_OPTIONS,
@@ -37,6 +38,16 @@ interface UseManageBookingActionsInput {
   initialLoyaltySummary?: PublicLoyaltySummaryDTO | null;
   initialAction?: 'reschedule' | 'cancel' | 'confirm';
   renderedAtIso?: string;
+}
+
+function clearManageActionQuery(): void {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('action')) return;
+  params.delete('action');
+  const query = params.toString();
+  const hash = window.location.hash || '';
+  shallowReplaceUrl(`${window.location.pathname}${query ? `?${query}` : ''}${hash}`);
 }
 
 export function useManageBookingActions({
@@ -285,8 +296,7 @@ export function useManageBookingActions({
       }
       setUploadError(null);
       applyPayload(res.data);
-      proofSavedFeedback.show('Comprobante guardado ✓');
-      setActionSuccess('Recibimos tu comprobante. Te confirmamos por WhatsApp cuando lo revisemos.');
+      proofSavedFeedback.show('Comprobante guardado');
       return true;
     } catch {
       setUploadError('Error de conexión al subir el comprobante. Intenta de nuevo.');
@@ -363,6 +373,7 @@ export function useManageBookingActions({
         setRescheduleReasonChoice(null);
         setRescheduleReason('');
         setRescheduleOpen(false);
+        clearManageActionQuery();
         setActionSuccess(
           'Cambiamos tu cita. El calendario y el link de WhatsApp ya tienen la nueva hora.',
         );
@@ -392,6 +403,7 @@ export function useManageBookingActions({
         }
         applyPayload(res.data);
         setCancelOpen(false);
+        clearManageActionQuery();
         setCancelReasonChoice(null);
         setCancelReason('');
         setActionSuccess(
@@ -458,11 +470,15 @@ export function useManageBookingActions({
         clearActionError();
         setSlotsError(null);
         setConflictSlots([]);
+        clearManageActionQuery();
       }
       setRescheduleOpen(open);
     },
     handleCancelOpenChange: (open: boolean) => {
-      if (!open) clearActionError();
+      if (!open) {
+        clearActionError();
+        clearManageActionQuery();
+      }
       setCancelOpen(open);
     },
   };

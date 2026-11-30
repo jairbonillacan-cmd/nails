@@ -15,6 +15,7 @@ import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import {
+  addCashEntry,
   assignClientPackage,
   cancelClientPackage,
   getRepository,
@@ -108,9 +109,34 @@ export async function POST(request: NextRequest) {
 
     if (rawKind === 'assign') {
       const parsed = AssignClientPackageSchema.parse(raw);
-      const clientPackage = await assignClientPackage(parsed);
+      const clientPackage = await assignClientPackage({
+        clientId: parsed.clientId,
+        packageId: parsed.packageId,
+        notes: parsed.notes,
+      });
+      let cashEntry = null;
+      if (parsed.recordPayment) {
+        const [servicePackages, client] = await Promise.all([
+          listServicePackagesAsync(),
+          getRepository().getClientById(parsed.clientId),
+        ]);
+        const matchedPkg = servicePackages.find((p) => p.id === parsed.packageId);
+        if (matchedPkg && matchedPkg.priceCents > 0) {
+          cashEntry = await addCashEntry({
+            bookingId: null,
+            staffId: parsed.staffId ?? null,
+            entryType: 'service_income',
+            description: `Paquete ${clientPackage.packageName}${client?.fullName ? ` · ${client.fullName}` : ''}`,
+            amountCents: matchedPkg.priceCents,
+            tipCents: 0,
+            commissionCents: 0,
+            paymentMethod: parsed.paymentMethod ?? 'cash',
+            recordedBy: session.user.fullName,
+          });
+        }
+      }
       return NextResponse.json(
-        { clientPackage },
+        { clientPackage, cashEntry },
         { status: 201, headers: ADMIN_PRIVATE_HEADERS },
       );
     }

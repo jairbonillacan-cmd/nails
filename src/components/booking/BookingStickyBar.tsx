@@ -75,14 +75,18 @@ export function BookingDesktopActions({
 }: BookingDesktopActionsProps) {
   return (
     <HStack justify="between" align="center" gap={3} className="rb-actions rb-d">
-      <Button
-        label="Atrás"
-        variant="secondary"
-        size="lg"
-        className="fx-press"
-        isDisabled={!canGoBack || ctaProps.isSubmittingBooking}
-        onClick={onBack}
-      />
+      {canGoBack ? (
+        <Button
+          label="Atrás"
+          variant="secondary"
+          size="lg"
+          className="fx-press"
+          isDisabled={ctaProps.isSubmittingBooking}
+          onClick={onBack}
+        />
+      ) : (
+        <VStack aria-hidden="true" />
+      )}
       <HStack gap={3} align="center">
         {nextHint ? (
           <Text type="supporting" color="secondary">

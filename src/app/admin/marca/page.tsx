@@ -11,13 +11,11 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import {
   Check,
-  Gift,
   Images,
   LayoutTemplate,
   Palette,
   RotateCcw,
   Save,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
@@ -27,7 +25,6 @@ import {
   PageSkeleton,
   SkeletonBlock,
   StatusTag,
-  SurfaceCard,
 } from '@/components/ui';
 import { BrandIdentitySection } from '@/components/admin/marca/BrandIdentitySection';
 import { BrandGallerySection } from '@/components/admin/marca/BrandGallerySection';
@@ -51,7 +48,6 @@ import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import { roleCanAccess } from '@/lib/rbac';
 import type { SalonSettings } from '@/lib/types';
 
 const LandingGalleryFaqSection = dynamic(
@@ -203,8 +199,6 @@ export default function AdminBrandPage() {
   const hasOwnerPin = Boolean(baseSettings.hasOwnerPin);
   const activeServices = data.services.filter((s) => s.isActive);
   const isDepositEnabled = draft.paymentMode !== 'none';
-  const canAccessSettings = roleCanAccess(data.session.user.role, 'settings');
-  const canAccessLoyalty = roleCanAccess(data.session.user.role, 'loyalty');
   const brandLogo = mode === 'dark' ? LANDING_ASSETS.logoWhite : LANDING_ASSETS.logoBlack;
 
   const colorReadability = checkThemeAccentContrast({
@@ -281,33 +275,6 @@ export default function AdminBrandPage() {
                 {saveNotice.message}
               </Text>
             ) : undefined
-          }
-          actions={
-            isBrandDirty ? (
-              <HStack gap={2} align="center" wrap="wrap">
-                <StatusTag label="Cambios sin guardar" tone="warning" className="fx-pop" />
-                <Button
-                  type="button"
-                  label="Descartar"
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} aria-hidden="true" />}
-                  isDisabled={saving}
-                  onClick={discardChanges}
-                />
-                <Button
-                  type="button"
-                  label={saving ? 'Guardando…' : 'Guardar cambios'}
-                  variant="primary"
-                  icon={<Save size={15} aria-hidden="true" />}
-                  isLoading={saving}
-                  isDisabled={saving}
-                  onClick={() => void submitSave()}
-                />
-              </HStack>
-            ) : (
-              <StatusTag label="Todo guardado" tone="success" />
-            )
           }
         />
 
@@ -405,41 +372,6 @@ export default function AdminBrandPage() {
                       staff={data.staff}
                     />
                   </>
-                ) : null}
-
-                {canAccessSettings || canAccessLoyalty ? (
-                  <SurfaceCard padded>
-                    <HStack justify="between" align="center" wrap="wrap" gap={3}>
-                      <VStack gap={0.5} className="rb-grow">
-                        <Text weight="semibold" size="sm">
-                          ¿Buscas cobros, políticas o tarjeta de sellos?
-                        </Text>
-                        <Text type="supporting" color="secondary">
-                          Ahora tienen su propio espacio para mantener tu página pública más ordenada.
-                        </Text>
-                      </VStack>
-                      <HStack gap={2} wrap="wrap">
-                        {canAccessSettings ? (
-                          <Button
-                            label="Ajustes del salón"
-                            variant="secondary"
-                            size="sm"
-                            icon={<SlidersHorizontal size={14} aria-hidden="true" />}
-                            href={ajustesHref()}
-                          />
-                        ) : null}
-                        {canAccessLoyalty ? (
-                          <Button
-                            label="Fidelización"
-                            variant="ghost"
-                            size="sm"
-                            icon={<Gift size={14} aria-hidden="true" />}
-                            href={fidelizacionHref({ tab: 'sellos' })}
-                          />
-                        ) : null}
-                      </HStack>
-                    </HStack>
-                  </SurfaceCard>
                 ) : null}
               </VStack>
 

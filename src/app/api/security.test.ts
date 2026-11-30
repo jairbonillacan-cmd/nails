@@ -2263,14 +2263,14 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
           inactiveClients: Array<{ clientId: string; daysSinceLastVisit: number }>;
         };
       };
-      expect(ovJson.onboardingChecklist.totalCount).toBe(6);
-      expect(ovJson.onboardingChecklist.steps).toHaveLength(6);
+      expect(ovJson.onboardingChecklist.totalCount).toBe(4);
+      expect(ovJson.onboardingChecklist.steps).toHaveLength(4);
       expect(
         ovJson.onboardingChecklist.steps.find((s) => s.id === 'staff-schedules')?.href,
       ).toBe('/admin/disponibilidad');
       expect(
-        ovJson.onboardingChecklist.steps.find((s) => s.id === 'first-booking')?.href,
-      ).toBe('/admin/citas');
+        ovJson.onboardingChecklist.steps.find((s) => s.id === 'salon-profile')?.href,
+      ).toBe('/admin/onboarding');
       expect(ovJson.pendingDeposits.some((d) => d.bookingId === 'bk-1003')).toBe(true);
       const pendingAndrea = ovJson.pendingDeposits.find((d) => d.bookingId === 'bk-1003');
       expect(pendingAndrea?.depositAmountCents).toBe(20000);

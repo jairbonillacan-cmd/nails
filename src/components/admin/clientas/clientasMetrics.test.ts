@@ -222,6 +222,7 @@ describe('clientasMetrics', () => {
     expect(sofiaMetrics?.usualStaffId).toBe('stf-2');
     expect(sofiaMetrics?.usualStaffName).toBe('Luz');
     expect(sofiaMetrics?.lastVisitAt).toBe('2026-11-20T16:00:00.000Z');
+    expect(sofiaMetrics?.lastServiceId).toBe(BASE_SERVICE.id);
     expect(sofiaMetrics?.daysSinceLastVisit).toBe(7);
     expect(sofiaMetrics?.isInactive).toBe(false);
     expect(sofiaMetrics?.isVip).toBe(true);
@@ -317,15 +318,16 @@ describe('clientasMetrics', () => {
     ).toEqual(['c-sofia']);
   });
 
-  it('builds prefilled /admin/citas booking URL with encoded client params', () => {
+  it('builds prefilled /admin/citas booking URL with encoded client and lastServiceId params', () => {
     const url = buildClientNewBookingUrl({
       fullName: 'Sofía Ramírez',
       phoneE164: '+522221234567',
       usualStaffId: 'stf-1',
+      serviceId: 'srv-rubber',
       instagramHandle: '@sofi.nails',
     });
     expect(url).toBe(
-      '/admin/citas?new=1&clientName=Sof%C3%ADa+Ram%C3%ADrez&clientPhone=%2B522221234567&clientInstagram=%40sofi.nails&staffId=stf-1',
+      '/admin/citas?new=1&clientName=Sof%C3%ADa+Ram%C3%ADrez&clientPhone=%2B522221234567&clientInstagram=%40sofi.nails&staffId=stf-1&serviceId=srv-rubber',
     );
   });
 

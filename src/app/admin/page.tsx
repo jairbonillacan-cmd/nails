@@ -37,6 +37,7 @@ import {
   mutateAdminCache,
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
+import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
@@ -156,7 +157,8 @@ export default function AdminOverviewPage() {
         );
         return false;
       }
-      invalidateAdminDomain('bookings');
+      invalidateAdminDomain('bookings', 'cash');
+      invalidateAgendaRangeCache();
       savedNotice.show(`Cita de ${clientName} confirmada`);
       void refresh();
       return true;
@@ -188,7 +190,8 @@ export default function AdminOverviewPage() {
         setErrorMessage(res.error || 'No se pudo rechazar el comprobante.');
         return false;
       }
-      invalidateAdminDomain('bookings');
+      invalidateAdminDomain('bookings', 'cash');
+      invalidateAgendaRangeCache();
       savedNotice.show(`Comprobante rechazado · Avisamos a ${clientName}`);
       void refresh();
       return true;

@@ -386,6 +386,7 @@ export default function AdminClientsPage() {
     targetClientId: string,
     targetPackageId: string,
     notesText: string,
+    payment?: { recordPayment: boolean; paymentMethod?: 'cash' | 'card' | 'transfer' },
   ): Promise<boolean> => {
     if (assigningPkg || !targetClientId || !targetPackageId) return false;
     setAssigningPkg(true);
@@ -394,10 +395,16 @@ export default function AdminClientsPage() {
         targetClientId,
         targetPackageId,
         notesText,
+        payment,
       );
       if (result.ok) {
-        invalidateAdminDomain('packages');
+        if (result.recordedCash) {
+          invalidateAdminDomain('packages', 'cash');
+        } else {
+          invalidateAdminDomain('packages');
+        }
         reloadPackages();
+        await refresh();
       }
       setBannerMsg(result.notice);
       return result.ok;
@@ -414,6 +421,7 @@ export default function AdminClientsPage() {
       if (result.ok) {
         invalidateAdminDomain('packages');
         reloadPackages();
+        await refresh();
       }
       setBannerMsg(result.notice);
     } finally {
@@ -429,6 +437,7 @@ export default function AdminClientsPage() {
       if (result.ok) {
         invalidateAdminDomain('packages');
         reloadPackages();
+        await refresh();
       }
       setBannerMsg(result.notice);
     } finally {

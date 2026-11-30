@@ -4,6 +4,7 @@ import { BrandIcon } from '@/components/brand/BrandIcon';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
+import { Button } from '@astryxdesign/core/Button';
 import { Package } from 'lucide-react';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { PackageStatusTag } from '@/components/ui/StatusTag';
@@ -13,6 +14,7 @@ import type { PublicClientPackageDTO, PublicLoyaltySummaryDTO } from '@/lib/publ
 import { LoyaltyStampCard } from '../LoyaltyStampCard';
 
 interface PortalRewardsTabProps {
+  panelId?: string;
   studioName: string;
   timezone: string;
   loyaltySummary: PublicLoyaltySummaryDTO | null;
@@ -20,13 +22,14 @@ interface PortalRewardsTabProps {
 }
 
 export function PortalRewardsTab({
+  panelId,
   studioName,
   timezone,
   loyaltySummary,
   packages,
 }: PortalRewardsTabProps) {
   return (
-    <VStack role="tabpanel" gap={4} aria-label="Sellos y paquetes">
+    <VStack id={panelId} role="tabpanel" gap={4} aria-label="Sellos y paquetes">
       {loyaltySummary ? (
         <LoyaltyStampCard loyaltySummary={loyaltySummary} />
       ) : (
@@ -105,6 +108,19 @@ export function PortalRewardsTab({
                       </HStack>
                     ) : null}
                   </HStack>
+
+                  {pkg.status === 'active' && pkg.remainingSessions > 0 && pkg.serviceSlug ? (
+                    <HStack justify="end">
+                      <Button
+                        variant="primary"
+                        size="md"
+                        className="fx-press"
+                        label="Usar 1 sesión"
+                        icon={<BrandIcon name="calendario" size={1.125} />}
+                        href={`/reservar/${encodeURIComponent(pkg.serviceSlug)}?paquete=${encodeURIComponent(pkg.id)}&paso=horario`}
+                      />
+                    </HStack>
+                  ) : null}
                 </VStack>
               );
             })}

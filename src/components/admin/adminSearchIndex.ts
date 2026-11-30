@@ -1,6 +1,7 @@
 import {
   agendaHref,
   ajustesHref,
+  cajaHref,
   clientasHref,
   fidelizacionHref,
   inventarioHref,
@@ -229,6 +230,38 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       visible: true,
     },
     {
+      id: 'block-time',
+      label: 'Bloquear horario',
+      description: 'Bloquear comida, descanso o día completo en Agenda',
+      href: agendaHref({ block: true }),
+      keywords: 'bloquear horario descanso comida ausencia agenda',
+      visible: true,
+    },
+    {
+      id: 'caja-movement',
+      label: 'Registrar movimiento de caja',
+      description: 'Anotar un ingreso, gasto, propina o venta de producto',
+      href: cajaHref({ action: 'movement' }),
+      keywords: 'ingreso gasto propina efectivo transferencia movimiento caja',
+      visible: role === 'owner' || role === 'admin',
+    },
+    {
+      id: 'caja-close',
+      label: 'Corte de caja del día',
+      description: 'Revisar arqueo de efectivo, cobros y cierre diario',
+      href: cajaHref({ action: 'close' }),
+      keywords: 'corte cierre arqueo efectivo caja',
+      visible: role === 'owner' || role === 'admin',
+    },
+    {
+      id: 'assign-package',
+      label: 'Asignar paquete prepagado',
+      description: 'Vender o acreditar un paquete de sesiones a una clienta',
+      href: fidelizacionHref({ tab: 'paquetes' }),
+      keywords: 'vender asignar paquete sesiones prepagado clienta',
+      visible: roleCanAccess(role, 'loyalty'),
+    },
+    {
       id: 'copy-booking-link',
       label: 'Copiar enlace de reservas',
       description: 'Copia /reservar al portapapeles para enviar por Instagram o WhatsApp',
@@ -434,12 +467,12 @@ function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
 }
 
 export function buildQuickSearchBookingHref(
-  booking: Pick<BookingWithRelations, 'bookingCode' | 'startAt'>,
+  booking: Pick<BookingWithRelations, 'id' | 'bookingCode' | 'startAt'>,
   timezone: string,
 ): string {
   return agendaHref({
+    bookingId: booking.id,
     date: getDateKeyInTimezone(new Date(booking.startAt), timezone),
-    q: booking.bookingCode,
   });
 }
 

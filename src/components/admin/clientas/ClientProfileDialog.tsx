@@ -59,6 +59,7 @@ import {
   type NailTechProfile,
 } from './nailTechProfile';
 import { ClientProfilePackagesSection } from './ClientProfilePackagesSection';
+import type { PackageAssignPaymentOptions } from './ClientLoyaltyTab';
 import { ClientNailTechEditor } from './ClientNailTechEditor';
 import { ClientVisitHistorySection } from './ClientVisitHistorySection';
 
@@ -106,6 +107,7 @@ interface ClientProfileDialogProps {
     targetClientId: string,
     targetPackageId: string,
     notesText: string,
+    payment?: PackageAssignPaymentOptions,
   ) => Promise<boolean>;
   onRedeemPackageSession: (pkg: ClientPackageRow) => Promise<void>;
   onCancelPackage: (pkg: ClientPackageRow) => Promise<void>;
@@ -221,6 +223,7 @@ export function ClientProfileDialog({
         fullName: client.fullName,
         phoneE164: client.phoneE164,
         usualStaffId: resolvedMetrics?.usualStaffId ?? null,
+        serviceId: resolvedMetrics?.lastServiceId ?? null,
         instagramHandle: client.instagramHandle ?? null,
       })
     : '/admin/citas';

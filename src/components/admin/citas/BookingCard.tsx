@@ -83,6 +83,7 @@ interface BookingCardProps {
   currency: 'MXN' | 'USD';
   timezone: string;
   canViewClients?: boolean;
+  hideDateInSchedule?: boolean;
   busyStatus?: BookingStatus | null;
   isRequestingReschedule?: boolean;
   onSelectBooking?: (booking: BookingWithRelations) => void;
@@ -101,6 +102,7 @@ export const BookingCard = memo(function BookingCard({
   currency,
   timezone,
   canViewClients = true,
+  hideDateInSchedule = false,
   busyStatus = null,
   isRequestingReschedule = false,
   onSelectBooking,
@@ -147,7 +149,7 @@ export const BookingCard = memo(function BookingCard({
       className={isBusy ? 'ad-surface fx-card-lift fx-busy' : 'ad-surface fx-card-lift'}
       data-padded="true"
       aria-busy={isBusy || undefined}
-      gap={3}
+      gap={2}
     >
       <HStack justify="between" align="start" wrap="wrap" gap={3}>
         <VStack gap={1} className="rb-grow">
@@ -223,10 +225,10 @@ export const BookingCard = memo(function BookingCard({
           </Text>
 
           <Text type="supporting" color="secondary" hasTabularNumbers>
-            {formatDateShortInTimezone(b.startAt, timezone)} ·{' '}
+            {hideDateInSchedule ? '' : `${formatDateShortInTimezone(b.startAt, timezone)} · `}
             {formatTimeInTimezone(b.startAt, timezone)} –{' '}
             {formatTimeInTimezone(b.endAt, timezone)} (
-            {formatDuration(b.totalDurationMinutes)}) · Profesional: {b.staff.name}
+            {formatDuration(b.totalDurationMinutes)}) · con {b.staff.name}
           </Text>
 
           <HStack gap={2} align="center" wrap="wrap">

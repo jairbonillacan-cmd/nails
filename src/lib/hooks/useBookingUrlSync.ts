@@ -19,6 +19,7 @@ export interface BookingUrlParams {
   layout?: BookingLayoutView;
   defaultLayout?: BookingLayoutView;
   slot?: string;
+  paquete?: string;
   step: BookingStep;
   hasSelectedSlot: boolean;
   onPopStateStep: (step: BookingStep) => void;
@@ -54,6 +55,7 @@ export function buildBookingSearchParams(
     date: string;
     layout: string;
     slot: string;
+    paquete?: string;
     step: BookingStep;
   },
 ): URLSearchParams {
@@ -65,6 +67,7 @@ export function buildBookingSearchParams(
   syncSearchParam(nextSearch, 'date', input.date);
   syncSearchParam(nextSearch, 'layout', input.layout);
   syncSearchParam(nextSearch, 'slot', input.slot);
+  syncSearchParam(nextSearch, 'paquete', input.paquete ?? '');
   syncSearchParam(
     nextSearch,
     'paso',
@@ -109,6 +112,7 @@ export function useBookingUrlSync(params: BookingUrlParams): void {
   const layout =
     params.layout && params.layout !== defaultLayout ? params.layout : '';
   const slot = params.slot?.trim() ?? '';
+  const paquete = params.paquete?.trim() ?? '';
   const { step, hasSelectedSlot, onPopStateStep } = params;
 
   const prevStepRef = useRef<BookingStep>(step);
@@ -166,6 +170,7 @@ export function useBookingUrlSync(params: BookingUrlParams): void {
       date,
       layout,
       slot,
+      paquete,
       step,
     });
 
@@ -180,5 +185,5 @@ export function useBookingUrlSync(params: BookingUrlParams): void {
     } else {
       window.history.replaceState(window.history.state, '', nextUrl);
     }
-  }, [servicio, extrasCsv, addonsCsv, staff, date, layout, slot, step]);
+  }, [servicio, extrasCsv, addonsCsv, staff, date, layout, slot, paquete, step]);
 }

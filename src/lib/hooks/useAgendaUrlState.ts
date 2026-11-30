@@ -18,6 +18,8 @@ import { shallowPushUrl, shallowReplaceUrl } from './useShallowUrlSync';
 
 interface AgendaOneShotParams {
   isNew: boolean;
+  block: boolean;
+  bookingId: string | null;
   collectId: string | null;
   clientName: string;
   clientPhone: string;
@@ -94,6 +96,8 @@ export function normalizeAgendaUrlState(
 
   const oneShot: AgendaOneShotParams = {
     isNew: Boolean(params.new),
+    block: Boolean(params.block),
+    bookingId: params.bookingId ?? null,
     collectId: params.collect ?? null,
     clientName: params.clientName ?? '',
     clientPhone: params.clientPhone ?? '',
@@ -104,6 +108,8 @@ export function normalizeAgendaUrlState(
 
   const hasOneShotParams = Boolean(
     oneShot.isNew ||
+      oneShot.block ||
+      oneShot.bookingId ||
       oneShot.collectId ||
       oneShot.clientName ||
       oneShot.clientPhone ||

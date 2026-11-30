@@ -7,7 +7,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { agendaHref } from '@/lib/admin-links';
+import { agendaHref, parseAgendaParams } from '@/lib/admin-links';
 import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
@@ -193,7 +193,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const handleOpenQuickSearch = useCallback(() => setQuickSearchOpen(true), []);
   const handleOpenMobileMenu = useCallback(() => setMobileMenuOpen(true), []);
-  const handleNewBooking = useCallback(() => router.push(agendaHref({ new: true })), [router]);
+  const handleNewBooking = useCallback(() => {
+    if (pathname === '/admin/citas' && typeof window !== 'undefined') {
+      const current = parseAgendaParams(new URLSearchParams(window.location.search));
+      router.push(agendaHref({ ...current, new: true }));
+      return;
+    }
+    router.push(agendaHref({ new: true }));
+  }, [pathname, router]);
   const handleNavigate = useCallback((href: string) => router.push(href), [router]);
 
   useAdminGlobalShortcuts({

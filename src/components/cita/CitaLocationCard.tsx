@@ -5,7 +5,6 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { BookingStatusTag } from '@/components/ui/StatusTag';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import type { PublicSettingsDTO } from '@/lib/public-dto';
 import { LANDING_ASSETS } from '../landing/landingContent';
@@ -30,7 +29,6 @@ export function CitaLocationCard({
 }: CitaLocationCardProps) {
   const mapsUrl = resolveSafeHttpUrl(settings.mapsUrl);
   const showInspo = isDisplayableMediaUrl(booking.inspoPhotoUrl);
-  const hasPaymentProof = Boolean(booking.paymentProofUrl?.trim());
   const arrivalInstructions = resolveBookingInstructionsText(settings.bookingInstructionsText);
   const locationSubtitle =
     booking.status === 'canceled'
@@ -45,7 +43,6 @@ export function CitaLocationCard({
       headingLevel={2}
       title="Ubicación y detalles"
       subtitle={locationSubtitle}
-      badge={<BookingStatusTag status={booking.status} hasPaymentProof={hasPaymentProof} size="sm" />}
       padded
       className="ck-panel fx-fade-up"
     >

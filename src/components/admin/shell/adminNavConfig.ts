@@ -224,7 +224,13 @@ export function buildFooterNavItems(data: AdminOverviewPayload): NavItemConfig[]
       badge: !data.settings.onboardingCompleted
         ? `${data.onboardingChecklist.completedCount}/${data.onboardingChecklist.totalCount}`
         : null,
-      visible: role === 'owner',
+      visible:
+        role === 'owner' &&
+        !(
+          data.settings.onboardingCompleted &&
+          data.onboardingChecklist.totalCount > 0 &&
+          data.onboardingChecklist.completedCount >= data.onboardingChecklist.totalCount
+        ),
     },
   ];
 

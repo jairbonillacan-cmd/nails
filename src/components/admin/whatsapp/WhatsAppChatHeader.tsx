@@ -184,7 +184,7 @@ export function WhatsAppChatHeader({
                 variant="secondary"
                 size="sm"
                 href={agendaHref({
-                  q: nextBooking.bookingCode,
+                  bookingId: nextBooking.bookingId,
                   date: nextBookingDateKey,
                 })}
               />

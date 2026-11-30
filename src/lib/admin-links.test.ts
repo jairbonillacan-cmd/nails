@@ -58,7 +58,9 @@ describe('Typed Admin Deep Links (src/lib/admin-links.ts)', () => {
       q: 'NL-1042',
       tab: 'upcoming',
       new: true,
+      block: true,
       collect: 'bk-1001',
+      bookingId: 'bk-1042',
       clientName: 'Sofía Ramírez',
       clientPhone: '+522224123987',
       clientInstagram: '@sofia.ramirez.pue',
@@ -88,14 +90,16 @@ describe('Typed Admin Deep Links (src/lib/admin-links.ts)', () => {
       staff: 'staff-karla',
       method: 'transfer',
       quickSaleProductId: 'inv-3',
+      action: 'movement',
       q: 'NL-1042',
     };
 
     const href = cajaHref(input);
     expect(href).toBe(
-      '/admin/caja?tab=promos&sub=packages&period=custom&from=2026-11-01&to=2026-11-27&staff=staff-karla&method=transfer&quickSaleProductId=inv-3&q=NL-1042',
+      '/admin/caja?tab=promos&sub=packages&period=custom&from=2026-11-01&to=2026-11-27&staff=staff-karla&method=transfer&quickSaleProductId=inv-3&action=movement&q=NL-1042',
     );
     expect(parseCajaParams(href)).toEqual(input);
+    expect(parseCajaParams('/admin/caja?action=close')).toEqual({ action: 'close' });
     expect(parseCajaParams('/admin/caja?tab=deposits&sub=paquetes')).toEqual({
       tab: 'anticipos',
       sub: 'packages',

@@ -296,6 +296,8 @@ export interface CouponEditorInput {
   expiresDate: string;
   recipientName: string;
   isActive: boolean;
+  recordPayment?: boolean;
+  paymentMethod?: 'cash' | 'card' | 'transfer';
 }
 
 export interface CouponPayloadData {
@@ -310,6 +312,8 @@ export interface CouponPayloadData {
   expiresAt: string | null;
   recipientName: string | null;
   isActive: boolean;
+  recordPayment?: boolean;
+  paymentMethod?: 'cash' | 'card' | 'transfer';
 }
 
 export function formatExpiryDateInput(expiresAt: string | null): string {
@@ -435,7 +439,12 @@ export function validateCouponEditorInput(
     isActive: input.isActive,
   };
 
-  if (input.id) data.id = input.id;
+  if (input.id) {
+    data.id = input.id;
+  } else if (input.kind === 'gift_card' && input.recordPayment) {
+    data.recordPayment = true;
+    data.paymentMethod = input.paymentMethod ?? 'cash';
+  }
 
   return { ok: true, data };
 }

@@ -97,10 +97,6 @@ export function DesignDetailsSection({
       }
     >
       <VStack gap={4} paddingBlockStart={3} paddingBlockEnd={2}>
-        <Text type="supporting" color="secondary">
-          Comparte una referencia o describe lo que te gustaría; si aún no lo tienes definido, lo pueden revisar en tu cita.
-        </Text>
-
         {allowInspo ? (
           <UploadDropzone
             label="Foto de inspiración"

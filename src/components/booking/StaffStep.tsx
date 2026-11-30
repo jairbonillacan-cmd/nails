@@ -15,11 +15,7 @@ import type { AvailableSlot } from '@/lib/availability/engine';
 import { formatDateLongInTimezone } from '@/lib/format';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import { staffAvatar } from '../landing/landingContent';
-import { formatHoldClock } from './BookingChrome';
-import {
-  getStaffScheduleLabel,
-  isOptimizableLocalRasterImage,
-} from './bookingHelpers';
+import { isOptimizableLocalRasterImage } from './bookingHelpers';
 
 const SpecialistProfileDialog = dynamic(
   () => import('../landing/SpecialistProfileDialog').then((mod) => mod.SpecialistProfileDialog),
@@ -32,7 +28,6 @@ interface StaffStepProps {
   currency: PublicSettingsDTO['currency'];
   services: PublicServiceDTO[];
   slot: AvailableSlot;
-  holdRemainingSec?: number;
   eligibleStaff: PublicStaffDTO[];
   allStaff: PublicStaffDTO[];
   chosenStaffId: string;
@@ -57,7 +52,6 @@ export function StaffStep({
   currency,
   services,
   slot,
-  holdRemainingSec = 0,
   eligibleStaff,
   allStaff,
   chosenStaffId,
@@ -92,9 +86,7 @@ export function StaffStep({
           Profesional
         </Heading>
         <Text color="secondary" hasTabularNumbers>
-          {holdRemainingSec > 0
-            ? `Horario apartado · ${formatHoldClock(holdRemainingSec)} · `
-            : 'Horario apartado: '}
+          {'Horario apartado: '}
           {formatDateLongInTimezone(slot.startAt, timezone)},{' '}
           <Text color="inherit" weight="semibold" hasTabularNumbers>
             {time}
@@ -135,9 +127,6 @@ export function StaffStep({
                 <Text weight="medium" className="lk-serif rb-artist-name">
                   Cualquier profesional
                 </Text>
-                <Text type="supporting" color="accent" weight="semibold">
-                  Mayor disponibilidad
-                </Text>
                 <Text type="supporting" color="secondary" textWrap="pretty">
                   {isAnyPending ? 'Un momento…' : 'Te asignamos a quien esté libre en tu horario.'}
                 </Text>
@@ -151,11 +140,6 @@ export function StaffStep({
                 <Check size={16} />
               </Text>
             </button>
-            <HStack className="rb-artist-foot" align="center" justify="between" gap={2}>
-              <Text type="supporting" color="secondary">
-                Asignación automática
-              </Text>
-            </HStack>
           </VStack>
         </li>
 
@@ -164,7 +148,6 @@ export function StaffStep({
           const isOn = chosenStaffId === member.id;
           const isPending = pendingStaffId === member.id;
           const index = allStaff.findIndex((item) => item.id === member.id);
-          const shiftLabel = getStaffScheduleLabel(member, timeFormat);
           const memberBio = member.bio.trim();
           const avatarSrc = staffAvatar(member.avatarUrl, Math.max(0, index));
           const memberServicesCount = getMemberServices(member, services).length;
@@ -225,11 +208,6 @@ export function StaffStep({
                           ? 'Libre a esa hora'
                           : 'Ocupada a esa hora'}
                     </Text>
-                    {shiftLabel ? (
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {shiftLabel}
-                      </Text>
-                    ) : null}
                     {memberBio ? (
                       <Text type="supporting" color="secondary" maxLines={2} textWrap="pretty">
                         {memberBio}

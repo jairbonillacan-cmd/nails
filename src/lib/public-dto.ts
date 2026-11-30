@@ -195,6 +195,7 @@ export const PublicClientPackageDTOSchema = z.object({
   packageId: z.string(),
   packageName: z.string(),
   serviceId: z.string(),
+  serviceSlug: z.string().default(''),
   serviceName: z.string(),
   totalSessions: z.number().int().positive(),
   usedSessions: z.number().int().nonnegative(),
@@ -217,6 +218,7 @@ const ClientPortalBookingDTOSchema = z.object({
   totalDurationMinutes: z.number(),
   totalPriceCents: z.number(),
   depositAmountCents: z.number(),
+  hasPaymentProof: z.boolean().optional(),
   serviceId: z.string(),
   serviceName: z.string(),
   serviceSlug: z.string(),
@@ -258,6 +260,7 @@ export function toPublicClientPackageDTO(
   pkg: ClientPackage,
   params: {
     serviceName: string;
+    serviceSlug?: string;
     remainingSessions: number;
     effectiveStatus: ClientPackage['status'];
   },
@@ -267,6 +270,7 @@ export function toPublicClientPackageDTO(
     packageId: pkg.packageId,
     packageName: pkg.packageName,
     serviceId: pkg.serviceId,
+    serviceSlug: params.serviceSlug ?? '',
     serviceName: params.serviceName,
     totalSessions: pkg.totalSessions,
     usedSessions: pkg.usedSessions,

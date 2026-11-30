@@ -26,6 +26,7 @@ export interface EnrichedClientMetrics {
   usualStaffId: string | null;
   usualStaffName: string | null;
   lastVisitAt: string | null;
+  lastServiceId: string | null;
   lastServiceName: string | null;
   activePackageSessions: number;
   hasActivePackage: boolean;
@@ -139,6 +140,7 @@ export function computeSingleClientMetrics(params: {
   let bookingNoShows = 0;
   let lastVisitMs = -Infinity;
   let lastVisitAt: string | null = null;
+  let lastServiceId: string | null = null;
   let lastServiceName: string | null = null;
 
   for (const booking of bookings) {
@@ -163,6 +165,7 @@ export function computeSingleClientMetrics(params: {
     ) {
       lastVisitMs = startMs;
       lastVisitAt = booking.startAt;
+      lastServiceId = booking.serviceId;
       lastServiceName = booking.service.name;
     }
   }
@@ -216,6 +219,7 @@ export function computeSingleClientMetrics(params: {
     usualStaffId: usualStaff?.staffId ?? null,
     usualStaffName: usualStaff?.staffName ?? null,
     lastVisitAt,
+    lastServiceId,
     lastServiceName,
     activePackageSessions,
     hasActivePackage: activePackageSessions > 0,
@@ -390,6 +394,7 @@ export function buildClientNewBookingUrl(params: {
   fullName: string;
   phoneE164: string;
   usualStaffId?: string | null;
+  serviceId?: string | null;
   instagramHandle?: string | null;
 }): string {
   return agendaHref({
@@ -397,6 +402,7 @@ export function buildClientNewBookingUrl(params: {
     clientName: params.fullName.trim() || undefined,
     clientPhone: params.phoneE164.trim() || undefined,
     staffId: params.usualStaffId || undefined,
+    serviceId: params.serviceId || undefined,
     clientInstagram: params.instagramHandle?.trim() || undefined,
   });
 }

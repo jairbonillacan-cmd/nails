@@ -8,6 +8,8 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
 import { OwnerPinDialog } from '@/components/admin/config/OwnerPinDialog';
+import { parseNailTechNotes } from '@/components/admin/clientas/nailTechProfile';
+import { phonesMatchE164 } from '@/lib/format';
 import type { ClientProfile, Service, ServiceAddon, StaffMember } from '@/lib/types';
 import {
   NewBookingAdvancedSection,
@@ -107,6 +109,22 @@ export function NewBookingDialog({
 
   const effectiveServiceId = serviceId || defaultServiceId;
   const effectiveStaffId = lockedStaffId ?? staffId;
+  const matchedClient = useMemo(() => {
+    const cleanPhone = clientPhone.trim();
+    if (!cleanPhone || clients.length === 0) return null;
+    return clients.find((c) => phonesMatchE164(c.phoneE164, cleanPhone)) ?? null;
+  }, [clients, clientPhone]);
+  const clientSafetyAlerts = useMemo(() => {
+    if (!matchedClient) return { techAlerts: [] as string[], noShowCount: 0 };
+    const { profile } = parseNailTechNotes(matchedClient.notes);
+    return {
+      techAlerts: profile.alerts,
+      noShowCount: matchedClient.noShowCount,
+    };
+  }, [matchedClient]);
+  const hasSafetyWarning =
+    Boolean(matchedClient) &&
+    (clientSafetyAlerts.techAlerts.length > 0 || clientSafetyAlerts.noShowCount >= 2);
   const applicableAddons = useMemo(
     () =>
       addons
@@ -314,6 +332,25 @@ export function NewBookingDialog({
                       if (formError) setFormError(null);
                     }}
                   />
+
+                  {hasSafetyWarning && matchedClient ? (
+                    <Banner
+                      status="warning"
+                      role="status"
+                      collapsible={false}
+                      title={`Aviso en ficha de ${matchedClient.fullName}`}
+                      description={[
+                        clientSafetyAlerts.techAlerts.length > 0
+                          ? `Alertas técnicas: ${clientSafetyAlerts.techAlerts.join(', ')}.`
+                          : '',
+                        clientSafetyAlerts.noShowCount >= 2
+                          ? `${clientSafetyAlerts.noShowCount} inasistencias previas registradas.`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    />
+                  ) : null}
 
                   <NewBookingServiceStep
                     activeServices={activeServices}

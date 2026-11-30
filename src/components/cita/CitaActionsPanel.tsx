@@ -8,7 +8,6 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { CalendarPlus, CalendarX2, Download } from 'lucide-react';
-import { BookingStatusTag } from '@/components/ui/StatusTag';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import {
   formatTouchUpActionLabel,
@@ -81,7 +80,6 @@ export function CitaActionsPanel({
           title="Esta cita fue cancelada"
           subtitle="Liberamos tu lugar. Cuando quieras volver, eliges otro horario desde aquí."
           icon={<CalendarX2 size={20} aria-hidden="true" className="lk-cereza-text" />}
-          badge={<BookingStatusTag status={booking.status} size="sm" />}
           padded
           className="ck-panel fx-fade-up"
         >
@@ -161,7 +159,6 @@ export function CitaActionsPanel({
           headingLevel={2}
           title="¿Quieres agendar una nueva visita?"
           subtitle="Esta cita quedó registrada como inasistencia. Cuando estés lista puedes reservar un nuevo bloque en línea o escribirnos por WhatsApp."
-          badge={<BookingStatusTag status={booking.status} size="sm" />}
           padded
           className="ck-panel fx-fade-up"
         >
@@ -200,7 +197,6 @@ export function CitaActionsPanel({
           headingLevel={2}
           title="¿Lista para tu próximo retoque?"
           subtitle={formatTouchUpSubtitle(booking.service.name, booking.staff.name, touchUpDays)}
-          badge={<BookingStatusTag status={booking.status} size="sm" />}
           padded
           className="ck-panel fx-fade-up"
         >
@@ -224,7 +220,6 @@ export function CitaActionsPanel({
           </HStack>
         </SurfaceCard>
         {locationCard}
-        {qrCard}
       </VStack>
     );
   }
@@ -238,8 +233,8 @@ export function CitaActionsPanel({
           title={isConfirmed ? 'Todo listo para tu cita' : 'Guarda tu cita'}
           subtitle={
             isConfirmed
-              ? `Te esperamos con ${booking.staff.name}. Agrégala a tu calendario o ten los detalles a la mano en WhatsApp.`
-              : 'Agrégala a tu calendario desde ahora o ten los detalles a la mano en WhatsApp.'
+              ? `Te esperamos con ${booking.staff.name}. Agrégala a tu calendario para tener tu recordatorio listo.`
+              : 'Agrégala a tu calendario desde ahora.'
           }
           icon={isConfirmed ? <BrandIcon name="cita-confirmada" size={1.625} className="lk-cereza-text fx-pop" /> : undefined}
           padded
@@ -274,16 +269,6 @@ export function CitaActionsPanel({
               target="_blank"
               rel="noopener noreferrer"
             />
-            <Button
-              label="Enviar por WhatsApp"
-              variant="primary"
-              size="md"
-              className="fx-press"
-              icon={<BrandIcon name="whatsapp" size={1.25} />}
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            />
           </HStack>
         </SurfaceCard>
       ) : null}
@@ -301,8 +286,6 @@ export function CitaActionsPanel({
           rescheduleWindowAllowed={rescheduleWindowAllowed}
           cancelWindowAllowed={cancelWindowAllowed}
           policyHelpWhatsappUrl={policyHelpWhatsappUrl}
-          touchUpUrl={touchUpUrl}
-          touchUpDays={touchUpDays}
           onOpenReschedule={onOpenReschedule}
           onOpenCancel={onOpenCancel}
         />

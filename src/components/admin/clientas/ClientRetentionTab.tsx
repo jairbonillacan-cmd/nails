@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Link } from '@astryxdesign/core/Link';
-import { Cake, FileText, MessageCircle, Scissors, Sparkles } from 'lucide-react';
+import { Cake, CalendarPlus, FileText, MessageCircle, Scissors, Sparkles } from 'lucide-react';
 import { whatsappHref } from '@/lib/admin-links';
 import {
   buildWhatsAppLink,
@@ -26,6 +26,7 @@ import {
   SurfaceCard,
   type FilterPillOption,
 } from '@/components/ui';
+import { buildClientNewBookingUrl } from './clientasMetrics';
 import {
   INACTIVE_DAY_PRESETS,
   formatCampaignPreviewDisplay,
@@ -203,6 +204,17 @@ export function ClientRetentionTab({
                     actions={
                       <HStack gap={1.5} align="center" wrap="wrap" className="ad-cl-row-actions">
                         <Button
+                          label="Agendar"
+                          size="sm"
+                          variant="ghost"
+                          className="ad-cl-touch-btn"
+                          icon={<CalendarPlus size={14} aria-hidden="true" />}
+                          href={buildClientNewBookingUrl({
+                            fullName: item.fullName,
+                            phoneE164: item.phoneE164,
+                          })}
+                        />
+                        <Button
                           type="button"
                           label="Ver ficha"
                           variant="secondary"
@@ -377,6 +389,18 @@ export function ClientRetentionTab({
                   }
                   actions={
                     <HStack gap={1.5} align="center" wrap="wrap" className="ad-cl-row-actions">
+                      <Button
+                        label="Agendar"
+                        size="sm"
+                        variant="ghost"
+                        className="ad-cl-touch-btn"
+                        icon={<CalendarPlus size={14} aria-hidden="true" />}
+                        href={buildClientNewBookingUrl({
+                          fullName: item.fullName,
+                          phoneE164: item.phoneE164,
+                          instagramHandle: item.instagramHandle,
+                        })}
+                      />
                       <Button
                         type="button"
                         label="Ver ficha"

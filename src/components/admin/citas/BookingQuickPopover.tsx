@@ -93,6 +93,7 @@ interface BookingQuickPopoverProps {
   onRejectDeposit?: (bookingId: string, bookingCode: string, reason?: string) => Promise<boolean>;
   onOpenCheckout: (booking: BookingWithRelations) => void;
   onScheduleRetouch?: (booking: BookingWithRelations) => void;
+  onAdminReschedule?: (booking: BookingWithRelations) => void;
   onSendReminder: (bookingId: string) => Promise<boolean> | void;
   onRequestReschedule: (bookingId: string) => void;
 }
@@ -133,6 +134,7 @@ export function BookingQuickPopover({
   onRejectDeposit,
   onOpenCheckout,
   onScheduleRetouch,
+  onAdminReschedule,
   onSendReminder,
   onRequestReschedule,
 }: BookingQuickPopoverProps) {
@@ -222,6 +224,7 @@ export function BookingQuickPopover({
     booking.status === 'confirmed' && !isCheckedIn && Boolean(onCheckIn);
 
   const isCompleted = booking.status === 'completed';
+  const isCanceledOrNoShow = booking.status === 'canceled' || booking.status === 'no_show';
   const whatsappChatHref = canOpenWhatsAppInbox
     ? whatsappHref({
         phone: booking.client.phoneE164,
@@ -366,6 +369,7 @@ export function BookingQuickPopover({
     allowedNext,
     isPending,
     isCompleted,
+    isCanceledOrNoShow,
     isPastUnclosed,
     isFullyPaid: balance.isFullyPaid,
     canCollect,
@@ -394,6 +398,12 @@ export function BookingQuickPopover({
       ? () => {
           handleClose();
           onScheduleRetouch(booking);
+        }
+      : undefined,
+    onAdminReschedule: onAdminReschedule
+      ? () => {
+          handleClose();
+          onAdminReschedule(booking);
         }
       : undefined,
     onNoShowDirect: () => void handleStatusAction('no_show'),

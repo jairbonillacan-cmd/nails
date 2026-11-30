@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { BrandIcon } from '@/components/brand/BrandIcon';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Card } from '@astryxdesign/core/Card';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -63,9 +65,20 @@ export function CitaRescheduleDialog({
   onConfirmReschedule,
   onRetrySlots,
 }: CitaRescheduleDialogProps) {
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const activeSelectedSlot =
+    selectedSlot &&
+    days.some((day) =>
+      day.slots.some(
+        (slot) => slot.startAt === selectedSlot.startAt && slot.staffId === selectedSlot.staffId,
+      ),
+    )
+      ? selectedSlot
+      : null;
   const isPolicyError = errorCode === 'POLICY_WINDOW';
   const handleGuardOpenChange = (open: boolean) => {
     if (busy && !open) return;
+    if (!open) setSelectedSlot(null);
     onOpenChange(open);
   };
 
@@ -173,36 +186,6 @@ export function CitaRescheduleDialog({
                 </VStack>
               ) : null}
 
-              <VStack gap={1.5}>
-                <Text type="label" weight="semibold">
-                  Motivo del cambio (opcional)
-                </Text>
-                <HStack gap={1.5} wrap="wrap">
-                  {RESCHEDULE_REASON_OPTIONS.map((option) => (
-                    <Button
-                      key={option}
-                      type="button"
-                      label={option}
-                      size="md"
-                      className="fx-press"
-                      isDisabled={busy}
-                      aria-pressed={reasonChoice === option}
-                      variant={reasonChoice === option ? 'primary' : 'secondary'}
-                      onClick={() => onSelectChip(option)}
-                    />
-                  ))}
-                </HStack>
-                <TextArea
-                  label="Detalles adicionales"
-                  placeholder="Opcional: agrega cualquier nota sobre tu cambio de horario"
-                  value={reason}
-                  onChange={onChangeReason}
-                  isDisabled={busy}
-                  isOptional
-                  rows={2}
-                />
-              </VStack>
-
               {busy ? (
                 <HStack className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
                   <Text type="supporting" color="inherit" weight="semibold">
@@ -265,7 +248,7 @@ export function CitaRescheduleDialog({
               ) : days.length === 0 ? (
                 <EmptyStateCard
                   title="Sin horarios cercanos libres"
-                  description="No hay horarios próximos libres en los siguientes 14 días con la misma profesional. Escríbenos por WhatsApp para ayudarte a encontrar lugar."
+                  description="No hay horarios próximos libres en los siguientes 28 días con la misma profesional. Escríbenos por WhatsApp para ayudarte a encontrar lugar."
                   isCompact
                   actions={
                     <Button
@@ -290,19 +273,24 @@ export function CitaRescheduleDialog({
                             {formatDateShortInTimezone(`${day.date}T18:00:00Z`, timezone)}
                           </Text>
                           <HStack gap={1.5} wrap="wrap">
-                            {day.slots.slice(0, 6).map((slot) => (
-                              <Button
-                                key={slot.startAt}
-                                type="button"
-                                label={slot.localTime12}
-                                variant="secondary"
-                                size="md"
-                                className="fx-press fx-tabular"
-                                isLoading={busy && submittingSlotStartAt === slot.startAt}
-                                isDisabled={busy}
-                                onClick={() => onConfirmReschedule(slot)}
-                              />
-                            ))}
+                            {day.slots.slice(0, 6).map((slot) => {
+                              const isSelected =
+                                activeSelectedSlot?.startAt === slot.startAt &&
+                                activeSelectedSlot.staffId === slot.staffId;
+                              return (
+                                <Button
+                                  key={slot.startAt}
+                                  type="button"
+                                  label={slot.localTime12}
+                                  variant={isSelected ? 'primary' : 'secondary'}
+                                  aria-pressed={isSelected}
+                                  size="md"
+                                  className="fx-press fx-tabular"
+                                  isDisabled={busy}
+                                  onClick={() => setSelectedSlot(slot)}
+                                />
+                              );
+                            })}
                           </HStack>
                         </VStack>
                       </Card>
@@ -310,6 +298,78 @@ export function CitaRescheduleDialog({
                   </Grid>
                 </VStack>
               )}
+
+              <Collapsible
+                className="rb-fold"
+                trigger={
+                  <Text type="supporting" weight="semibold">
+                    Motivo del cambio (opcional)
+                  </Text>
+                }
+              >
+                <VStack gap={2} paddingBlockStart={2}>
+                  <HStack gap={1.5} wrap="wrap">
+                    {RESCHEDULE_REASON_OPTIONS.map((option) => (
+                      <Button
+                        key={option}
+                        type="button"
+                        label={option}
+                        size="md"
+                        className="fx-press"
+                        isDisabled={busy}
+                        aria-pressed={reasonChoice === option}
+                        variant={reasonChoice === option ? 'primary' : 'secondary'}
+                        onClick={() => onSelectChip(option)}
+                      />
+                    ))}
+                  </HStack>
+                  <TextArea
+                    label="Detalles adicionales"
+                    placeholder="Agrega cualquier nota sobre tu cambio de horario"
+                    value={reason}
+                    onChange={onChangeReason}
+                    isDisabled={busy}
+                    isOptional
+                    rows={2}
+                  />
+                </VStack>
+              </Collapsible>
+
+              {days.length > 0 ? (
+                <HStack justify="between" align="center" gap={2} wrap="wrap" paddingBlockStart={2}>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {activeSelectedSlot
+                      ? `Nuevo horario: ${formatDateShortInTimezone(activeSelectedSlot.startAt, timezone)} · ${activeSelectedSlot.localTime12}`
+                      : 'Toca un horario para continuar'}
+                  </Text>
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      type="button"
+                      label="Cancelar"
+                      variant="ghost"
+                      size="md"
+                      isDisabled={busy}
+                      onClick={() => handleGuardOpenChange(false)}
+                    />
+                    <Button
+                      type="button"
+                      label="Confirmar nuevo horario"
+                      variant="primary"
+                      size="md"
+                      className="fx-press"
+                      isLoading={
+                        busy &&
+                        Boolean(activeSelectedSlot) &&
+                        submittingSlotStartAt === activeSelectedSlot?.startAt
+                      }
+                      isDisabled={busy || !activeSelectedSlot}
+                      onClick={() => {
+                        if (activeSelectedSlot) onConfirmReschedule(activeSelectedSlot);
+                      }}
+                    />
+                  </HStack>
+                </HStack>
+              ) : null}
             </>
           )}
         </VStack>

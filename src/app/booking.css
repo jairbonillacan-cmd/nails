@@ -886,7 +886,12 @@
   }
 }
 
+.rb-h2 {
+  text-wrap: balance;
+}
+
 @media (max-width: 47.5rem) {
+  .rb-root { scroll-padding-bottom: 6.5rem; }
   .rb-hero-mobile { color: var(--lk-suave); font-size: 0.875rem; }
   .rb-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rb-panel { border-radius: 0; border: 0; box-shadow: none; background: transparent; padding: 1rem 1rem 1.75rem; scroll-margin-top: 0.5rem; }

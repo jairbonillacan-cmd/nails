@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PaymentMethodSchema } from './enums';
 import { CentsNonNegativeSchema, NonEmptyIdSchema } from './primitives';
 
 const ServiceInputSchema = z.object({
@@ -81,6 +82,9 @@ export const AssignClientPackageSchema = z.object({
   clientId: NonEmptyIdSchema,
   packageId: NonEmptyIdSchema,
   notes: z.string().max(400).optional(),
+  recordPayment: z.boolean().optional(),
+  paymentMethod: PaymentMethodSchema.optional(),
+  staffId: NonEmptyIdSchema.nullable().optional(),
 });
 
 export const PatchClientPackageSchema = z.discriminatedUnion('action', [

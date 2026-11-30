@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeUniqueSortedIds } from '@/components/booking/bookingHelpers';
+import { phonesMatchE164 } from '@/lib/format';
 import {
   parseBookingStepParam,
   type BookingFlowState,
@@ -50,6 +51,11 @@ export interface BookingDraftUrlOverrides {
   notes?: boolean;
 }
 
+export type BookingDraftContactBaseline = Pick<
+  BookingDraftFields,
+  'clientName' | 'clientPhone' | 'clientInstagram' | 'clientEmail' | 'clientBirthday'
+>;
+
 export type BookingDraftHydrationPatch = Partial<BookingDraftFields>;
 
 export type BookingDraftSelectionBinding = Pick<
@@ -69,6 +75,7 @@ interface UseBookingDraftOptions {
   validServiceIds: readonly string[];
   validAddonIds: readonly string[];
   urlOverrides: BookingDraftUrlOverrides;
+  baselineContact?: BookingDraftContactBaseline | null;
   phase: BookingFlowState['phase'];
 }
 
@@ -126,16 +133,35 @@ export function sanitizeBookingDraftFields(
   };
 }
 
+function contactFieldDiffers(
+  draftValue: string,
+  baselineValue: string | undefined,
+  isPhone: boolean,
+): boolean {
+  const trimmedDraft = draftValue.trim();
+  if (!trimmedDraft) return false;
+  const trimmedBase = (baselineValue ?? '').trim();
+  if (!trimmedBase) return true;
+  if (isPhone) {
+    if (phonesMatchE164(trimmedDraft, trimmedBase)) return false;
+    const draftDigits = trimmedDraft.replace(/\D/g, '');
+    const baseDigits = trimmedBase.replace(/\D/g, '');
+    if (draftDigits && baseDigits) return draftDigits !== baseDigits;
+  }
+  return trimmedDraft !== trimmedBase;
+}
+
 export function hasMeaningfulBookingDraft(
   fields: BookingDraftFields,
   defaultServiceId: string,
+  baselineContact?: BookingDraftContactBaseline | null,
 ): boolean {
   return (
-    fields.clientName.trim().length > 0 ||
-    fields.clientPhone.trim().length > 0 ||
-    fields.clientInstagram.trim().length > 0 ||
-    fields.clientEmail.trim().length > 0 ||
-    fields.clientBirthday.trim().length > 0 ||
+    contactFieldDiffers(fields.clientName, baselineContact?.clientName, false) ||
+    contactFieldDiffers(fields.clientPhone, baselineContact?.clientPhone, true) ||
+    contactFieldDiffers(fields.clientInstagram, baselineContact?.clientInstagram, false) ||
+    contactFieldDiffers(fields.clientEmail, baselineContact?.clientEmail, false) ||
+    contactFieldDiffers(fields.clientBirthday, baselineContact?.clientBirthday, false) ||
     fields.clientNotes.trim().length > 0 ||
     fields.extraServiceIds.length > 0 ||
     fields.addonIds.length > 0 ||
@@ -224,9 +250,11 @@ export function resolveBookingDraftHydration(
     validAddonIds: ReadonlySet<string>;
     defaultServiceId: string;
     urlOverrides?: BookingDraftUrlOverrides;
+    baselineContact?: BookingDraftContactBaseline | null;
   },
 ): BookingDraftHydrationPatch | null {
   const overrides = options.urlOverrides ?? {};
+  const baseline = options.baselineContact ?? null;
   const patch: BookingDraftHydrationPatch = {};
   let hasChanges = false;
 
@@ -259,7 +287,11 @@ export function resolveBookingDraftHydration(
     'clientName' | 'clientPhone' | 'clientInstagram' | 'clientEmail' | 'clientBirthday' | 'clientNotes'
   > = ['clientName', 'clientPhone', 'clientInstagram', 'clientEmail', 'clientBirthday', 'clientNotes'];
   for (const key of textKeys) {
-    if ((key !== 'clientNotes' || !overrides.notes) && draft[key].trim().length > 0) {
+    const shouldRestore =
+      key === 'clientNotes'
+        ? !overrides.notes && draft.clientNotes.trim().length > 0
+        : contactFieldDiffers(draft[key], baseline?.[key], key === 'clientPhone');
+    if (shouldRestore) {
       patch[key] = draft[key];
       hasChanges = true;
     }
@@ -288,15 +320,30 @@ export function useBookingDraft({
   validServiceIds,
   validAddonIds,
   urlOverrides,
+  baselineContact = null,
   phase,
 }: UseBookingDraftOptions): UseBookingDraftResult {
   const [restoredBannerOpen, setRestoredBannerOpen] = useState(false);
   const hasHydratedRef = useRef(false);
-  const latestRef = useRef({ selection, defaultServiceId, validServiceIds, validAddonIds, urlOverrides });
+  const latestRef = useRef({
+    selection,
+    defaultServiceId,
+    validServiceIds,
+    validAddonIds,
+    urlOverrides,
+    baselineContact,
+  });
 
   useEffect(() => {
-    latestRef.current = { selection, defaultServiceId, validServiceIds, validAddonIds, urlOverrides };
-  }, [selection, defaultServiceId, validServiceIds, validAddonIds, urlOverrides]);
+    latestRef.current = {
+      selection,
+      defaultServiceId,
+      validServiceIds,
+      validAddonIds,
+      urlOverrides,
+      baselineContact,
+    };
+  }, [selection, defaultServiceId, validServiceIds, validAddonIds, urlOverrides, baselineContact]);
 
   useEffect(() => {
     let cancelled = false;
@@ -309,6 +356,7 @@ export function useBookingDraft({
         validAddonIds: new Set(cfg.validAddonIds),
         defaultServiceId: cfg.defaultServiceId,
         urlOverrides: cfg.urlOverrides,
+        baselineContact: cfg.baselineContact,
       });
       if (patch) {
         applyBookingDraftPatch(patch, cfg.selection);
@@ -348,12 +396,25 @@ export function useBookingDraft({
       clientBirthday,
       clientNotes,
     };
-    if (hasMeaningfulBookingDraft(currentFields, defaultServiceId)) {
+    if (hasMeaningfulBookingDraft(currentFields, defaultServiceId, baselineContact)) {
       writeBookingDraft(currentFields);
     } else {
       clearBookingDraft();
     }
-  }, [phase, defaultServiceId, serviceId, extraKey, addonKey, clientName, clientPhone, clientInstagram, clientEmail, clientBirthday, clientNotes]);
+  }, [
+    phase,
+    defaultServiceId,
+    baselineContact,
+    serviceId,
+    extraKey,
+    addonKey,
+    clientName,
+    clientPhone,
+    clientInstagram,
+    clientEmail,
+    clientBirthday,
+    clientNotes,
+  ]);
 
   const dismissRestoredBanner = useCallback(() => setRestoredBannerOpen(false), []);
 

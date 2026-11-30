@@ -48,6 +48,7 @@ import {
   buildTouchUpBookingUrl,
   computeSuggestedTouchUpDateKey,
   generateRecurrenceDates,
+  normalizeTouchUpDays,
   type RecurrenceIntervalWeeks,
 } from '../booking/recurrence';
 import {
@@ -4819,6 +4820,9 @@ function computeClientPortalSnapshotByPhone(
   }
 
   const tz = db.settings.timezone || 'America/Mexico_City';
+  const nowMs = Date.now();
+  const todayKey = getDateKeyInTimezone(new Date(nowMs), tz);
+  const touchUpDays = normalizeTouchUpDays(db.settings.landingContent?.touchUpDays);
   const serviceById = new Map(db.services.map((s) => [s.id, s]));
   const staffById = new Map(db.staff.map((st) => [st.id, st]));
 
@@ -4830,11 +4834,13 @@ function computeClientPortalSnapshotByPhone(
       const st = staffById.get(b.staffId);
       const serviceSlug = svc?.slug ?? '';
       const staffBookingSlug = st?.bookingSlug ?? '';
-      const suggestedDateKey = computeSuggestedTouchUpDateKey({
+      const rawSuggestedDateKey = computeSuggestedTouchUpDateKey({
         startAt: b.startAt,
-        daysAhead: 21,
+        touchUpDays,
         timezone: tz,
       });
+      const suggestedDateKey =
+        rawSuggestedDateKey >= todayKey ? rawSuggestedDateKey : undefined;
       return {
         id: b.id,
         bookingCode: b.bookingCode,
@@ -4846,6 +4852,7 @@ function computeClientPortalSnapshotByPhone(
         totalDurationMinutes: b.totalDurationMinutes,
         totalPriceCents: b.totalPriceCents,
         depositAmountCents: b.depositAmountCents,
+        hasPaymentProof: Boolean(b.paymentProofUrl?.trim()),
         serviceId: b.serviceId,
         serviceName: svc?.name ?? 'Servicio',
         serviceSlug,
@@ -4860,11 +4867,11 @@ function computeClientPortalSnapshotByPhone(
           serviceSlug,
           staffSlug: staffBookingSlug,
           suggestedDateKey,
+          paso: 'horario',
         }),
       };
     });
 
-  const nowMs = Date.now();
   const packages = (db.clientPackages ?? [])
     .filter((p) => p.clientId === client.id)
     .toSorted(
@@ -4872,8 +4879,10 @@ function computeClientPortalSnapshotByPhone(
     )
     .map((p) => {
       const balance = computeClientPackageBalance(p, nowMs);
+      const svc = serviceById.get(p.serviceId);
       return toPublicClientPackageDTO(p, {
-        serviceName: serviceById.get(p.serviceId)?.name ?? 'Servicio',
+        serviceName: svc?.name ?? 'Servicio',
+        serviceSlug: svc?.slug ?? '',
         remainingSessions: balance.remainingSessions,
         effectiveStatus: balance.effectiveStatus,
       });

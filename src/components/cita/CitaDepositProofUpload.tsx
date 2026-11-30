@@ -6,6 +6,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Link2 } from 'lucide-react';
 import { FilterPillBar, type FilterPillOption } from '@/components/ui/FilterPillBar';
@@ -158,15 +160,6 @@ export function CitaDepositProofUpload({
         />
       </HStack>
 
-      <TextInput
-        label="Clave de rastreo SPEI (opcional)"
-        placeholder="Ej. MBAN010026..."
-        value={speiTrackingKey}
-        onChange={setSpeiTrackingKey}
-        isDisabled={isBusyUpload}
-        description="Si hiciste transferencia SPEI, escríbela antes de subir tu captura o enlace."
-      />
-
       {uploadError ? (
         <Banner
           collapsible={false}
@@ -241,6 +234,8 @@ export function CitaDepositProofUpload({
             label="Enlace de tu comprobante (HTTPS)"
             type="url"
             placeholder="https://..."
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
             value={proofLink}
             onChange={(val) => {
               setProofLink(val);
@@ -265,6 +260,28 @@ export function CitaDepositProofUpload({
           />
         </VStack>
       )}
+
+      <Collapsible
+        className="rb-fold"
+        trigger={
+          <Text type="supporting" weight="semibold">
+            Agregar clave de rastreo SPEI (opcional)
+          </Text>
+        }
+      >
+        <VStack paddingBlockStart={2}>
+          <TextInput
+            label="Clave de rastreo SPEI"
+            placeholder="Ej. MBAN010026..."
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            value={speiTrackingKey}
+            onChange={setSpeiTrackingKey}
+            isDisabled={isBusyUpload}
+            isOptional
+          />
+        </VStack>
+      </Collapsible>
     </VStack>
   );
 }

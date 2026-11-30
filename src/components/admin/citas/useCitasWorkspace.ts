@@ -26,7 +26,7 @@ import type {
   CashRegisterEntry,
   PaymentSplit,
 } from '@/lib/types';
-import { phonesMatchE164 } from '@/lib/format';
+import { getDateKeyInTimezone, phonesMatchE164 } from '@/lib/format';
 import {
   filterBookingsForAgendaStatus,
   filterBookingsForListDate,
@@ -124,26 +124,32 @@ export function useCitasWorkspace() {
   const [popoverBookingId, setPopoverBookingId] = useState<string | null>(null);
   const [checkoutBookingId, setCheckoutBookingId] = useState<string | null>(null);
   const [checkoutSessionKey, setCheckoutSessionKey] = useState(0);
+  const [rescheduleBookingId, setRescheduleBookingId] = useState<string | null>(null);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockSessionKey, setBlockSessionKey] = useState(0);
   const [collectError, setCollectError] = useState<string | null>(null);
   const lastHandledOneShotKeyRef = useRef('');
 
   const { oneShot } = urlState;
+  const targetBookingId = oneShot.collectId || oneShot.bookingId;
   const collectTarget = useMemo(() => {
-    if (!data || !oneShot.collectId) return null;
+    if (!data || !targetBookingId) return null;
     return (
-      rangeBookings.find((b) => b.id === oneShot.collectId) ??
-      data.bookings.find((b) => b.id === oneShot.collectId) ??
+      rangeBookings.find((b) => b.id === targetBookingId) ??
+      data.bookings.find((b) => b.id === targetBookingId) ??
       null
     );
-  }, [data, oneShot.collectId, rangeBookings]);
+  }, [data, targetBookingId, rangeBookings]);
 
   const oneShotSyncKey =
     data && urlState.hasOneShotParams
       ? oneShot.collectId
         ? `oneshot-collect|${oneShot.collectId}|${collectTarget ? 'found' : isValidatingRange ? 'loading' : 'missing'}`
-        : `oneshot|${oneShot.isNew ? '1' : '0'}|${oneShot.clientName}|${oneShot.clientPhone}|${oneShot.clientInstagram}|${oneShot.staffId}|${oneShot.serviceId}`
+        : oneShot.bookingId
+          ? `oneshot-booking|${oneShot.bookingId}|${collectTarget ? 'found' : isValidatingRange ? 'loading' : 'missing'}`
+          : oneShot.block
+            ? 'oneshot-block'
+            : `oneshot|${oneShot.isNew ? '1' : '0'}|${oneShot.clientName}|${oneShot.clientPhone}|${oneShot.clientInstagram}|${oneShot.staffId}|${oneShot.serviceId}`
       : 'oneshot-idle';
 
   useExternalSync(oneShotSyncKey, async (signal, key) => {
@@ -167,8 +173,38 @@ export function useCitasWorkspace() {
       return;
     }
 
+    if (oneShot.bookingId) {
+      if (!collectTarget && isValidatingRange) return;
+      if (lastHandledOneShotKeyRef.current === key) return;
+      lastHandledOneShotKeyRef.current = key;
+      if (collectTarget) {
+        setCollectError(null);
+        setCheckoutBookingId(null);
+        setPopoverBookingId(collectTarget.id);
+        const targetDate = getDateKeyInTimezone(new Date(collectTarget.startAt), tz);
+        if (targetDate && targetDate !== urlState.dateKey) {
+          urlState.updateFilters({ dateKey: targetDate }, { history: 'replace' });
+        } else {
+          urlState.clearOneShotParams();
+        }
+      } else {
+        setCollectError(
+          'No encontramos esa cita en Agenda. Búscala por nombre o código.',
+        );
+        urlState.clearOneShotParams();
+      }
+      return;
+    }
+
     if (lastHandledOneShotKeyRef.current === key) return;
     lastHandledOneShotKeyRef.current = key;
+
+    if (oneShot.block) {
+      setBlockSessionKey((prev) => prev + 1);
+      setBlockOpen(true);
+      urlState.clearOneShotParams();
+      return;
+    }
 
     if (oneShot.isNew) {
       const requestedStaffId = oneShot.staffId || (urlState.staffFilter !== 'all' ? urlState.staffFilter : '');
@@ -395,6 +431,8 @@ export function useCitasWorkspace() {
     checkoutBookingId,
     setCheckoutBookingId,
     checkoutSessionKey,
+    rescheduleBookingId,
+    setRescheduleBookingId,
     blockOpen,
     setBlockOpen,
     blockSessionKey,

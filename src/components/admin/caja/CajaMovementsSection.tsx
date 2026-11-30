@@ -174,8 +174,8 @@ export function CajaMovementsSection({
                             <HStack gap={2} align="center" wrap="wrap">
                               <NextLink
                                 href={agendaHref({
+                                  ...(entry.bookingId ? { bookingId: entry.bookingId } : {}),
                                   ...(bookingDateKey ? { date: bookingDateKey } : {}),
-                                  q: bookingMeta.bookingCode,
                                 })}
                                 className="ad-inline-link"
                               >

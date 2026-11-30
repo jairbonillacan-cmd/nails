@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { agendaHref, parseAgendaParams } from '@/lib/admin-links';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -59,6 +60,7 @@ export function AdminQuickSearchDialog({
   onToggleTheme,
 }: AdminQuickSearchDialogProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -101,10 +103,29 @@ export function AdminQuickSearchDialog({
         handleClose();
         return;
       }
+      let targetHref = href;
+      const newBookingHref = agendaHref({ new: true });
+      const blockTimeHref = agendaHref({ block: true });
+      if (
+        pathname === '/admin/citas' &&
+        (href === newBookingHref || href === blockTimeHref) &&
+        typeof window !== 'undefined'
+      ) {
+        const existing = parseAgendaParams(new URLSearchParams(window.location.search));
+        targetHref = agendaHref({
+          date: existing.date,
+          staff: existing.staff,
+          view: existing.view,
+          status: existing.status,
+          q: existing.q,
+          panel: existing.panel,
+          ...(href === newBookingHref ? { new: true } : { block: true }),
+        });
+      }
       handleClose();
-      router.push(href);
+      router.push(targetHref);
     },
-    [copyFeedback, data.integration.appUrl, handleClose, onToggleTheme, router],
+    [copyFeedback, data.integration.appUrl, handleClose, onToggleTheme, pathname, router],
   );
 
   const handleQueryChange = (nextQuery: string) => {

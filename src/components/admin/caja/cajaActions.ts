@@ -7,6 +7,7 @@ import {
   invalidateAdminDomain,
   mutateAdminCache,
 } from '@/lib/hooks/useAdminCache';
+import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { humanizeError } from '@/lib/errors/humanize';
 import { fetchBlobWithTimeout, fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type {
@@ -162,6 +163,7 @@ export async function approveCajaDeposit(
     );
   }
   invalidateAdminDomain('bookings', 'cash');
+  invalidateAgendaRangeCache();
   return {
     ok: true,
     message: `Anticipo confirmado y cita ${bookingCode} lista en agenda.`,
@@ -265,6 +267,7 @@ export async function rejectCajaDeposit(
     );
   }
   invalidateAdminDomain('bookings', 'cash');
+  invalidateAgendaRangeCache();
   return {
     ok: true,
     message: `Comprobante de ${bookingCode} rechazado. Ya avisamos a la clienta para que suba uno nuevo.`,
@@ -444,6 +447,7 @@ export async function saveCajaCoupon(
   const isEditing = Boolean(data.id);
   const res = await fetchJsonWithTimeout<{
     coupon?: Coupon;
+    cashEntry?: CashRegisterEntry | null;
     error?: string;
   }>('/api/admin/operations', {
     method: 'POST',
@@ -468,16 +472,23 @@ export async function saveCajaCoupon(
                 : 'No se pudo crear el código.'),
     };
   }
-  if (res.data.coupon) {
-    const saved = res.data.coupon;
+  const savedCoupon = res.data.coupon;
+  const savedEntry = res.data.cashEntry ?? null;
+  if (savedCoupon || savedEntry) {
     mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) => {
       if (!current) return current;
-      const exists = current.coupons.some((item) => item.id === saved.id);
+      const nextCoupons = savedCoupon
+        ? current.coupons.some((item) => item.id === savedCoupon.id)
+          ? current.coupons.map((item) => (item.id === savedCoupon.id ? savedCoupon : item))
+          : [savedCoupon, ...current.coupons]
+        : current.coupons;
+      const nextCashEntries = savedEntry
+        ? [savedEntry, ...current.cashEntries]
+        : current.cashEntries;
       return {
         ...current,
-        coupons: exists
-          ? current.coupons.map((item) => (item.id === saved.id ? saved : item))
-          : [saved, ...current.coupons],
+        coupons: nextCoupons,
+        cashEntries: nextCashEntries,
       };
     });
   }
@@ -487,7 +498,9 @@ export async function saveCajaCoupon(
     message: isEditing
       ? `Código ${data.code} actualizado.`
       : data.kind === 'gift_card'
-        ? 'Tarjeta de regalo activada para tus clientas.'
+        ? savedEntry
+          ? 'Tarjeta de regalo activada y venta registrada en Caja.'
+          : 'Tarjeta de regalo activada para tus clientas.'
         : 'Cupón activado en tu página de citas.',
   };
 }

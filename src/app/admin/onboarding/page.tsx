@@ -25,10 +25,11 @@ import {
 } from '@/components/admin/onboarding/onboardingActions';
 import { validateDepositClabe } from '@/components/admin/marca/brandFormUtils';
 import { OnboardingStepAlerts } from '@/components/admin/onboarding/OnboardingStepAlerts';
-import { parseOnboardingParams, resumenHref } from '@/lib/admin-links';
+import { onboardingHref, parseOnboardingParams, resumenHref } from '@/lib/admin-links';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useBookingAlertSound } from '@/lib/hooks/useBookingAlertSound';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 
 function resolveOnboardingStepIndex(step: string | undefined): number {
   const normalized = (step ?? '').trim().toLowerCase();
@@ -38,6 +39,13 @@ function resolveOnboardingStepIndex(step: string | undefined): number {
   }
   if (normalized === '3' || normalized === 'ready' || normalized === 'alertas') return 3;
   return 0;
+}
+
+function onboardingStepToParam(idx: number): string | undefined {
+  if (idx === 1) return 'anticipo';
+  if (idx === 2) return 'servicios';
+  if (idx === 3) return 'alertas';
+  return undefined;
 }
 
 export default function AdminOnboardingPage() {
@@ -121,6 +129,12 @@ export default function AdminOnboardingPage() {
   const depositClabe = depositDraft.clabe ?? data.settings.depositClabe;
   const instagramHandle = depositDraft.instagram ?? data.settings.instagramHandle;
 
+  const goToStep = (nextStep: number) => {
+    const clamped = Math.max(0, Math.min(3, nextStep));
+    setStepIndex(clamped);
+    shallowReplaceUrl(onboardingHref({ step: onboardingStepToParam(clamped) }));
+  };
+
   const handleStepSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -153,7 +167,7 @@ export default function AdminOnboardingPage() {
       }
       invalidateAdminDomain('settings', 'services');
       await refresh();
-      setStepIndex(result.nextStep);
+      goToStep(result.nextStep);
       setMaxReachedStep((prev) => Math.max(prev, result.nextStep));
       if (result.openNotifDialog) {
         setNotifDialogOpen(true);
@@ -215,7 +229,7 @@ export default function AdminOnboardingPage() {
         maxReachedStep={effectiveMaxReachedStep}
         onSelectStep={(idx) => {
           setErrorMessage(null);
-          setStepIndex(idx);
+          goToStep(idx);
         }}
       />
 
@@ -254,7 +268,7 @@ export default function AdminOnboardingPage() {
           }
           onBack={() => {
             setErrorMessage(null);
-            setStepIndex((prev) => Math.max(0, prev - 1));
+            goToStep(stepIndex - 1);
           }}
           onSubmit={handleStepSubmit}
         />
@@ -284,7 +298,7 @@ export default function AdminOnboardingPage() {
             )
           }
           onActivateNotifications={() => void handleActivateNotifications()}
-          onBackToSteps={() => setStepIndex(2)}
+          onBackToSteps={() => goToStep(2)}
         />
       )}
     </VStack>

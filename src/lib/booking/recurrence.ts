@@ -109,6 +109,7 @@ export function buildTouchUpBookingUrl(params: {
   timezone?: string | null;
   touchUpDays?: number | null;
   utmSource?: string | null;
+  paso?: 'horario';
 }): string {
   const cleanService = params.serviceSlug.trim();
   const basePath = cleanService
@@ -130,6 +131,9 @@ export function buildTouchUpBookingUrl(params: {
   }
   if (cleanDate && /^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
     query.set('date', cleanDate);
+  }
+  if (params.paso) {
+    query.set('paso', params.paso);
   }
   if (cleanUtmSource) {
     query.set('utm_source', cleanUtmSource);

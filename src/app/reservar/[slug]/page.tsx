@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import '../../booking.css';
 import { VStack } from '@astryxdesign/core/VStack';
 import { readSignedInClientProfile } from '@/lib/auth/client-portal-profile';
+import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { formatDuration, getDateKeyInTimezone } from '@/lib/format';
 import {
   getCachedPublicBootstrap,
@@ -127,6 +128,8 @@ export default async function ReservarServicioPage({
     layout?: string;
     slot?: string;
     inspo?: string;
+    paquete?: string;
+    embed?: string;
   }>;
 }) {
   const { slug } = await params;
@@ -161,6 +164,8 @@ export default async function ReservarServicioPage({
     ? bootstrap.categories.find((cat) => cat.id === selectedService.categoryId)?.name
     : undefined;
   const siteOrigin = getSiteOrigin();
+  const integrationStatus = getRuntimeIntegrationStatus();
+  const isEmbedded = query.embed === '1';
 
   const [initialClientProfile, reviewsData] = await Promise.all([
     readSignedInClientProfile({
@@ -188,9 +193,11 @@ export default async function ReservarServicioPage({
         initialLayout={parseLayoutParam(query.layout)}
         initialSlot={query.slot?.trim() || undefined}
         initialInspoNote={query.inspo?.trim() || undefined}
+        initialPackageId={query.paquete?.trim() || undefined}
         initialClientProfile={initialClientProfile}
+        turnstileSiteKey={integrationStatus.turnstileSiteKey}
       />
-      {selectedService ? (
+      {selectedService && !isEmbedded ? (
         <ServiceReviewsSection
           studioName={settings.name}
           serviceName={selectedService.name}

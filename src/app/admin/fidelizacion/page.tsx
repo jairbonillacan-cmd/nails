@@ -14,6 +14,7 @@ import { Link } from '@astryxdesign/core/Link';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import {
   Award,
+  CalendarPlus,
   Check,
   MessageCircle,
   RotateCcw,
@@ -62,6 +63,7 @@ import {
   dispatchRetentionCampaignRequest,
   redeemClientPackageSessionRequest,
 } from '@/components/admin/clientas/clientasActions';
+import { buildClientNewBookingUrl } from '@/components/admin/clientas/clientasMetrics';
 import {
   formatInstagramDisplay,
   formatInstagramUrl,
@@ -471,6 +473,7 @@ export default function AdminLoyaltyPage() {
     targetClientId: string,
     targetPackageId: string,
     notesText: string,
+    payment?: { recordPayment: boolean; paymentMethod?: 'cash' | 'card' | 'transfer' },
   ): Promise<boolean> => {
     if (assigningPkg || !targetClientId || !targetPackageId) return false;
     setAssigningPkg(true);
@@ -479,10 +482,16 @@ export default function AdminLoyaltyPage() {
         targetClientId,
         targetPackageId,
         notesText,
+        payment,
       );
       if (result.ok) {
-        invalidateAdminDomain('packages');
+        if (result.recordedCash) {
+          invalidateAdminDomain('packages', 'cash');
+        } else {
+          invalidateAdminDomain('packages');
+        }
         setPackagesSeq((prev) => prev + 1);
+        await refresh();
       }
       setBannerMsg(result.notice);
       return result.ok;
@@ -499,6 +508,7 @@ export default function AdminLoyaltyPage() {
       if (result.ok) {
         invalidateAdminDomain('packages');
         setPackagesSeq((prev) => prev + 1);
+        await refresh();
       }
       setBannerMsg(result.notice);
     } finally {
@@ -514,6 +524,7 @@ export default function AdminLoyaltyPage() {
       if (result.ok) {
         invalidateAdminDomain('packages');
         setPackagesSeq((prev) => prev + 1);
+        await refresh();
       }
       setBannerMsg(result.notice);
     } finally {
@@ -898,6 +909,18 @@ export default function AdminLoyaltyPage() {
                         actions={
                           <HStack gap={2} align="center" wrap="wrap" className="ad-cl-row-actions">
                             <Button
+                              label="Agendar"
+                              size="sm"
+                              variant="ghost"
+                              className="ad-cl-touch-btn"
+                              icon={<CalendarPlus size={14} aria-hidden="true" />}
+                              href={buildClientNewBookingUrl({
+                                fullName: entry.fullName,
+                                phoneE164: entry.phoneE164,
+                                instagramHandle: entry.instagramHandle,
+                              })}
+                            />
+                            <Button
                               label="Ver ficha"
                               size="sm"
                               variant="secondary"
@@ -944,11 +967,8 @@ export default function AdminLoyaltyPage() {
               onTogglePackage={handleTogglePackage}
             />
             <ClientLoyaltyTab
-              hideNearRewards
               hideUnsupportedBanner
               showCatalogLink={false}
-              nearRewardClients={data.nearRewardClients}
-              loyaltyProgram={data.loyaltyProgram}
               clients={data.clients}
               clientPackages={clientPackages}
               activeClientPackagesCount={activeClientPackages.length}
@@ -957,13 +977,11 @@ export default function AdminLoyaltyPage() {
               packagesSupported={packagesSupported}
               initialClientSearch={urlQuery}
               canManageClients={canManage}
-              salonName={data.settings.name}
               tz={tz}
               currency={currency}
               assigningPkg={assigningPkg}
               redeemingPkgId={redeemingPkgId}
               cancelingPkgId={cancelingPkgId}
-              onOpenClientById={openClientById}
               onAssignPackage={handleAssignPackage}
               onRedeemPackageSession={handleRedeemPackageSession}
               onCancelPackage={handleCancelPackage}

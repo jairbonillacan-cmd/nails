@@ -266,7 +266,7 @@ export function CajaDepositsTab({
                           size="sm"
                           className="ad-caja-touch-btn"
                           href={agendaHref({
-                            q: dep.bookingCode,
+                            bookingId: dep.bookingId,
                             date: getDateKeyInTimezone(new Date(dep.startAt), tz),
                           })}
                         />
@@ -291,7 +291,7 @@ export function CajaDepositsTab({
             ? {
                 label: 'Ver cita',
                 href: agendaHref({
-                  q: previewDeposit.bookingCode,
+                  bookingId: previewDeposit.bookingId,
                   date: getDateKeyInTimezone(new Date(previewDeposit.startAt), tz),
                 }),
               }

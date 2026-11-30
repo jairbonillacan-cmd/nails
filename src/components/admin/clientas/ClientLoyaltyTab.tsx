@@ -6,34 +6,24 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Avatar } from '@astryxdesign/core/Avatar';
-import { Link } from '@astryxdesign/core/Link';
+import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Selector } from '@astryxdesign/core/Selector';
-import { MessageCircle, Package, PackageCheck, Search, X } from 'lucide-react';
+import { Package, PackageCheck, X } from 'lucide-react';
 import { fidelizacionHref } from '@/lib/admin-links';
-import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
+import { formatCurrency, formatDateShortInTimezone, formatPhoneDisplay } from '@/lib/format';
+import type { ClientProfile, ServicePackage } from '@/lib/types';
 import {
-  buildWhatsAppLink,
-  formatCurrency,
-  formatDateShortInTimezone,
-  formatPhoneDisplay,
-} from '@/lib/format';
-import type { ClientProfile, LoyaltyProgram, ServicePackage } from '@/lib/types';
-import {
-  ActionRow,
   ConfirmActionDialog,
   EmptyStateCard,
+  FilterPillBar,
   PackageStatusTag,
   SkeletonBlock,
   StatusTag,
   SurfaceCard,
+  type FilterPillOption,
 } from '@/components/ui';
-import {
-  formatInstagramDisplay,
-  formatInstagramUrl,
-  type ClientPackageRow,
-} from './clientasTypes';
+import type { ClientPackageRow } from './clientasTypes';
 
 function normalizeToken(value: string): string {
   return value
@@ -43,9 +33,20 @@ function normalizeToken(value: string): string {
     .trim();
 }
 
+type PackagePaymentMethod = 'cash' | 'card' | 'transfer';
+
+const PACKAGE_PAYMENT_METHOD_OPTIONS: readonly FilterPillOption<PackagePaymentMethod>[] = [
+  { value: 'cash', label: 'Efectivo' },
+  { value: 'card', label: 'Tarjeta' },
+  { value: 'transfer', label: 'Transferencia' },
+];
+
+export interface PackageAssignPaymentOptions {
+  recordPayment: boolean;
+  paymentMethod?: PackagePaymentMethod;
+}
+
 interface ClientLoyaltyTabProps {
-  nearRewardClients: AdminOverviewPayload['nearRewardClients'];
-  loyaltyProgram: LoyaltyProgram | null;
   clients: readonly ClientProfile[];
   clientPackages: readonly ClientPackageRow[];
   activeClientPackagesCount: number;
@@ -54,28 +55,24 @@ interface ClientLoyaltyTabProps {
   packagesSupported?: boolean;
   initialClientSearch?: string;
   canManageClients: boolean;
-  hideNearRewards?: boolean;
   hideUnsupportedBanner?: boolean;
   showCatalogLink?: boolean;
-  salonName: string;
   tz: string;
   currency: 'MXN' | 'USD';
   assigningPkg: boolean;
   redeemingPkgId: string | null;
   cancelingPkgId: string | null;
-  onOpenClientById: (clientId: string) => void;
   onAssignPackage: (
     targetClientId: string,
     targetPackageId: string,
     notesText: string,
+    payment?: PackageAssignPaymentOptions,
   ) => Promise<boolean>;
   onRedeemPackageSession: (pkg: ClientPackageRow) => Promise<void>;
   onCancelPackage: (pkg: ClientPackageRow) => Promise<void>;
 }
 
 export function ClientLoyaltyTab({
-  nearRewardClients,
-  loyaltyProgram,
   clients,
   clientPackages,
   activeClientPackagesCount,
@@ -84,187 +81,56 @@ export function ClientLoyaltyTab({
   packagesSupported = true,
   initialClientSearch = '',
   canManageClients,
-  hideNearRewards = false,
   hideUnsupportedBanner = false,
   showCatalogLink = true,
-  salonName,
   tz,
   currency,
   assigningPkg,
   redeemingPkgId,
   cancelingPkgId,
-  onOpenClientById,
   onAssignPackage,
   onRedeemPackageSession,
   onCancelPackage,
 }: ClientLoyaltyTabProps) {
   const effectiveCanManagePackages = canManageClients && packagesSupported;
-  const [prevInitialSearch, setPrevInitialSearch] = useState(initialClientSearch);
-  const [clientSearch, setClientSearch] = useState(initialClientSearch);
   const [assignClientId, setAssignClientId] = useState('');
   const [assignPackageId, setAssignPackageId] = useState('');
   const [assignNotes, setAssignNotes] = useState('');
+  const [recordPayment, setRecordPayment] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<PackagePaymentMethod>('cash');
   const [confirmCancelPkg, setConfirmCancelPkg] = useState<ClientPackageRow | null>(null);
 
-  if (prevInitialSearch !== initialClientSearch) {
-    setPrevInitialSearch(initialClientSearch);
-    setClientSearch(initialClientSearch);
-  }
+  const sortedClients = useMemo(
+    () => clients.toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'es')),
+    [clients],
+  );
+  const matchedInitialClientId = useMemo(() => {
+    const clean = normalizeToken(initialClientSearch);
+    if (!clean) return '';
+    return (
+      sortedClients.find((client) =>
+        normalizeToken(
+          `${client.fullName} ${client.phoneE164} ${formatPhoneDisplay(client.phoneE164)} ${client.instagramHandle ?? ''}`,
+        ).includes(clean),
+      )?.id ?? ''
+    );
+  }, [initialClientSearch, sortedClients]);
 
-  const filteredAssignClients = useMemo(() => {
-    const clean = normalizeToken(clientSearch);
-    const sorted = clients.toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
-    if (!clean) return sorted;
-    return sorted.filter((client) => {
-      const haystack = normalizeToken(
-        `${client.fullName} ${client.phoneE164} ${formatPhoneDisplay(client.phoneE164)} ${client.instagramHandle ?? ''}`,
-      );
-      return haystack.includes(clean);
-    });
-  }, [clients, clientSearch]);
-
-  const effectiveAssignClientId = filteredAssignClients.some((c) => c.id === assignClientId)
+  const effectiveAssignClientId = sortedClients.some((c) => c.id === assignClientId)
     ? assignClientId
-    : (filteredAssignClients[0]?.id ?? '');
+    : matchedInitialClientId || (sortedClients[0]?.id ?? '');
   const effectiveAssignPackageId = assignPackageId || activeCatalogPackages[0]?.id || '';
   const selectedAssignClient =
-    filteredAssignClients.find((c) => c.id === effectiveAssignClientId) ?? null;
+    sortedClients.find((c) => c.id === effectiveAssignClientId) ?? null;
   const selectedAssignPackage =
     activeCatalogPackages.find((p) => p.id === effectiveAssignPackageId) ?? null;
 
-  if (hideNearRewards && hideUnsupportedBanner && !packagesSupported) {
+  if (hideUnsupportedBanner && !packagesSupported) {
     return null;
   }
 
   return (
     <VStack gap={5}>
-      {!hideNearRewards ? (
-        <SurfaceCard
-          title="Cerca de su premio"
-          subtitle={
-            loyaltyProgram
-              ? `${loyaltyProgram.name} (${loyaltyProgram.stampsRequired} sellos). Invita a tus clientas más fieles a canjear o completar su tarjeta.`
-              : 'Activa tu tarjeta de sellos en Fidelización para premiar a tus clientas frecuentes.'
-          }
-          count={nearRewardClients.length}
-        >
-          {nearRewardClients.length === 0 ? (
-            <VStack padding={4}>
-              <EmptyStateCard
-                framed={false}
-                isCompact
-                title="Aún no hay clientas cerca de su premio"
-                description="Cuando una clienta esté a 2 visitas o menos de llenar su tarjeta aparecerá aquí."
-                actions={
-                  !loyaltyProgram || !loyaltyProgram.isActive ? (
-                    <Button
-                      label="Configurar sellos"
-                      variant="secondary"
-                      size="sm"
-                      href={fidelizacionHref({ tab: 'sellos' })}
-                    />
-                  ) : undefined
-                }
-              />
-            </VStack>
-          ) : (
-            <VStack className="ad-row-list" gap={0}>
-              {nearRewardClients.map((entry) => {
-                const required = Math.max(1, entry.summary.stampsRequired);
-                const totalSlots = Math.min(12, required);
-                const filledSlots = Math.min(
-                  totalSlots,
-                  Math.round((entry.summary.currentStamps / required) * totalSlots),
-                );
-                const nudgeMsg = entry.summary.isRewardReady
-                  ? `Hola ${entry.fullName}! Ya juntaste ${entry.summary.currentStamps} de ${entry.summary.stampsRequired} sellos en ${entry.summary.programName} de ${salonName}. Tienes listo tu premio (${entry.summary.rewardLabel}) para tu próxima cita!`
-                  : `Hola ${entry.fullName}! Llevas ${entry.summary.currentStamps} de ${entry.summary.stampsRequired} sellos en ${entry.summary.programName} de ${salonName}. Te ${entry.summary.remainingForReward === 1 ? 'falta solo 1 visita' : `faltan solo ${entry.summary.remainingForReward} visitas`} para ganar ${entry.summary.rewardLabel}. ¿Agendamos tu siguiente cita?`;
-
-                return (
-                  <ActionRow
-                    key={entry.clientId}
-                    leading={<Avatar name={entry.fullName} size="sm" />}
-                    title={
-                      <HStack gap={2} align="center" wrap="wrap">
-                        <Text weight="semibold">{entry.fullName}</Text>
-                        <StatusTag
-                          tone={entry.summary.isRewardReady ? 'success' : 'accent'}
-                          hasTabularNumbers
-                          label={`${entry.summary.currentStamps}/${entry.summary.stampsRequired} sellos`}
-                        />
-                      </HStack>
-                    }
-                    subtitle={
-                      <HStack gap={2} wrap="wrap" align="center">
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {formatPhoneDisplay(entry.phoneE164)}
-                        </Text>
-                        {entry.instagramHandle ? (
-                          <Link
-                            href={formatInstagramUrl(entry.instagramHandle)}
-                            isExternalLink
-                            type="supporting"
-                          >
-                            {formatInstagramDisplay(entry.instagramHandle)}
-                          </Link>
-                        ) : null}
-                        <Text type="supporting" color="secondary">
-                          Premio: {entry.summary.rewardLabel}
-                        </Text>
-                      </HStack>
-                    }
-                    meta={
-                      <ul className="ad-stamps" aria-hidden="true">
-                        {Array.from({ length: totalSlots }, (_, idx) => (
-                          <li
-                            key={idx}
-                            className="ad-stamp"
-                            data-on={idx < filledSlots ? 'true' : 'false'}
-                          />
-                        ))}
-                      </ul>
-                    }
-                    status={
-                      <StatusTag
-                        tone={entry.summary.isRewardReady ? 'success' : 'neutral'}
-                        hasTabularNumbers
-                        label={
-                          entry.summary.isRewardReady
-                            ? '¡Premio listo!'
-                            : `Faltan ${entry.summary.remainingForReward}`
-                        }
-                      />
-                    }
-                    actions={
-                      <HStack gap={2} align="center" wrap="wrap" className="ad-cl-row-actions">
-                        <Button
-                          type="button"
-                          label="Ver ficha"
-                          size="sm"
-                          variant="secondary"
-                          className="ad-cl-touch-btn"
-                          onClick={() => onOpenClientById(entry.clientId)}
-                        />
-                        <Button
-                          label="WhatsApp"
-                          size="sm"
-                          variant="primary"
-                          className="ad-cl-touch-btn"
-                          icon={<MessageCircle size={14} aria-hidden="true" />}
-                          href={buildWhatsAppLink(entry.phoneE164, nudgeMsg)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                      </HStack>
-                    }
-                  />
-                );
-              })}
-            </VStack>
-          )}
-        </SurfaceCard>
-      ) : null}
-
       <VStack className="ad-split" gap={0}>
         <SurfaceCard
           title="Paquetes asignados a clientas"
@@ -409,42 +275,30 @@ export function ClientLoyaltyTab({
                   effectiveAssignClientId,
                   effectiveAssignPackageId,
                   assignNotes,
+                  {
+                    recordPayment,
+                    ...(recordPayment ? { paymentMethod } : {}),
+                  },
                 );
                 if (ok) {
                   setAssignNotes('');
-                  setClientSearch('');
                 }
               }}
             >
               <VStack gap={3}>
-                <TextInput
-                  type="search"
-                  size="sm"
-                  label="Buscar clienta"
-                  placeholder="Filtra por nombre, WhatsApp o @instagram..."
-                  startIcon={<Search size={14} aria-hidden="true" />}
-                  hasClear
-                  value={clientSearch}
-                  onChange={setClientSearch}
-                  description={
-                    clientSearch.trim()
-                      ? `${filteredAssignClients.length} ${filteredAssignClients.length === 1 ? 'coincidencia' : 'coincidencias'}`
-                      : undefined
-                  }
-                />
                 <Selector
                   label="Clienta"
                   value={effectiveAssignClientId}
                   onChange={(v) => v && setAssignClientId(v)}
-                  hasSearch={filteredAssignClients.length > 6}
-                  searchPlaceholder="Buscar en la lista..."
-                  emptyText="Sin clientas con ese filtro"
+                  hasSearch={sortedClients.length > 5}
+                  searchPlaceholder="Buscar por nombre o WhatsApp..."
+                  emptySearchText="Sin clientas con ese filtro"
                   description={
                     selectedAssignClient
                       ? `WhatsApp: ${formatPhoneDisplay(selectedAssignClient.phoneE164)}`
                       : undefined
                   }
-                  options={filteredAssignClients.map((c) => ({
+                  options={sortedClients.map((c) => ({
                     value: c.id,
                     label: c.fullName,
                     description: formatPhoneDisplay(c.phoneE164),
@@ -465,9 +319,24 @@ export function ClientLoyaltyTab({
                     description: `${p.totalSessions} sesiones · ${formatCurrency(p.priceCents, currency)}`,
                   }))}
                 />
+                <Switch
+                  label="Registrar cobro en Caja"
+                  value={recordPayment}
+                  onChange={setRecordPayment}
+                />
+                {recordPayment ? (
+                  <FilterPillBar
+                    ariaLabel="Método de pago"
+                    mode="segmented"
+                    size="sm"
+                    value={paymentMethod}
+                    options={PACKAGE_PAYMENT_METHOD_OPTIONS}
+                    onChange={setPaymentMethod}
+                  />
+                ) : null}
                 <TextInput
                   label="Nota (opcional)"
-                  placeholder="Ejemplo: pagado en efectivo o transferencia"
+                  placeholder="Ejemplo: pagado al finalizar cita o regalo"
                   value={assignNotes}
                   onChange={setAssignNotes}
                   isOptional

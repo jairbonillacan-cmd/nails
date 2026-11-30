@@ -37,7 +37,9 @@ export interface AgendaLinkParams {
   q?: string;
   tab?: AgendaTabParam;
   new?: boolean;
+  block?: boolean;
   collect?: string;
+  bookingId?: string;
   clientName?: string;
   clientPhone?: string;
   clientInstagram?: string;
@@ -56,6 +58,7 @@ type CajaTabParam =
   | 'paquetes';
 type CajaSubParam = 'coupons' | 'packages';
 type CajaMethodParam = 'cash' | 'card' | 'transfer';
+type CajaActionParam = 'movement' | 'close';
 
 export interface CajaLinkParams {
   tab?: CajaTabParam;
@@ -66,6 +69,7 @@ export interface CajaLinkParams {
   staff?: string;
   method?: CajaMethodParam;
   quickSaleProductId?: string;
+  action?: CajaActionParam;
   q?: string;
 }
 
@@ -271,8 +275,11 @@ export function agendaHref(params?: AgendaLinkParams): string {
     if (q) qs.set('q', q);
     if (params.tab) qs.set('tab', params.tab);
     if (params.new) qs.set('new', '1');
+    if (params.block) qs.set('block', '1');
     const collect = cleanString(params.collect);
     if (collect) qs.set('collect', collect);
+    const bookingId = cleanString(params.bookingId);
+    if (bookingId) qs.set('bookingId', bookingId);
     const clientName = cleanString(params.clientName);
     if (clientName) qs.set('clientName', clientName);
     const clientPhone = cleanString(params.clientPhone);
@@ -311,8 +318,12 @@ export function parseAgendaParams(input: AdminSearchParamsInput): AgendaLinkPara
   if (tab) out.tab = tab;
   const rawNew = cleanString(reader.get('new'));
   if (rawNew === '1' || rawNew === 'true') out.new = true;
+  const rawBlock = cleanString(reader.get('block'));
+  if (rawBlock === '1' || rawBlock === 'true') out.block = true;
   const collect = cleanString(reader.get('collect'));
   if (collect) out.collect = collect;
+  const bookingId = cleanString(reader.get('bookingId'));
+  if (bookingId) out.bookingId = bookingId;
   const clientName = cleanString(reader.get('clientName'));
   if (clientName) out.clientName = clientName;
   const clientPhone = cleanString(reader.get('clientPhone'));
@@ -329,6 +340,7 @@ export function parseAgendaParams(input: AdminSearchParamsInput): AgendaLinkPara
 }
 
 const CAJA_METHODS = new Set<CajaMethodParam>(['cash', 'card', 'transfer']);
+const CAJA_ACTIONS = new Set<CajaActionParam>(['movement', 'close']);
 
 function normalizeCajaTab(raw: string | null | undefined): CajaTabParam | undefined {
   const cleaned = cleanString(raw);
@@ -367,6 +379,7 @@ export function cajaHref(params?: CajaLinkParams): string {
     if (params.method) qs.set('method', params.method);
     const quickSaleProductId = cleanString(params.quickSaleProductId);
     if (quickSaleProductId) qs.set('quickSaleProductId', quickSaleProductId);
+    if (params.action) qs.set('action', params.action);
     const q = cleanString(params.q);
     if (q) qs.set('q', q);
   }
@@ -392,6 +405,8 @@ export function parseCajaParams(input: AdminSearchParamsInput): CajaLinkParams {
   if (method) out.method = method;
   const quickSaleProductId = cleanString(reader.get('quickSaleProductId'));
   if (quickSaleProductId) out.quickSaleProductId = quickSaleProductId;
+  const action = pickOne(reader.get('action'), CAJA_ACTIONS);
+  if (action) out.action = action;
   const q = cleanString(reader.get('q'));
   if (q) out.q = q;
   return out;

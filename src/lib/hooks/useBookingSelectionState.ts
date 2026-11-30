@@ -313,6 +313,7 @@ export function useBookingSelectionState({
     nextMonthStartKey,
     canAdvanceMonth,
     clientForm,
+    initialContact,
   };
 }
 

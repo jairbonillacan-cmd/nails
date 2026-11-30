@@ -10,16 +10,13 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import {
-  ArrowRight,
   Check,
-  Palette,
-  Plug,
   RotateCcw,
   Save,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
-import { PageHeader, PageSkeleton, StatusTag, SurfaceCard } from '@/components/ui';
+import { PageHeader, PageSkeleton, StatusTag } from '@/components/ui';
 import { DepositSettingsSection } from '@/components/admin/marca/DepositSettingsSection';
 import { BookingPoliciesCard } from '@/components/admin/marca/AdvancedPoliciesSection';
 import { BookingPageSettingsSection } from '@/components/admin/marca/BookingPageSettingsSection';
@@ -36,9 +33,6 @@ import {
 } from '@/components/admin/marca/brandFormUtils';
 import {
   ajustesHref,
-  cajaHref,
-  integracionesHref,
-  marcaHref,
   parseAjustesParams,
   type AjustesLinkParams,
   type AjustesTabParam,
@@ -193,50 +187,6 @@ export default function AdminSettingsPage() {
               </Text>
             ) : undefined
           }
-          actions={
-            isDirty ? (
-              <HStack gap={2} align="center" wrap="wrap">
-                <StatusTag label="Cambios sin guardar" tone="warning" className="fx-pop" />
-                <Button
-                  type="button"
-                  label="Descartar"
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} aria-hidden="true" />}
-                  isDisabled={saving}
-                  onClick={discardChanges}
-                />
-                <Button
-                  type="button"
-                  label={saving ? 'Guardando…' : 'Guardar cambios'}
-                  variant="primary"
-                  size="sm"
-                  icon={<Save size={15} aria-hidden="true" />}
-                  isLoading={saving}
-                  isDisabled={saving || Boolean(clabeError)}
-                  onClick={() => void submitSave()}
-                />
-              </HStack>
-            ) : (
-              <HStack gap={2} align="center" wrap="wrap">
-                <StatusTag label="Todo guardado" tone="success" />
-                <Button
-                  label="Mi página"
-                  variant="secondary"
-                  size="sm"
-                  icon={<Palette size={14} aria-hidden="true" />}
-                  href={marcaHref()}
-                />
-                <Button
-                  label="Conexiones"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Plug size={14} aria-hidden="true" />}
-                  href={integracionesHref()}
-                />
-              </HStack>
-            )
-          }
         />
 
         {errorMsg ? (
@@ -271,44 +221,15 @@ export default function AdminSettingsPage() {
             aria-busy={saving || undefined}
           >
             {activeTab === 'cobro' ? (
-              <VStack gap={4}>
-                <DepositSettingsSection
-                  draft={draft}
-                  isDepositEnabled={isDepositEnabled}
-                  depositAmountCents={depositAmountCents}
-                  depositBeneficiary={depositBeneficiary}
-                  mercadoPagoConfigured={data.integration.mercadoPagoConfigured}
-                  highlighted={focusTarget === 'clabe' || focusTarget === 'cobro'}
-                  onUpdateDraft={updateDraft}
-                />
-                <SurfaceCard padded>
-                  <HStack justify="between" align="center" wrap="wrap" gap={3}>
-                    <VStack gap={0.5} className="rb-grow">
-                      <Text weight="semibold" size="sm">
-                        Accesos relacionados con cobros
-                      </Text>
-                      <Text type="supporting" color="secondary">
-                        Revisa comprobantes pendientes en Caja o consulta tus métodos de cobro en Conexiones.
-                      </Text>
-                    </VStack>
-                    <HStack gap={2} wrap="wrap">
-                      <Button
-                        label="Anticipos en Caja"
-                        variant="secondary"
-                        size="sm"
-                        icon={<ArrowRight size={14} aria-hidden="true" />}
-                        href={cajaHref({ tab: 'anticipos' })}
-                      />
-                      <Button
-                        label="Ver Conexiones"
-                        variant="ghost"
-                        size="sm"
-                        href={integracionesHref()}
-                      />
-                    </HStack>
-                  </HStack>
-                </SurfaceCard>
-              </VStack>
+              <DepositSettingsSection
+                draft={draft}
+                isDepositEnabled={isDepositEnabled}
+                depositAmountCents={depositAmountCents}
+                depositBeneficiary={depositBeneficiary}
+                mercadoPagoConfigured={data.integration.mercadoPagoConfigured}
+                highlighted={focusTarget === 'clabe' || focusTarget === 'cobro'}
+                onUpdateDraft={updateDraft}
+              />
             ) : null}
 
             {activeTab === 'politicas' ? (

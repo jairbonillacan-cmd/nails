@@ -284,4 +284,48 @@ describe('useBookingDraft storage helpers', () => {
       }),
     ).toBeNull();
   });
+
+  it('ignores signed-in baselineContact prefill for draft detection and hydration unless user diverges', () => {
+    const baseline = {
+      clientName: 'Sofía Ramírez',
+      clientPhone: '2221234567',
+      clientInstagram: '@sofi.nails',
+      clientEmail: 'sofia@example.com',
+      clientBirthday: '1998-05-14',
+    };
+    const prefillOnlyDraft = sanitizeBookingDraftFields({
+      serviceId: 'srv-rubber',
+      clientName: 'Sofía Ramírez',
+      clientPhone: '+52 222 123 4567',
+      clientInstagram: '@sofi.nails',
+      clientEmail: 'sofia@example.com',
+      clientBirthday: '1998-05-14',
+    });
+
+    expect(hasMeaningfulBookingDraft(prefillOnlyDraft, 'srv-rubber', baseline)).toBe(false);
+    expect(
+      resolveBookingDraftHydration(prefillOnlyDraft, {
+        validServiceIds: new Set(['srv-rubber']),
+        validAddonIds: new Set(),
+        defaultServiceId: 'srv-rubber',
+        baselineContact: baseline,
+      }),
+    ).toBeNull();
+
+    const editedDraft = {
+      ...prefillOnlyDraft,
+      clientNotes: 'Con glitter sutil',
+    };
+    expect(hasMeaningfulBookingDraft(editedDraft, 'srv-rubber', baseline)).toBe(true);
+    expect(
+      resolveBookingDraftHydration(editedDraft, {
+        validServiceIds: new Set(['srv-rubber']),
+        validAddonIds: new Set(),
+        defaultServiceId: 'srv-rubber',
+        baselineContact: baseline,
+      }),
+    ).toEqual({
+      clientNotes: 'Con glitter sutil',
+    });
+  });
 });

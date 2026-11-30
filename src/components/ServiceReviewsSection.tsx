@@ -95,13 +95,13 @@ export function ServiceReviewsSection({
           <VStack gap={1} maxWidth={680}>
             <Heading level={2} id="srv-reviews-heading" className="lk-serif rb-h2">
               {hasServiceReviews
-                ? `Opiniones verificadas de ${serviceName}`
-                : `Opiniones verificadas en ${studioName}`}
+                ? `Opiniones de ${serviceName}`
+                : `Opiniones sobre ${studioName}`}
             </Heading>
             <Text type="supporting" color="secondary" textWrap="pretty">
               {hasServiceReviews
-                ? `Reseñas publicadas únicamente por clientas que completaron su cita de ${serviceName}.`
-                : `${serviceName} aún está recibiendo sus primeras reseñas dedicadas. Mientras tanto, así califican nuestras clientas verificadas a ${studioName}.`}
+                ? `Experiencias reales de clientas que completaron su cita de ${serviceName}.`
+                : `${serviceName} aún suma sus primeras opiniones dedicadas. Así califican nuestras clientas a ${studioName}.`}
             </Text>
           </VStack>
 
@@ -114,7 +114,7 @@ export function ServiceReviewsSection({
                   icon={<Star size={14} aria-hidden="true" />}
                 />
                 <Token
-                  label={`${serviceReviews.length} ${serviceReviews.length === 1 ? 'reseña verificada' : 'reseñas verificadas'}`}
+                  label={`${serviceReviews.length} ${serviceReviews.length === 1 ? 'reseña' : 'reseñas'}`}
                   size="md"
                   icon={<ShieldCheck size={14} aria-hidden="true" />}
                 />
@@ -137,7 +137,6 @@ export function ServiceReviewsSection({
               <Card key={review.id} padding={5} variant="default" elevation="low" className="fx-card-lift">
                 <VStack gap={3} justify="between" height="100%">
                   <VStack gap={2}>
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
                       <HStack gap={1.5} align="center">
                         <HStack gap={0.5} align="center" className="lk-cereza-text">
                           {STAR_INDICES.map((star) => (
@@ -153,8 +152,6 @@ export function ServiceReviewsSection({
                           {review.rating}.0 / 5
                         </Text>
                       </HStack>
-                      <Token label="Cita verificada" size="sm" color="green" />
-                    </HStack>
 
                     <Text as="p" type="body" textWrap="pretty">
                       “{review.comment}”

@@ -143,6 +143,9 @@ export default function AdminBookingsPage() {
   const checkoutBooking = ws.checkoutBookingId
     ? ws.bookings.find((b) => b.id === ws.checkoutBookingId) ?? null
     : null;
+  const rescheduleBooking = ws.rescheduleBookingId
+    ? ws.bookings.find((b) => b.id === ws.rescheduleBookingId) ?? null
+    : null;
   const pendingCancelBooking = actions.pendingCancelBookingId
     ? ws.bookings.find((b) => b.id === actions.pendingCancelBookingId) ?? null
     : null;
@@ -521,6 +524,7 @@ export default function AdminBookingsPage() {
           popoverBooking,
           checkoutBooking,
           checkoutSessionKey: ws.checkoutSessionKey,
+          rescheduleBooking,
           blockOpen: ws.blockOpen,
           blockSessionKey: ws.blockSessionKey,
           waitlistOpen: ws.waitlistOpen,
@@ -538,6 +542,12 @@ export default function AdminBookingsPage() {
           onManualOpenChange: ws.setManualOpen,
           onClosePopover: () => ws.setPopoverBookingId(null),
           onCloseCheckout: () => ws.setCheckoutBookingId(null),
+          onOpenAdminReschedule: (booking) => {
+            ws.setPopoverBookingId(null);
+            ws.setRescheduleBookingId(booking.id);
+          },
+          onCloseAdminReschedule: () => ws.setRescheduleBookingId(null),
+          onConfirmAdminReschedule: actions.rescheduleAdmin,
           onBlockOpenChange: ws.setBlockOpen,
           onWaitlistOpenChange: ws.setWaitlistOpen,
           onDismissCancelPin: () => {
@@ -547,17 +557,29 @@ export default function AdminBookingsPage() {
           onOpenManualModal: ws.openManualModal,
           onOpenCheckout: ws.openCheckoutDrawer,
           onScheduleRetouch: (booking) => {
-            const prefill = buildRetouchPrefill(booking, data.settings, ws.tz);
             ws.setCheckoutBookingId(null);
-            ws.openManualModal(prefill.staffId, {
-              serviceId: prefill.serviceId,
-              extraServiceIds: prefill.extraServiceIds,
-              staffId: prefill.staffId,
-              startDate: prefill.startDate,
-              clientName: prefill.clientName,
-              clientPhone: prefill.clientPhone,
-              clientInstagram: prefill.clientInstagram,
-              internalNotes: prefill.internalNotes,
+            if (booking.status === 'completed') {
+              const prefill = buildRetouchPrefill(booking, data.settings, ws.tz);
+              ws.openManualModal(prefill.staffId, {
+                serviceId: prefill.serviceId,
+                extraServiceIds: prefill.extraServiceIds,
+                staffId: prefill.staffId,
+                startDate: prefill.startDate,
+                clientName: prefill.clientName,
+                clientPhone: prefill.clientPhone,
+                clientInstagram: prefill.clientInstagram,
+                internalNotes: prefill.internalNotes,
+              });
+              return;
+            }
+            ws.openManualModal(booking.staffId, {
+              serviceId: booking.serviceId,
+              extraServiceIds: booking.extraServiceIds,
+              staffId: booking.staffId,
+              startDate: ws.todayKey,
+              clientName: booking.client.fullName,
+              clientPhone: booking.client.phoneE164,
+              clientInstagram: booking.clientInstagram ?? booking.client.instagramHandle ?? undefined,
             });
           },
           onUpdateStatus: actions.updateStatus,

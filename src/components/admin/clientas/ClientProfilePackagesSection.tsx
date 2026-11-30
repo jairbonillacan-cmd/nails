@@ -6,16 +6,28 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Switch } from '@astryxdesign/core/Switch';
 import { Package, PackageCheck, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import type { ServicePackage } from '@/lib/types';
 import {
   ConfirmActionDialog,
+  FilterPillBar,
   PackageStatusTag,
   StatusTag,
   SurfaceCard,
+  type FilterPillOption,
 } from '@/components/ui';
+import type { PackageAssignPaymentOptions } from './ClientLoyaltyTab';
 import type { ClientPackageRow } from './clientasTypes';
+
+type PackagePaymentMethod = NonNullable<PackageAssignPaymentOptions['paymentMethod']>;
+
+const PAYMENT_METHOD_OPTIONS: readonly FilterPillOption<PackagePaymentMethod>[] = [
+  { value: 'cash', label: 'Efectivo' },
+  { value: 'card', label: 'Tarjeta' },
+  { value: 'transfer', label: 'Transferencia' },
+];
 
 interface ClientProfilePackagesSectionProps {
   clientId: string;
@@ -30,6 +42,7 @@ interface ClientProfilePackagesSectionProps {
     targetClientId: string,
     targetPackageId: string,
     notesText: string,
+    payment?: PackageAssignPaymentOptions,
   ) => Promise<boolean>;
   onRedeemPackageSession: (pkg: ClientPackageRow) => Promise<void>;
   onCancelPackage: (pkg: ClientPackageRow) => Promise<void>;
@@ -49,6 +62,8 @@ export function ClientProfilePackagesSection({
   onCancelPackage,
 }: ClientProfilePackagesSectionProps) {
   const [fichaPackageId, setFichaPackageId] = useState('');
+  const [recordPayment, setRecordPayment] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<PackagePaymentMethod>('cash');
   const [confirmCancelPkg, setConfirmCancelPkg] = useState<ClientPackageRow | null>(null);
   const effectiveFichaPackageId = fichaPackageId || activeCatalogPackages[0]?.id || '';
   const selectedFichaPkg =
@@ -153,9 +168,29 @@ export function ClientProfilePackagesSection({
                 label="Asignar"
                 isLoading={assigningPkg}
                 isDisabled={assigningPkg || !effectiveFichaPackageId}
-                onClick={() => void onAssignPackage(clientId, effectiveFichaPackageId, '')}
+                onClick={() =>
+                  void onAssignPackage(clientId, effectiveFichaPackageId, '', {
+                    recordPayment,
+                    ...(recordPayment ? { paymentMethod } : {}),
+                  })
+                }
               />
             </HStack>
+            <Switch
+              label="Registrar cobro en Caja"
+              value={recordPayment}
+              onChange={setRecordPayment}
+            />
+            {recordPayment ? (
+              <FilterPillBar
+                ariaLabel="Método de pago"
+                mode="segmented"
+                size="sm"
+                value={paymentMethod}
+                options={PAYMENT_METHOD_OPTIONS}
+                onChange={setPaymentMethod}
+              />
+            ) : null}
             {selectedFichaPkg ? (
               <Text type="supporting" color="secondary" hasTabularNumbers>
                 {selectedFichaPkg.totalSessions} sesiones ·{' '}

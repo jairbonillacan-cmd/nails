@@ -2117,6 +2117,7 @@ function assembleClientPortalSnapshot(params: {
   nowMs: number;
 }): ClientPortalSnapshotDTO {
   const tz = params.timezone.trim() || 'America/Mexico_City';
+  const todayKey = getDateKeyInTimezone(new Date(params.nowMs), tz);
   const serviceById = new Map(
     params.serviceRows.map((row) => {
       const mapped = mapServiceRow(row);
@@ -2138,11 +2139,13 @@ function assembleClientPortalSnapshot(params: {
       const st = staffById.get(b.staffId);
       const serviceSlug = svc?.slug ?? '';
       const staffBookingSlug = st?.bookingSlug ?? '';
-      const suggestedDateKey = computeSuggestedTouchUpDateKey({
+      const rawSuggestedDateKey = computeSuggestedTouchUpDateKey({
         startAt: b.startAt,
         daysAhead: 21,
         timezone: tz,
       });
+      const suggestedDateKey =
+        rawSuggestedDateKey >= todayKey ? rawSuggestedDateKey : undefined;
       return {
         id: b.id,
         bookingCode: b.bookingCode,
@@ -2154,6 +2157,7 @@ function assembleClientPortalSnapshot(params: {
         totalDurationMinutes: b.totalDurationMinutes,
         totalPriceCents: b.totalPriceCents,
         depositAmountCents: b.depositAmountCents,
+        hasPaymentProof: Boolean(b.paymentProofUrl?.trim()),
         serviceId: b.serviceId,
         serviceName: svc?.name ?? 'Servicio',
         serviceSlug,
@@ -2168,6 +2172,7 @@ function assembleClientPortalSnapshot(params: {
           serviceSlug,
           staffSlug: staffBookingSlug,
           suggestedDateKey,
+          paso: 'horario',
         }),
       };
     });
@@ -2193,8 +2198,10 @@ function assembleClientPortalSnapshot(params: {
   const portalPackages = params.packageRows.map((row) => {
     const mapped = mapClientPackageRow(row);
     const balance = computeClientPackageBalance(mapped, params.nowMs);
+    const svc = serviceById.get(mapped.serviceId);
     return toPublicClientPackageDTO(mapped, {
-      serviceName: serviceById.get(mapped.serviceId)?.name ?? 'Servicio',
+      serviceName: svc?.name ?? 'Servicio',
+      serviceSlug: svc?.slug ?? '',
       remainingSessions: balance.remainingSessions,
       effectiveStatus: balance.effectiveStatus,
     });

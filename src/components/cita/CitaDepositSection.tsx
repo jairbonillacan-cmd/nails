@@ -9,7 +9,6 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Check, ExternalLink } from 'lucide-react';
 import { CopyableField } from '@/components/ui/CopyableField';
-import { BookingStatusTag } from '@/components/ui/StatusTag';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { resolveDepositInstructions } from '@/lib/cita/cita-settings';
 import { formatCurrency } from '@/lib/format';
@@ -69,7 +68,6 @@ export function CitaDepositSection({
         title="Tu solicitud está en revisión"
         subtitle="Siguiente paso · En revisión por el estudio"
         icon={<BrandIcon name="pago-despues" size={1.375} className="lk-cereza-text" />}
-        badge={<BookingStatusTag status={booking.status} size="sm" />}
         className="ck-panel rb-deposit fx-fade-up"
       >
         <Text type="supporting" textWrap="pretty">
@@ -106,7 +104,6 @@ export function CitaDepositSection({
         headingLevel={2}
         title="Comprobante recibido · En revisión por el estudio"
         icon={<BrandIcon name="cita-confirmada" size={1.625} className="lk-cereza-text fx-pop" />}
-        badge={<BookingStatusTag status={booking.status} hasPaymentProof size="sm" />}
         className="ck-panel rb-deposit fx-fade-up"
       >
         <VStack gap={3}>
@@ -209,7 +206,6 @@ export function CitaDepositSection({
       title={`Anticipo de ${displayAmount}`}
       subtitle="Siguiente paso · Confirma tu horario · Se descuenta de tu total"
       icon={<BrandIcon name="pago-despues" size={1.375} className="lk-cereza-text" />}
-      badge={<BookingStatusTag status={booking.status} size="sm" />}
       className="ck-panel rb-deposit fx-fade-up"
     >
       <VStack gap={3}>
@@ -276,8 +272,17 @@ export function CitaDepositSection({
               value={settings.depositClabe}
               copyValue={cleanClabe}
               copyLabel="Copiar CLABE"
-              copiedLabel="CLABE copiada ✓"
+              copiedLabel="CLABE copiada"
               feedbackMessage="CLABE copiada al portapapeles"
+              monospace
+            />
+
+            <CopyableField
+              label="Concepto sugerido"
+              value={booking.bookingCode}
+              copyLabel="Copiar concepto"
+              copiedLabel="Concepto copiado"
+              feedbackMessage="Concepto copiado al portapapeles"
               monospace
             />
 

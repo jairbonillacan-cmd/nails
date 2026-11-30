@@ -145,8 +145,6 @@ export function ClientSignInDialog({
         </VStack>
 
         <VStack gap={4} className="rb-signin-body">
-          {otp.error ? <Banner status="error" role="alert" title={otp.error} /> : null}
-
           {!isCodeStep ? (
             <form onSubmit={handleRequest} noValidate key="phone" className="fx-sheet-in">
               <VStack gap={4}>

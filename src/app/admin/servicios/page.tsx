@@ -468,6 +468,7 @@ export default function AdminServicesPage() {
         ) : (
           <AddonsManagerSection
             addons={data.addons}
+            services={data.services}
             currency={currency}
             onRefresh={async () => {
               invalidateAdminDomain('services');

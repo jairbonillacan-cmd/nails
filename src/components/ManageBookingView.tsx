@@ -104,6 +104,10 @@ export function ManageBookingView({
   );
   const hasPaymentProof = Boolean(booking.paymentProofUrl?.trim());
   const requiresDeposit = hasConfiguredDeposit(settings, booking.depositAmountCents);
+  const needsImmediateAction =
+    ((booking.status === 'pending_confirmation' || booking.status === 'pending_payment') &&
+      !hasPaymentProof) ||
+    (booking.status === 'completed' && !manage.reviewSaved);
   const depositSummaryLabel =
     booking.status === 'canceled'
       ? 'Anticipo (cita cancelada)'
@@ -232,7 +236,7 @@ export function ManageBookingView({
           </VStack>
         ) : null}
 
-        <VStack className="ck-layout">
+        <VStack className="ck-layout" data-action-first={needsImmediateAction ? 'true' : undefined}>
           <VStack gap={4} className="ck-main-col">
             {booking.status === 'completed' ? (
               <>

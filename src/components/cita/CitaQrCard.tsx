@@ -5,7 +5,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Check, Download, QrCode, Share2 } from 'lucide-react';
+import { QrCode, Share2 } from 'lucide-react';
 import { CopyableField } from '@/components/ui/CopyableField';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
@@ -19,7 +19,7 @@ interface CitaQrCardProps {
 }
 
 export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProps) {
-  const downloadFeedback = useEphemeralMessage(2600);
+  const shareFeedback = useEphemeralMessage(2600);
   const { canShare, shareUrl } = useWebShare();
   const qrLabel = `Código QR de tu cita ${bookingCode} en ${salonName}`;
   const qrSvgMarkup = useMemo(
@@ -30,21 +30,6 @@ export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProp
     () => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvgMarkup)}`,
     [qrSvgMarkup],
   );
-
-  const handleDownloadQrSvg = () => {
-    const blob = new Blob([qrSvgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = `cita-${bookingCode.toLowerCase()}-qr.svg`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(objectUrl);
-    downloadFeedback.show('QR descargado ✓');
-  };
-
-  const isDownloadedActive = Boolean(downloadFeedback.message);
 
   return (
     <SurfaceCard
@@ -73,8 +58,8 @@ export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProp
             label="Enlace de tu cita"
             value={manageUrl}
             copyLabel="Copiar enlace"
-            copiedLabel="Enlace copiado ✓"
-            feedbackMessage="Enlace copiado ✓"
+            copiedLabel="Enlace copiado"
+            feedbackMessage="Enlace copiado"
           />
           <HStack gap={2} wrap="wrap" align="center">
             {canShare ? (
@@ -92,35 +77,20 @@ export function CitaQrCard({ bookingCode, salonName, manageUrl }: CitaQrCardProp
                     url: manageUrl,
                   }).then((outcome) => {
                     if (outcome === 'shared') {
-                      downloadFeedback.show('Enlace compartido ✓');
+                      shareFeedback.show('Enlace compartido');
                     }
                   });
                 }}
               />
             ) : null}
-            <Button
-              type="button"
-              label={isDownloadedActive ? 'QR descargado ✓' : 'Descargar QR'}
-              variant="ghost"
-              size="md"
-              className="fx-press"
-              icon={
-                isDownloadedActive ? (
-                  <Check size={15} aria-hidden="true" className="fx-pop" />
-                ) : (
-                  <Download size={15} aria-hidden="true" />
-                )
-              }
-              onClick={handleDownloadQrSvg}
-            />
             <Text
               type="supporting"
               color="accent"
               role="status"
               aria-live="polite"
-              className={downloadFeedback.message ? 'fx-fade-up' : 'rb-sr-only'}
+              className={shareFeedback.message ? 'fx-fade-up' : 'rb-sr-only'}
             >
-              {downloadFeedback.message ?? ''}
+              {shareFeedback.message ?? ''}
             </Text>
           </HStack>
         </VStack>

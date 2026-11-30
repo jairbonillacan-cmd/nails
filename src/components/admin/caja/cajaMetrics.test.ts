@@ -623,6 +623,103 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
       ok: false,
       error: 'El saldo disponible no puede superar el valor inicial de la tarjeta.',
     });
+
+    expect(
+      validateCouponEditorInput({
+        code: 'regalo-vip',
+        kind: 'gift_card',
+        discountType: 'fixed_cents',
+        value: 800,
+        remainingBalanceMxn: 800,
+        minSubtotalMxn: 0,
+        maxUses: 1,
+        expiresDate: '',
+        recipientName: 'Sofía',
+        isActive: true,
+        recordPayment: true,
+        paymentMethod: 'transfer',
+      }),
+    ).toEqual({
+      ok: true,
+      data: {
+        code: 'REGALO-VIP',
+        kind: 'gift_card',
+        discountType: 'fixed_cents',
+        discountValue: 80000,
+        remainingBalanceCents: 80000,
+        maxUses: 1,
+        minSubtotalCents: 0,
+        expiresAt: null,
+        recipientName: 'Sofía',
+        isActive: true,
+        recordPayment: true,
+        paymentMethod: 'transfer',
+      },
+    });
+
+    expect(
+      validateCouponEditorInput({
+        id: 'gc-edit-1',
+        code: 'regalo-edit',
+        kind: 'gift_card',
+        discountType: 'fixed_cents',
+        value: 500,
+        remainingBalanceMxn: 500,
+        minSubtotalMxn: 0,
+        maxUses: 1,
+        expiresDate: '',
+        recipientName: '',
+        isActive: true,
+        recordPayment: true,
+        paymentMethod: 'card',
+      }),
+    ).toEqual({
+      ok: true,
+      data: {
+        id: 'gc-edit-1',
+        code: 'REGALO-EDIT',
+        kind: 'gift_card',
+        discountType: 'fixed_cents',
+        discountValue: 50000,
+        remainingBalanceCents: 50000,
+        maxUses: 1,
+        minSubtotalCents: 0,
+        expiresAt: null,
+        recipientName: null,
+        isActive: true,
+      },
+    });
+
+    expect(
+      validateCouponEditorInput({
+        code: 'promo-verano',
+        kind: 'coupon',
+        discountType: 'percent',
+        value: 15,
+        remainingBalanceMxn: 0,
+        minSubtotalMxn: 0,
+        maxUses: 10,
+        expiresDate: '',
+        recipientName: '',
+        isActive: true,
+        recordPayment: true,
+        paymentMethod: 'cash',
+      }),
+    ).toEqual({
+      ok: true,
+      data: {
+        code: 'PROMO-VERANO',
+        kind: 'coupon',
+        discountType: 'percent',
+        discountValue: 15,
+        remainingBalanceCents: null,
+        maxUses: 10,
+        minSubtotalCents: 0,
+        expiresAt: null,
+        recipientName: null,
+        isActive: true,
+      },
+    });
   });
 
   it('computes today expected cash, reconciliation status, and WhatsApp summary text', () => {

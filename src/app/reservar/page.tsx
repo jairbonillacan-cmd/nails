@@ -54,6 +54,7 @@ interface ReservarSearchParams {
   layout?: string;
   slot?: string;
   inspo?: string;
+  paquete?: string;
 }
 
 const PLAIN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -125,6 +126,7 @@ export default async function ReservarPage({
         initialLayout={parseLayoutParam(params.layout)}
         initialSlot={params.slot?.trim() || undefined}
         initialInspoNote={params.inspo?.trim() || undefined}
+        initialPackageId={params.paquete?.trim() || undefined}
         siteOrigin={siteOrigin}
         emitBookingBreadcrumb
         initialClientProfile={initialClientProfile}

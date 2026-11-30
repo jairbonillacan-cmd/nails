@@ -137,6 +137,7 @@ export function ClientDirectoryTab({
       fullName: c.fullName,
       phoneE164: c.phoneE164,
       usualStaffId: metrics?.usualStaffId,
+      serviceId: metrics?.lastServiceId,
       instagramHandle: c.instagramHandle,
     });
 

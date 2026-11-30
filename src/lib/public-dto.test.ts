@@ -224,10 +224,12 @@ describe('Public DTO schemas and mappers (S3)', () => {
     if (!seededPkg) throw new Error('Expected seeded client package');
     const pkgDto = toPublicClientPackageDTO(seededPkg, {
       serviceName: 'Rubber',
+      serviceSlug: 'rubber',
       remainingSessions: 3,
       effectiveStatus: 'active',
     });
     expect(PublicClientPackageDTOSchema.safeParse(pkgDto).success).toBe(true);
+    expect(pkgDto.serviceSlug).toBe('rubber');
     expect('notes' in pkgDto).toBe(false);
     expect('redeemedBookingIds' in pkgDto).toBe(false);
 

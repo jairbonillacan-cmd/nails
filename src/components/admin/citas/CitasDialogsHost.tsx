@@ -55,6 +55,11 @@ const WaitlistPanel = dynamic(
   { ssr: false },
 );
 
+const AdminRescheduleDialog = dynamic(
+  () => import('./AdminRescheduleDialog').then((mod) => mod.AdminRescheduleDialog),
+  { ssr: false },
+);
+
 interface CitasDialogScope {
   data: AdminOverviewPayload;
   allBookings: readonly BookingWithRelations[];
@@ -79,6 +84,7 @@ interface CitasDialogState {
   popoverBooking: BookingWithRelations | null;
   checkoutBooking: BookingWithRelations | null;
   checkoutSessionKey: number;
+  rescheduleBooking: BookingWithRelations | null;
   blockOpen: boolean;
   blockSessionKey: number;
   waitlistOpen: boolean;
@@ -97,6 +103,15 @@ interface CitasDialogHandlers {
   onManualOpenChange: (open: boolean) => void;
   onClosePopover: () => void;
   onCloseCheckout: () => void;
+  onOpenAdminReschedule: (booking: BookingWithRelations) => void;
+  onCloseAdminReschedule: () => void;
+  onConfirmAdminReschedule: (params: {
+    bookingId: string;
+    startAt: string;
+    staffId: string;
+    durationMinutes: number;
+    summaryLabel: string;
+  }) => Promise<boolean>;
   onBlockOpenChange: (open: boolean) => void;
   onWaitlistOpenChange: (open: boolean) => void;
   onDismissCancelPin: () => void;
@@ -202,6 +217,7 @@ export function CitasDialogsHost({
             handlers.onClosePopover();
             handlers.onScheduleRetouch(booking);
           }}
+          onAdminReschedule={handlers.onOpenAdminReschedule}
           onSendReminder={handlers.onSendReminder}
           onRequestReschedule={handlers.onRequestReschedule}
         />
@@ -253,6 +269,21 @@ export function CitasDialogsHost({
             await handlers.onRefresh();
           }}
           onScheduleRetouch={handlers.onScheduleRetouch}
+        />
+      ) : null}
+
+      {state.rescheduleBooking ? (
+        <AdminRescheduleDialog
+          isOpen
+          booking={state.rescheduleBooking}
+          staff={data.staff}
+          lockedStaffId={lockedStaffId}
+          todayKey={todayKey}
+          timezone={tz}
+          onOpenChange={(open) => {
+            if (!open) handlers.onCloseAdminReschedule();
+          }}
+          onConfirmReschedule={handlers.onConfirmAdminReschedule}
         />
       ) : null}
 

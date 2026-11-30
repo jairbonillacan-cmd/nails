@@ -45,13 +45,13 @@ describe('parseAdminDateJump & quick search', () => {
     expect(parseAdminDateJump('NL-X7X475', todayKey, tz)).toBeNull();
   });
 
-  it('builds deep links with booking date, clientId, inventory, staff, and role-aware service targets', () => {
+  it('builds deep links with booking date, bookingId, clientId, inventory, staff, and role-aware service targets', () => {
     expect(
       buildQuickSearchBookingHref(
-        { bookingCode: 'NL-1042', startAt: '2026-11-29T16:00:00.000Z' },
+        { id: 'bk-1042', bookingCode: 'NL-1042', startAt: '2026-11-29T16:00:00.000Z' },
         tz,
       ),
-    ).toBe('/admin/citas?date=2026-11-29&q=NL-1042');
+    ).toBe('/admin/citas?date=2026-11-29&bookingId=bk-1042');
 
     expect(
       buildQuickSearchClientHref({ id: 'cli-1', phoneE164: '+522224123987' }),
@@ -153,5 +153,28 @@ describe('parseAdminDateJump & quick search', () => {
     if (!firstStaff) throw new Error('Expected active staff member');
     const staffResults = buildQuickSearchResults(payload, firstStaff.name.split(' ')[0] ?? '');
     expect(staffResults.matchedStaff.some((s) => s.id === firstStaff.id)).toBe(true);
+
+    const blockResults = buildQuickSearchResults(payload, 'bloquear');
+    expect(blockResults.matchedNav.some((n) => n.id === 'block-time' && n.href === '/admin/citas?block=1')).toBe(true);
+
+    const cashCloseResults = buildQuickSearchResults(payload, 'corte de caja');
+    expect(cashCloseResults.matchedNav.some((n) => n.id === 'caja-close' && n.href === '/admin/caja?action=close')).toBe(true);
+
+    const cashMoveResults = buildQuickSearchResults(payload, 'movimiento de caja');
+    expect(cashMoveResults.matchedNav.some((n) => n.id === 'caja-movement' && n.href === '/admin/caja?action=movement')).toBe(true);
+
+    const pkgResults = buildQuickSearchResults(payload, 'paquete prepagado');
+    expect(pkgResults.matchedNav.some((n) => n.id === 'assign-package' && n.href === '/admin/fidelizacion?tab=paquetes')).toBe(true);
+
+    const specialistPayload: AdminOverviewPayload = {
+      ...payload,
+      session: {
+        ...payload.session,
+        user: { ...owner, role: 'specialist', staffMemberId: firstStaff.id },
+      },
+    };
+    expect(buildQuickSearchResults(specialistPayload, 'corte de caja').matchedNav.some((n) => n.id === 'caja-close')).toBe(false);
+    expect(buildQuickSearchResults(specialistPayload, 'paquete prepagado').matchedNav.some((n) => n.id === 'assign-package')).toBe(false);
+    expect(buildQuickSearchResults(specialistPayload, 'bloquear').matchedNav.some((n) => n.id === 'block-time')).toBe(true);
   });
 });

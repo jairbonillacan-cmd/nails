@@ -12,8 +12,6 @@ import type { AppliedCouponState } from './bookingApi';
 
 interface CouponRedeemBoxProps {
   currency: 'MXN' | 'USD';
-  subtotalCents: number;
-  totalPriceCents: number;
   couponInput: string;
   appliedCoupon: AppliedCouponState | null;
   couponError: string | null;
@@ -26,8 +24,6 @@ interface CouponRedeemBoxProps {
 
 export function CouponRedeemBox({
   currency,
-  subtotalCents,
-  totalPriceCents,
   couponInput,
   appliedCoupon,
   couponError,
@@ -59,6 +55,8 @@ export function CouponRedeemBox({
               label="Código"
               placeholder="BIENVENIDA10 o GIFT500"
               autoCapitalize="characters"
+              hasAutoCorrect={false}
+              hasSpellCheck={false}
               value={couponInput}
               onChange={onChangeCouponInput}
               onEnter={onApplyCoupon}
@@ -79,33 +77,31 @@ export function CouponRedeemBox({
           />
         </HStack>
         {appliedCoupon ? (
-          <VStack gap={2} padding={3} className="rb-note fx-pop" role="status" aria-live="polite">
-            <HStack justify="between" align="center" gap={2} wrap="wrap">
-              <Text type="supporting" className="fx-save-pill" data-tone="success" hasTabularNumbers>
-                <Check size={13} aria-hidden="true" />
-                {appliedCoupon.code} aplicado · −{formatCurrency(appliedCoupon.discountCents, currency)}
-              </Text>
-              <Button
-                type="button"
-                label="Quitar"
-                variant="ghost"
-                size="md"
-                icon={<Trash2 size={14} aria-hidden="true" />}
-                className="fx-press"
-                isDisabled={isDisabled}
-                onClick={onRemoveCoupon}
-              />
-            </HStack>
-            <HStack justify="between" align="center" gap={2} wrap="wrap">
-              <Text type="supporting" color="secondary" hasTabularNumbers>
-                Subtotal {formatCurrency(subtotalCents, currency)} − Descuento{' '}
-                {formatCurrency(appliedCoupon.discountCents, currency)}
-              </Text>
-              <Text type="supporting" weight="bold" hasTabularNumbers>
-                Nuevo total: {formatCurrency(totalPriceCents, currency)}
-              </Text>
-            </HStack>
-          </VStack>
+          <HStack
+            justify="between"
+            align="center"
+            gap={2}
+            wrap="wrap"
+            padding={3}
+            className="rb-note fx-pop"
+            role="status"
+            aria-live="polite"
+          >
+            <Text type="supporting" className="fx-save-pill" data-tone="success" hasTabularNumbers>
+              <Check size={13} aria-hidden="true" />
+              {appliedCoupon.code} aplicado · −{formatCurrency(appliedCoupon.discountCents, currency)}
+            </Text>
+            <Button
+              type="button"
+              label="Quitar"
+              variant="ghost"
+              size="md"
+              icon={<Trash2 size={14} aria-hidden="true" />}
+              className="fx-press"
+              isDisabled={isDisabled}
+              onClick={onRemoveCoupon}
+            />
+          </HStack>
         ) : null}
       </VStack>
     </Collapsible>

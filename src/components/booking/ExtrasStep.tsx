@@ -68,10 +68,7 @@ export function ServiceExtrasSection({
         {compatibleAddons.length > 0 ? (
           <VStack gap={2}>
             <Heading level={3}>
-              Nail art y acabados{' '}
-              <Text color="secondary" weight="normal">
-                · opcional
-              </Text>
+              Nail art y acabados
             </Heading>
             <ul className="rb-rows" aria-label="Extras">
               {compatibleAddons.map((addon) => {
@@ -117,10 +114,7 @@ export function ServiceExtrasSection({
         {extraServices.length > 0 ? (
           <VStack gap={2}>
             <Heading level={3}>
-              Servicios adicionales{' '}
-              <Text color="secondary" weight="normal">
-                · opcional
-              </Text>
+              Servicios adicionales
             </Heading>
             <ul className="rb-rows" aria-label="Servicios adicionales">
               {extraServices.map((service) => {

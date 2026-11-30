@@ -138,8 +138,8 @@ export function ClientVisitHistorySection({
                     size="sm"
                     icon={<ExternalLink size={13} aria-hidden="true" />}
                     href={agendaHref({
+                      bookingId: visit.id,
                       date: getDateKeyInTimezone(new Date(visit.startAt), tz),
-                      q: visit.bookingCode,
                     })}
                   />
                 }

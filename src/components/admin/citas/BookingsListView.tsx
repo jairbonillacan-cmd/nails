@@ -241,6 +241,7 @@ export function BookingsListView({
               currency={currency}
               timezone={timezone}
               canViewClients={canViewClients}
+              hideDateInSchedule={status === 'upcoming' && !search.trim()}
               busyStatus={busyBookingId === b.id ? busyStatus : null}
               isRequestingReschedule={requestingRescheduleId === b.id}
               onSelectBooking={onSelectBooking}

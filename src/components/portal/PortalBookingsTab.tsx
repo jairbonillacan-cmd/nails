@@ -19,6 +19,7 @@ import {
 import type { ClientPortalBookingDTO } from '@/lib/public-dto';
 
 interface PortalBookingsTabProps {
+  panelId?: string;
   mode: 'upcoming' | 'history';
   bookings: ClientPortalBookingDTO[];
   timezone: string;
@@ -26,6 +27,7 @@ interface PortalBookingsTabProps {
 }
 
 export function PortalBookingsTab({
+  panelId,
   mode,
   bookings,
   timezone,
@@ -34,14 +36,8 @@ export function PortalBookingsTab({
   const isUpcoming = mode === 'upcoming';
 
   return (
-    <VStack role="tabpanel" aria-label={isUpcoming ? 'Próximas citas' : 'Historial de citas'}>
-      <SurfaceCard
-        headingLevel={3}
-        title={isUpcoming ? 'Tus próximas citas' : 'Historial de visitas'}
-        count={bookings.length}
-        padded
-        className="pt-card fx-fade-up"
-      >
+    <VStack id={panelId} role="tabpanel" aria-label={isUpcoming ? 'Próximas citas' : 'Historial de citas'}>
+      <SurfaceCard padded className="pt-card fx-fade-up">
         {bookings.length === 0 ? (
           <EmptyStateCard
             title={isUpcoming ? 'Sin citas próximas' : 'Sin visitas anteriores'}
@@ -98,24 +94,47 @@ export function PortalBookingsTab({
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   {isUpcoming ? (
-                    <>
-                      <Button
-                        label="Ver mi cita"
-                        variant="primary"
-                        size="md"
-                        className="fx-press"
-                        icon={<ArrowRight size={14} aria-hidden="true" />}
-                        href={item.manageUrl}
-                      />
-                      <Button
-                        label="Reagendar"
-                        variant="secondary"
-                        size="md"
-                        className="fx-press"
-                        icon={<RefreshCw size={14} aria-hidden="true" />}
-                        href={`${item.manageUrl}?action=reschedule`}
-                      />
-                    </>
+                    item.depositAmountCents > 0 &&
+                    (item.status === 'pending_confirmation' || item.status === 'pending_payment') &&
+                    !item.hasPaymentProof ? (
+                      <>
+                        <Button
+                          label="Subir comprobante"
+                          variant="primary"
+                          size="md"
+                          className="fx-press"
+                          icon={<ArrowRight size={14} aria-hidden="true" />}
+                          href={`${item.manageUrl}#ck-deposit-title`}
+                        />
+                        <Button
+                          label="Reagendar"
+                          variant="secondary"
+                          size="md"
+                          className="fx-press"
+                          icon={<RefreshCw size={14} aria-hidden="true" />}
+                          href={`${item.manageUrl}?action=reschedule`}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          label="Ver mi cita"
+                          variant="primary"
+                          size="md"
+                          className="fx-press"
+                          icon={<ArrowRight size={14} aria-hidden="true" />}
+                          href={item.manageUrl}
+                        />
+                        <Button
+                          label="Reagendar"
+                          variant="secondary"
+                          size="md"
+                          className="fx-press"
+                          icon={<RefreshCw size={14} aria-hidden="true" />}
+                          href={`${item.manageUrl}?action=reschedule`}
+                        />
+                      </>
+                    )
                   ) : (
                     <>
                       <Button

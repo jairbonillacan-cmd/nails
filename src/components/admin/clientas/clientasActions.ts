@@ -316,18 +316,25 @@ export async function assignClientPackageRequest(
   targetClientId: string,
   targetPackageId: string,
   notesText: string,
-): Promise<{ ok: boolean; notice: BannerNotice }> {
-  const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/packages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      kind: 'assign',
-      clientId: targetClientId,
-      packageId: targetPackageId,
-      notes: notesText.trim(),
-    }),
-    timeoutMs: CLIENTAS_REQUEST_TIMEOUT_MS,
-  });
+  payment?: { recordPayment: boolean; paymentMethod?: 'cash' | 'card' | 'transfer' },
+): Promise<{ ok: boolean; notice: BannerNotice; recordedCash?: boolean }> {
+  const res = await fetchJsonWithTimeout<{ error?: string; cashEntry?: unknown | null }>(
+    '/api/admin/packages',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'assign',
+        clientId: targetClientId,
+        packageId: targetPackageId,
+        notes: notesText.trim(),
+        ...(payment?.recordPayment
+          ? { recordPayment: true, paymentMethod: payment.paymentMethod ?? 'cash' }
+          : {}),
+      }),
+      timeoutMs: CLIENTAS_REQUEST_TIMEOUT_MS,
+    },
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -342,9 +349,16 @@ export async function assignClientPackageRequest(
       },
     };
   }
+  const recordedCash = Boolean(res.data.cashEntry);
   return {
     ok: true,
-    notice: { status: 'success', title: 'Paquete asignado a la clienta.' },
+    recordedCash,
+    notice: {
+      status: 'success',
+      title: recordedCash
+        ? 'Paquete asignado y cobro registrado en Caja.'
+        : 'Paquete asignado a la clienta.',
+    },
   };
 }
 

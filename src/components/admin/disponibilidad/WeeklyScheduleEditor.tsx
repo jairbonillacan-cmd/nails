@@ -138,41 +138,16 @@ export function WeeklyScheduleEditor({
         title={`Turnos de ${staffName}`}
         subtitle="Toca Editar en cualquier día para ajustar sus turnos o marcarlo como descanso."
         actions={
-          <HStack gap={2} align="center" wrap="wrap">
-            {savingWeekly ? (
-              <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
-                Guardando...
-              </Text>
-            ) : isScheduleDirty ? (
-              <>
-                <StatusTag label="Sin guardar" tone="warning" className="fx-pop" />
-                <Button
-                  type="button"
-                  label="Descartar"
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} aria-hidden="true" />}
-                  isDisabled={savingWeekly}
-                  onClick={() => setRulesDraft(null)}
-                />
-              </>
-            ) : saveNoticeMessage ? (
-              <Text className="fx-save-pill" data-state="saved" role="status" aria-live="polite">
-                <Check size={12} aria-hidden="true" />
-                {saveNoticeMessage}
-              </Text>
-            ) : null}
-            <Button
-              type="button"
-              label={savingWeekly ? 'Guardando...' : 'Guardar horario'}
-              variant={isScheduleDirty ? 'primary' : 'secondary'}
-              size="sm"
-              icon={<Save size={15} aria-hidden="true" />}
-              isLoading={savingWeekly}
-              isDisabled={!isScheduleDirty || savingWeekly}
-              onClick={() => void saveWeekly()}
-            />
-          </HStack>
+          savingWeekly ? (
+            <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
+              Guardando...
+            </Text>
+          ) : saveNoticeMessage ? (
+            <Text className="fx-save-pill" data-state="saved" role="status" aria-live="polite">
+              <Check size={12} aria-hidden="true" />
+              {saveNoticeMessage}
+            </Text>
+          ) : undefined
         }
       >
         <VStack

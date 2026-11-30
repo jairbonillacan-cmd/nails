@@ -183,3 +183,40 @@ describe('POST /api/admin/operations reset_client_data', () => {
     expect(after.coupons.every((c) => c.usedCount === 0)).toBe(true);
   });
 });
+
+describe('POST /api/admin/operations gift_card cash recording', () => {
+  it('records a gift_card_sale cash entry when creating a paid gift card and allows standalone coupons', async () => {
+    const giftRes = await postAdminOperations(
+      new NextRequest('http://localhost:3000/api/admin/operations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: cookieFor('owner') },
+        body: JSON.stringify({
+          kind: 'coupon',
+          data: {
+            code: 'REGALO750',
+            kind: 'gift_card',
+            discountType: 'fixed_cents',
+            discountValue: 75000,
+            remainingBalanceCents: 75000,
+            maxUses: 1,
+            minSubtotalCents: 0,
+            expiresAt: null,
+            recipientName: 'Ana Lucía',
+            isActive: true,
+            recordPayment: true,
+            paymentMethod: 'transfer',
+          },
+        }),
+      }),
+    );
+    expect(giftRes.status).toBe(200);
+    const giftJson = (await giftRes.json()) as {
+      coupon?: { code: string };
+      cashEntry?: { entryType: string; amountCents: number; paymentMethod: string } | null;
+    };
+    expect(giftJson.coupon?.code).toBe('REGALO750');
+    expect(giftJson.cashEntry?.entryType).toBe('gift_card_sale');
+    expect(giftJson.cashEntry?.amountCents).toBe(75000);
+    expect(giftJson.cashEntry?.paymentMethod).toBe('transfer');
+  });
+});

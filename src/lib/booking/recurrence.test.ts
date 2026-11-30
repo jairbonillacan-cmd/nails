@@ -115,8 +115,9 @@ describe('Recurring Booking Series & Touch-Up URLs (U1)', () => {
         staffSlug: 'karla',
         suggestedDateKey: suggested,
         utmSource: 'retoque',
+        paso: 'horario',
       }),
-    ).toBe('/reservar/rubber?staff=karla&date=2026-12-16&utm_source=retoque');
+    ).toBe('/reservar/rubber?staff=karla&date=2026-12-16&paso=horario&utm_source=retoque');
   });
 
   it('normalizes touchUpDays within 7..60 and supports custom touch-up intervals in date and URL helpers', () => {

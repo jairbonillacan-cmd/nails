@@ -26,6 +26,7 @@ interface BookingPopoverActionsProps {
   allowedNext: readonly BookingStatus[];
   isPending: boolean;
   isCompleted: boolean;
+  isCanceledOrNoShow?: boolean;
   isPastUnclosed?: boolean;
   isFullyPaid?: boolean;
   canCollect: boolean;
@@ -48,6 +49,7 @@ interface BookingPopoverActionsProps {
   onComplete: () => void;
   onCheckIn?: () => void;
   onScheduleRetouch?: () => void;
+  onAdminReschedule?: () => void;
   onNoShowDirect?: () => void;
   onCheckout: () => void;
   onReschedule: () => void;
@@ -61,6 +63,7 @@ export function BookingPopoverActions({
   allowedNext,
   isPending,
   isCompleted,
+  isCanceledOrNoShow = false,
   isPastUnclosed = false,
   isFullyPaid = false,
   canCollect,
@@ -83,6 +86,7 @@ export function BookingPopoverActions({
   onComplete,
   onCheckIn,
   onScheduleRetouch,
+  onAdminReschedule,
   onNoShowDirect,
   onCheckout,
   onReschedule,
@@ -94,8 +98,8 @@ export function BookingPopoverActions({
   const showReviewSetupLink = isCompleted && !reviewWaHref && canManageIntegrations;
   const canMarkCompleted = !isPending && allowedNext.includes('completed');
   const showPrimaryNoShow = isPastUnclosed && allowedNext.includes('no_show');
-  const showRetouch = isCompleted && Boolean(onScheduleRetouch);
-  const retouchIsPrimary = showRetouch && isFullyPaid;
+  const showRetouch = (isCompleted || isCanceledOrNoShow) && Boolean(onScheduleRetouch);
+  const retouchIsPrimary = showRetouch && (isFullyPaid || isCanceledOrNoShow);
 
   const showPrimary = section === 'all' || section === 'primary';
   const showSecondary = section === 'all' || section === 'secondary';
@@ -129,7 +133,7 @@ export function BookingPopoverActions({
         {showRetouch && onScheduleRetouch ? (
           <Button
             type="button"
-            label={`Agendar retoque (+${touchUpDays}d)`}
+            label={isCanceledOrNoShow ? 'Agendar nueva cita' : `Agendar retoque (+${touchUpDays}d)`}
             variant={retouchIsPrimary ? 'primary' : 'secondary'}
             size="md"
             icon={<CalendarPlus size={15} aria-hidden="true" />}
@@ -248,6 +252,17 @@ export function BookingPopoverActions({
         Otras acciones
       </Text>
       <HStack gap={1.5} wrap="wrap">
+        {canRemind && onAdminReschedule ? (
+          <Button
+            type="button"
+            label="Cambiar fecha/hora"
+            variant="secondary"
+            size="sm"
+            icon={<CalendarClock size={14} aria-hidden="true" />}
+            isDisabled={isBusy}
+            onClick={onAdminReschedule}
+          />
+        ) : null}
         {canRemind ? (
           <Button
             type="button"

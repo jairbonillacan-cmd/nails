@@ -4,6 +4,7 @@ import '../portal.css';
 import { readClientPortalSession } from '@/lib/auth/client-portal-otp';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { getCachedPublicSettings } from '@/lib/public/bootstrap';
+import { parseClientPortalTabParam } from '@/lib/hooks/useClientPortalTabSync';
 import {
   ClientPortalSnapshotDTOSchema,
   type ClientPortalSnapshotDTO,
@@ -25,10 +26,15 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function MisCitasPage() {
-  const [settings, session] = await Promise.all([
+export default async function MisCitasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ telefono?: string; tab?: string }>;
+}) {
+  const [settings, session, query] = await Promise.all([
     getPortalSettings(),
     readClientPortalSession(),
+    searchParams,
   ]);
 
   let initialSnapshot: ClientPortalSnapshotDTO | null = null;
@@ -48,6 +54,8 @@ export default async function MisCitasPage() {
       initialSnapshot={initialSnapshot}
       showDemoHint={showDemoHint}
       turnstileSiteKey={integrationStatus.turnstileSiteKey}
+      initialPhone={query.telefono?.trim() || ''}
+      initialTab={parseClientPortalTabParam(query.tab)}
     />
   );
 }

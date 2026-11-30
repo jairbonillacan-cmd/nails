@@ -39,6 +39,12 @@ const DISCOUNT_TYPE_OPTIONS: readonly FilterPillOption<CouponDiscountType>[] = [
   { value: 'fixed_cents', label: 'Monto fijo' },
 ];
 
+const GIFT_CARD_PAYMENT_OPTIONS: readonly FilterPillOption<'cash' | 'card' | 'transfer'>[] = [
+  { value: 'cash', label: 'Efectivo' },
+  { value: 'card', label: 'Tarjeta' },
+  { value: 'transfer', label: 'Transferencia' },
+];
+
 const COUPON_EDITOR_FORM_ID = 'caja-coupon-editor-form';
 
 interface CouponEditorDialogProps {
@@ -64,6 +70,8 @@ function initialEditorInput(coupon: Coupon | null): CouponEditorInput {
       expiresDate: '',
       recipientName: '',
       isActive: true,
+      recordPayment: true,
+      paymentMethod: 'cash',
     };
   }
   const isMoney = coupon.kind === 'gift_card' || coupon.discountType === 'fixed_cents';
@@ -79,6 +87,8 @@ function initialEditorInput(coupon: Coupon | null): CouponEditorInput {
     expiresDate: formatExpiryDateInput(coupon.expiresAt),
     recipientName: coupon.recipientName ?? '',
     isActive: coupon.isActive,
+    recordPayment: false,
+    paymentMethod: 'cash',
   };
 }
 
@@ -271,6 +281,26 @@ function CouponEditorForm({
                 onChange={(next) => update({ recipientName: next })}
                 isOptional
               />
+            ) : null}
+
+            {!isEditing && isGiftCard ? (
+              <VStack gap={2}>
+                <Switch
+                  label="Registrar venta en Caja"
+                  value={Boolean(input.recordPayment)}
+                  onChange={(next) => update({ recordPayment: next })}
+                />
+                {input.recordPayment ? (
+                  <FilterPillBar
+                    ariaLabel="Método de pago"
+                    mode="segmented"
+                    size="sm"
+                    value={input.paymentMethod ?? 'cash'}
+                    options={GIFT_CARD_PAYMENT_OPTIONS}
+                    onChange={(next) => update({ paymentMethod: next })}
+                  />
+                ) : null}
+              </VStack>
             ) : null}
 
             <Switch

@@ -11,11 +11,18 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
+import { Badge } from '@astryxdesign/core/Badge';
+import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { LogOut, WifiOff } from 'lucide-react';
-import { FilterPillBar, type FilterPillOption } from '@/components/ui/FilterPillBar';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { formatPhoneDisplay } from '@/lib/format';
+import {
+  parseClientPortalTabParam,
+  useClientPortalTabSync,
+  type ClientPortalTab,
+} from '@/lib/hooks/useClientPortalTabSync';
 import { useClientPortalProfile } from '@/lib/hooks/useClientPortalProfile';
 import { useServiceWorker } from '@/lib/hooks/useServiceWorker';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
@@ -26,30 +33,37 @@ import type {
 } from '@/lib/public-dto';
 import { BookingHeader } from '../booking/BookingChrome';
 import { LANDING_ASSETS } from '../landing/landingContent';
+import { PortalBookingsTab } from './PortalBookingsTab';
 import { PortalOtpGate } from './PortalOtpGate';
 
-const PortalBookingsTab = dynamic(
-  () => import('./PortalBookingsTab').then((mod) => mod.PortalBookingsTab),
-  { ssr: false },
-);
+function PortalTabFallback() {
+  return (
+    <SurfaceCard padded className="pt-card">
+      <VStack gap={3} aria-busy="true">
+        <SkeletonBlock width="100%" height="5.5rem" radius={3} index={0} />
+        <SkeletonBlock width="100%" height="5.5rem" radius={3} index={1} />
+      </VStack>
+    </SurfaceCard>
+  );
+}
 
 const PortalRewardsTab = dynamic(
   () => import('./PortalRewardsTab').then((mod) => mod.PortalRewardsTab),
-  { ssr: false },
+  { ssr: false, loading: PortalTabFallback },
 );
 
 const PortalProfileTab = dynamic(
   () => import('./PortalProfileTab').then((mod) => mod.PortalProfileTab),
-  { ssr: false },
+  { ssr: false, loading: PortalTabFallback },
 );
-
-type PortalTab = 'upcoming' | 'history' | 'rewards' | 'profile';
 
 interface ClientPortalViewProps {
   settings: PublicSettingsDTO;
   initialSnapshot: ClientPortalSnapshotDTO | null;
   showDemoHint?: boolean;
   turnstileSiteKey?: string | null;
+  initialPhone?: string;
+  initialTab?: ClientPortalTab;
 }
 
 const UPCOMING_STATUSES = new Set<ClientPortalBookingDTO['status']>([
@@ -63,10 +77,19 @@ export function ClientPortalView({
   initialSnapshot,
   showDemoHint = false,
   turnstileSiteKey = null,
+  initialPhone = '',
+  initialTab = 'upcoming',
 }: ClientPortalViewProps) {
   const { isOffline } = useServiceWorker({ register: false });
   const [snapshot, setSnapshot] = useState<ClientPortalSnapshotDTO | null>(initialSnapshot);
-  const [activeTab, setActiveTab] = useState<PortalTab>('upcoming');
+  const [activeTab, setActiveTab] = useState<ClientPortalTab>(() => {
+    if (typeof window !== 'undefined') {
+      const fromQuery = new URLSearchParams(window.location.search).get('tab');
+      if (fromQuery) return parseClientPortalTabParam(fromQuery);
+    }
+    return initialTab;
+  });
+  useClientPortalTabSync(Boolean(snapshot), activeTab, setActiveTab);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -93,16 +116,19 @@ export function ClientPortalView({
     [snapshot],
   );
 
-  const tabOptions = useMemo<readonly FilterPillOption<PortalTab>[]>(
+  const tabOptions = useMemo<
+    readonly { value: ClientPortalTab; label: string; panelId: string; count?: number }[]
+  >(
     () => [
-      { value: 'upcoming', label: 'Próximas', count: upcomingBookings.length },
-      { value: 'history', label: 'Historial', count: historyBookings.length },
+      { value: 'upcoming', panelId: 'pt-panel-upcoming', label: 'Próximas', count: upcomingBookings.length },
+      { value: 'history', panelId: 'pt-panel-history', label: 'Historial', count: historyBookings.length },
       {
         value: 'rewards',
+        panelId: 'pt-panel-rewards',
         label: 'Sellos y paquetes',
         count: activePackagesCount > 0 ? activePackagesCount : undefined,
       },
-      { value: 'profile', label: 'Mis datos' },
+      { value: 'profile', panelId: 'pt-panel-profile', label: 'Mis datos' },
     ],
     [activePackagesCount, historyBookings.length, upcomingBookings.length],
   );
@@ -122,7 +148,6 @@ export function ClientPortalView({
       packages: res.data.packages,
     });
     setErrorMessage(null);
-    setActiveTab('upcoming');
     return true;
   };
 
@@ -201,6 +226,7 @@ export function ClientPortalView({
             salonName={settings.name}
             showDemoHint={showDemoHint}
             turnstileSiteKey={turnstileSiteKey}
+            initialPhone={initialPhone}
             infoMessage={infoMessage}
             onDismissInfo={() => setInfoMessage(null)}
             onSetInfo={setInfoMessage}
@@ -240,13 +266,27 @@ export function ClientPortalView({
 
                 <Divider />
 
-                <FilterPillBar
-                  ariaLabel="Secciones de mis citas"
+                <TabList
+                  role="tablist"
+                  size="md"
+                  hasDivider={false}
                   value={activeTab}
-                  options={tabOptions}
-                  onChange={setActiveTab}
-                  mode="pills"
-                />
+                  onChange={(value) => setActiveTab(value as ClientPortalTab)}
+                >
+                  {tabOptions.map((tab) => (
+                    <Tab
+                      key={tab.value}
+                      value={tab.value}
+                      label={tab.label}
+                      panelId={tab.panelId}
+                      endContent={
+                        tab.count !== undefined ? (
+                          <Badge variant="neutral" label={String(tab.count)} />
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </TabList>
               </VStack>
             </SurfaceCard>
 
@@ -264,6 +304,7 @@ export function ClientPortalView({
 
             {activeTab === 'upcoming' ? (
               <PortalBookingsTab
+                panelId="pt-panel-upcoming"
                 mode="upcoming"
                 bookings={upcomingBookings}
                 timezone={timezone}
@@ -273,6 +314,7 @@ export function ClientPortalView({
 
             {activeTab === 'history' ? (
               <PortalBookingsTab
+                panelId="pt-panel-history"
                 mode="history"
                 bookings={historyBookings}
                 timezone={timezone}
@@ -282,6 +324,7 @@ export function ClientPortalView({
 
             {activeTab === 'rewards' ? (
               <PortalRewardsTab
+                panelId="pt-panel-rewards"
                 studioName={settings.name}
                 timezone={timezone}
                 loyaltySummary={snapshot.loyaltySummary}
@@ -291,6 +334,7 @@ export function ClientPortalView({
 
             {activeTab === 'profile' ? (
               <PortalProfileTab
+                panelId="pt-panel-profile"
                 phoneE164={snapshot.phoneE164}
                 fallbackClientName={snapshot.clientName ?? ''}
                 timezone={timezone}

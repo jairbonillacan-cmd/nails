@@ -7,10 +7,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { RefreshCw, XCircle } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import {
-  DEFAULT_TOUCH_UP_DAYS,
-  formatTouchUpActionLabel,
-} from '@/lib/cita/cita-settings';
 
 interface CitaModifyCardProps {
   bookingCode: string;
@@ -20,8 +16,6 @@ interface CitaModifyCardProps {
   rescheduleWindowAllowed: boolean;
   cancelWindowAllowed: boolean;
   policyHelpWhatsappUrl: string;
-  touchUpUrl: string;
-  touchUpDays?: number;
   onOpenReschedule: () => void;
   onOpenCancel: () => void;
 }
@@ -34,8 +28,6 @@ export function CitaModifyCard({
   rescheduleWindowAllowed,
   cancelWindowAllowed,
   policyHelpWhatsappUrl,
-  touchUpUrl,
-  touchUpDays = DEFAULT_TOUCH_UP_DAYS,
   onOpenReschedule,
   onOpenCancel,
 }: CitaModifyCardProps) {
@@ -94,22 +86,6 @@ export function CitaModifyCard({
               onClick={onOpenReschedule}
             />
           ) : null}
-          <Button
-            label={formatTouchUpActionLabel(touchUpDays)}
-            variant="secondary"
-            size="md"
-            className="fx-press"
-            icon={<BrandIcon name="servicio" size={1.125} />}
-            href={touchUpUrl}
-          />
-          <Button
-            label="Ver mis citas"
-            variant="ghost"
-            size="md"
-            className="fx-press"
-            icon={<BrandIcon name="calendario" size={1.125} />}
-            href="/mis-citas"
-          />
           {!isCancelLocked ? (
             <Button
               type="button"

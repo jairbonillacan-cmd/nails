@@ -200,9 +200,13 @@
     gap: 1rem;
   }
 
-  .ck-aside {
+  .ck-layout:not([data-action-first='true']) .ck-aside {
     position: static;
     order: -1;
+  }
+
+  .ck-layout[data-action-first='true'] .ck-aside {
+    position: static;
   }
 
   .ck-qr-wrap {

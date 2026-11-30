@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Search,
   Users,
-  Wallet,
 } from 'lucide-react';
 import { agendaHref } from '@/lib/admin-links';
 import {
@@ -38,7 +37,6 @@ import {
   type CajaPeriodSummary,
 } from './cajaMetrics';
 import {
-  formatCajaDepositsBreakdown,
   formatInstagramDisplay,
   formatInstagramUrl,
   type CommissionStaffRow,
@@ -54,10 +52,6 @@ interface CajaSummaryTabProps {
   commissionsByStaff: readonly CommissionStaffRow[];
   uncollectedBookings: readonly UncollectedBookingRow[];
   uncollectedTotalCents: number;
-  pendingDepositsCount: number;
-  pendingDepositsTotalCents: number;
-  depositsAwaitingReviewCount: number;
-  depositsMissingProofCount: number;
   splitDetails: readonly SplitDetailRow[];
   bookingLookup?: ReadonlyMap<string, CajaBookingSearchMeta>;
   cajaPeriod: CajaPeriod;
@@ -77,11 +71,9 @@ interface CajaSummaryTabProps {
   onToggleMethodFilter: (next: CajaMethodFilter) => void;
   onChangeSearchQuery: (next: string) => void;
   onResetFilters: () => void;
-  onOpenDeposits: () => void;
   onOpenCommissions: () => void;
   onEditCashEntry: (entry: CashRegisterEntry) => void;
   onRequestDeleteCashEntry: (entry: CashRegisterEntry) => void;
-  onRegisterPayout: (row: CommissionStaffRow) => void;
 }
 
 const METHOD_TILES = [
@@ -110,10 +102,6 @@ export function CajaSummaryTab({
   commissionsByStaff,
   uncollectedBookings,
   uncollectedTotalCents,
-  pendingDepositsCount,
-  pendingDepositsTotalCents,
-  depositsAwaitingReviewCount,
-  depositsMissingProofCount,
   splitDetails,
   bookingLookup,
   cajaPeriod,
@@ -133,17 +121,11 @@ export function CajaSummaryTab({
   onToggleMethodFilter,
   onChangeSearchQuery,
   onResetFilters,
-  onOpenDeposits,
   onOpenCommissions,
   onEditCashEntry,
   onRequestDeleteCashEntry,
-  onRegisterPayout,
 }: CajaSummaryTabProps) {
-  const showPayoutActions = canRecordCash && !isSpecialistView;
   const teamTotalCents = commissionsByStaff.reduce((sum, row) => sum + row.totalPayout, 0);
-  const visibleCommissionRows = isSpecialistView
-    ? commissionsByStaff
-    : commissionsByStaff.filter((row) => row.totalPayout > 0);
 
   return (
     <VStack gap={4}>
@@ -233,45 +215,6 @@ export function CajaSummaryTab({
                 No tienes ninguna cita terminada con saldo pendiente por cobrar.
               </Text>
             </VStack>
-          </HStack>
-        </SurfaceCard>
-      ) : null}
-
-      {pendingDepositsCount > 0 ? (
-        <SurfaceCard tone="subtle" padded>
-          <HStack justify="between" align="center" wrap="wrap" gap={3}>
-            <HStack gap={3} align="center" className="rb-grow">
-              <VStack
-                className="ad-task-icon"
-                data-tone="warning"
-                align="center"
-                justify="center"
-                aria-hidden="true"
-              >
-                <Wallet size={17} />
-              </VStack>
-              <VStack gap={0.5} className="rb-grow">
-                <Text weight="semibold" size="sm" hasTabularNumbers>
-                  {pendingDepositsCount} anticipo{pendingDepositsCount === 1 ? '' : 's'} pendiente
-                  {pendingDepositsCount === 1 ? '' : 's'} (
-                  {formatCurrency(pendingDepositsTotalCents, currency)})
-                </Text>
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {formatCajaDepositsBreakdown(
-                    depositsAwaitingReviewCount,
-                    depositsMissingProofCount,
-                  )}
-                </Text>
-              </VStack>
-            </HStack>
-            <Button
-              type="button"
-              label="Revisar anticipos"
-              variant="secondary"
-              size="sm"
-              className="ad-caja-touch-btn"
-              onClick={onOpenDeposits}
-            />
           </HStack>
         </SurfaceCard>
       ) : null}
@@ -431,61 +374,32 @@ export function CajaSummaryTab({
       />
 
       {commissionsByStaff.length > 0 ? (
-        <SurfaceCard
-          title={isSpecialistView ? `Tus comisiones · ${periodLabel}` : `Por pagar a tu equipo · ${periodLabel}`}
-          subtitle={
-            isSpecialistView
-              ? 'Comisión estimada y propinas del periodo.'
-              : `Total ${formatCurrency(teamTotalCents, currency)} entre comisiones y propinas.`
-          }
-          icon={<Users size={16} aria-hidden="true" />}
-          headingLevel={3}
-          actions={
+        <SurfaceCard tone="subtle" padded>
+          <HStack justify="between" align="center" wrap="wrap" gap={3}>
+            <HStack gap={2} align="center" className="rb-grow">
+              <Users size={16} aria-hidden="true" />
+              <VStack gap={0.5} className="rb-grow">
+                <Text weight="semibold" size="sm">
+                  {isSpecialistView
+                    ? `Tus comisiones · ${periodLabel}`
+                    : `Comisiones del equipo · ${periodLabel}`}
+                </Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {teamTotalCents > 0
+                    ? `Total acumulado: ${formatCurrency(teamTotalCents, currency)} entre comisiones y propinas.`
+                    : 'Sin comisiones ni propinas registradas en este periodo.'}
+                </Text>
+              </VStack>
+            </HStack>
             <Button
               type="button"
-              label="Ver comisiones"
-              variant="ghost"
+              label="Ir a Comisiones"
+              variant="secondary"
               size="sm"
               icon={<ArrowRight size={14} aria-hidden="true" />}
               onClick={onOpenCommissions}
             />
-          }
-        >
-          {visibleCommissionRows.length === 0 ? (
-            <VStack padding={4}>
-              <Text type="supporting" color="secondary">
-                Nadie tiene comisiones ni propinas pendientes en este periodo.
-              </Text>
-            </VStack>
-          ) : (
-            <VStack className="ad-row-list" gap={0}>
-              {visibleCommissionRows.map((row) => (
-                <ActionRow
-                  key={row.id}
-                  title={<Text weight="semibold">{row.name}</Text>}
-                  subtitle={`Comisión ${formatCurrency(row.commission, currency)} · Propinas ${formatCurrency(row.tips, currency)}`}
-                  actions={
-                    <HStack gap={3} align="center" wrap="wrap">
-                      <Text weight="bold" hasTabularNumbers className="ad-caja-row-amount">
-                        {formatCurrency(row.totalPayout, currency)}
-                      </Text>
-                      {showPayoutActions && row.totalPayout > 0 ? (
-                        <Button
-                          type="button"
-                          label="Pagar"
-                          variant="secondary"
-                          size="sm"
-                          className="ad-caja-touch-btn"
-                          icon={<Banknote size={14} aria-hidden="true" />}
-                          onClick={() => onRegisterPayout(row)}
-                        />
-                      ) : null}
-                    </HStack>
-                  }
-                />
-              ))}
-            </VStack>
-          )}
+          </HStack>
         </SurfaceCard>
       ) : null}
     </VStack>

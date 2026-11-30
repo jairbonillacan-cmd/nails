@@ -75,9 +75,14 @@ export function ServiceStep({
 
       {tabs.length > 1 ? (
         <VStack style={{ maxWidth: '100%', minWidth: 0 }}>
-          <TabList value={activeTab} onChange={setActiveTab} size="md">
+          <TabList value={activeTab} onChange={setActiveTab} size="md" role="tablist">
             {tabs.map((tab) => (
-              <Tab key={tab.id} value={tab.id} label={tab.label} />
+              <Tab
+                key={tab.id}
+                value={tab.id}
+                label={tab.label}
+                panelId={`rb-srv-panel-${tab.id}`}
+              />
             ))}
           </TabList>
         </VStack>
@@ -86,6 +91,7 @@ export function ServiceStep({
       <VStack
         key={activeTab}
         gap={0}
+        id={`rb-srv-panel-${activeTab}`}
         role={tabs.length > 1 ? 'tabpanel' : undefined}
         aria-label={tabs.length > 1 ? activeTabLabel : undefined}
       >

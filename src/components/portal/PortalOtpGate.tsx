@@ -19,6 +19,7 @@ interface PortalOtpGateProps {
   salonName: string;
   showDemoHint: boolean;
   turnstileSiteKey?: string | null;
+  initialPhone?: string;
   infoMessage: string | null;
   onDismissInfo: () => void;
   onSetInfo: (message: string | null) => void;
@@ -29,6 +30,7 @@ export function PortalOtpGate({
   salonName,
   showDemoHint,
   turnstileSiteKey = null,
+  initialPhone = '',
   infoMessage,
   onDismissInfo,
   onSetInfo,
@@ -38,7 +40,7 @@ export function PortalOtpGate({
     siteKey: turnstileSiteKey,
     action: 'client_otp',
   });
-  const otp = useClientOtpFlow('', {
+  const otp = useClientOtpFlow(initialPhone ? formatMxPhoneDisplay(initialPhone) : '', {
     turnstileToken: turnstile.token,
     onResetTurnstile: turnstile.reset,
   });
@@ -49,25 +51,12 @@ export function PortalOtpGate({
   const errorMessage = snapshotError ?? otp.error;
   const formattedSentPhone = formatMxPhoneDisplay(otp.sentToPhone || otp.phone);
 
-  const clearErrors = () => {
-    setSnapshotError(null);
-    otp.clearError();
-  };
-
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setSnapshotError(null);
     onSetInfo(null);
-    const result = await otp.requestCode();
-    if (!result.ok) return;
-    onSetInfo(
-      result.channel === 'email'
-        ? 'Te enviamos un código de 6 dígitos al correo registrado con tu número (válido 5 minutos).'
-        : result.channel === 'sms'
-          ? 'Te enviamos un código de 6 dígitos por SMS (válido 5 minutos).'
-          : 'Te enviamos un código de 6 dígitos por WhatsApp (válido 5 minutos).',
-    );
+    await otp.requestCode();
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -100,8 +89,10 @@ export function PortalOtpGate({
           otp.step === 'phone'
             ? 'Sin contraseñas. Te mandamos un código temporal de 6 dígitos para proteger tu historial.'
             : otp.channel === 'email'
-              ? 'Enviamos un código de 6 dígitos al correo asociado a tu número.'
-              : `Enviamos un código de 6 dígitos al +52 ${formattedSentPhone}.`
+              ? 'Enviamos un código de 6 dígitos al correo asociado a tu número (válido 5 min).'
+              : otp.channel === 'sms'
+                ? `Enviamos un código de 6 dígitos por SMS al +52 ${formattedSentPhone} (válido 5 min).`
+                : `Enviamos un código de 6 dígitos por WhatsApp al +52 ${formattedSentPhone} (válido 5 min).`
         }
         icon={<ShieldCheck size={20} aria-hidden="true" className="lk-cereza-text" />}
         padded
@@ -131,16 +122,16 @@ export function PortalOtpGate({
             </Text>
           </HStack>
 
-          {errorMessage ? (
+          {snapshotError ? (
             <VStack id="pt-otp-error" gap={0}>
               <Banner
                 status="error"
                 role="alert"
-                title="No pudimos verificar"
-                description={errorMessage}
+                title="No pudimos cargar tus citas"
+                description={snapshotError}
                 isDismissable
                 dismissLabel="Cerrar aviso"
-                onDismiss={clearErrors}
+                onDismiss={() => setSnapshotError(null)}
               />
             </VStack>
           ) : null}
@@ -214,18 +205,16 @@ export function PortalOtpGate({
             <form ref={otp.codeFormRef} onSubmit={(e) => void handleVerifyOtp(e)} noValidate>
               <VStack gap={4}>
                 {otp.demoCode ? (
-                  <VStack gap={2}>
-                    <Banner
-                      status="info"
-                      title={`Código de prueba local: ${otp.demoCode}`}
-                      description="Visible solo en entorno de demostración sin WhatsApp Cloud."
-                    />
-                    <HStack>
+                  <Banner
+                    status="info"
+                    title={`Código de prueba local: ${otp.demoCode}`}
+                    description="Visible solo en entorno de demostración sin WhatsApp Cloud."
+                    endContent={
                       <Button
                         type="button"
                         label="Rellenar código demo"
                         variant="secondary"
-                        size="md"
+                        size="sm"
                         className="fx-press"
                         isDisabled={busy}
                         onClick={() => {
@@ -233,8 +222,8 @@ export function PortalOtpGate({
                           otp.fillDemoCode();
                         }}
                       />
-                    </HStack>
-                  </VStack>
+                    }
+                  />
                 ) : null}
 
                 <VStack gap={1.5} className="pt-otp-code">

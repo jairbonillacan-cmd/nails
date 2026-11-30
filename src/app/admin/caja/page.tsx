@@ -152,8 +152,6 @@ export default function AdminCashPage() {
     pendingDeposits,
     uncollectedBookings,
     pendingDepositsTotalCents,
-    depositsAwaitingReviewCount,
-    depositsMissingProofCount,
     uncollectedTotalCents,
     kpiItems,
     periodSummary,
@@ -168,9 +166,11 @@ export default function AdminCashPage() {
 
   const urlQuickSaleId = parsedParams.quickSaleProductId ?? null;
   const urlStaffId = parsedParams.staff ?? null;
+  const urlAction = parsedParams.action ?? null;
   const [lastUrlQuickSaleId, setLastUrlQuickSaleId] = useState<string | null>(urlQuickSaleId);
   const [quickSaleProductId, setQuickSaleProductId] = useState<string | null>(urlQuickSaleId);
   const [lastUrlStaffId, setLastUrlStaffId] = useState<string | null>(urlStaffId);
+  const [lastUrlAction, setLastUrlAction] = useState<string | null>(urlAction);
   const [focusedCommissionStaffId, setFocusedCommissionStaffId] = useState<string | null>(
     urlStaffId,
   );
@@ -188,8 +188,10 @@ export default function AdminCashPage() {
   const [deletingCashEntryId, setDeletingCashEntryId] = useState<string | null>(null);
   const [editingCommissionStaffId, setEditingCommissionStaffId] = useState<string | null>(null);
   const [payoutDraft, setPayoutDraft] = useState<CommissionPayoutDraft | null>(null);
-  const [movementOpen, setMovementOpen] = useState(() => Boolean(urlQuickSaleId));
-  const [closeOpen, setCloseOpen] = useState(false);
+  const [movementOpen, setMovementOpen] = useState(
+    () => Boolean(urlQuickSaleId) || urlAction === 'movement',
+  );
+  const [closeOpen, setCloseOpen] = useState(() => urlAction === 'close');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [csvPinOpen, setCsvPinOpen] = useState(false);
@@ -207,6 +209,26 @@ export default function AdminCashPage() {
     setLastUrlStaffId(urlStaffId);
     setFocusedCommissionStaffId(urlStaffId);
   }
+
+  if (urlAction !== lastUrlAction) {
+    setLastUrlAction(urlAction);
+    if (urlAction === 'movement') {
+      setMovementOpen(true);
+    } else if (urlAction === 'close') {
+      setCloseOpen(true);
+    }
+  }
+
+  useExternalSync(
+    !legacyFidelizacionHref && providerData && urlAction
+      ? `caja-action|${urlAction}`
+      : 'caja-action-idle',
+    async (signal) => {
+      if (signal.aborted || legacyFidelizacionHref || !providerData || !urlAction) return;
+      const { action: _removed, ...rest } = parsedParams;
+      shallowReplaceUrl(cajaHref(rest));
+    },
+  );
 
   if (legacyFidelizacionHref) {
     return <PageSkeleton kpiCount={4} withSplit ariaLabel="Redirigiendo a Fidelización" />;
@@ -560,10 +582,6 @@ export default function AdminCashPage() {
           commissionsByStaff={commissionsByStaff}
           uncollectedBookings={uncollectedBookings}
           uncollectedTotalCents={uncollectedTotalCents}
-          pendingDepositsCount={pendingDeposits.length}
-          pendingDepositsTotalCents={pendingDepositsTotalCents}
-          depositsAwaitingReviewCount={depositsAwaitingReviewCount}
-          depositsMissingProofCount={depositsMissingProofCount}
           splitDetails={filteredSplitDetails}
           bookingLookup={bookingLookup}
           cajaPeriod={cajaPeriod}
@@ -583,11 +601,9 @@ export default function AdminCashPage() {
           onToggleMethodFilter={toggleMethodFilter}
           onChangeSearchQuery={setSearchQuery}
           onResetFilters={handleResetFilters}
-          onOpenDeposits={() => handleSelectTab('deposits')}
           onOpenCommissions={() => handleSelectTab('commissions')}
           onEditCashEntry={setEditingCashEntry}
           onRequestDeleteCashEntry={setDeleteCashTarget}
-          onRegisterPayout={handleOpenPayoutDraft}
         />
       ) : activeTab === 'deposits' ? (
         <CajaDepositsTab

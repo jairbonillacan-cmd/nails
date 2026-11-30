@@ -109,7 +109,6 @@ interface BookingStepRouterProps {
   selection: BookingSelectionState;
   actions: BookingActions;
   schedule: ScheduleRouterState;
-  holdRemainingSec?: number;
   autoSelectedStaffName?: string | null;
   onChangeSchedule?: (() => void) | null;
   totalPriceCents: number;
@@ -134,7 +133,6 @@ export function BookingStepRouter({
   selection,
   actions,
   schedule,
-  holdRemainingSec = 0,
   autoSelectedStaffName = null,
   onChangeSchedule = null,
   totalPriceCents,
@@ -282,7 +280,6 @@ export function BookingStepRouter({
           currency={settings.currency}
           services={services}
           slot={flow.selectedSlot}
-          holdRemainingSec={holdRemainingSec}
           eligibleStaff={selection.eligibleStaff}
           allStaff={staff}
           chosenStaffId={actions.chosenStaffId}
@@ -302,64 +299,62 @@ export function BookingStepRouter({
       selection.selectedExtraServices.some((srv) => srv.allowInspoPhoto);
     const artistName = flow.selectedSlot?.staffName?.trim() || null;
     return (
-      <VStack gap={3}>
-        {renderMobileScheduleStrip(true)}
-        <ClientConfirmStep
-          todayKey={schedule.todayKey}
-          account={clientAccount}
-          formId={formId}
-          settings={settings}
-          selectedService={selection.selectedService}
-          selectedExtraServices={selection.selectedExtraServices}
-          activeSelectedAddons={selection.activeSelectedAddons}
-          selectedSlot={flow.selectedSlot}
-          artistName={artistName}
-          allowInspo={allowInspo}
-          clientNotes={selection.clientForm.clientNotes}
-          inspoFile={selection.clientForm.inspoFile}
-          inspoDataUrl={selection.clientForm.inspoDataUrl}
-          timeFormat={selection.timeFormat}
-          totalDurationMinutes={selection.totalDurationMinutes}
-          subtotalCents={selection.subtotalCents}
-          totalPriceCents={totalPriceCents}
-          depositAmountCents={depositAmountCents}
-          couponInput={actions.couponInput}
-          appliedCoupon={actions.appliedCoupon}
-          couponError={actions.couponError}
-          couponLoading={actions.couponLoading}
-          eligiblePackages={eligiblePackages}
-          redeemClientPackageId={redeemClientPackageId}
-          showTurnstile={showTurnstile}
-          turnstileContainerRef={turnstileContainerRef}
-          clientName={selection.clientForm.clientName}
-          clientPhone={selection.clientForm.clientPhone}
-          clientInstagram={selection.clientForm.clientInstagram}
-          clientEmail={selection.clientForm.clientEmail}
-          clientBirthday={selection.clientForm.clientBirthday}
-          privacyConsentAccepted={flow.privacyConsentAccepted}
-          marketingOptIn={flow.marketingOptIn}
-          privacyConsentError={flow.privacyConsentError}
-          fieldErrors={actions.fieldErrors}
-          formError={flow.formError}
-          formErrorCode={flow.formErrorCode}
-          activeBookings={flow.activeBookings}
-          isSubmitting={actions.isSubmittingBooking}
-          onChangeCouponInput={actions.setCouponInput}
-          onApplyCoupon={() => void actions.handleApplyCoupon()}
-          onRemoveCoupon={actions.handleRemoveCoupon}
-          onChangeRedeemClientPackageId={onChangeRedeemClientPackageId}
-          onChangeClientName={selection.clientForm.onChangeClientName}
-          onChangeClientPhone={selection.clientForm.onChangeClientPhone}
-          onChangeClientInstagram={selection.clientForm.onChangeClientInstagram}
-          onChangeClientEmail={selection.clientForm.onChangeClientEmail}
-          onChangeClientBirthday={selection.clientForm.onChangeClientBirthday}
-          onChangeClientNotes={selection.clientForm.onChangeClientNotes}
-          onChangeInspoFile={selection.clientForm.onChangeInspoFile}
-          onChangePrivacyConsent={(accepted) => dispatch({ type: 'SET_PRIVACY_CONSENT', accepted })}
-          onChangeMarketingOptIn={(optedIn) => dispatch({ type: 'SET_MARKETING_OPT_IN', optedIn })}
-          onSubmit={(e) => void actions.handleConfirmBooking(e)}
-        />
-      </VStack>
+      <ClientConfirmStep
+        todayKey={schedule.todayKey}
+        account={clientAccount}
+        formId={formId}
+        settings={settings}
+        selectedService={selection.selectedService}
+        selectedExtraServices={selection.selectedExtraServices}
+        activeSelectedAddons={selection.activeSelectedAddons}
+        selectedSlot={flow.selectedSlot}
+        artistName={artistName}
+        allowInspo={allowInspo}
+        clientNotes={selection.clientForm.clientNotes}
+        inspoFile={selection.clientForm.inspoFile}
+        inspoDataUrl={selection.clientForm.inspoDataUrl}
+        timeFormat={selection.timeFormat}
+        totalDurationMinutes={selection.totalDurationMinutes}
+        subtotalCents={selection.subtotalCents}
+        totalPriceCents={totalPriceCents}
+        depositAmountCents={depositAmountCents}
+        couponInput={actions.couponInput}
+        appliedCoupon={actions.appliedCoupon}
+        couponError={actions.couponError}
+        couponLoading={actions.couponLoading}
+        eligiblePackages={eligiblePackages}
+        redeemClientPackageId={redeemClientPackageId}
+        showTurnstile={showTurnstile}
+        turnstileContainerRef={turnstileContainerRef}
+        clientName={selection.clientForm.clientName}
+        clientPhone={selection.clientForm.clientPhone}
+        clientInstagram={selection.clientForm.clientInstagram}
+        clientEmail={selection.clientForm.clientEmail}
+        clientBirthday={selection.clientForm.clientBirthday}
+        privacyConsentAccepted={flow.privacyConsentAccepted}
+        marketingOptIn={flow.marketingOptIn}
+        privacyConsentError={flow.privacyConsentError}
+        fieldErrors={actions.fieldErrors}
+        formError={flow.formError}
+        formErrorCode={flow.formErrorCode}
+        activeBookings={flow.activeBookings}
+        isSubmitting={actions.isSubmittingBooking}
+        onChangeSchedule={onChangeSchedule}
+        onChangeCouponInput={actions.setCouponInput}
+        onApplyCoupon={() => void actions.handleApplyCoupon()}
+        onRemoveCoupon={actions.handleRemoveCoupon}
+        onChangeRedeemClientPackageId={onChangeRedeemClientPackageId}
+        onChangeClientName={selection.clientForm.onChangeClientName}
+        onChangeClientPhone={selection.clientForm.onChangeClientPhone}
+        onChangeClientInstagram={selection.clientForm.onChangeClientInstagram}
+        onChangeClientEmail={selection.clientForm.onChangeClientEmail}
+        onChangeClientBirthday={selection.clientForm.onChangeClientBirthday}
+        onChangeClientNotes={selection.clientForm.onChangeClientNotes}
+        onChangeInspoFile={selection.clientForm.onChangeInspoFile}
+        onChangePrivacyConsent={(accepted) => dispatch({ type: 'SET_PRIVACY_CONSENT', accepted })}
+        onChangeMarketingOptIn={(optedIn) => dispatch({ type: 'SET_MARKETING_OPT_IN', optedIn })}
+        onSubmit={(e) => void actions.handleConfirmBooking(e)}
+      />
     );
   }
 

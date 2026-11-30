@@ -4,10 +4,9 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import {
   MetricGrid,
   SkeletonBlock,
@@ -169,28 +168,7 @@ export function WhatsAppRemindersTab({
             />
           }
         />
-      ) : (
-        <HStack className="ad-subpanel" gap={3} align="center" justify="between" wrap="wrap">
-          <HStack gap={2} align="center" style={{ minWidth: 0 }}>
-            <CheckCircle2 size={18} aria-hidden="true" />
-            <VStack gap={0} style={{ minWidth: 0 }}>
-              <Text weight="semibold" size="sm">
-                Todas las citas próximas tienen recordatorio cubierto
-              </Text>
-              <Text type="supporting" color="secondary">
-                Ahorro automático activo: si una clienta ya confirmó su cita, no le repetimos el recordatorio.
-              </Text>
-            </VStack>
-          </HStack>
-          <Button
-            label="Ver Agenda"
-            variant="ghost"
-            size="sm"
-            href="/admin/citas"
-            icon={<ArrowRight size={14} aria-hidden="true" />}
-          />
-        </HStack>
-      )}
+      ) : null}
 
       {hasOutboxAttention ? (
         <Banner

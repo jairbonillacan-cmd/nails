@@ -143,6 +143,14 @@ export async function buildAdminOverviewPayload(
       ),
     },
     {
+      id: 'deposit-bank',
+      label: 'Configura banco y CLABE para anticipo SPEI',
+      href: ajustesHref({ tab: 'cobro', focus: 'clabe' }),
+      done: Boolean(
+        data.settings.depositClabe.trim() && data.settings.depositBankName.trim(),
+      ),
+    },
+    {
       id: 'services-catalog',
       label: 'Configura tus servicios, precios base y duración',
       href: '/admin/servicios',
@@ -153,26 +161,6 @@ export async function buildAdminOverviewPayload(
       label: 'Define los horarios fijos de tus profesionales',
       href: '/admin/disponibilidad',
       done: scopedSchedules.some((sc) => sc.rules.length > 0),
-    },
-    {
-      id: 'deposit-bank',
-      label: 'Configura banco y CLABE para anticipo SPEI',
-      href: ajustesHref({ tab: 'cobro', focus: 'clabe' }),
-      done: Boolean(
-        data.settings.depositClabe.trim() && data.settings.depositBankName.trim(),
-      ),
-    },
-    {
-      id: 'instagram-brand',
-      label: 'Vincula el Instagram y estilo de tu marca',
-      href: '/admin/marca',
-      done: Boolean(data.settings.instagramHandle.trim()),
-    },
-    {
-      id: 'first-booking',
-      label: 'Registra o recibe tu primera cita en agenda',
-      href: '/admin/citas',
-      done: bookings.length > 0,
     },
   ];
 

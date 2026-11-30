@@ -95,6 +95,7 @@ interface BookingWidgetProps {
   initialLayout?: BookingLayoutView;
   initialSlot?: string;
   initialInspoNote?: string;
+  initialPackageId?: string;
   siteOrigin?: string;
   emitBookingBreadcrumb?: boolean;
   initialClientProfile?: ClientPortalProfile | null;
@@ -128,7 +129,15 @@ export function BookingWidget(props: BookingWidgetProps) {
   const clientAuthEnabled = isClientAuthMethodEnabled('whatsapp_otp');
   const [signInRequest, setSignInRequest] = useState<{ intent: ClientSignInIntent; phone: string } | null>(null);
   const [isRepeatDismissed, setIsRepeatDismissed] = useState(false);
-  const [redeemClientPackageId, setRedeemClientPackageId] = useState<string | null>(null);
+  const [packageSelection, setPackageSelection] = useState<
+    | { serviceId: string; mode: 'none' }
+    | { serviceId: string; mode: 'selected'; id: string }
+    | null
+  >(() =>
+    props.initialPackageId && selection.selectedService?.id
+      ? { serviceId: selection.selectedService.id, mode: 'selected', id: props.initialPackageId }
+      : null,
+  );
   const turnstile = useTurnstileChallenge({
     siteKey: props.turnstileSiteKey,
     action: 'create_booking',
@@ -144,10 +153,32 @@ export function BookingWidget(props: BookingWidgetProps) {
     return packages.filter((pkg) => pkg.serviceId === serviceId && pkg.remainingSessions >= 1);
   }, [account.profile, selection.selectedService?.id, selection.clientForm.clientPhone]);
 
-  const selectedPackage = useMemo(
-    () => eligiblePackages.find((pkg) => pkg.id === redeemClientPackageId) ?? null,
-    [eligiblePackages, redeemClientPackageId],
-  );
+  const selectedPackage = useMemo(() => {
+    const currentServiceId = selection.selectedService?.id ?? '';
+    if (!currentServiceId || eligiblePackages.length === 0) return null;
+    if (packageSelection && packageSelection.serviceId === currentServiceId) {
+      if (packageSelection.mode === 'none') return null;
+      return (
+        eligiblePackages.find((pkg) => pkg.id === packageSelection.id) ??
+        eligiblePackages[0] ??
+        null
+      );
+    }
+    if (props.initialPackageId) {
+      const urlMatch = eligiblePackages.find((pkg) => pkg.id === props.initialPackageId);
+      if (urlMatch) return urlMatch;
+    }
+    return eligiblePackages[0] ?? null;
+  }, [eligiblePackages, packageSelection, props.initialPackageId, selection.selectedService?.id]);
+
+  const handleChangeRedeemClientPackageId = (packageId: string | null) => {
+    const currentServiceId = selection.selectedService?.id ?? '';
+    setPackageSelection(
+      packageId
+        ? { serviceId: currentServiceId, mode: 'selected', id: packageId }
+        : { serviceId: currentServiceId, mode: 'none' },
+    );
+  };
 
   const applyContactPatch = (patch: ClientContactPatch) => {
     const form = selection.clientForm;
@@ -218,6 +249,7 @@ export function BookingWidget(props: BookingWidgetProps) {
       addons: Boolean(initialAddonIds?.length),
       notes: Boolean(initialInspoNote),
     },
+    baselineContact: selection.initialContact,
     phase: flow.phase,
   });
 
@@ -269,6 +301,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     slot:
       flow.selectedSlot?.startAt ??
       (flow.conflict || flow.step === 'service' ? '' : (initialSlot ?? '')),
+    paquete: selectedPackage?.id ?? '',
     step: flow.step,
     hasSelectedSlot: Boolean(flow.selectedSlot),
     onPopStateStep: handlePopStateStep,
@@ -407,7 +440,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     selection.setSelectedExtraServiceIds([]);
     selection.setSelectedAddonIds([]);
     selection.setPinnedStaffId(repeatCandidate.staff?.id ?? 'any');
-    setRedeemClientPackageId(null);
+    setPackageSelection(null);
     actions.resetSelection();
     prefetchBookingNextStep('service');
     funnel.track('booking_started', {
@@ -421,7 +454,7 @@ export function BookingWidget(props: BookingWidgetProps) {
 
   const handleStartFresh = () => {
     bookingDraft.resetDraft();
-    setRedeemClientPackageId(null);
+    setPackageSelection(null);
     actions.resetSelection();
     actions.goToStep('service');
     if (account.profile) applyContactPatch(profileToContactFields(account.profile));
@@ -671,14 +704,13 @@ export function BookingWidget(props: BookingWidgetProps) {
               dispatch={dispatch}
               selection={selection}
               actions={actions}
-              holdRemainingSec={holdRemainingSec}
               autoSelectedStaffName={autoSelectedStaffName}
               onChangeSchedule={handleChangeSchedule}
               totalPriceCents={totalPriceCents}
               depositAmountCents={effectiveDepositAmountCents}
               eligiblePackages={eligiblePackages}
               redeemClientPackageId={selectedPackage?.id ?? null}
-              onChangeRedeemClientPackageId={setRedeemClientPackageId}
+              onChangeRedeemClientPackageId={handleChangeRedeemClientPackageId}
               showTurnstile={turnstile.isEnabled}
               turnstileContainerRef={turnstile.containerRef}
               clientAccount={clientAccountBinding}

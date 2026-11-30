@@ -243,8 +243,28 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.kind === 'coupon') {
-      const coupon = await upsertCoupon(parsed.data);
-      return NextResponse.json({ coupon }, { headers: ADMIN_PRIVATE_HEADERS });
+      const { recordPayment, paymentMethod, staffId, ...couponFields } = parsed.data;
+      const coupon = await upsertCoupon(couponFields);
+      let cashEntry = null;
+      if (
+        !couponFields.id &&
+        coupon.kind === 'gift_card' &&
+        recordPayment &&
+        coupon.discountValue > 0
+      ) {
+        cashEntry = await addCashEntry({
+          bookingId: null,
+          staffId: staffId ?? null,
+          entryType: 'gift_card_sale',
+          description: `Tarjeta de regalo ${coupon.code}${coupon.recipientName ? ` · ${coupon.recipientName}` : ''}`,
+          amountCents: coupon.discountValue,
+          tipCents: 0,
+          commissionCents: 0,
+          paymentMethod: paymentMethod ?? 'cash',
+          recordedBy: session.user.fullName,
+        });
+      }
+      return NextResponse.json({ coupon, cashEntry }, { headers: ADMIN_PRIVATE_HEADERS });
     }
 
     if (parsed.kind === 'coupon_delete') {
