@@ -119,7 +119,23 @@ Hallazgos de esa pasada (modal encima de modal), corregidos:
 | Ficha de clienta › Paquetes › Cancelar paquete | `ConfirmActionDialog` encima de la ficha | `InlineConfirm` en la tarjeta del paquete (verificado: 1 modal abierto) |
 | Agenda › Lista de espera (cajón) › Quitar | `ConfirmActionDialog` encima del cajón | `InlineConfirm` en la fila (verificado: 1 modal abierto) |
 
-El resto de `ConfirmActionDialog` (Horarios: fechas especiales y bloqueos; Mi página: galería/FAQ y seguridad; Conexiones: Google Calendar; WhatsApp: cola; Fidelización; Agenda: calendario) se monta a nivel de página, no dentro de otro diálogo. Casos sin datos demo, probados en vivo sobre una copia de la base demo (`live-cases.mjs`, 390 y 1280; la base se restauró después):
+Los 11 `ConfirmActionDialog` restantes (descontando los 3 ya cubiertos en `dialog-extra.mjs` y los 2 convertidos a `InlineConfirm`) se abrieron uno por uno en vivo sobre copia aislada de la base demo a `390×844` y `1280×800` (**22/22**): todos abren como único modal (`1`), sin desborde horizontal, con diálogo y ambos botones dentro de la pantalla, cierre con `Escape` y `0` errores de consola o HTTP ≥ 500:
+
+| Confirmación (`ConfirmActionDialog`) | Ruta / sección | Resultado (390 y 1280) |
+|---|---|---|
+| `¿Rechazar este comprobante?` (`NL-1044`) | Caja › Anticipos | 2/2 OK |
+| `¿Eliminar código BIENVENIDA10?` | Fidelización › Cupones | 2/2 OK |
+| `¿Pausar paquete de sesiones?` (`Paquete 4 sesiones Rubber`) | Fidelización › Paquetes | 2/2 OK |
+| `¿Cancelar paquete "Paquete 4 sesiones Rubber"?` (Sofía) | Fidelización › Paquetes asignados | 2/2 OK |
+| `¿Mover cita de Sofía Ramírez?` (arrastre con mouse en Día) | Agenda › Calendario Día | 2/2 OK |
+| `¿Quitar fecha especial (2026-12-10)?` | Horarios › Descansos y vacaciones | 2/2 OK |
+| `¿Eliminar el descanso "Comida y esterilización de instrumental"?` | Horarios › Descansos fijos | 2/2 OK |
+| `¿Desconectar Google Calendar de Karla?` | Conexiones › Google Calendar | 2/2 OK |
+| `¿Quitar "Milky Micro French" de tu galería?` | Mi página › Galería y preguntas | 2/2 OK |
+| `¿Quitar el PIN de dueña?` (con PIN demo `4826` en copia aislada) | Ajustes › Seguridad y cambios | 2/2 OK |
+| `¿Cancelar el recordatorio para Andrea López?` | WhatsApp › Recordatorios | 2/2 OK |
+
+Casos sin datos demo previos, probados en vivo sobre una copia de la base demo (`live-cases.mjs`, 390 y 1280; la base se restauró después):
 
 | Caso | Preparación | Resultado |
 |---|---|---|
@@ -150,4 +166,4 @@ Migrados a error en el campo al enviar (y al salir del campo en teléfonos), que
 
 ## Estado
 
-Integrado en `main` y desplegado por CI (`verify` + Supabase real con migraciones desde cero, RLS y E2E). Nada pendiente.
+Inventario completo de diálogos (**57/57** usos) y los 11 `ConfirmActionDialog` restantes verificados en vivo (`22/22` a 390 y 1280 px). Integrado en `main` tras `verify`, Supabase real (`db:test`) y E2E completo. Nada pendiente.
