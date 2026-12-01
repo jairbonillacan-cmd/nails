@@ -95,6 +95,10 @@ export const SubmitReviewSchema = z.object({
   clickedGoogleReview: z.boolean().optional(),
 });
 
+export const BookingActivityQuerySchema = z.object({
+  bookingId: NonEmptyIdSchema,
+});
+
 export const SendReminderSchema = z.object({
   action: z.literal('send_reminder'),
   bookingId: NonEmptyIdSchema,

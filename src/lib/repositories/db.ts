@@ -9365,6 +9365,16 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         }),
       );
     },
+    async listAuditLogsForEntity(params) {
+      const db = getSnapshot();
+      const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
+      return (db.auditLogs ?? [])
+        .filter(
+          (entry) =>
+            entry.entityType === params.entityType && entry.entityId === params.entityId,
+        )
+        .slice(0, limit);
+    },
     registerMediaAsset,
     getMediaAccessOwner,
     listMediaAssetsForRetention,

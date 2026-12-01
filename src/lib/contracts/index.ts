@@ -65,6 +65,7 @@ export {
   SendReminderSchema,
   SubmitReviewSchema,
   ValidateCouponSchema,
+  BookingActivityQuerySchema,
 } from './bookings';
 
 export { RecordFunnelEventSchema } from './analytics';
