@@ -61,13 +61,18 @@ interface AdminAccessSectionProps {
   onNotice: (message: string) => void;
 }
 
+const ACCESS_CREATE_FORM_ID = 'admin-access-create-form';
+const ACCESS_EDIT_FORM_ID = 'admin-access-edit-form';
+
 function AccessFormBody({
+  formId,
   initialUser,
   staff,
   onRefresh,
   onNotice,
   controls,
 }: {
+  formId: string;
   initialUser?: AdminUser | null;
   staff: StaffMember[];
   onRefresh: () => Promise<void>;
@@ -84,8 +89,8 @@ function AccessFormBody({
   const [showPassword, setShowPassword] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [passwordSubmitBlocked, setPasswordSubmitBlocked] = useState(false);
+  const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
-  const { isSubmitting } = controls;
   const isEditing = Boolean(initialUser);
   const passwordErrorMessage =
     aPassword.length > 128
@@ -129,6 +134,7 @@ function AccessFormBody({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setHasTriedSubmit(true);
     if (!aEmail.trim() || !aName.trim()) return;
     if (passwordErrorMessage) {
       setPasswordSubmitBlocked(true);
@@ -139,9 +145,21 @@ function AccessFormBody({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form id={formId} onSubmit={handleSubmit} noValidate>
       <VStack gap={3}>
-        <TextInput label="Nombre" value={aName} onChange={setAName} autoComplete="name" isRequired />
+        <TextInput
+          label="Nombre"
+          value={aName}
+          onChange={setAName}
+          autoComplete="name"
+          isRequired
+          hasAutoFocus={!isEditing}
+          status={
+            hasTriedSubmit && !aName.trim()
+              ? { type: 'error', message: 'Escribe su nombre.' }
+              : undefined
+          }
+        />
         <TextInput
           label="Correo con el que entrará"
           type="email"
@@ -153,6 +171,11 @@ function AccessFormBody({
           hasSpellCheck={false}
           isDisabled={isEditing}
           isRequired
+          status={
+            hasTriedSubmit && !aEmail.trim()
+              ? { type: 'error', message: 'Escribe el correo con el que entrará.' }
+              : undefined
+          }
         />
         <VStack gap={1.5}>
           <TextInput
@@ -228,28 +251,6 @@ function AccessFormBody({
             ]}
           />
         ) : null}
-        {!aName.trim() || !aEmail.trim() ? (
-          <Text type="supporting" color="secondary" role="status">
-            Escribe el nombre y el correo electrónico para poder dar acceso.
-          </Text>
-        ) : null}
-        <HStack gap={2} justify="end" wrap="wrap">
-          <Button
-            type="button"
-            label="Cancelar"
-            variant="secondary"
-            isDisabled={isSubmitting}
-            onClick={controls.close}
-          />
-          <Button
-            type="submit"
-            label={isEditing ? 'Guardar cambios' : 'Dar acceso'}
-            variant="primary"
-            icon={isEditing ? <Save size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}
-            isLoading={isSubmitting}
-            isDisabled={!aName.trim() || !aEmail.trim() || isSubmitting}
-          />
-        </HStack>
       </VStack>
     </form>
   );
@@ -286,9 +287,15 @@ export function AdminAccessSection({
               triggerSize="sm"
               icon={<UserPlus size={14} aria-hidden="true" />}
               width="min(30rem, 94vw)"
+              submitFooter={{
+                formId: ACCESS_CREATE_FORM_ID,
+                submitLabel: 'Dar acceso',
+                submitIcon: <UserPlus size={15} aria-hidden="true" />,
+              }}
             >
               {(controls) => (
                 <AccessFormBody
+                  formId={ACCESS_CREATE_FORM_ID}
                   staff={staff}
                   onRefresh={onRefresh}
                   onNotice={onNotice}
@@ -368,11 +375,17 @@ export function AdminAccessSection({
         }
         subtitle="Cambia su rol o vincula su agenda individual."
         width="min(30rem, 94vw)"
+        submitFooter={{
+          formId: ACCESS_EDIT_FORM_ID,
+          submitLabel: 'Guardar cambios',
+          submitIcon: <Save size={15} aria-hidden="true" />,
+        }}
       >
         {(controls) =>
           editingUser ? (
             <AccessFormBody
               key={editingUser.id}
+              formId={ACCESS_EDIT_FORM_ID}
               initialUser={editingUser}
               staff={staff}
               onRefresh={onRefresh}

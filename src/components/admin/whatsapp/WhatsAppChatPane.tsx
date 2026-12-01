@@ -97,7 +97,7 @@ export function WhatsAppChatPane({
             <Button
               type="button"
               label="Iniciar nueva conversación"
-              variant="primary"
+              variant="secondary"
               size="sm"
               icon={<SquarePen size={14} aria-hidden="true" />}
               onClick={onOpenNewChat}

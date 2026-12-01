@@ -66,7 +66,7 @@ export function WhatsAppSection({
           />
           <Button
             label="Abrir panel de WhatsApp"
-            variant="primary"
+            variant="secondary"
             size="sm"
             icon={<MessageCircle size={14} aria-hidden="true" />}
             href="/admin/whatsapp"

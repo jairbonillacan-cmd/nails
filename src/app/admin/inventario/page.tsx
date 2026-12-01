@@ -9,7 +9,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Package, Pencil, Scissors, Search, ShoppingBag, Wallet } from 'lucide-react';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Package, PackagePlus, Pencil, Search, ShoppingBag } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
@@ -41,7 +42,6 @@ import {
   cajaHref,
   inventarioHref,
   parseInventarioParams,
-  serviciosHref,
   type InventarioFilterParam,
 } from '@/lib/admin-links';
 import { formatCurrency, formatUnitCount } from '@/lib/format';
@@ -101,7 +101,6 @@ export default function AdminInventoryPage() {
   const currency = data.settings.currency;
   const role = data.session.user.role;
   const canViewCash = roleCanAccess(role, 'cash');
-  const canViewServices = roleCanAccess(role, 'services');
   const effectiveInventory = data.inventory.map((item) => {
     const pendingDelta = optimisticDeltas[item.id] ?? 0;
     if (pendingDelta === 0) return item;
@@ -191,39 +190,13 @@ export default function AdminInventoryPage() {
         <PageHeader
           title="Inventario"
           subtitle="Te avisamos cuando algo se esté acabando."
-          actions={
-            <>
-              {canViewCash ? (
-                <Button
-                  label="Ir a Caja"
-                  variant="secondary"
-                  size="sm"
-                  icon={<Wallet size={14} aria-hidden="true" />}
-                  href={cajaHref({ tab: 'resumen' })}
-                />
-              ) : null}
-              {canViewServices ? (
-                <Button
-                  label="Servicios"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Scissors size={14} aria-hidden="true" />}
-                  href={serviciosHref()}
-                />
-              ) : null}
-              <InventoryItemForm currency={currency} onCreateItem={handleCreateItem} />
-            </>
-          }
+          actions={<InventoryItemForm currency={currency} onCreateItem={handleCreateItem} />}
         />
 
         <InventoryLowStockAlert
           lowStock={lowStock}
-          isFilteredLow={filterMode === 'low_stock'}
           busyByItem={busyByItem}
           optimisticDeltas={optimisticDeltas}
-          onToggleFilterLow={() =>
-            handleFilterChange(filterMode === 'low_stock' ? 'all' : 'low_stock')
-          }
           onRestock={(itemId) => void adjust(itemId, 1, 'restock', 'Reposición rápida desde alerta')}
         />
 
@@ -360,15 +333,6 @@ export default function AdminInventoryPage() {
                         <HStack gap={1.5} wrap="wrap" align="center">
                           <Button
                             type="button"
-                            label="Editar"
-                            size="sm"
-                            variant="secondary"
-                            icon={<Pencil size={13} aria-hidden="true" />}
-                            isDisabled={isRowBusy}
-                            onClick={() => setEditingItem(item)}
-                          />
-                          <Button
-                            type="button"
                             label="+1 Compré"
                             size="sm"
                             variant="secondary"
@@ -376,16 +340,6 @@ export default function AdminInventoryPage() {
                             isDisabled={isRowBusy}
                             onClick={() =>
                               void adjust(item.id, 1, 'restock', 'Reposición de material')
-                            }
-                          />
-                          <Button
-                            type="button"
-                            label="+5 Compré"
-                            size="sm"
-                            variant="ghost"
-                            isDisabled={isRowBusy}
-                            onClick={() =>
-                              void adjust(item.id, 5, 'restock', 'Reposición rápida (+5)')
                             }
                           />
                           <Button
@@ -404,7 +358,7 @@ export default function AdminInventoryPage() {
                               <Button
                                 label="Vender"
                                 size="sm"
-                                variant="primary"
+                                variant="secondary"
                                 icon={<ShoppingBag size={13} aria-hidden="true" />}
                                 href={cajaHref({ tab: 'resumen', quickSaleProductId: item.id })}
                               />
@@ -419,6 +373,33 @@ export default function AdminInventoryPage() {
                               />
                             )
                           ) : null}
+                          <DropdownMenu
+                            alignment="end"
+                            placement="below"
+                            presentation="adaptive"
+                            button={{
+                              label: 'Más',
+                              variant: 'ghost',
+                              size: 'sm',
+                              isDisabled: isRowBusy,
+                            }}
+                            items={[
+                              {
+                                id: 'restock-5',
+                                label: '+5 Compré',
+                                description: 'Llegó un paquete completo',
+                                icon: <PackagePlus size={15} aria-hidden="true" />,
+                                onClick: () =>
+                                  void adjust(item.id, 5, 'restock', 'Reposición rápida (+5)'),
+                              },
+                              {
+                                id: 'edit',
+                                label: 'Editar producto',
+                                icon: <Pencil size={15} aria-hidden="true" />,
+                                onClick: () => setEditingItem(item),
+                              },
+                            ]}
+                          />
                         </HStack>
                       }
                     />

@@ -67,11 +67,14 @@ export function AgendaToolbar({
       ? formatCompactWeekRange(dateKey, timezone)
       : `${formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone)} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`
     : 'Semana';
-  const dateButtonLabel = isWeekView
+  const isCurrentWeek =
+    isWeekView && todayKey >= dateKey && todayKey <= shiftDateKey(dateKey, 6);
+  const visibleDateLabel = isWeekView
     ? formattedWeekRange
     : isToday
-      ? 'Hoy'
+      ? `Hoy · ${formattedDay}`
       : formattedDay;
+  const showJumpToToday = isWeekView ? !isCurrentWeek : !isToday;
 
   const showStaffSelect = !isSpecialistOnly && visibleStaff.length > 1;
 
@@ -88,13 +91,15 @@ export function AgendaToolbar({
             icon={<ChevronLeft size={15} aria-hidden="true" />}
             onClick={() => onChangeDate(shiftDateKey(dateKey, -stepDays))}
           />
-          <Button
-            type="button"
-            label={dateButtonLabel}
+          <Text
+            className="ad-agenda-date-label"
+            weight="semibold"
             size="sm"
-            variant={isToday && !isWeekView ? 'secondary' : 'ghost'}
-            onClick={() => onChangeDate(todayKey)}
-          />
+            hasTabularNumbers
+            aria-live="polite"
+          >
+            {visibleDateLabel}
+          </Text>
           <Button
             type="button"
             label={isWeekView ? 'Semana siguiente' : 'Día siguiente'}
@@ -104,6 +109,15 @@ export function AgendaToolbar({
             icon={<ChevronRight size={15} aria-hidden="true" />}
             onClick={() => onChangeDate(shiftDateKey(dateKey, stepDays))}
           />
+          {showJumpToToday ? (
+            <Button
+              type="button"
+              label="Hoy"
+              size="sm"
+              variant="ghost"
+              onClick={() => onChangeDate(todayKey)}
+            />
+          ) : null}
         </HStack>
 
         <FilterPillBar<AgendaViewParam | ''>

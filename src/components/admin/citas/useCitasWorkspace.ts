@@ -6,9 +6,10 @@ import {
   type AdminOverviewPayload,
 } from '@/components/admin/AdminProvider';
 import {
-  computeBookingBalance,
-  isPendingDepositStatus,
-} from '@/lib/booking/balance';
+  selectPendingDeposits,
+  selectReceivablesSummary,
+  selectUncollectedBookings,
+} from '@/lib/metrics/receivables';
 import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
@@ -320,24 +321,18 @@ export function useCitasWorkspace() {
         ? rangeBookings
         : rangeBookings.filter((b) => b.staffId === urlState.staffFilter);
 
-    let pendingCount = 0;
-    let uncollectedCount = 0;
-    let uncollectedTotalCents = 0;
-    for (const booking of scopedBookings) {
-      if (isPendingDepositStatus(booking.status)) {
-        pendingCount += 1;
-      }
-      const balance = computeBookingBalance(
-        booking,
-        rangePaymentSplits,
-        rangeCashEntries,
+    const receivables = selectReceivablesSummary({
+      uncollectedBookings: selectUncollectedBookings({
+        bookings: scopedBookings,
+        paymentSplits: rangePaymentSplits,
+        cashEntries: rangeCashEntries,
         nowMs,
-      );
-      if (balance.isUncollected) {
-        uncollectedCount += 1;
-        uncollectedTotalCents += balance.remainingCents;
-      }
-    }
+      }),
+      pendingDeposits: selectPendingDeposits(scopedBookings),
+    });
+    const pendingCount = receivables.pendingDepositsCount;
+    const uncollectedCount = receivables.uncollectedCount;
+    const uncollectedTotalCents = receivables.uncollectedTotalCents;
 
     const activeWaiting = data.waitlist.filter((w) => w.status === 'waiting');
     const todayWaitingCount = activeWaiting.filter(

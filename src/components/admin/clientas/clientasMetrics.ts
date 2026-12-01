@@ -182,13 +182,7 @@ export function computeSingleClientMetrics(params: {
   }
 
   const isRewardReady = Boolean(loyalty?.isRewardReady);
-  const isNearReward = Boolean(
-    loyalty &&
-      (loyalty.isRewardReady ||
-        (loyalty.remainingForReward > 0 &&
-          loyalty.remainingForReward <= 2 &&
-          loyalty.currentStamps > 0)),
-  );
+  const isNearReward = Boolean(loyalty && (loyalty.isRewardReady || loyalty.isNearReward));
   const hasBirthdayThisMonth = Boolean(
     currentMonth && client.birthday && client.birthday.slice(5, 7) === currentMonth,
   );

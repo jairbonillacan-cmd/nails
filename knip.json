@@ -6,6 +6,7 @@
     "src/themes/**",
     "themes/**",
     "docs/audits/**",
+    "scripts/vitest/**",
     "open-next.config.ts"
   ],
   "ignoreDependencies": [

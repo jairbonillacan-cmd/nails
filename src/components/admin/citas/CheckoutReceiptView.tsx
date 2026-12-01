@@ -158,7 +158,7 @@ export function CheckoutReceiptView({
       : '+1 sello';
 
   return (
-    <VStack gap={4} className="fx-drawer-in">
+    <VStack gap={4}>
       <Banner
         status="success"
         role="status"

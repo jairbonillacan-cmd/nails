@@ -208,8 +208,17 @@ export function CitasDialogsHost({
           isRejectingDeposit={state.rejectingDepositId === state.popoverBooking.id}
           isReminding={state.remindingId === state.popoverBooking.id}
           isRequestingReschedule={state.requestingRescheduleId === state.popoverBooking.id}
-          onClose={handlers.onClosePopover}
-          onUpdateStatus={(id, status) => handlers.onUpdateStatus(id, status)}
+          isOwnerPinRequiredToCancel={hasActiveOwnerPin}
+          ownerPinError={
+            state.pendingCancelBooking?.id === state.popoverBooking.id ? state.pinError : null
+          }
+          onClose={() => {
+            if (state.pendingCancelBooking?.id === state.popoverBooking?.id) {
+              handlers.onDismissCancelPin();
+            }
+            handlers.onClosePopover();
+          }}
+          onUpdateStatus={(id, status, pin) => handlers.onUpdateStatus(id, status, pin)}
           onCheckIn={handlers.onCheckIn}
           onRejectDeposit={handlers.onRejectDeposit}
           onOpenCheckout={handlers.onOpenCheckout}
@@ -359,7 +368,7 @@ export function CitasDialogsHost({
         </Drawer>
       ) : null}
 
-      {state.pendingCancelBooking ? (
+      {state.pendingCancelBooking && !state.popoverBooking ? (
         <OwnerPinDialog
           isOpen
           onOpenChange={(open) => {

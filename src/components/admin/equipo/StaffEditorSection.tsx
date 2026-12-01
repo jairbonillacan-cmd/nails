@@ -14,6 +14,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Divider } from '@astryxdesign/core/Divider';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { CalendarDays, Check, Clock, Copy, Pencil, Percent, Save, UserPlus, Users } from 'lucide-react';
 import {
   ActionRow,
@@ -351,50 +352,54 @@ export function StaffEditorSection({
                       <HStack gap={1.5} align="center" wrap="wrap">
                         <Button
                           type="button"
-                          label="Editar perfil"
-                          variant="secondary"
-                          size="sm"
-                          icon={<Pencil size={13} aria-hidden="true" />}
-                          onClick={() => startEditingStaff(st)}
-                        />
-                        <Button
-                          label="Agenda"
-                          variant="ghost"
-                          size="sm"
-                          icon={<CalendarDays size={13} aria-hidden="true" />}
-                          href={agendaHref({ staff: st.id })}
-                        />
-                        <Button
-                          label="Horarios"
-                          variant="ghost"
-                          size="sm"
-                          icon={<Clock size={13} aria-hidden="true" />}
-                          href={horariosHref({ staff: st.id })}
-                        />
-                        <Button
-                          label="Comisiones"
-                          variant="ghost"
-                          size="sm"
-                          icon={<Percent size={13} aria-hidden="true" />}
-                          href={cajaHref({ tab: 'comisiones', staff: st.id })}
-                        />
-                        {canManageCommissions ? (
-                          <Button
-                            type="button"
-                            label="Editar %"
-                            variant="ghost"
-                            size="sm"
-                            icon={<Pencil size={13} aria-hidden="true" />}
-                            onClick={() => setCommissionStaffId(st.id)}
-                          />
-                        ) : null}
-                        <Button
-                          type="button"
                           label={isCopied ? 'Enlace copiado' : 'Copiar enlace'}
                           variant={isCopied ? 'primary' : 'secondary'}
                           size="sm"
                           icon={isCopied ? <Check size={13} aria-hidden="true" className="fx-pop" /> : <Copy size={13} aria-hidden="true" />}
                           onClick={() => void handleCopyStaffLink(st.bookingSlug)}
+                        />
+                        <DropdownMenu
+                          alignment="end"
+                          placement="below"
+                          presentation="adaptive"
+                          button={{ label: 'Más', variant: 'ghost', size: 'sm' }}
+                          items={[
+                            {
+                              id: 'edit',
+                              label: 'Editar perfil',
+                              icon: <Pencil size={15} aria-hidden="true" />,
+                              onClick: () => startEditingStaff(st),
+                            },
+                            {
+                              id: 'agenda',
+                              label: 'Ver su agenda',
+                              icon: <CalendarDays size={15} aria-hidden="true" />,
+                              href: agendaHref({ staff: st.id }),
+                            },
+                            {
+                              id: 'horarios',
+                              label: 'Sus horarios',
+                              icon: <Clock size={15} aria-hidden="true" />,
+                              href: horariosHref({ staff: st.id }),
+                            },
+                            {
+                              id: 'comisiones',
+                              label: 'Sus comisiones',
+                              icon: <Percent size={15} aria-hidden="true" />,
+                              href: cajaHref({ tab: 'comisiones', staff: st.id }),
+                            },
+                            ...(canManageCommissions
+                              ? [
+                                  {
+                                    id: 'commission-rate',
+                                    label: 'Cambiar % de comisión',
+                                    description: `Hoy: ${st.commissionPercent}%`,
+                                    icon: <Percent size={15} aria-hidden="true" />,
+                                    onClick: () => setCommissionStaffId(st.id),
+                                  },
+                                ]
+                              : []),
+                          ]}
                         />
                         <Switch
                           label={`Activa ${st.name}`}
@@ -445,40 +450,15 @@ export function StaffEditorSection({
           >
             <VStack gap={4}>
               {editingStaff ? (
-                <VStack gap={2}>
-                  <CopyableField
-                    label="Enlace directo para agendar con ella"
-                    value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
-                    displayValue={`Agenda personal de ${editingStaff.name}`}
-                    copyLabel="Copiar enlace"
-                    copiedLabel="Enlace copiado"
-                    feedbackMessage="Enlace copiado"
-                    layout="stacked"
-                  />
-                  <HStack gap={1.5} align="center" wrap="wrap">
-                    <Button
-                      label="Agenda"
-                      variant="secondary"
-                      size="sm"
-                      icon={<CalendarDays size={14} aria-hidden="true" />}
-                      href={agendaHref({ staff: editingStaff.id })}
-                    />
-                    <Button
-                      label="Horarios"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Clock size={14} aria-hidden="true" />}
-                      href={horariosHref({ staff: editingStaff.id })}
-                    />
-                    <Button
-                      label="Comisiones"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Percent size={14} aria-hidden="true" />}
-                      href={cajaHref({ tab: 'comisiones', staff: editingStaff.id })}
-                    />
-                  </HStack>
-                </VStack>
+                <CopyableField
+                  label="Enlace directo para agendar con ella"
+                  value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
+                  displayValue={`Agenda personal de ${editingStaff.name}`}
+                  copyLabel="Copiar enlace"
+                  copiedLabel="Enlace copiado"
+                  feedbackMessage="Enlace copiado"
+                  layout="stacked"
+                />
               ) : null}
 
               <VStack gap={3}>

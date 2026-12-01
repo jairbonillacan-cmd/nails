@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { buildAdminOverviewPayload } from '@/lib/admin/overview-loader';
+import { buildExecutiveReport } from '@/lib/analytics/reports';
+import {
+  selectPendingDeposits,
+  selectReceivablesSummary,
+  selectUncollectedBookings,
+} from '@/lib/metrics/receivables';
+import type { MetricPeriod } from '@/lib/metrics/periods';
+import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
+import type { AdminUser, LoyaltyProgram } from '@/lib/types';
+import { computeCajaPeriodSummary, filterCashEntries } from './caja/cajaMetrics';
+import { buildLoyaltyByClientId } from './clientas/clientasActions';
+import { computeClientMetricsMap, filterAndSortClients } from './clientas/clientasMetrics';
+import { buildDashboardMetrics } from './dashboard/dashboardMetrics';
+
+const OWNER: AdminUser = {
+  id: 'parity-owner',
+  email: 'parity-owner@example.test',
+  fullName: 'Dueña',
+  role: 'owner',
+  staffMemberId: null,
+  isActive: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const PERIODS: readonly Exclude<MetricPeriod, 'custom' | 'all' | 'last_month'>[] = [
+  'today',
+  '7d',
+  'month',
+];
+
+async function loadOwnerOverview() {
+  return buildAdminOverviewPayload({ user: OWNER, isDemo: true });
+}
+
+describe('cross-module numeric parity on the demo salon', () => {
+  it('Resumen, Caja and Reportes report the same "Cobrado" for every period', async () => {
+    const overview = await loadOwnerOverview();
+    const tz = overview.settings.timezone;
+    const todayKey = overview.serverTodayKey;
+    const nowMs = Date.parse(overview.serverNowIso);
+    expect(overview.cashEntries.length).toBeGreaterThan(0);
+
+    for (const period of PERIODS) {
+      const resumen = buildDashboardMetrics(overview, period).periodMetrics.revenueCents;
+      const caja = computeCajaPeriodSummary(
+        filterCashEntries(overview.cashEntries, {
+          period,
+          method: 'all',
+          query: '',
+          todayKey,
+          tz,
+        }),
+      ).collectedCents;
+      const reportes = buildExecutiveReport({
+        bookings: overview.bookings,
+        services: overview.services,
+        staff: overview.staff,
+        schedules: overview.schedules,
+        clients: overview.clients,
+        reviews: overview.reviews,
+        paymentSplits: overview.paymentSplits,
+        cashEntries: overview.cashEntries,
+        period,
+        nowMs,
+        timezone: tz,
+      }).summary.totalRevenueCollectedCents;
+
+      if (period === 'month') expect(resumen).toBeGreaterThan(0);
+      expect({ period, resumen, caja }).toEqual({ period, resumen, caja: resumen });
+      expect({ period, resumen, reportes }).toEqual({ period, resumen, reportes: resumen });
+    }
+  });
+
+  it('Agenda "Por cobrar" chip, Resumen and Caja agree on uncollected count and amount', async () => {
+    const overview = await loadOwnerOverview();
+    const resumen = buildDashboardMetrics(overview);
+    const caja = selectReceivablesSummary({
+      uncollectedBookings: overview.uncollectedBookings,
+      pendingDeposits: overview.pendingDeposits,
+    });
+    const agenda = selectReceivablesSummary({
+      uncollectedBookings: selectUncollectedBookings({
+        bookings: overview.bookings,
+        paymentSplits: overview.paymentSplits,
+        cashEntries: overview.cashEntries,
+        nowMs: Date.parse(overview.serverNowIso),
+      }),
+      pendingDeposits: selectPendingDeposits(overview.bookings),
+    });
+
+    expect(overview.uncollectedBookings.length).toBeGreaterThan(0);
+    expect(overview.pendingDeposits.length).toBeGreaterThan(0);
+    expect(agenda.uncollectedCount).toBe(overview.uncollectedBookings.length);
+    expect(agenda.uncollectedTotalCents).toBe(resumen.uncollectedTotalCents);
+    expect(caja.uncollectedTotalCents).toBe(resumen.uncollectedTotalCents);
+    expect(agenda.pendingDepositsCount).toBe(overview.kpis.pendingConfirmationsCount);
+    expect(agenda.pendingDepositsTotalCents).toBe(resumen.pendingDepositsTotalCents);
+  });
+
+  it('Resumen and Fidelización "Cerca de su premio" list the same clients as the Clientas near_reward filter', async () => {
+    const overview = await loadOwnerOverview();
+    expect(overview.loyaltyProgram?.isActive).toBe(true);
+    const metricsByClientId = computeClientMetricsMap({
+      clients: overview.clients,
+      bookings: overview.bookings,
+      clientPackagesByClientId: new Map(),
+      loyaltyByClientId: buildLoyaltyByClientId(overview),
+      noShowStatsByClient: new Map(),
+      noShowThreshold: 2,
+      currentMonth: '',
+      nowMs: Date.parse(overview.serverNowIso),
+    });
+    const clientas = filterAndSortClients({
+      clients: overview.clients,
+      metricsByClientId,
+      query: '',
+      filter: 'near_reward',
+      sort: 'alpha',
+    }).map((client) => client.id);
+    const resumenYFidelizacion = overview.nearRewardClients.map((entry) => entry.clientId);
+
+    expect(resumenYFidelizacion.length).toBeGreaterThan(0);
+    expect(clientas.toSorted()).toEqual(resumenYFidelizacion.toSorted());
+  });
+
+  it('a client with no stamps is never "near" a 2-stamp reward in any module', () => {
+    const program: LoyaltyProgram = {
+      id: 'prog-2',
+      isActive: true,
+      name: 'Dos visitas',
+      stampsRequired: 2,
+      rewardType: 'percent_discount',
+      rewardServiceId: null,
+      discountPercent: 50,
+      maxDiscountCents: null,
+      validDays: null,
+    };
+    const empty = computeClientLoyaltySummary(program, [], 'client-new');
+    expect(empty.isNearReward).toBe(false);
+    const oneStamp = computeClientLoyaltySummary(
+      program,
+      [{ id: 's1', programId: 'prog-2', clientId: 'client-new', bookingId: 'bk-1', stampedDate: '2026-11-01', createdAt: '2026-11-01T12:00:00.000Z' }],
+      'client-new',
+    );
+    expect(oneStamp.isNearReward).toBe(true);
+  });
+});

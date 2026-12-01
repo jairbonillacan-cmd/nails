@@ -8,13 +8,10 @@ import { Table, proportional } from '@astryxdesign/core/Table';
 import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
 import {
   agendaHref,
-  cajaHref,
   equipoHref,
-  fidelizacionHref,
   horariosHref,
 } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
-import type { MetricPeriod } from '@/lib/metrics';
 import type { SpecialistOccupancyRow } from '@/lib/analytics/reports';
 
 function formatOccupancyHours(minutes: number): string {
@@ -32,9 +29,6 @@ interface SpecialistOccupancyCardProps {
   focusedStaffId?: string | null;
   onClearStaffFocus?: () => void;
   canViewTeam?: boolean;
-  canViewLoyalty?: boolean;
-  canViewCash?: boolean;
-  cajaPeriod?: MetricPeriod;
 }
 
 export function SpecialistOccupancyCard({
@@ -44,9 +38,6 @@ export function SpecialistOccupancyCard({
   focusedStaffId = null,
   onClearStaffFocus,
   canViewTeam = false,
-  canViewLoyalty = false,
-  canViewCash = false,
-  cajaPeriod = 'month',
 }: SpecialistOccupancyCardProps) {
   const focusedRow = focusedStaffId
     ? (rows.find((row) => row.staffId === focusedStaffId) ?? null)
@@ -68,33 +59,15 @@ export function SpecialistOccupancyCard({
         ) : undefined
       }
       actions={
-        <HStack gap={1.5} align="center" wrap="wrap">
-          {focusedRow && onClearStaffFocus ? (
-            <Button
-              type="button"
-              label="Ver todo el equipo"
-              variant="secondary"
-              size="sm"
-              onClick={onClearStaffFocus}
-            />
-          ) : null}
-          {canViewLoyalty && !isSpecialistScope ? (
-            <Button
-              label="Ver campañas"
-              variant="ghost"
-              size="sm"
-              href={fidelizacionHref({ tab: 'campanas' })}
-            />
-          ) : null}
-          {canViewCash ? (
-            <Button
-              label="Ver en Caja"
-              variant="ghost"
-              size="sm"
-              href={cajaHref({ tab: 'resumen', period: cajaPeriod })}
-            />
-          ) : null}
-        </HStack>
+        focusedRow && onClearStaffFocus ? (
+          <Button
+            type="button"
+            label="Ver todo el equipo"
+            variant="secondary"
+            size="sm"
+            onClick={onClearStaffFocus}
+          />
+        ) : undefined
       }
     >
       {visibleRows.length === 0 ? (

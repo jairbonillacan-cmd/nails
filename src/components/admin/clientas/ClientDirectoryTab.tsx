@@ -243,7 +243,7 @@ export function ClientDirectoryTab({
             <Button
               label="Agendar"
               size="sm"
-              variant="primary"
+              variant="secondary"
               className="ad-cl-touch-btn"
               icon={<CalendarPlus size={14} aria-hidden="true" />}
               href={newBookingUrl}

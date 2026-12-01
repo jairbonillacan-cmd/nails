@@ -111,7 +111,6 @@ export function BookingResultPhotoSection({
   return (
     <SurfaceCard
       title="Foto del resultado"
-      subtitle="Expediente de diseño terminado"
       headingLevel={3}
       icon={<Camera size={14} aria-hidden="true" />}
     >
@@ -158,7 +157,7 @@ export function BookingResultPhotoSection({
         ) : null}
 
         <UploadDropzone
-          label={savedUrl ? 'Reemplazar foto del resultado' : 'Subir foto del resultado'}
+          label={savedUrl ? 'Reemplazar foto' : 'Subir foto'}
           previewUrl={dataUrl}
           previewAlt={`Vista previa del set terminado ${bookingCode}`}
           fileName={selectedFile?.name ?? null}

@@ -216,7 +216,7 @@ export function NewClientDialog({
       onOpenChange={handleOpenChange}
       title="Nueva clienta"
       subtitle="Agrega a tu clienta al directorio del salón."
-      width="min(32rem, 96vw)"
+      width="min(32rem, 94vw)"
       submitFooter={{
         formId: 'new-client-form',
         submitLabel: 'Guardar clienta',

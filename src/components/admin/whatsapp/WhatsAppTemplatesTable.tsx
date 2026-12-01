@@ -386,7 +386,7 @@ export function WhatsAppTemplatesTable({
           if (!open) setPreviewRow(null);
         }}
         purpose="info"
-        width="min(32rem, 96vw)"
+        width="min(32rem, 94vw)"
         maxHeight="min(88dvh, calc(100dvh - 2rem))"
         padding={5}
       >
@@ -496,10 +496,17 @@ export function WhatsAppTemplatesTable({
         }}
         title="Código técnico del mensaje"
         subtitle="Cámbialo solo si soporte te indicó un código distinto en tu cuenta de WhatsApp Business."
-        width="min(30rem, 96vw)"
+        width="min(30rem, 94vw)"
+        submitFooter={{
+          formId: 'whatsapp-template-code-form',
+          submitLabel: 'Guardar código',
+          submitIcon: <Save size={14} aria-hidden="true" />,
+        }}
       >
         {(controls) => (
           <form
+            id="whatsapp-template-code-form"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               if (!editingRow) return;
@@ -527,32 +534,14 @@ export function WhatsAppTemplatesTable({
               <TextInput
                 label="Código técnico del mensaje"
                 placeholder="ejemplo_recordatorio_24h"
-                description={
-                  nameDraft.trim().length < 2
-                    ? 'Escribe al menos 2 caracteres (solo minúsculas, números y guion bajo).'
-                    : 'Solo minúsculas, números y guion bajo (_).'
-                }
+                description="Solo minúsculas, números y guion bajo (_)."
+                autoCapitalize="none"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
                 value={nameDraft}
                 onChange={setNameDraft}
                 isRequired
               />
-              <HStack gap={2} justify="end" wrap="wrap">
-                <Button
-                  type="button"
-                  label="Cancelar"
-                  variant="secondary"
-                  isDisabled={controls.isSubmitting}
-                  onClick={controls.close}
-                />
-                <Button
-                  type="submit"
-                  label={controls.isSubmitting ? 'Guardando…' : 'Guardar código'}
-                  variant="primary"
-                  icon={<Save size={14} aria-hidden="true" />}
-                  isLoading={controls.isSubmitting}
-                  isDisabled={controls.isSubmitting || nameDraft.trim().length < 2}
-                />
-              </HStack>
             </VStack>
           </form>
         )}

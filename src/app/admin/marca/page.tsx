@@ -263,7 +263,6 @@ export default function AdminBrandPage() {
       <VStack className="ad-page">
         <PageHeader
           title="Mi página"
-          subtitle="Tu escaparate público: portada, identidad, galería, colores y QR."
           meta={
             saving ? (
               <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">

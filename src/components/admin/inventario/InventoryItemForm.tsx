@@ -3,10 +3,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
-import { Text } from '@astryxdesign/core/Text';
-import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -60,11 +57,16 @@ export function InventoryItemForm({ currency, onCreateItem }: InventoryItemFormP
     <FormDialogLauncher
       triggerLabel="Agregar producto"
       title="Agregar producto"
-      subtitle="Existencias, aviso mínimo y si también es para venta al público."
       icon={<PackagePlus size={16} aria-hidden="true" />}
+      submitFooter={{
+        formId: CREATE_FORM_ID,
+        submitLabel: 'Guardar producto',
+        submitIcon: <PackagePlus size={15} aria-hidden="true" />,
+      }}
     >
       {(controls) => (
         <InventoryItemFormBody
+          formId={CREATE_FORM_ID}
           currency={currency}
           onCreateItem={onCreateItem}
           controls={controls}
@@ -84,13 +86,18 @@ export function InventoryItemEditDialog({
     <FormDialog
       isOpen={Boolean(item)}
       onOpenChange={onOpenChange}
-      title={item ? `Editar producto · ${item.name}` : 'Editar producto'}
-      subtitle="Actualiza nombre, costo, precio de venta o aviso de existencias."
+      title={item ? `Editar · ${item.name}` : 'Editar producto'}
+      submitFooter={{
+        formId: EDIT_FORM_ID,
+        submitLabel: 'Guardar cambios',
+        submitIcon: <Save size={15} aria-hidden="true" />,
+      }}
     >
       {(controls) =>
         item ? (
           <InventoryItemFormBody
             key={item.id}
+            formId={EDIT_FORM_ID}
             editingItem={item}
             currency={currency}
             onUpdateItem={onUpdateItem}
@@ -101,6 +108,9 @@ export function InventoryItemEditDialog({
     </FormDialog>
   );
 }
+
+const CREATE_FORM_ID = 'inventory-item-create-form';
+const EDIT_FORM_ID = 'inventory-item-edit-form';
 
 const CATEGORY_OPTIONS: Array<{ value: InventoryItem['category']; label: string }> = [
   { value: 'Gel / Esmalte', label: 'Gel / Esmalte' },
@@ -115,12 +125,14 @@ export function inventoryCategoryLabel(category: InventoryItem['category']): str
 }
 
 function InventoryItemFormBody({
+  formId,
   editingItem,
   currency,
   onCreateItem,
   onUpdateItem,
   controls,
 }: {
+  formId: string;
   editingItem?: InventoryItem;
   currency: 'MXN' | 'USD';
   onCreateItem?: (item: NewInventoryItemInput) => Promise<FormSubmitResult>;
@@ -143,11 +155,12 @@ function InventoryItemFormBody({
     editingItem ? Number((editingItem.retailPriceCents / 100).toFixed(2)) : 0,
   );
   const [isForRetail, setIsForRetail] = useState(editingItem?.isForRetail ?? false);
-  const { isSubmitting } = controls;
+  const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
   const isNameValid = name.trim().length >= 2;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setHasTriedSubmit(true);
     if (!isNameValid) return;
     if (editingItem && onUpdateItem) {
       const normalizedSku = sku.trim() || editingItem.sku.trim();
@@ -186,7 +199,7 @@ function InventoryItemFormBody({
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form id={formId} onSubmit={handleSubmit} noValidate>
       <VStack gap={3}>
         <TextInput
           label="Nombre"
@@ -194,6 +207,12 @@ function InventoryItemFormBody({
           value={name}
           onChange={setName}
           isRequired
+          hasAutoFocus
+          status={
+            hasTriedSubmit && !isNameValid
+              ? { type: 'error', message: 'Escribe el nombre del producto (mínimo 2 letras).' }
+              : undefined
+          }
         />
         <Grid columns={{ minWidth: 130, max: 2 }} gap={2}>
           <Selector
@@ -266,34 +285,6 @@ function InventoryItemFormBody({
           onChange={setSku}
           isOptional
         />
-        {!isNameValid ? (
-          <Text type="supporting" color="secondary" role="status">
-            Escribe el nombre del producto (mínimo 2 letras) para poder guardarlo.
-          </Text>
-        ) : null}
-        <HStack gap={2} justify="end" wrap="wrap">
-          <Button
-            type="button"
-            label="Cancelar"
-            variant="secondary"
-            isDisabled={isSubmitting}
-            onClick={controls.close}
-          />
-          <Button
-            type="submit"
-            label={isEditing ? 'Guardar cambios' : 'Guardar producto'}
-            variant="primary"
-            icon={
-              isEditing ? (
-                <Save size={15} aria-hidden="true" />
-              ) : (
-                <PackagePlus size={15} aria-hidden="true" />
-              )
-            }
-            isLoading={isSubmitting}
-            isDisabled={!isNameValid || isSubmitting}
-          />
-        </HStack>
       </VStack>
     </form>
   );

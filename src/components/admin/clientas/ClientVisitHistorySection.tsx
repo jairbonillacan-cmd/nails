@@ -165,7 +165,7 @@ export function ClientVisitHistorySection({
         onOpenChange={(open) => {
           if (!open) setPreviewInspo(null);
         }}
-        width="min(34rem, 96vw)"
+        width="min(34rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
         padding={5}
       >

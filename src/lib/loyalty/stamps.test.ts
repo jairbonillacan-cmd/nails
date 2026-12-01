@@ -147,7 +147,9 @@ describe('Loyalty Stamps Pure Domain (N4)', () => {
           expect(summary.redemptionsAvailable).toBe(Math.floor(uniqueDaySet.size / stampsRequired));
           expect(summary.isRewardReady).toBe(summary.redemptionsAvailable > 0);
           expect(summary.isNearReward).toBe(
-            summary.remainingForReward > 0 && summary.remainingForReward <= 2,
+            summary.currentStamps > 0 &&
+              summary.remainingForReward > 0 &&
+              summary.remainingForReward <= 2,
           );
 
           const probeDate = `2026-06-${String(probeDay).padStart(2, '0')}`;

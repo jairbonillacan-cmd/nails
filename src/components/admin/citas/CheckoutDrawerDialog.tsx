@@ -316,7 +316,7 @@ export function CheckoutDrawerDialog({
               <form id="checkout-split-form" onSubmit={handleSubmit}>
                 <VStack
                   gap={4}
-                  className={submitting ? 'fx-drawer-in fx-busy' : 'fx-drawer-in'}
+                  className={submitting ? 'fx-busy' : undefined}
                   aria-busy={submitting || undefined}
                 >
                   {errorText ? (

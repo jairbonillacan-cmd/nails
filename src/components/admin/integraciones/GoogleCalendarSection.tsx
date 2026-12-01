@@ -138,7 +138,7 @@ export function GoogleCalendarSection({
                       ? 'Desconectar calendario'
                       : 'Conectar Google Calendar'
                   }
-                  variant={isConnected ? 'secondary' : 'primary'}
+                  variant="secondary"
                   size="sm"
                   width="100%"
                   isLoading={isBusy}

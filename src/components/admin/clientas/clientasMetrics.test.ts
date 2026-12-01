@@ -204,7 +204,7 @@ describe('clientasMetrics', () => {
       bookings,
       clientPackagesByClientId: new Map([['c-sofia', [makeActivePkg('c-sofia', 2)]]]),
       loyaltyByClientId: new Map([
-        ['c-valeria', makeLoyalty({ currentStamps: 5, remainingForReward: 1 })],
+        ['c-valeria', makeLoyalty({ currentStamps: 5, remainingForReward: 1, isNearReward: true, totalStamps: 5 })],
       ]),
       noShowStatsByClient: new Map(),
       noShowThreshold: 2,

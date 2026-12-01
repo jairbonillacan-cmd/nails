@@ -83,6 +83,7 @@ export function DashboardAttentionCard({
 }: DashboardAttentionCardProps) {
   const [previewDeposit, setPreviewDeposit] = useState<DepositProofReviewItem | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [brokenProofUrls, setBrokenProofUrls] = useState<ReadonlySet<string>>(() => new Set());
   const currency = data.settings.currency;
   const role = data.session.user.role;
   const tz = metrics.tz;
@@ -119,7 +120,7 @@ export function DashboardAttentionCard({
         title="Qué hacer ahora"
         subtitle="Pendientes priorizados para resolver en un toque"
         count={queueItems.length > 0 ? queueItems.length : undefined}
-        className="ad-card ad-enter"
+        className="ad-card"
         footer={
           queueItems.length > maxVisible ? (
             <>
@@ -160,7 +161,7 @@ export function DashboardAttentionCard({
           </VStack>
         ) : (
           <VStack gap={0} className="ad-task-list">
-            {visibleItems.map((item) => {
+            {visibleItems.map((item, itemIndex) => {
               const deposit =
                 (item.kind === 'deposit_review' || item.kind === 'deposit_missing_proof') &&
                 item.bookingId
@@ -172,7 +173,10 @@ export function DashboardAttentionCard({
                     deposit.paymentProofUrl?.startsWith('https://')),
               );
               const proofImageUrl =
-                deposit && !isExternalProofLink && isDisplayableProofUrl(deposit.paymentProofUrl)
+                deposit &&
+                !isExternalProofLink &&
+                isDisplayableProofUrl(deposit.paymentProofUrl) &&
+                !brokenProofUrls.has(deposit.paymentProofUrl ?? '')
                   ? deposit.paymentProofUrl
                   : null;
               const isConfirming = Boolean(deposit && confirmingBookingId === deposit.bookingId);
@@ -199,6 +203,9 @@ export function DashboardAttentionCard({
                         <img
                           src={proofImageUrl}
                           alt={`Comprobante de anticipo de ${deposit.clientName}`}
+                          onError={() =>
+                            setBrokenProofUrls((prev) => new Set(prev).add(proofImageUrl))
+                          }
                         />
                       </button>
                     ) : (
@@ -240,7 +247,7 @@ export function DashboardAttentionCard({
                         <Button
                           type="button"
                           label={isConfirming ? 'Confirmando…' : item.primaryLabel}
-                          variant="primary"
+                          variant={itemIndex === 0 ? 'primary' : 'secondary'}
                           size="sm"
                           isLoading={isConfirming}
                           isDisabled={isBusy}
@@ -249,7 +256,7 @@ export function DashboardAttentionCard({
                       ) : (
                         <Button
                           label={isNotifying ? 'Marcando…' : item.primaryLabel}
-                          variant="primary"
+                          variant={itemIndex === 0 ? 'primary' : 'secondary'}
                           size="sm"
                           icon={
                             item.primaryExternal ? (

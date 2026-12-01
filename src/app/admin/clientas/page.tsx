@@ -450,7 +450,6 @@ export default function AdminClientsPage() {
       <VStack gap={5} className="ad-page">
         <PageHeader
           title="Clientas"
-          subtitle="Directorio, ficha técnica de uñas, historial y seguimiento individual."
           actions={
             canManageClients || roleCanAccess(data.session.user.role, 'loyalty') ? (
               <HStack gap={2} wrap="wrap">
