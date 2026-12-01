@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialDemoDatabase } from '../demo-seed';
 import type { BookingWithRelations } from '../types';
 import {
+  buildAndSendImmediateNotifications,
   dispatchEmailNotification,
   dispatchRetentionWarningEmail,
   dispatchSalonAlertEmail,
@@ -451,5 +452,68 @@ describe('Laikona Nails Resend Emails & WhatsApp Official UTILITY Dispatch', () 
     expect(result.status).toBe('sent');
     expect(result.providerMessageId).toContain('demo-resend-');
     expect(result.fallbackWaMeUrl).toContain('https://wa.me/522221000000');
+  });
+
+  it('sends worker alert emails with .ics on created/rescheduled, notifies previous worker on reassignment, and deduplicates salon copy', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://laikona.devand.net');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-worker-1' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const bookingWithWorkerEmail: BookingWithRelations = {
+      ...booking,
+      client: { ...booking.client, email: null },
+      staff: { ...booking.staff, notificationEmail: 'tere.unas@gmail.com' },
+    };
+    const realContactSettings = {
+      ...settings,
+      contactEmail: 'tere.unas@gmail.com',
+    };
+
+    const createdLogs = await buildAndSendImmediateNotifications({
+      booking: bookingWithWorkerEmail,
+      workflows: [],
+      settings: realContactSettings,
+      trigger: 'booking_created',
+    });
+
+    expect(createdLogs).toHaveLength(1);
+    expect(createdLogs[0]?.recipient).toBe('tere.unas@gmail.com');
+    expect(mockResendEmailsSend).toHaveBeenCalledTimes(1);
+    const createdCall = mockResendEmailsSend.mock.calls[0]?.[0] as {
+      to: string;
+      attachments?: Array<{ filename: string }>;
+      template: { id: string; variables: Record<string, string> };
+    };
+    expect(createdCall.to).toBe('tere.unas@gmail.com');
+    expect(createdCall.template.id).toBe(RESEND_TEMPLATE_ALIASES.salonAlert);
+    expect(createdCall.template.variables.ADMIN_URL).toContain(
+      `staff=${encodeURIComponent(booking.staffId)}`,
+    );
+    expect(createdCall.attachments?.[0]?.filename).toBe(`cita-${booking.bookingCode}.ics`);
+
+    mockResendEmailsSend.mockClear();
+    const previousStaff = {
+      ...booking.staff,
+      id: 'staff-prev-paty',
+      name: 'Paty',
+      notificationEmail: 'paty.unas@gmail.com',
+    };
+    const reschedLogs = await buildAndSendImmediateNotifications({
+      booking: bookingWithWorkerEmail,
+      workflows: [],
+      settings: { ...settings, contactEmail: 'recepcion.real@gmail.com' },
+      trigger: 'booking_rescheduled',
+      previousStaff,
+    });
+
+    expect(reschedLogs.map((l) => l.recipient)).toEqual([
+      'tere.unas@gmail.com',
+      'recepcion.real@gmail.com',
+      'paty.unas@gmail.com',
+    ]);
+    expect(mockResendEmailsSend).toHaveBeenCalledTimes(3);
   });
 });

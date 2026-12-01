@@ -121,6 +121,7 @@ const StaffMemberSchema = z.object({
   bio: z.string(),
   avatarUrl: z.string().nullable(),
   bookingSlug: z.string(),
+  notificationEmail: z.string().nullable().optional(),
   commissionPercent: z.number(),
   isActive: z.boolean(),
   displayOrder: z.number(),

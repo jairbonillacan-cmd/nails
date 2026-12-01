@@ -24,6 +24,20 @@ const UpsertAdminUserSchema = z
   })
   .strict();
 
+const StaffNotificationEmailSchema = z
+  .string()
+  .trim()
+  .max(254, 'El correo electrónico es demasiado largo.')
+  .email('Escribe un correo electrónico válido.')
+  .or(z.literal(''))
+  .nullable()
+  .optional()
+  .transform((value) => {
+    if (value === undefined) return undefined;
+    const cleaned = (value ?? '').trim().toLowerCase();
+    return cleaned.length > 0 ? cleaned : null;
+  });
+
 const UpsertStaffMemberSchema = z
   .object({
     id: NonEmptyIdSchema.optional(),
@@ -32,6 +46,7 @@ const UpsertStaffMemberSchema = z
     bio: z.string().max(1000).optional(),
     avatarUrl: z.string().max(2_500_000).nullable().optional(),
     bookingSlug: z.string().trim().max(120).optional(),
+    notificationEmail: StaffNotificationEmailSchema,
     commissionPercent: z.number().min(0).max(100).optional(),
     isActive: z.boolean().optional(),
     displayOrder: z.number().int().min(0).max(1000).optional(),

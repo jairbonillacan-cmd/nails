@@ -7,11 +7,13 @@ import {
   type PublishableRealtimeEventType,
 } from '../realtime';
 import type {
+  AdminUser,
   BookingWithRelations,
   CalendarConnection,
   NotificationWorkflow,
   SalonSettings,
   ScheduledNotification,
+  StaffMember,
 } from '../types';
 
 export type OutboxEventInput =
@@ -31,8 +33,13 @@ export type OutboxEventInput =
       trigger:
         | 'booking_created'
         | 'booking_confirmed'
+        | 'proof_uploaded'
         | 'booking_canceled'
         | 'booking_rescheduled';
+      reason?: string;
+      previousStaff?: StaffMember;
+      adminUsers?: readonly AdminUser[];
+      skipContactEmail?: boolean;
       onLogs?: (logs: ScheduledNotification[]) => Promise<void> | void;
     }
   | {
@@ -64,6 +71,10 @@ export async function dispatchOutboxEvent(
         workflows: event.workflows,
         settings: event.settings,
         trigger: event.trigger,
+        reason: event.reason,
+        previousStaff: event.previousStaff,
+        adminUsers: event.adminUsers,
+        skipContactEmail: event.skipContactEmail,
       });
       if (event.onLogs && logs.length > 0) {
         await event.onLogs(logs);

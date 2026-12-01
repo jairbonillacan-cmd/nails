@@ -32,6 +32,7 @@ import { createDefaultWhatsAppTemplates } from '../demo-seed';
 import { humanizeError } from '../errors/humanize';
 import {
   getConfiguredWhatsAppMonthlyQuota,
+  getRuntimeIntegrationStatus,
   getWhatsAppTemplateNameOverrides,
 } from '../env';
 import {
@@ -362,6 +363,13 @@ function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
   };
 }
 
+function needsStaffAdminEmailFallback(
+  staff: ReadonlyArray<Pick<StaffMember, 'notificationEmail'> | null | undefined>,
+): boolean {
+  if (!getRuntimeIntegrationStatus().resendConfigured) return false;
+  return staff.some((member) => member != null && !member.notificationEmail);
+}
+
 function mapStaffRow(
   row: Tables['staff_members']['Row'],
   staffServices: Tables['staff_services']['Row'][],
@@ -373,6 +381,9 @@ function mapStaffRow(
     bio: row.bio,
     avatarUrl: row.avatar_url,
     bookingSlug: row.booking_slug,
+    ...(row.notification_email !== undefined
+      ? { notificationEmail: row.notification_email }
+      : {}),
     commissionPercent: Number(row.commission_percent),
     isActive: row.is_active,
     displayOrder: row.display_order,
@@ -6078,12 +6089,16 @@ export function createSupabaseRepository(
           },
         });
 
+        const activeAdmins = needsStaffAdminEmailFallback([hydrated.staff])
+          ? await this.listActiveAdminUsers()
+          : ([] as AdminUser[]);
         await dispatchOutboxEvent({
           type: 'Notify',
           booking: hydrated,
           workflows: enabledWorkflows,
           settings,
           trigger: 'booking_created',
+          adminUsers: activeAdmins,
           onLogs: persistScheduledNotifications,
         });
       })();
@@ -6512,6 +6527,10 @@ export function createSupabaseRepository(
             });
           }
 
+          const activeAdmins =
+            notifyEffects.length > 0 && needsStaffAdminEmailFallback([hydrated.staff])
+              ? await this.listActiveAdminUsers()
+              : ([] as AdminUser[]);
           for (const effect of notifyEffects) {
             await dispatchOutboxEvent({
               type: 'Notify',
@@ -6519,6 +6538,8 @@ export function createSupabaseRepository(
               workflows: enabledWorkflows,
               settings,
               trigger: effect.trigger,
+              reason: hydrated.cancellationReason ?? undefined,
+              adminUsers: activeAdmins,
               onLogs: persistScheduledNotifications,
             });
           }
@@ -6687,6 +6708,24 @@ export function createSupabaseRepository(
           eventType: 'booking_updated',
           payload: { staffId: hydrated.staffId, startAt: hydrated.startAt },
         });
+        const proofPostCommitTask = (async () => {
+          const [proofSettings, activeAdmins] = await Promise.all([
+            getSalonSettings(),
+            needsStaffAdminEmailFallback([hydrated.staff])
+              ? this.listActiveAdminUsers()
+              : Promise.resolve([] as AdminUser[]),
+          ]);
+          await dispatchOutboxEvent({
+            type: 'Notify',
+            booking: hydrated,
+            workflows: [],
+            settings: proofSettings,
+            trigger: 'proof_uploaded',
+            adminUsers: activeAdmins,
+            onLogs: persistScheduledNotifications,
+          });
+        })();
+        await runPostCommitSideEffects(proofPostCommitTask);
         return hydrated;
       }
 
@@ -6800,10 +6839,16 @@ export function createSupabaseRepository(
       });
 
       const postCommitTask = (async () => {
-        const workflowsRes = await supabase
-          .from('notification_workflows')
-          .select('*')
-          .eq('is_enabled', true);
+        const needsAdminFallback = needsStaffAdminEmailFallback([
+          hydrated.staff,
+          hydratedBefore.staffId !== hydrated.staffId ? hydratedBefore.staff : null,
+        ]);
+        const [workflowsRes, activeAdmins] = await Promise.all([
+          supabase.from('notification_workflows').select('*').eq('is_enabled', true),
+          needsAdminFallback
+            ? this.listActiveAdminUsers()
+            : Promise.resolve([] as AdminUser[]),
+        ]);
         const enabledWorkflows = (workflowsRes.data ?? []).map(mapWorkflowRow);
 
         await dispatchOutboxEvent({
@@ -6827,6 +6872,11 @@ export function createSupabaseRepository(
           workflows: enabledWorkflows,
           settings,
           trigger: 'booking_rescheduled',
+          previousStaff:
+            hydratedBefore.staffId !== hydrated.staffId
+              ? hydratedBefore.staff
+              : undefined,
+          adminUsers: activeAdmins,
           onLogs: persistScheduledNotifications,
         });
       })();
@@ -7803,6 +7853,10 @@ export function createSupabaseRepository(
     ): Promise<StaffMember> {
       const supabase = getClient();
       const nowIso = clock.now().toISOString();
+      const normalizedNotificationEmail =
+        input.notificationEmail === undefined
+          ? undefined
+          : (input.notificationEmail ?? '').trim().toLowerCase() || null;
       const query = input.id
         ? supabase
             .from('staff_members')
@@ -7815,6 +7869,9 @@ export function createSupabaseRepository(
               bio: input.bio === undefined ? undefined : input.bio.trim(),
               avatar_url: input.avatarUrl,
               booking_slug: input.bookingSlug,
+              ...(normalizedNotificationEmail !== undefined
+                ? { notification_email: normalizedNotificationEmail }
+                : {}),
               commission_percent: input.commissionPercent,
               is_active: input.isActive,
               display_order: input.displayOrder,
@@ -7831,6 +7888,9 @@ export function createSupabaseRepository(
               bio: input.bio?.trim() || '',
               avatar_url: input.avatarUrl ?? null,
               booking_slug: input.bookingSlug || slugify(input.name),
+              ...(normalizedNotificationEmail !== undefined
+                ? { notification_email: normalizedNotificationEmail }
+                : {}),
               commission_percent: input.commissionPercent ?? 30,
               is_active: input.isActive ?? true,
               display_order: input.displayOrder ?? 0,

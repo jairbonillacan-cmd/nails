@@ -91,6 +91,7 @@ export interface Database {
           bio: string;
           avatar_url: string | null;
           booking_slug: string;
+          notification_email?: string | null;
           commission_percent: number;
           is_active: boolean;
           display_order: number;

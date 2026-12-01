@@ -310,36 +310,89 @@ export function buildWaitlistOfferTemplatePayload(params: {
   };
 }
 
+export type SalonAlertKind =
+  | 'created'
+  | 'confirmed'
+  | 'proof_uploaded'
+  | 'canceled'
+  | 'rescheduled'
+  | 'reassigned_away';
+
 export function buildSalonAlertTemplatePayload(params: {
-  kind: 'canceled' | 'rescheduled';
+  kind: SalonAlertKind;
   reason?: string;
   booking: BookingWithRelations;
   settings: SalonSettings;
   appUrl: string;
+  adminUrl?: string;
 }): ResendTemplateDispatchPayload {
   const baseUrl = normalizeBaseUrl(params.appUrl);
   const tz = params.settings.timezone || 'America/Mexico_City';
   const dateLabel = formatDateLongInTimezone(params.booking.startAt, tz);
   const timeLabel = formatTimeInTimezone(params.booking.startAt, tz, false);
   const serviceLabel = formatServiceLabel(params.booking);
-  const isCanceled = params.kind === 'canceled';
+  const cleanNotes = params.booking.clientNotes.trim();
+  const notesSuffix = cleanNotes ? ` Nota de la clienta: "${cleanNotes}".` : '';
+
+  let alertBadge = 'Aviso de agenda';
+  let alertHeading = `Actualización de cita para ${params.booking.staff.name}`;
+  let alertDetail = `Cita ${params.booking.bookingCode} con ${params.booking.client.fullName} (${serviceLabel}, ${dateLabel} a las ${timeLabel}).`;
+
+  if (params.kind === 'created') {
+    const isAlreadyConfirmed = params.booking.status === 'confirmed';
+    alertBadge = isAlreadyConfirmed ? 'Nueva cita confirmada' : 'Nueva cita agendada';
+    alertHeading = isAlreadyConfirmed
+      ? `Nueva cita confirmada para ${params.booking.staff.name}`
+      : `Nueva cita agendada para ${params.booking.staff.name}`;
+    alertDetail = clampVar(
+      isAlreadyConfirmed
+        ? `${params.booking.client.fullName} agendó ${serviceLabel} contigo para el ${dateLabel} a las ${timeLabel}.${notesSuffix}`
+        : `${params.booking.client.fullName} apartó ${serviceLabel} contigo para el ${dateLabel} a las ${timeLabel} (pendiente de anticipo).${notesSuffix}`,
+      'Nueva cita registrada en tu agenda.',
+    );
+  } else if (params.kind === 'confirmed') {
+    alertBadge = 'Cita confirmada';
+    alertHeading = `Cita confirmada para ${params.booking.staff.name}`;
+    alertDetail = clampVar(
+      `La cita ${params.booking.bookingCode} de ${params.booking.client.fullName} (${serviceLabel}, ${dateLabel} a las ${timeLabel}) ya quedó confirmada en tu agenda.${notesSuffix}`,
+      'Cita confirmada en tu agenda.',
+    );
+  } else if (params.kind === 'proof_uploaded') {
+    alertBadge = 'Comprobante recibido';
+    alertHeading = 'Comprobante de anticipo por revisar';
+    alertDetail = clampVar(
+      `${params.booking.client.fullName} envió su comprobante de anticipo para la cita ${params.booking.bookingCode} (${serviceLabel} con ${params.booking.staff.name}, ${dateLabel} a las ${timeLabel}).`,
+      'Comprobante de anticipo pendiente de revisión.',
+    );
+  } else if (params.kind === 'canceled') {
+    alertBadge = 'Cita cancelada';
+    alertHeading = 'Cancelación registrada';
+    alertDetail = clampVar(
+      `La cita ${params.booking.bookingCode} de ${params.booking.client.fullName} (${serviceLabel} con ${params.booking.staff.name}) fue cancelada. Motivo: ${params.reason || 'Sin motivo especificado'}. Ese horario quedó disponible.`,
+      'Cita cancelada.',
+    );
+  } else if (params.kind === 'reassigned_away') {
+    alertBadge = 'Horario liberado';
+    alertHeading = 'Cita movida con otra profesional';
+    alertDetail = clampVar(
+      `La cita ${params.booking.bookingCode} de ${params.booking.client.fullName} pasó con ${params.booking.staff.name} (${dateLabel} a las ${timeLabel}). Tu bloque anterior quedó libre.`,
+      'Horario liberado en tu agenda.',
+    );
+  } else {
+    alertBadge = 'Cita reagendada';
+    alertHeading = 'Reagenda registrada';
+    alertDetail = clampVar(
+      `La cita ${params.booking.bookingCode} de ${params.booking.client.fullName} (${serviceLabel}) quedó programada para el ${dateLabel} a las ${timeLabel} con ${params.booking.staff.name}.`,
+      'Cita reagendada en tu agenda.',
+    );
+  }
 
   return {
     id: RESEND_TEMPLATE_ALIASES.salonAlert,
     variables: {
-      ALERT_BADGE: isCanceled ? 'Cita cancelada' : 'Cita reagendada',
-      ALERT_HEADING: isCanceled
-        ? 'Cancelación registrada por clienta'
-        : 'Reagenda registrada por clienta',
-      ALERT_DETAIL: isCanceled
-        ? clampVar(
-            `La clienta ${params.booking.client.fullName} canceló su cita ${params.booking.bookingCode}. Motivo: ${params.reason || 'Sin motivo especificado'}.`,
-            'Cita cancelada desde el enlace personal.',
-          )
-        : clampVar(
-            `La clienta ${params.booking.client.fullName} movió su cita ${params.booking.bookingCode} al ${dateLabel} a las ${timeLabel}.`,
-            'Cita reagendada desde el enlace personal.',
-          ),
+      ALERT_BADGE: alertBadge,
+      ALERT_HEADING: alertHeading,
+      ALERT_DETAIL: alertDetail,
       BOOKING_CODE: clampVar(params.booking.bookingCode, 'NL-CITA'),
       CLIENT_NAME: clampVar(params.booking.client.fullName, 'Clienta'),
       CLIENT_PHONE: clampVar(params.booking.client.phoneE164, 'Sin teléfono'),
@@ -347,7 +400,7 @@ export function buildSalonAlertTemplatePayload(params: {
       STAFF_NAME: clampVar(params.booking.staff.name, 'Profesional'),
       DATE_LABEL: clampVar(dateLabel, 'Fecha'),
       TIME_LABEL: clampVar(timeLabel, 'Hora'),
-      ADMIN_URL: `${baseUrl}/admin/citas`,
+      ADMIN_URL: params.adminUrl || `${baseUrl}/admin/citas`,
       ...buildFooterVars(params.settings, baseUrl),
     },
   };

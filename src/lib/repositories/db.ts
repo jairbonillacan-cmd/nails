@@ -1739,6 +1739,7 @@ function applyInLockTransitionEffects(
     paymentMethod?: PaymentMethod;
     tipCents?: number;
     recordedBy?: string;
+    skipContactEmail?: boolean;
   },
 ): OutboxEventInput[] {
   const outboxEvents: OutboxEventInput[] = [];
@@ -1774,12 +1775,16 @@ function applyInLockTransitionEffects(
       }
       const workflowsSnapshot = [...db.workflows];
       const settingsSnapshot = { ...db.settings };
+      const adminUsersSnapshot = [...db.adminUsers];
       outboxEvents.push({
         type: 'Notify',
         booking: hydrated,
         workflows: workflowsSnapshot,
         settings: settingsSnapshot,
         trigger: effect.trigger,
+        reason: booking.cancellationReason ?? undefined,
+        adminUsers: adminUsersSnapshot,
+        skipContactEmail: options.skipContactEmail,
         onLogs: async (logs) => {
           await withWriteLock((liveDb) => {
             liveDb.notifications.unshift(...logs);
@@ -2560,6 +2565,7 @@ export async function createBookingAtomic(
         workflows: workflowsSnapshot,
         settings: settingsSnapshot,
         trigger: 'booking_created',
+        adminUsers: [...db.adminUsers],
         onLogs: async (logs) => {
           await withWriteLock((liveDb) => {
             liveDb.notifications.unshift(...logs);
@@ -3820,7 +3826,22 @@ export async function manageClientBookingAction(params: {
         );
       }
       const hydrated = hydrateBooking(db, booking);
+      const settingsSnapshot = { ...db.settings };
+      const adminUsersSnapshot = [...db.adminUsers];
       const outboxEvents: OutboxEventInput[] = [
+        {
+          type: 'Notify',
+          booking: hydrated,
+          workflows: [],
+          settings: settingsSnapshot,
+          trigger: 'proof_uploaded',
+          adminUsers: adminUsersSnapshot,
+          onLogs: async (logs) => {
+            await withWriteLock((liveDb) => {
+              liveDb.notifications.unshift(...logs);
+            });
+          },
+        },
         {
           type: 'Realtime',
           eventType: 'booking_updated',
@@ -3873,7 +3894,7 @@ export async function manageClientBookingAction(params: {
         booking,
         hydrated,
         transition.effects,
-        { recordedBy: 'Clienta' },
+        { recordedBy: 'Clienta', skipContactEmail: true },
       );
       outboxEvents.push({
         type: 'Realtime',
@@ -3950,11 +3971,13 @@ export async function manageClientBookingAction(params: {
       if (n.bookingId === booking.id && n.status === 'pending') n.status = 'canceled';
     }
 
+    const previousStaff = db.staff.find((s) => s.id === vacatedSlot.staffId);
     const hydrated = hydrateBooking(db, booking);
     const bookingId = booking.id;
     const conn = db.calendarConnections.find((c) => c.staffId === booking.staffId);
     const settingsSnapshot = { ...db.settings };
     const workflowsSnapshot = [...db.workflows];
+    const adminUsersSnapshot = [...db.adminUsers];
 
     const outboxEvents: OutboxEventInput[] = [
       {
@@ -3977,6 +4000,9 @@ export async function manageClientBookingAction(params: {
         workflows: workflowsSnapshot,
         settings: settingsSnapshot,
         trigger: 'booking_rescheduled',
+        previousStaff: previousStaff ? { ...previousStaff } : undefined,
+        adminUsers: adminUsersSnapshot,
+        skipContactEmail: true,
         onLogs: async (logs) => {
           await withWriteLock((liveDb) => {
             liveDb.notifications.unshift(...logs);
@@ -4263,6 +4289,7 @@ export async function rescheduleBookingAdmin(params: {
       });
     }
 
+    const previousStaff = db.staff.find((s) => s.id === prevStaffId);
     const hydrated = hydrateBooking(db, booking);
     const bookingId = booking.id;
     const conn = db.calendarConnections.find(
@@ -4270,6 +4297,7 @@ export async function rescheduleBookingAdmin(params: {
     );
     const settingsSnapshot = { ...db.settings };
     const workflowsSnapshot = [...db.workflows];
+    const adminUsersSnapshot = [...db.adminUsers];
 
     const outboxEvents: OutboxEventInput[] = [
       {
@@ -4292,6 +4320,8 @@ export async function rescheduleBookingAdmin(params: {
         workflows: workflowsSnapshot,
         settings: settingsSnapshot,
         trigger: 'booking_rescheduled',
+        previousStaff: previousStaff ? { ...previousStaff } : undefined,
+        adminUsers: adminUsersSnapshot,
         onLogs: async (logs) => {
           await withWriteLock((liveDb) => {
             liveDb.notifications.unshift(...logs);
@@ -6024,6 +6054,10 @@ export async function upsertStaffMember(
       if (input.bio !== undefined) existing.bio = input.bio.trim();
       if (input.avatarUrl !== undefined) existing.avatarUrl = input.avatarUrl;
       if (input.bookingSlug !== undefined) existing.bookingSlug = input.bookingSlug;
+      if (input.notificationEmail !== undefined) {
+        const cleanedEmail = (input.notificationEmail ?? '').trim().toLowerCase();
+        existing.notificationEmail = cleanedEmail || null;
+      }
       if (input.commissionPercent !== undefined) {
         existing.commissionPercent = input.commissionPercent;
       }
@@ -6032,6 +6066,7 @@ export async function upsertStaffMember(
       if (input.serviceIds !== undefined) existing.serviceIds = [...input.serviceIds];
       return { ...existing, serviceIds: [...existing.serviceIds] };
     }
+    const cleanedCreatedEmail = (input.notificationEmail ?? '').trim().toLowerCase();
     const created: StaffMember = {
       id: `staff-${crypto.randomUUID().slice(0, 8)}`,
       name: input.name,
@@ -6039,6 +6074,7 @@ export async function upsertStaffMember(
       bio: input.bio?.trim() || '',
       avatarUrl: input.avatarUrl ?? null,
       bookingSlug: input.bookingSlug || slugify(input.name),
+      notificationEmail: cleanedCreatedEmail || null,
       commissionPercent: input.commissionPercent ?? db.settings.defaultCommissionPercent,
       isActive: input.isActive ?? true,
       displayOrder: db.staff.length,

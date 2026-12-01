@@ -112,6 +112,7 @@ const PUBLIC_UI_DTO_BOUNDARY_FILES = new Set([
 const INTERNAL_DTO_FIELDS = new Set([
   'commissionPercent',
   'defaultCommissionPercent',
+  'notificationEmail',
 ]);
 
 const SAFE_HTML_FORMAT_CALLEES = new Set([

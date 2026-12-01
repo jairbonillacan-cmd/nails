@@ -194,6 +194,7 @@ export interface StaffMember {
   bio: string;
   avatarUrl: string | null;
   bookingSlug: string;
+  notificationEmail?: string | null;
   commissionPercent: number;
   isActive: boolean;
   displayOrder: number;

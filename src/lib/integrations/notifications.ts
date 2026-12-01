@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { Resend } from 'resend';
-import { cajaHref, withAdminBaseUrl } from '../admin-links';
+import { agendaHref, cajaHref, withAdminBaseUrl } from '../admin-links';
 import {
   buildTouchUpBookingUrl,
   computeSuggestedTouchUpDateKey,
@@ -13,6 +13,7 @@ import {
   formatDateLongInTimezone,
   formatDateShortInTimezone,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
   collapseDoublePeriods,
 } from '../format';
 import { humanizeExternalProviderError } from '../http/admin-errors';
@@ -21,11 +22,13 @@ import { logError, logWarn } from '../logger';
 import { inferReminderTriggerKey } from '../notifications/whatsapp-inbox';
 import { escapeHtml } from '../sanitize';
 import type {
+  AdminUser,
   BookingWithRelations,
   NotificationChannel,
   NotificationWorkflow,
   SalonSettings,
   ScheduledNotification,
+  StaffMember,
   WhatsAppMessageDeliveryMode,
   WhatsAppMessageSenderKind,
 } from '../types';
@@ -37,6 +40,7 @@ import {
   shouldAttachBookingCalendarIcs,
   type EmailTemplateSituation,
   type ResendTemplateDispatchPayload,
+  type SalonAlertKind,
 } from './resend-templates';
 import {
   buildWhatsAppTemplatePayload,
@@ -567,14 +571,18 @@ export async function dispatchSalonAlertEmail(params: {
   to: string;
   subject: string;
   bodyText: string;
-  kind: 'canceled' | 'rescheduled';
+  kind: SalonAlertKind;
   reason?: string;
   booking: BookingWithRelations;
   settings: SalonSettings;
   appUrl: string;
+  adminUrl?: string;
+  includeCalendar?: boolean;
+  idempotencyKey?: string;
 }): Promise<NotificationDispatchResult> {
   const env = getRuntimeIntegrationStatus();
   const normalizedUrl = params.appUrl.replace(/\/+$/, '');
+  const targetAdminUrl = params.adminUrl || `${normalizedUrl}/admin/citas`;
   if (!env.resendConfigured || !process.env.RESEND_API_KEY) {
     return {
       status: 'sent',
@@ -587,38 +595,59 @@ export async function dispatchSalonAlertEmail(params: {
     const resend = new Resend(process.env.RESEND_API_KEY);
     const fromEmail = resolveFromAddress(params.settings.name);
     const replyTo = resolveReplyToAddress(params.settings);
+    const attachments = params.includeCalendar
+      ? [
+          {
+            filename: `cita-${params.booking.bookingCode}.ics`,
+            content: Buffer.from(
+              generateBookingIcs(params.booking, params.settings, targetAdminUrl),
+              'utf-8',
+            ),
+          },
+        ]
+      : undefined;
     const templatePayload = buildSalonAlertTemplatePayload({
       kind: params.kind,
       reason: params.reason,
       booking: params.booking,
       settings: params.settings,
       appUrl: normalizedUrl,
+      adminUrl: targetAdminUrl,
     });
 
-    let result = await resend.emails.send({
-      from: fromEmail,
-      to: params.to,
-      subject: params.subject,
-      ...(replyTo ? { replyTo } : {}),
-      template: templatePayload,
-    });
-
-    if (result.error && isResendTemplateError(result.error.message)) {
-      result = await resend.emails.send({
+    let result = await resend.emails.send(
+      {
         from: fromEmail,
         to: params.to,
         subject: params.subject,
         ...(replyTo ? { replyTo } : {}),
-        html: renderBookingEmailHtml({
-          salonName: params.settings.name,
-          bodyText: params.bodyText,
-          manageUrl: `${normalizedUrl}/admin/citas`,
-          address: params.settings.address,
-          instagramHandle: params.settings.instagramHandle,
-          bookingCode: params.booking.bookingCode,
-          hasCalendarAttachment: false,
-        }),
-      });
+        ...(attachments ? { attachments } : {}),
+        template: templatePayload,
+      },
+      params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : undefined,
+    );
+
+    if (result.error && isResendTemplateError(result.error.message)) {
+      result = await resend.emails.send(
+        {
+          from: fromEmail,
+          to: params.to,
+          subject: params.subject,
+          ...(replyTo ? { replyTo } : {}),
+          html: renderBookingEmailHtml({
+            salonName: params.settings.name,
+            bodyText: params.bodyText,
+            manageUrl: targetAdminUrl,
+            primaryCtaLabel: 'Abrir en mi agenda',
+            address: params.settings.address,
+            instagramHandle: params.settings.instagramHandle,
+            bookingCode: params.booking.bookingCode,
+            hasCalendarAttachment: Boolean(attachments),
+          }),
+          ...(attachments ? { attachments } : {}),
+        },
+        params.idempotencyKey ? { idempotencyKey: `${params.idempotencyKey}-html` } : undefined,
+      );
     }
 
     if (result.error) {
@@ -1492,125 +1521,407 @@ export function buildBookingTemplateParameters(params: {
   ];
 }
 
+const SYNTHETIC_DEMO_EMAIL_DOMAINS = new Set([
+  'nails.studio',
+  'laikona.nails',
+  'laikonanails.mx',
+  'ejemplo.mx',
+]);
+
+function normalizeDeliverableEmail(raw: string | null | undefined): string | null {
+  const cleaned = (raw ?? '').trim().toLowerCase();
+  if (!cleaned || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function isSyntheticSeedEmail(email: string): boolean {
+  const atIdx = email.lastIndexOf('@');
+  if (atIdx < 0) return true;
+  return SYNTHETIC_DEMO_EMAIL_DOMAINS.has(email.slice(atIdx + 1));
+}
+
+function resolveWorkerNotificationEmail(
+  staff: StaffMember,
+  adminUsers?: readonly AdminUser[],
+): string | null {
+  const direct = normalizeDeliverableEmail(staff.notificationEmail);
+  if (direct) return direct;
+  if (!adminUsers || adminUsers.length === 0) return null;
+  for (const user of adminUsers) {
+    if (!user.isActive || user.staffMemberId !== staff.id) continue;
+    const candidate = normalizeDeliverableEmail(user.email);
+    if (candidate && !isSyntheticSeedEmail(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function buildTeamAlertMessage(params: {
+  kind: SalonAlertKind;
+  booking: BookingWithRelations;
+  settings: SalonSettings;
+  reason?: string;
+  targetStaffName?: string;
+}): { subject: string; bodyText: string; includeCalendar: boolean } {
+  const tz = params.settings.timezone || 'America/Mexico_City';
+  const dateLabel = formatDateLongInTimezone(params.booking.startAt, tz);
+  const timeLabel = formatTimeInTimezone(params.booking.startAt, tz, false);
+  const code = params.booking.bookingCode;
+  const clientName = params.booking.client.fullName;
+  const serviceName = params.booking.service.name;
+  const staffName = params.targetStaffName ?? params.booking.staff.name;
+  const cleanNotes = params.booking.clientNotes.trim();
+  const notesSuffix = cleanNotes ? ` Nota: "${cleanNotes}".` : '';
+
+  if (params.kind === 'created') {
+    const isConfirmed = params.booking.status === 'confirmed';
+    return {
+      subject: isConfirmed
+        ? `Nueva cita confirmada para ${staffName} · ${dateLabel} ${timeLabel} (${code})`
+        : `Nueva cita agendada para ${staffName} · ${dateLabel} ${timeLabel} (${code})`,
+      bodyText: isConfirmed
+        ? `${clientName} agendó ${serviceName} con ${staffName} para el ${dateLabel} a las ${timeLabel}.${notesSuffix}`
+        : `${clientName} apartó ${serviceName} con ${staffName} para el ${dateLabel} a las ${timeLabel} (pendiente de anticipo).${notesSuffix}`,
+      includeCalendar: true,
+    };
+  }
+
+  if (params.kind === 'confirmed') {
+    return {
+      subject: `Cita confirmada para ${staffName} · ${dateLabel} ${timeLabel} (${code})`,
+      bodyText: `La cita ${code} de ${clientName} (${serviceName} con ${staffName}, ${dateLabel} a las ${timeLabel}) quedó confirmada.${notesSuffix}`,
+      includeCalendar: true,
+    };
+  }
+
+  if (params.kind === 'proof_uploaded') {
+    return {
+      subject: `Comprobante de anticipo recibido (${code}) · ${clientName}`,
+      bodyText: `${clientName} subió su comprobante de anticipo para la cita ${code} (${serviceName} con ${staffName}, ${dateLabel} a las ${timeLabel}). Revísalo en el panel para confirmar su espacio.`,
+      includeCalendar: false,
+    };
+  }
+
+  if (params.kind === 'canceled') {
+    return {
+      subject: `Aviso al estudio: cita cancelada (${code}) · ${staffName}`,
+      bodyText: `La cita ${code} de ${clientName} (${serviceName} con ${staffName}, ${dateLabel} a las ${timeLabel}) fue cancelada. Motivo: ${params.reason || 'Sin motivo especificado'}. El horario quedó libre.`,
+      includeCalendar: false,
+    };
+  }
+
+  if (params.kind === 'reassigned_away') {
+    return {
+      subject: `Horario liberado en tu agenda (${code}) · ${staffName}`,
+      bodyText: `La cita ${code} de ${clientName} pasó con ${params.booking.staff.name} (${dateLabel} a las ${timeLabel}). Tu espacio anterior quedó disponible.`,
+      includeCalendar: false,
+    };
+  }
+
+  return {
+    subject: `Aviso al estudio: cita reagendada (${code}) · ${staffName}`,
+    bodyText: `La cita ${code} de ${clientName} (${serviceName}) quedó programada para el ${dateLabel} a las ${timeLabel} con ${params.booking.staff.name}.`,
+    includeCalendar: true,
+  };
+}
+
+async function dispatchTeamBookingAlertLogs(params: {
+  booking: BookingWithRelations;
+  settings: SalonSettings;
+  appUrl: string;
+  nowIso: string;
+  trigger:
+    | 'booking_created'
+    | 'booking_confirmed'
+    | 'proof_uploaded'
+    | 'booking_canceled'
+    | 'booking_rescheduled';
+  reason?: string;
+  previousStaff?: StaffMember;
+  adminUsers?: readonly AdminUser[];
+  skipContactEmail?: boolean;
+}): Promise<ScheduledNotification[]> {
+  const logs: ScheduledNotification[] = [];
+  const normalizedUrl = params.appUrl.replace(/\/+$/, '');
+  const tz = params.settings.timezone || 'America/Mexico_City';
+  const bookingDateKey = getDateKeyInTimezone(new Date(params.booking.startAt), tz);
+  const seenEmails = new Set<string>();
+
+  const primaryKind: SalonAlertKind =
+    params.trigger === 'booking_created'
+      ? 'created'
+      : params.trigger === 'booking_confirmed'
+        ? 'confirmed'
+        : params.trigger === 'proof_uploaded'
+          ? 'proof_uploaded'
+          : params.trigger === 'booking_canceled'
+            ? 'canceled'
+            : 'rescheduled';
+
+  const primaryRecipients: string[] = [];
+  const workerEmail = resolveWorkerNotificationEmail(
+    params.booking.staff,
+    params.adminUsers,
+  );
+  if (workerEmail) {
+    seenEmails.add(workerEmail);
+    primaryRecipients.push(workerEmail);
+  }
+
+  if (!params.skipContactEmail) {
+    const contactEmail = normalizeDeliverableEmail(params.settings.contactEmail);
+    if (contactEmail && !isSyntheticSeedEmail(contactEmail) && !seenEmails.has(contactEmail)) {
+      seenEmails.add(contactEmail);
+      primaryRecipients.push(contactEmail);
+    }
+  }
+
+  const primaryAdminUrl = withAdminBaseUrl(
+    normalizedUrl,
+    agendaHref({ date: bookingDateKey, staff: params.booking.staffId }),
+  );
+  const primaryMsg = buildTeamAlertMessage({
+    kind: primaryKind,
+    booking: params.booking,
+    settings: params.settings,
+    reason: params.reason,
+  });
+
+  for (const recipient of primaryRecipients) {
+    const res = await dispatchSalonAlertEmail({
+      to: recipient,
+      subject: primaryMsg.subject,
+      bodyText: primaryMsg.bodyText,
+      kind: primaryKind,
+      reason: params.reason,
+      booking: params.booking,
+      settings: params.settings,
+      appUrl: normalizedUrl,
+      adminUrl: primaryAdminUrl,
+      includeCalendar: primaryMsg.includeCalendar,
+      idempotencyKey: `team-${primaryKind}-${params.booking.id}-${params.booking.updatedAt}-${recipient}`,
+    });
+    logs.push({
+      id: generateId('ntf'),
+      bookingId: params.booking.id,
+      clientId: params.booking.clientId,
+      workflowId: null,
+      triggerKey: null,
+      channel: 'email',
+      recipient,
+      scheduledFor: params.nowIso,
+      status: res.status,
+      deliveryStatus: res.status === 'sent' ? 'sent' : 'failed',
+      subject: primaryMsg.subject,
+      previewText: primaryMsg.bodyText.slice(0, 160),
+      bodyText: primaryMsg.bodyText,
+      providerMessageId: res.providerMessageId,
+      errorMessage: res.errorMessage,
+      attempts: 1,
+      maxAttempts: 1,
+      nextRetryAt: null,
+      lastAttemptAt: params.nowIso,
+      sentAt: res.status === 'sent' ? params.nowIso : null,
+      createdAt: params.nowIso,
+    });
+  }
+
+  if (
+    params.trigger === 'booking_rescheduled' &&
+    params.previousStaff &&
+    params.previousStaff.id !== params.booking.staffId
+  ) {
+    const prevEmail = resolveWorkerNotificationEmail(
+      params.previousStaff,
+      params.adminUsers,
+    );
+    if (prevEmail && !seenEmails.has(prevEmail)) {
+      seenEmails.add(prevEmail);
+      const prevAdminUrl = withAdminBaseUrl(
+        normalizedUrl,
+        agendaHref({ date: bookingDateKey, staff: params.previousStaff.id }),
+      );
+      const prevMsg = buildTeamAlertMessage({
+        kind: 'reassigned_away',
+        booking: params.booking,
+        settings: params.settings,
+        targetStaffName: params.previousStaff.name,
+      });
+      const res = await dispatchSalonAlertEmail({
+        to: prevEmail,
+        subject: prevMsg.subject,
+        bodyText: prevMsg.bodyText,
+        kind: 'reassigned_away',
+        booking: params.booking,
+        settings: params.settings,
+        appUrl: normalizedUrl,
+        adminUrl: prevAdminUrl,
+        includeCalendar: false,
+        idempotencyKey: `team-reassigned-${params.booking.id}-${params.booking.updatedAt}-${prevEmail}`,
+      });
+      logs.push({
+        id: generateId('ntf'),
+        bookingId: params.booking.id,
+        clientId: params.booking.clientId,
+        workflowId: null,
+        triggerKey: null,
+        channel: 'email',
+        recipient: prevEmail,
+        scheduledFor: params.nowIso,
+        status: res.status,
+        deliveryStatus: res.status === 'sent' ? 'sent' : 'failed',
+        subject: prevMsg.subject,
+        previewText: prevMsg.bodyText.slice(0, 160),
+        bodyText: prevMsg.bodyText,
+        providerMessageId: res.providerMessageId,
+        errorMessage: res.errorMessage,
+        attempts: 1,
+        maxAttempts: 1,
+        nextRetryAt: null,
+        lastAttemptAt: params.nowIso,
+        sentAt: res.status === 'sent' ? params.nowIso : null,
+        createdAt: params.nowIso,
+      });
+    }
+  }
+
+  return logs;
+}
+
 export async function buildAndSendImmediateNotifications(params: {
   booking: BookingWithRelations;
   workflows: NotificationWorkflow[];
   settings: SalonSettings;
-  trigger: 'booking_created' | 'booking_confirmed' | 'booking_canceled' | 'booking_rescheduled';
+  trigger:
+    | 'booking_created'
+    | 'booking_confirmed'
+    | 'proof_uploaded'
+    | 'booking_canceled'
+    | 'booking_rescheduled';
+  reason?: string;
+  previousStaff?: StaffMember;
+  adminUsers?: readonly AdminUser[];
+  skipContactEmail?: boolean;
 }): Promise<ScheduledNotification[]> {
   const env = getRuntimeIntegrationStatus();
   const created: ScheduledNotification[] = [];
   const nowIso = new Date().toISOString();
 
-  const matching = params.workflows.filter(
-    (w) => w.isEnabled && w.triggerEvent === params.trigger,
-  );
-
-  for (const wf of matching) {
-    const subject = renderNotificationTemplate(
-      wf.subjectTemplate || `Actualización de cita (${params.booking.bookingCode})`,
-      params.booking,
-      params.settings,
-      env.appUrl,
-    );
-    const bodyText = renderNotificationTemplate(
-      wf.messageTemplate,
-      params.booking,
-      params.settings,
-      env.appUrl,
+  if (params.trigger !== 'proof_uploaded') {
+    const clientTrigger = params.trigger;
+    const matching = params.workflows.filter(
+      (w) => w.isEnabled && w.triggerEvent === clientTrigger,
     );
 
-    for (const channel of wf.channels) {
-      if (channel === 'sms' && !params.settings.smsRemindersEnabled) continue;
-      if (channel === 'email' && !params.booking.client.email) continue;
-
-      const recipient =
-        channel === 'email'
-          ? params.booking.client.email!
-          : params.booking.client.phoneE164;
-
-      const emailSituation = mapImmediateTriggerToEmailSituation(
-        params.trigger,
+    for (const wf of matching) {
+      const subject = renderNotificationTemplate(
+        wf.subjectTemplate || `Actualización de cita (${params.booking.bookingCode})`,
         params.booking,
         params.settings,
+        env.appUrl,
       );
-      const notificationId = generateId('ntf');
-      const immediateTriggerKey = mapImmediateTriggerToWhatsAppTemplate(params.trigger);
-      let res: NotificationDispatchResult;
-      if (channel === 'email') {
-        res = await dispatchEmailNotification({
-          to: recipient,
-          subject,
-          bodyText,
-          booking: params.booking,
-          settings: params.settings,
-          appUrl: env.appUrl,
-          situation: emailSituation,
-          idempotencyKey: `${params.trigger}-${params.booking.id}-${wf.id}-email`,
-        });
-      } else if (channel === 'whatsapp') {
-        res = await dispatchWhatsAppNotification({
-          toPhoneE164: recipient,
-          bodyText,
-          triggerKey: immediateTriggerKey,
-          templateParameters: buildBookingTemplateParameters({
-            triggerKey: immediateTriggerKey,
+      const bodyText = renderNotificationTemplate(
+        wf.messageTemplate,
+        params.booking,
+        params.settings,
+        env.appUrl,
+      );
+
+      for (const channel of wf.channels) {
+        if (channel === 'sms' && !params.settings.smsRemindersEnabled) continue;
+        if (channel === 'email' && !params.booking.client.email) continue;
+
+        const recipient =
+          channel === 'email'
+            ? params.booking.client.email!
+            : params.booking.client.phoneE164;
+
+        const emailSituation = mapImmediateTriggerToEmailSituation(
+          clientTrigger,
+          params.booking,
+          params.settings,
+        );
+        const notificationId = generateId('ntf');
+        const immediateTriggerKey = mapImmediateTriggerToWhatsAppTemplate(clientTrigger);
+        let res: NotificationDispatchResult;
+        if (channel === 'email') {
+          res = await dispatchEmailNotification({
+            to: recipient,
+            subject,
+            bodyText,
             booking: params.booking,
             settings: params.settings,
             appUrl: env.appUrl,
-          }),
-          withinServiceWindow: false,
-          settingsTimezone: params.settings.timezone,
-          threadContext: {
-            clientId: params.booking.clientId,
-            bookingId: params.booking.id,
-            notificationId: null,
-            contactName: params.booking.client.fullName,
-            senderKind: 'automation',
-            senderName: wf.name,
-          },
-          fallbackEmail: params.booking.client.email
-            ? {
-                to: params.booking.client.email,
-                subject,
-                booking: params.booking,
-                settings: params.settings,
-                appUrl: env.appUrl,
-                situation: emailSituation,
-                idempotencyKey: `${params.trigger}-${params.booking.id}-${wf.id}-wa-fallback`,
-              }
-            : undefined,
-        });
-      } else {
-        res = await dispatchSmsNotification({
-          toPhoneE164: recipient,
+            situation: emailSituation,
+            idempotencyKey: `${clientTrigger}-${params.booking.id}-${wf.id}-email`,
+          });
+        } else if (channel === 'whatsapp') {
+          res = await dispatchWhatsAppNotification({
+            toPhoneE164: recipient,
+            bodyText,
+            triggerKey: immediateTriggerKey,
+            templateParameters: buildBookingTemplateParameters({
+              triggerKey: immediateTriggerKey,
+              booking: params.booking,
+              settings: params.settings,
+              appUrl: env.appUrl,
+            }),
+            withinServiceWindow: false,
+            settingsTimezone: params.settings.timezone,
+            threadContext: {
+              clientId: params.booking.clientId,
+              bookingId: params.booking.id,
+              notificationId: null,
+              contactName: params.booking.client.fullName,
+              senderKind: 'automation',
+              senderName: wf.name,
+            },
+            fallbackEmail: params.booking.client.email
+              ? {
+                  to: params.booking.client.email,
+                  subject,
+                  booking: params.booking,
+                  settings: params.settings,
+                  appUrl: env.appUrl,
+                  situation: emailSituation,
+                  idempotencyKey: `${clientTrigger}-${params.booking.id}-${wf.id}-wa-fallback`,
+                }
+              : undefined,
+          });
+        } else {
+          res = await dispatchSmsNotification({
+            toPhoneE164: recipient,
+            bodyText,
+          });
+        }
+
+        created.push({
+          id: notificationId,
+          bookingId: params.booking.id,
+          clientId: params.booking.clientId,
+          workflowId: wf.id,
+          triggerKey: channel === 'whatsapp' ? immediateTriggerKey : null,
+          channel,
+          recipient,
+          scheduledFor: nowIso,
+          status: res.status,
+          deliveryStatus: res.status === 'sent' ? 'sent' : 'failed',
+          subject,
+          previewText: bodyText.slice(0, 160),
           bodyText,
+          providerMessageId: res.providerMessageId,
+          errorMessage: res.errorMessage,
+          attempts: 1,
+          maxAttempts: 3,
+          nextRetryAt: null,
+          lastAttemptAt: nowIso,
+          sentAt: res.status === 'sent' ? nowIso : null,
+          createdAt: nowIso,
         });
       }
-
-      created.push({
-        id: notificationId,
-        bookingId: params.booking.id,
-        clientId: params.booking.clientId,
-        workflowId: wf.id,
-        triggerKey: channel === 'whatsapp' ? immediateTriggerKey : null,
-        channel,
-        recipient,
-        scheduledFor: nowIso,
-        status: res.status,
-        deliveryStatus: res.status === 'sent' ? 'sent' : 'failed',
-        subject,
-        previewText: bodyText.slice(0, 160),
-        bodyText,
-        providerMessageId: res.providerMessageId,
-        errorMessage: res.errorMessage,
-        attempts: 1,
-        maxAttempts: 3,
-        nextRetryAt: null,
-        lastAttemptAt: nowIso,
-        sentAt: res.status === 'sent' ? nowIso : null,
-        createdAt: nowIso,
-      });
     }
   }
 
@@ -1684,6 +1995,19 @@ export async function buildAndSendImmediateNotifications(params: {
       }
     }
   }
+
+  const teamLogs = await dispatchTeamBookingAlertLogs({
+    booking: params.booking,
+    settings: params.settings,
+    appUrl: env.appUrl,
+    nowIso,
+    trigger: params.trigger,
+    reason: params.reason,
+    previousStaff: params.previousStaff,
+    adminUsers: params.adminUsers,
+    skipContactEmail: params.skipContactEmail,
+  });
+  created.push(...teamLogs);
 
   return created;
 }

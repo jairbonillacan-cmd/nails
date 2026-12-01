@@ -85,6 +85,8 @@ export function StaffEditorSection({
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [sName, setSName] = useState('');
   const [sRoleTitle, setSRoleTitle] = useState('Especialista');
+  const [sNotificationEmail, setSNotificationEmail] = useState('');
+  const [emailBlurred, setEmailBlurred] = useState(false);
   const [sBio, setSBio] = useState('');
   const [sCommission, setSCommission] = useState(defaultCommissionPercent || 35);
   const [sServiceIds, setSServiceIds] = useState<string[] | null>(null);
@@ -141,6 +143,8 @@ export function StaffEditorSection({
     setEditingStaffId(match.id);
     setSName(match.name);
     setSRoleTitle(match.roleTitle);
+    setSNotificationEmail(match.notificationEmail ?? '');
+    setEmailBlurred(false);
     setSBio(match.bio);
     setSCommission(match.commissionPercent);
     setSServiceIds(match.serviceIds.length > 0 ? [...match.serviceIds] : [...allServiceIds]);
@@ -155,6 +159,8 @@ export function StaffEditorSection({
     setEditingStaffId(st.id);
     setSName(st.name);
     setSRoleTitle(st.roleTitle);
+    setSNotificationEmail(st.notificationEmail ?? '');
+    setEmailBlurred(false);
     setSBio(st.bio);
     setSCommission(st.commissionPercent);
     setSServiceIds(st.serviceIds.length > 0 ? [...st.serviceIds] : [...allServiceIds]);
@@ -168,6 +174,8 @@ export function StaffEditorSection({
     setEditingStaffId(null);
     setSName('');
     setSRoleTitle('Especialista');
+    setSNotificationEmail('');
+    setEmailBlurred(false);
     setSBio('');
     setSCommission(defaultCommissionPercent || 35);
     setSServiceIds(null);
@@ -217,7 +225,16 @@ export function StaffEditorSection({
     });
   };
 
+  const trimmedNotificationEmail = sNotificationEmail.trim();
+  const isNotificationEmailInvalid =
+    trimmedNotificationEmail.length > 0 &&
+    !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(trimmedNotificationEmail);
+
   const saveStaff = async (): Promise<FormSubmitResult> => {
+    if (isNotificationEmailInvalid) {
+      setEmailBlurred(true);
+      return formSubmitError('Escribe un correo electrónico válido o déjalo vacío.');
+    }
     if (services.length > 0 && effectiveServiceIds.length === 0) {
       return formSubmitError('Elige al menos un servicio que haga.');
     }
@@ -233,6 +250,7 @@ export function StaffEditorSection({
             : { displayOrder: orderedStaff.length }),
           name: sName.trim(),
           roleTitle: sRoleTitle.trim() || 'Especialista',
+          notificationEmail: trimmedNotificationEmail || null,
           bio: sBio.trim(),
           avatarUrl: sAvatarUrl,
           commissionPercent: sCommission,
@@ -320,6 +338,9 @@ export function StaffEditorSection({
                         <Text weight="semibold">{st.name}</Text>
                         <StatusTag tone="neutral" label={`${st.commissionPercent}% comisión`} hasTabularNumbers />
                         <StatusTag tone="neutral" label={`${st.serviceIds.length} servicios`} hasTabularNumbers />
+                        {st.notificationEmail ? (
+                          <StatusTag tone="accent" label={st.notificationEmail} />
+                        ) : null}
                       </HStack>
                     }
                     subtitle={`${st.roleTitle.trim() || 'Especialista'}${st.bio.trim() ? ` · ${st.bio.trim()}` : ''}`}
@@ -479,6 +500,45 @@ export function StaffEditorSection({
                     onChange={setSRoleTitle}
                   />
                 </Grid>
+
+                <VStack
+                  gap={0}
+                  onBlur={() => {
+                    if (sNotificationEmail.trim().length > 0) {
+                      setEmailBlurred(true);
+                    }
+                  }}
+                >
+                  <TextInput
+                    label="Correo para avisos de citas"
+                    description="Recibe correo cuando le agendan, confirman, mueven o cancelan una cita."
+                    placeholder="ejemplo@gmail.com"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    hasAutoCorrect={false}
+                    hasSpellCheck={false}
+                    hasClear
+                    isOptional
+                    value={sNotificationEmail}
+                    onChange={(next) => {
+                      setSNotificationEmail(next);
+                      const cleaned = next.trim();
+                      if (!cleaned || /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleaned)) {
+                        setEmailBlurred(false);
+                      }
+                    }}
+                    status={
+                      emailBlurred && isNotificationEmailInvalid
+                        ? {
+                            type: 'error',
+                            message: 'Escribe un correo en formato nombre@correo.com o déjalo vacío.',
+                          }
+                        : undefined
+                    }
+                  />
+                </VStack>
 
                 {sPosition !== null && orderedStaff.length > 1 ? (
                   <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
