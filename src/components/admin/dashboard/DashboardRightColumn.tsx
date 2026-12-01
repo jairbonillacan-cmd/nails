@@ -172,7 +172,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
         subtitle="Clientas a las que les faltan pocos sellos."
         headingLevel={3}
         padded
-        className="ad-card"
+        className="ad-card ad-card-natural"
         footer={
           roleCanAccess(role, 'clients') ? (
             <NextLink href={clientasHref({ filter: 'near_reward' })} className="ad-inline-link">
@@ -187,7 +187,7 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
               Cuando tus clientas acumulen sellos cerca del objetivo aparecerán aquí.
             </Text>
           ) : (
-            nearRewardClients.slice(0, 3).map((client) => {
+            nearRewardClients.slice(0, 4).map((client) => {
               const required = Math.max(1, client.summary.stampsRequired);
               const pct = Math.min(100, Math.round((client.summary.currentStamps / required) * 100));
               const content = (

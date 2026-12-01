@@ -43,9 +43,23 @@ Recorrido en código y navegador (1280×800, 1024×768 y 390×844; roles Dueña 
 | `parseWhatsAppParams` sin uso: la pantalla leía los parámetros a mano. | Unificado en el parser tipado. |
 | Badges del menú tras mutación (p. ej. reponer inventario). | Verificado en vivo: se actualizan sin F5. `overview` se refresca con `refresh()` del proveedor (conserva datos mientras recarga) y no vía `invalidateAdminDomain`, que borraría la entrada y mostraría el esqueleto de carga. |
 
-## Pendiente (no hecho en esta pasada)
+## Cifras entre módulos
+
+| Hallazgo | Estado |
+|---|---|
+| El chip "Por cobrar" de Agenda tenía su propio bucle (`computeBookingBalance` por cita contra todos los pagos). | Usa `selectUncollectedBookings` + `selectReceivablesSummary`, igual que Resumen y Caja. |
+| Sin prueba de paridad numérica. | `src/components/admin/cross-module-parity.test.ts`: con la base demo, "Cobrado" de Resumen = Caja = Reportes en hoy/7 días/mes, y "Por cobrar"/anticipos de Agenda = Resumen = Caja. |
+| Enlaces de 1 clic. | `src/lib/admin-links.roundtrip.test.ts`: los 15 constructores de enlace pasan por el parser del módulo destino sin perder contexto. |
+
+## Acciones por fila y espacio
+
+| Hallazgo | Estado |
+|---|---|
+| Inventario: cinco botones por fila (Editar, +1, +5, −1, Vender). | Quedan +1 Compré, −1 Usé y Vender; "+5 Compré" y "Editar producto" pasan a un menú "Más". |
+| Resumen: "Cerca de su premio" se estiraba a la altura de Caja con una sola clienta. | La tarjeta conserva su altura natural (`ad-card-natural`) y muestra hasta 4 clientas. |
+| Táctil 44 px. | Medido a 375 px con puntero táctil en Inventario: todos los botones (incluidos `size="sm"`) ≥ 44 px; Astryx los agranda con `pointer: coarse`. |
+
+## Pendiente
 
 - Equipo: seis acciones por profesional ("Comisiones" y "Editar %" compiten). `StaffEditorSection.tsx` tiene cambios sin confirmar de otra persona en `main`; se dejó sin tocar para no chocar.
-- Resumen: espacio vacío en "Cerca de su premio" cuando la fila iguala alturas.
-- Acciones por fila en Inventario (Editar, +1, +5, −1, Vender) y Equipo: candidatas a menú de "Más".
-- Recorrido completo de rol Recepción y 1024×768 en todos los módulos.
+- Medición táctil y recorrido de Recepción en los 15 módulos: el panel del navegador estaba oculto y no calcula layout; solo se midió Inventario.

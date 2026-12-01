@@ -9,7 +9,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Package, Pencil, Search, ShoppingBag } from 'lucide-react';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Package, PackagePlus, Pencil, Search, ShoppingBag } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
@@ -332,15 +333,6 @@ export default function AdminInventoryPage() {
                         <HStack gap={1.5} wrap="wrap" align="center">
                           <Button
                             type="button"
-                            label="Editar"
-                            size="sm"
-                            variant="secondary"
-                            icon={<Pencil size={13} aria-hidden="true" />}
-                            isDisabled={isRowBusy}
-                            onClick={() => setEditingItem(item)}
-                          />
-                          <Button
-                            type="button"
                             label="+1 Compré"
                             size="sm"
                             variant="secondary"
@@ -348,16 +340,6 @@ export default function AdminInventoryPage() {
                             isDisabled={isRowBusy}
                             onClick={() =>
                               void adjust(item.id, 1, 'restock', 'Reposición de material')
-                            }
-                          />
-                          <Button
-                            type="button"
-                            label="+5 Compré"
-                            size="sm"
-                            variant="ghost"
-                            isDisabled={isRowBusy}
-                            onClick={() =>
-                              void adjust(item.id, 5, 'restock', 'Reposición rápida (+5)')
                             }
                           />
                           <Button
@@ -391,6 +373,33 @@ export default function AdminInventoryPage() {
                               />
                             )
                           ) : null}
+                          <DropdownMenu
+                            alignment="end"
+                            placement="below"
+                            presentation="adaptive"
+                            button={{
+                              label: 'Más',
+                              variant: 'ghost',
+                              size: 'sm',
+                              isDisabled: isRowBusy,
+                            }}
+                            items={[
+                              {
+                                id: 'restock-5',
+                                label: '+5 Compré',
+                                description: 'Llegó un paquete completo',
+                                icon: <PackagePlus size={15} aria-hidden="true" />,
+                                onClick: () =>
+                                  void adjust(item.id, 5, 'restock', 'Reposición rápida (+5)'),
+                              },
+                              {
+                                id: 'edit',
+                                label: 'Editar producto',
+                                icon: <Pencil size={15} aria-hidden="true" />,
+                                onClick: () => setEditingItem(item),
+                              },
+                            ]}
+                          />
                         </HStack>
                       }
                     />

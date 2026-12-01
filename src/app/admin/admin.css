@@ -1456,6 +1456,11 @@ section:first-child > .ad-letter-divider {
   box-sizing: border-box;
 }
 
+.ad-dash-bottom > .ad-surface.ad-card-natural {
+  height: auto;
+  align-self: start;
+}
+
 .ad-main > .ad-surface > .ad-card-foot,
 .ad-dash-bottom > .ad-surface > .ad-card-foot {
   margin-top: auto;
