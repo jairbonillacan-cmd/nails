@@ -1,4 +1,8 @@
-import { formatCurrency, formatPaymentSplitMethodLabel } from '../format';
+import {
+  formatCurrency,
+  formatPaymentMethodLabel,
+  formatPaymentSplitMethodLabel,
+} from '../format';
 import type {
   AdminRole,
   AuditAction,
@@ -197,13 +201,34 @@ function toPaymentEntries(
   cashEntries: readonly CashRegisterEntry[],
   currency: 'MXN' | 'USD',
 ): BookingActivityEntry[] {
-  const splits = paymentSplits
-    .filter((split) => split.bookingId === booking.id)
+  const bookingSplits = paymentSplits.filter((split) => split.bookingId === booking.id);
+  const matchedSplitIds = new Set<string>();
+  const deposits = cashEntries
+    .filter((entry) => entry.bookingId === booking.id && entry.entryType === 'deposit')
+    .map<BookingActivityEntry>((entry) => {
+      const sameMoneySplit = bookingSplits.find(
+        (split) => !matchedSplitIds.has(split.id) && split.amountCents === entry.amountCents,
+      );
+      if (sameMoneySplit) matchedSplitIds.add(sameMoneySplit.id);
+      return {
+        id: `dep:${entry.id}`,
+        at: entry.occurredAt,
+        kind: 'payment',
+        title: `Anticipo ${formatCurrency(entry.amountCents, currency)}`,
+        detail: sameMoneySplit
+          ? formatPaymentSplitMethodLabel(sameMoneySplit.method)
+          : formatPaymentMethodLabel(entry.paymentMethod),
+        statusLabel: null,
+        tone: 'success',
+      };
+    });
+  const splits = bookingSplits
+    .filter((split) => !matchedSplitIds.has(split.id))
     .map<BookingActivityEntry>((split) => ({
       id: `pay:${split.id}`,
       at: split.createdAt,
       kind: 'payment',
-      title: `Cobro ${formatCurrency(split.amountCents, currency)}`,
+      title: `${split.method === 'online' ? 'Anticipo' : 'Cobro'} ${formatCurrency(split.amountCents, currency)}`,
       detail:
         split.tipCents > 0
           ? `${formatPaymentSplitMethodLabel(split.method)} · propina ${formatCurrency(split.tipCents, currency)}`
@@ -211,18 +236,7 @@ function toPaymentEntries(
       statusLabel: null,
       tone: 'success',
     }));
-  const deposits = cashEntries
-    .filter((entry) => entry.bookingId === booking.id && entry.entryType === 'deposit')
-    .map<BookingActivityEntry>((entry) => ({
-      id: `dep:${entry.id}`,
-      at: entry.occurredAt,
-      kind: 'payment',
-      title: `Anticipo ${formatCurrency(entry.amountCents, currency)}`,
-      detail: entry.description.trim() || null,
-      statusLabel: null,
-      tone: 'success',
-    }));
-  return [...splits, ...deposits];
+  return [...deposits, ...splits];
 }
 
 function toBookingEntries(

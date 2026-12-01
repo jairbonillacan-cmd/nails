@@ -144,6 +144,54 @@ describe('buildBookingActivityTimeline', () => {
     );
   });
 
+  it('shows a deposit recorded both as payment split and cash entry only once', () => {
+    const booking = sampleBooking();
+    const timeline = buildBookingActivityTimeline({
+      booking,
+      notifications: [],
+      auditLogs: [],
+      paymentSplits: [
+        {
+          id: 'split-deposit',
+          bookingId: booking.id,
+          method: 'transfer',
+          amountCents: 20000,
+          tipCents: 0,
+          tipStaffId: null,
+          createdAt: '2026-11-29T19:30:00.000Z',
+        },
+        {
+          id: 'split-rest',
+          bookingId: booking.id,
+          method: 'cash',
+          amountCents: 47000,
+          tipCents: 0,
+          tipStaffId: null,
+          createdAt: '2026-12-01T22:30:00.000Z',
+        },
+      ],
+      cashEntries: [
+        {
+          id: 'cash-deposit',
+          bookingId: booking.id,
+          staffId: null,
+          entryType: 'deposit',
+          description: 'Anticipo',
+          amountCents: 20000,
+          tipCents: 0,
+          commissionCents: 0,
+          paymentMethod: 'transfer',
+          occurredAt: '2026-11-29T19:30:00.000Z',
+          recordedBy: 'Sistema',
+        },
+      ],
+      currency: 'MXN',
+    });
+    const payments = timeline.history.filter((entry) => entry.kind === 'payment');
+    expect(payments.map((entry) => entry.id)).toEqual(['pay:split-rest', 'dep:cash-deposit']);
+    expect(payments.find((entry) => entry.id === 'dep:cash-deposit')?.detail).toBe('Transferencia');
+  });
+
   it('keeps every notification exactly once and the history newest first', () => {
     const booking = sampleBooking();
     const statusArb = fc.constantFrom('pending', 'sent', 'failed', 'canceled' as const);
