@@ -1,4 +1,5 @@
 import type { AvailableSlot } from '@/lib/availability/engine';
+import { OptionalEmailSchema } from '@/lib/contracts/primitives';
 import { humanizeError } from '@/lib/errors/humanize';
 import { formatDateShortInTimezone } from '@/lib/format';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
@@ -11,6 +12,7 @@ export function validateNewBookingInput(params: {
   selectedSlot: QuickSlotOption | null;
   clientName: string;
   clientPhone: string;
+  clientEmail?: string;
 }): string | null {
   if (!params.serviceId || !params.selectedSlot) {
     return 'Elige un horario disponible para guardar la cita.';
@@ -20,6 +22,9 @@ export function validateNewBookingInput(params: {
   }
   if (params.clientPhone.replace(/\D/g, '').length < 10) {
     return 'Escribe un WhatsApp válido de al menos 10 dígitos.';
+  }
+  if (!OptionalEmailSchema.safeParse(params.clientEmail ?? '').success) {
+    return 'Revisa el correo de la clienta o déjalo vacío.';
   }
   return null;
 }
@@ -93,6 +98,7 @@ export async function submitAdminBookingRequest(params: {
   clientName: string;
   clientPhone: string;
   clientInstagram: string | null;
+  clientEmail: string | null;
   internalNotes?: string;
   useCustomOverride: boolean;
   customDuration: number;
@@ -128,6 +134,7 @@ export async function submitAdminBookingRequest(params: {
       clientName: params.clientName,
       clientPhone: params.clientPhone,
       clientInstagram: params.clientInstagram,
+      ...(params.clientEmail ? { clientEmail: params.clientEmail } : {}),
       internalNotes: params.internalNotes,
       ...(params.useCustomOverride
         ? {

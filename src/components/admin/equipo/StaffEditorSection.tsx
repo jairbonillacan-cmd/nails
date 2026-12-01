@@ -540,6 +540,7 @@ export function StaffEditorSection({
         {(controls) => (
           <form
             id="staff-editor-form"
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               if (sName.trim().length < 2) {
