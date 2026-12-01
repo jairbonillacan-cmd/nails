@@ -7,8 +7,11 @@ import {
   selectUncollectedBookings,
 } from '@/lib/metrics/receivables';
 import type { MetricPeriod } from '@/lib/metrics/periods';
-import type { AdminUser } from '@/lib/types';
+import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
+import type { AdminUser, LoyaltyProgram } from '@/lib/types';
 import { computeCajaPeriodSummary, filterCashEntries } from './caja/cajaMetrics';
+import { buildLoyaltyByClientId } from './clientas/clientasActions';
+import { computeClientMetricsMap, filterAndSortClients } from './clientas/clientasMetrics';
 import { buildDashboardMetrics } from './dashboard/dashboardMetrics';
 
 const OWNER: AdminUser = {
@@ -94,5 +97,53 @@ describe('cross-module numeric parity on the demo salon', () => {
     expect(caja.uncollectedTotalCents).toBe(resumen.uncollectedTotalCents);
     expect(agenda.pendingDepositsCount).toBe(overview.kpis.pendingConfirmationsCount);
     expect(agenda.pendingDepositsTotalCents).toBe(resumen.pendingDepositsTotalCents);
+  });
+
+  it('Resumen and Fidelización "Cerca de su premio" list the same clients as the Clientas near_reward filter', async () => {
+    const overview = await loadOwnerOverview();
+    expect(overview.loyaltyProgram?.isActive).toBe(true);
+    const metricsByClientId = computeClientMetricsMap({
+      clients: overview.clients,
+      bookings: overview.bookings,
+      clientPackagesByClientId: new Map(),
+      loyaltyByClientId: buildLoyaltyByClientId(overview),
+      noShowStatsByClient: new Map(),
+      noShowThreshold: 2,
+      currentMonth: '',
+      nowMs: Date.parse(overview.serverNowIso),
+    });
+    const clientas = filterAndSortClients({
+      clients: overview.clients,
+      metricsByClientId,
+      query: '',
+      filter: 'near_reward',
+      sort: 'alpha',
+    }).map((client) => client.id);
+    const resumenYFidelizacion = overview.nearRewardClients.map((entry) => entry.clientId);
+
+    expect(resumenYFidelizacion.length).toBeGreaterThan(0);
+    expect(clientas.toSorted()).toEqual(resumenYFidelizacion.toSorted());
+  });
+
+  it('a client with no stamps is never "near" a 2-stamp reward in any module', () => {
+    const program: LoyaltyProgram = {
+      id: 'prog-2',
+      isActive: true,
+      name: 'Dos visitas',
+      stampsRequired: 2,
+      rewardType: 'percent_discount',
+      rewardServiceId: null,
+      discountPercent: 50,
+      maxDiscountCents: null,
+      validDays: null,
+    };
+    const empty = computeClientLoyaltySummary(program, [], 'client-new');
+    expect(empty.isNearReward).toBe(false);
+    const oneStamp = computeClientLoyaltySummary(
+      program,
+      [{ id: 's1', programId: 'prog-2', clientId: 'client-new', bookingId: 'bk-1', stampedDate: '2026-11-01', createdAt: '2026-11-01T12:00:00.000Z' }],
+      'client-new',
+    );
+    expect(oneStamp.isNearReward).toBe(true);
   });
 });

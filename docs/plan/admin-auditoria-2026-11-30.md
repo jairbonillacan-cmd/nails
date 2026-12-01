@@ -49,6 +49,7 @@ Recorrido en código y navegador (1280×800, 1024×768 y 390×844; roles Dueña 
 |---|---|
 | El chip "Por cobrar" de Agenda tenía su propio bucle (`computeBookingBalance` por cita contra todos los pagos). | Usa `selectUncollectedBookings` + `selectReceivablesSummary`, igual que Resumen y Caja. |
 | Sin prueba de paridad numérica. | `src/components/admin/cross-module-parity.test.ts`: con la base demo, "Cobrado" de Resumen = Caja = Reportes en hoy/7 días/mes, y "Por cobrar"/anticipos de Agenda = Resumen = Caja. |
+| "Cerca de su premio" con dos reglas: Resumen/Fidelización (`lib/loyalty/stamps.ts`: faltan ≤ 2 sellos) y Clientas (además exigía ≥ 1 sello). Con un programa de 2 sellos, una clienta sin sellos contaba en unos módulos y en otros no. | Una sola regla en `computeClientLoyaltySummary` (≥ 1 sello y faltan ≤ 2); Clientas la reutiliza. La paridad cubre Resumen = Fidelización = filtro de Clientas con la base demo, más el caso de 0 sellos. |
 | Enlaces de 1 clic. | `src/lib/admin-links.roundtrip.test.ts`: los 15 constructores de enlace pasan por el parser del módulo destino sin perder contexto. |
 
 ## Acciones por fila y espacio

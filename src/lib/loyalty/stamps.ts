@@ -67,7 +67,7 @@ export function computeClientLoyaltySummary(
   const isRewardReady = redemptionsAvailable > 0;
   const currentStamps = isRewardReady ? stampsRequired : totalStamps;
   const remainingForReward = isRewardReady ? 0 : stampsRequired - currentStamps;
-  const isNearReward = remainingForReward > 0 && remainingForReward <= 2;
+  const isNearReward = currentStamps > 0 && remainingForReward > 0 && remainingForReward <= 2;
 
   return {
     currentStamps,
