@@ -20,6 +20,8 @@ import { humanizeExternalProviderError } from '../http/admin-errors';
 import { generateBookingIcs } from '../ics';
 import { logError, logWarn } from '../logger';
 import {
+  isSyntheticSeedEmail,
+  resolveClientDeliveryEmail,
   resolveSalonContactEmail,
   resolveWorkerNotificationEmail,
 } from '../notifications/worker-email';
@@ -397,6 +399,21 @@ export function renderRetentionWarningEmailHtml(params: {
   ].join('\n');
 }
 
+const SYNTHETIC_RECIPIENT_MESSAGE =
+  'El correo es de ejemplo (sin buzón real), así que no se envió.';
+
+function skipSyntheticRecipient(to: string): NotificationDispatchResult | null {
+  if (!isSyntheticSeedEmail(to.trim())) return null;
+  logWarn('notification_email_synthetic_recipient_skipped', {
+    domain: to.slice(to.lastIndexOf('@') + 1),
+  });
+  return {
+    status: 'failed',
+    providerMessageId: null,
+    errorMessage: SYNTHETIC_RECIPIENT_MESSAGE,
+  };
+}
+
 export async function dispatchEmailNotification(params: {
   to: string;
   subject: string;
@@ -419,6 +436,9 @@ export async function dispatchEmailNotification(params: {
       errorMessage: null,
     };
   }
+
+  const syntheticSkip = skipSyntheticRecipient(params.to);
+  if (syntheticSkip) return syntheticSkip;
 
   try {
     const resend = new Resend(process.env.RESEND_API_KEY);
@@ -814,6 +834,9 @@ async function dispatchPlainFallbackEmail(params: {
       errorMessage: null,
     };
   }
+
+  const syntheticSkip = skipSyntheticRecipient(params.to);
+  if (syntheticSkip) return syntheticSkip;
 
   try {
     const resend = new Resend(process.env.RESEND_API_KEY);
@@ -1785,6 +1808,7 @@ export async function buildAndSendImmediateNotifications(params: {
   const env = getRuntimeIntegrationStatus();
   const created: ScheduledNotification[] = [];
   const nowIso = new Date().toISOString();
+  const clientEmail = resolveClientDeliveryEmail(params.booking.client.email);
 
   if (params.trigger !== 'proof_uploaded') {
     const clientTrigger = params.trigger;
@@ -1806,14 +1830,13 @@ export async function buildAndSendImmediateNotifications(params: {
         env.appUrl,
       );
 
+      const workflowIncludesEmail = wf.channels.includes('email');
       for (const channel of wf.channels) {
         if (channel === 'sms' && !params.settings.smsRemindersEnabled) continue;
-        if (channel === 'email' && !params.booking.client.email) continue;
+        if (channel === 'email' && !clientEmail) continue;
 
         const recipient =
-          channel === 'email'
-            ? params.booking.client.email!
-            : params.booking.client.phoneE164;
+          channel === 'email' && clientEmail ? clientEmail : params.booking.client.phoneE164;
 
         const emailSituation = mapImmediateTriggerToEmailSituation(
           clientTrigger,
@@ -1855,9 +1878,10 @@ export async function buildAndSendImmediateNotifications(params: {
               senderKind: 'automation',
               senderName: wf.name,
             },
-            fallbackEmail: params.booking.client.email
+            fallbackEmail:
+              clientEmail && !workflowIncludesEmail
               ? {
-                  to: params.booking.client.email,
+                  to: clientEmail,
                   subject,
                   booking: params.booking,
                   settings: params.settings,
@@ -1940,7 +1964,7 @@ export async function buildAndSendImmediateNotifications(params: {
 
       for (const channel of wf.channels) {
         if (channel === 'sms' && !params.settings.smsRemindersEnabled) continue;
-        if (channel === 'email' && !params.booking.client.email) continue;
+        if (channel === 'email' && !clientEmail) continue;
 
         created.push({
           id: generateId('ntf'),
@@ -1950,9 +1974,7 @@ export async function buildAndSendImmediateNotifications(params: {
           triggerKey: inferredTrigger,
           channel: channel as NotificationChannel,
           recipient:
-            channel === 'email'
-              ? params.booking.client.email!
-              : params.booking.client.phoneE164,
+            channel === 'email' && clientEmail ? clientEmail : params.booking.client.phoneE164,
           scheduledFor: scheduledIso,
           status: 'pending',
           deliveryStatus: 'queued',

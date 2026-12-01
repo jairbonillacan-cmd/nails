@@ -517,6 +517,73 @@ describe('Laikona Nails Resend Emails & WhatsApp Official UTILITY Dispatch', () 
     expect(mockResendEmailsSend).toHaveBeenCalledTimes(3);
   });
 
+  it('sends one client email per workflow when WhatsApp falls back and never emails seed addresses', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_client_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    vi.stubEnv('WHATSAPP_ACCESS_TOKEN', '');
+    vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID', '');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-client-1' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const quietSettings = { ...settings, contactEmail: 'hola@laikonanails.mx' };
+    const quietStaff = { ...booking.staff, notificationEmail: null };
+    const workflow = {
+      id: 'wf-confirmed',
+      name: 'Confirmación',
+      triggerEvent: 'booking_confirmed' as const,
+      offsetMinutes: 0,
+      channels: ['whatsapp' as const, 'email' as const],
+      isEnabled: true,
+      subjectTemplate: 'Tu cita ({{booking_code}})',
+      messageTemplate: 'Hola {{client_name}}',
+      updatedAt: '2026-11-27T00:00:00.000Z',
+    };
+
+    const realClientBooking: BookingWithRelations = {
+      ...booking,
+      staff: quietStaff,
+      client: { ...booking.client, email: 'clienta.real@gmail.com' },
+    };
+    await buildAndSendImmediateNotifications({
+      booking: realClientBooking,
+      workflows: [workflow],
+      settings: quietSettings,
+      trigger: 'booking_confirmed',
+    });
+    const clientSends = mockResendEmailsSend.mock.calls.filter(
+      (call) => (call[0] as { to: string }).to === 'clienta.real@gmail.com',
+    );
+    expect(clientSends).toHaveLength(1);
+
+    mockResendEmailsSend.mockClear();
+    const seedClientBooking: BookingWithRelations = {
+      ...booking,
+      staff: quietStaff,
+      client: { ...booking.client, email: 'elena.montiel@ejemplo.mx' },
+    };
+    const seedLogs = await buildAndSendImmediateNotifications({
+      booking: seedClientBooking,
+      workflows: [workflow],
+      settings: quietSettings,
+      trigger: 'booking_confirmed',
+    });
+    expect(seedLogs.some((log) => log.channel === 'email')).toBe(false);
+    expect(mockResendEmailsSend).not.toHaveBeenCalled();
+
+    const direct = await dispatchEmailNotification({
+      to: 'Elena.Montiel@Ejemplo.mx',
+      subject: 'x',
+      bodyText: 'x',
+      booking: seedClientBooking,
+      settings: quietSettings,
+      appUrl: 'https://laikona.devand.net',
+    });
+    expect(direct.status).toBe('failed');
+    expect(direct.errorMessage).toContain('ejemplo');
+    expect(mockResendEmailsSend).not.toHaveBeenCalled();
+  });
+
   it('covers confirmed, proof_uploaded and canceled worker alerts with .ics only when the slot stays booked', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
     vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
