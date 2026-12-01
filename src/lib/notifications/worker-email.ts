@@ -23,6 +23,12 @@ export function isSyntheticSeedEmail(email: string): boolean {
   return SYNTHETIC_DEMO_EMAIL_DOMAINS.has(email.slice(atIdx + 1).toLowerCase());
 }
 
+export function resolveClientDeliveryEmail(raw: string | null | undefined): string | null {
+  const email = normalizeDeliverableEmail(raw);
+  if (!email || isSyntheticSeedEmail(email)) return null;
+  return email;
+}
+
 export function resolveSalonContactEmail(
   settings: Pick<SalonSettings, 'contactEmail'>,
 ): string | null {
