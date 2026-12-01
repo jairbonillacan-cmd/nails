@@ -120,7 +120,7 @@ export function DashboardAttentionCard({
         title="Qué hacer ahora"
         subtitle="Pendientes priorizados para resolver en un toque"
         count={queueItems.length > 0 ? queueItems.length : undefined}
-        className="ad-card ad-enter"
+        className="ad-card"
         footer={
           queueItems.length > maxVisible ? (
             <>

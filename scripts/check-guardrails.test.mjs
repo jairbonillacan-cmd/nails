@@ -1039,6 +1039,8 @@ test('admin-no-entrance-motion: page/tab/list entrance classes are banned in /ad
   assert.deepEqual(rulesOf('src/components/admin/citas/WaitlistPanel.tsx', component("{ok ? 'ad-row-list fx-stagger' : 'ad-row-list'}")), [2]);
   assert.deepEqual(rulesOf('src/components/admin/citas/WaitlistPanel.tsx', component('{`fx-step-in ${ok ? "a" : "b"}`}')), [2]);
   assert.deepEqual(rulesOf('src/components/ui/PageHeader.tsx', component('{`ad-page-head fx-fade-up ${ok ? "a" : "b"}`}')), [2]);
+  assert.deepEqual(rulesOf('src/components/admin/citas/CheckoutReceiptView.tsx', component('"fx-drawer-in"')), [2]);
+  assert.deepEqual(rulesOf('src/components/admin/dashboard/DashboardAttentionCard.tsx', component('"ad-card ad-enter"')), [2]);
   assert.deepEqual(rulesOf('src/components/admin/citas/WaitlistPanel.tsx', component('"fx-pop fx-press"')), []);
   assert.deepEqual(rulesOf('src/components/admin/citas/WaitlistPanel.tsx', component('"fx-step-inner"')), []);
   assert.deepEqual(rulesOf('src/components/booking/ScheduleStep.tsx', component('"fx-step-in"')), []);

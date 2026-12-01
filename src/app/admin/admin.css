@@ -2500,36 +2500,6 @@ section:first-child > .ad-letter-divider {
   }
 }
 
-@keyframes ad-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.375rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.ad-enter {
-  animation: ad-in 0.3s var(--ease-standard) both;
-}
-
-@keyframes fx-drawer-in {
-  from {
-    opacity: 0;
-    transform: translate3d(1rem, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.fx-drawer-in {
-  animation: fx-drawer-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .ad-page {
   min-width: 0;
   width: 100%;
@@ -3672,7 +3642,7 @@ input.ad-pin-input,
     height: auto;
   }
 
-  .ad-shell a[href]:not(.ad-loyalty-link),
+  .ad-shell a[href]:not(.ad-loyalty-link):not(.astryx-list a),
   .ad-login-wrap a[href] {
     display: inline-flex;
     align-items: center;
@@ -4129,11 +4099,6 @@ input.ad-pin-input,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-enter,
-  .fx-drawer-in {
-    animation: none !important;
-  }
-
   .ad-side,
   .ad-side-toggle,
   .ad-nav,

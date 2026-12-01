@@ -257,7 +257,7 @@ const ADMIN_FORM_DIALOG_SELF_MANAGED = new Set([
   'src/components/admin/config/OwnerPinDialog.tsx',
 ]);
 
-const ADMIN_ENTRANCE_FX_RE = /(?:^|\s)(?:fx-fade-up|fx-stagger|fx-step-in)(?=\s|$)/;
+const ADMIN_ENTRANCE_FX_RE = /(?:^|\s)(?:fx-fade-up|fx-stagger|fx-step-in|fx-drawer-in|ad-enter)(?=\s|$)/;
 
 function isAdminUiFile(rel) {
   return rel.startsWith('src/components/admin/') || rel.startsWith('src/app/admin/');

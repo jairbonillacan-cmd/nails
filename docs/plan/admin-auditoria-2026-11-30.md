@@ -57,9 +57,27 @@ Recorrido en código y navegador (1280×800, 1024×768 y 390×844; roles Dueña 
 |---|---|
 | Inventario: cinco botones por fila (Editar, +1, +5, −1, Vender). | Quedan +1 Compré, −1 Usé y Vender; "+5 Compré" y "Editar producto" pasan a un menú "Más". |
 | Resumen: "Cerca de su premio" se estiraba a la altura de Caja con una sola clienta. | La tarjeta conserva su altura natural (`ad-card-natural`) y muestra hasta 4 clientas. |
-| Táctil 44 px. | Medido a 375 px con puntero táctil en Inventario: todos los botones (incluidos `size="sm"`) ≥ 44 px; Astryx los agranda con `pointer: coarse`. |
+| Equipo: siete controles por fila (Editar perfil, Agenda, Horarios, Comisiones, Editar %, Copiar enlace, interruptor); "Editar perfil" repetía el clic en la fila. | Quedan Copiar enlace, "Más" (Editar perfil, Ver su agenda, Sus horarios, Sus comisiones, Cambiar % de comisión) y el interruptor. Los enlaces Agenda/Horarios/Comisiones del diálogo de edición se quitaron: sacaban del formulario sin guardar. |
+| Menús "Más" en móvil: las opciones-enlace salían centradas. | La regla táctil `.ad-shell a[href]` (centraba todo enlace en `pointer: coarse`) ya no aplica a filas de lista de Astryx, que ya miden ≥ 44 px. |
+| Animaciones de entrada que la regla no detectaba: `ad-enter` ("Qué hacer ahora") y `fx-drawer-in` (cobro y recibo). | Eliminadas con sus `@keyframes`; `admin-no-entrance-motion` ahora también las bloquea (con autoprueba). `fx-sheet-in` se mantiene: la regla lo reserva para avisar de cambios sin guardar. |
+
+## Barrido automatizado
+
+`scratchpad/sweep/admin-sweep.mjs` (Playwright headless): 15 módulos × 3 roles (Dueña, Recepción, Profesional) × claro/oscuro × 1280×800, 1024×768 y 390×844 táctil = 270 cargas, con más de 6,000 controles medidos.
+
+| Medición | Resultado |
+|---|---|
+| Errores o warnings de consola, `pageerror` | 0 |
+| Respuestas ≥ 500 | 0 |
+| Desborde horizontal del documento | 0 |
+| Elementos fuera del viewport sin contenedor con scroll | 0 |
+| Botones o pestañas con texto recortado | 0 |
+| Controles < 44 px a 390 táctil | 0 |
+| Tema aplicado = tema pedido | 270/270 |
+| Pantallas restringidas por rol | 12 (Recepción: Mi página, Ajustes, Conexiones; Profesional: 9 módulos) muestran el aviso de acceso; Guía inicial muestra "Solo disponible para la Dueña". |
+
+Tras los cambios de Equipo y del CSS táctil se repitió en Resumen, Agenda, Caja, Equipo e Inventario (90 cargas): 0 en todo.
 
 ## Pendiente
 
-- Equipo: seis acciones por profesional ("Comisiones" y "Editar %" compiten). `StaffEditorSection.tsx` tiene cambios sin confirmar de otra persona en `main`; se dejó sin tocar para no chocar.
-- Medición táctil y recorrido de Recepción en los 15 módulos: el panel del navegador estaba oculto y no calcula layout; solo se midió Inventario.
+- Integrar en `main`: `StaffEditorSection.tsx` y `scripts/check-guardrails.mjs` tienen cambios sin confirmar de otra persona en `main`. No chocan con los de esta rama (otras líneas), pero `git merge` no corre con esos archivos sucios.
