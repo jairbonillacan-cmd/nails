@@ -324,7 +324,7 @@ export default function AdminBookingsPage() {
             <Button
               type="button"
               label="Reintentar"
-              variant="primary"
+              variant="secondary"
               size="md"
               onClick={ws.retryRange}
             />
@@ -355,7 +355,7 @@ export default function AdminBookingsPage() {
                   <>
                     <Button
                       label="Avisar a la lista de espera"
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
                       icon={<MessageCircle size={14} aria-hidden="true" />}
                       href={freedMatch.waMeUrl}
@@ -379,7 +379,7 @@ export default function AdminBookingsPage() {
                 {feedback.waMeUrl ? (
                   <Button
                     label="Abrir WhatsApp"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     icon={<MessageCircle size={14} aria-hidden="true" />}
                     href={feedback.waMeUrl}

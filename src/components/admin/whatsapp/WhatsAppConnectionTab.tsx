@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { z } from 'zod';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -121,6 +121,8 @@ export function WhatsAppConnectionTab({
   onOpenChat,
 }: WhatsAppConnectionTabProps) {
   const [testPhoneDraft, setTestPhoneDraft] = useState<string | null>(null);
+  const [testPhoneBlurred, setTestPhoneBlurred] = useState(false);
+  const [hasTriedTestSubmit, setHasTriedTestSubmit] = useState(false);
   const [quotaDraft, setQuotaDraft] = useState<number | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
   const [savingQuota, setSavingQuota] = useState(false);
@@ -128,6 +130,7 @@ export function WhatsAppConnectionTab({
     status: 'success' | 'error';
     text: string;
   } | null>(null);
+  const testPhoneInputRef = useRef<HTMLInputElement>(null);
 
   if (isLoading && !data) {
     return (
@@ -159,7 +162,7 @@ export function WhatsAppConnectionTab({
           <Button
             type="button"
             label="Reintentar"
-            variant="primary"
+            variant="secondary"
             size="md"
             icon={<RefreshCw size={14} aria-hidden="true" />}
             onClick={onRefresh}
@@ -206,12 +209,14 @@ export function WhatsAppConnectionTab({
 
   const handleSendLiveTest = async () => {
     if (sendingTest || isSubmitting) return;
+    setHasTriedTestSubmit(true);
     const canonical = canonicalizeWhatsAppPhoneE164(activeTestPhone);
     if (!canonical) {
       setTestFeedback({
         status: 'error',
         text: 'Escribe un número de WhatsApp válido de 10 dígitos.',
       });
+      testPhoneInputRef.current?.focus();
       return;
     }
     setSendingTest(true);
@@ -472,42 +477,60 @@ export function WhatsAppConnectionTab({
           </VStack>
 
           <VStack gap={3} className="ad-subpanel">
-            <HStack gap={2} align="end" wrap="wrap">
-              <VStack style={{ flex: '1 1 16rem', minWidth: 0 }}>
-                <TextInput
-                  label="Enviar mensaje de prueba rápida"
-                  placeholder="+52 222 000 0000"
-                  description={
-                    activeTestPhone.trim().length === 0
-                      ? 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.'
-                      : hasValidTestPhone
-                        ? 'Recibirás un mensaje de prueba para confirmar que el envío funciona.'
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendLiveTest();
+              }}
+            >
+              <HStack gap={2} align="end" wrap="wrap">
+                <VStack style={{ flex: '1 1 16rem', minWidth: 0 }}>
+                  <TextInput
+                    ref={testPhoneInputRef}
+                    label="Enviar mensaje de prueba rápida"
+                    type="tel"
+                    inputMode="tel"
+                    autoCapitalize="none"
+                    hasAutoCorrect={false}
+                    hasSpellCheck={false}
+                    placeholder="+52 222 000 0000"
+                    description={
+                      activeTestPhone.trim().length === 0
+                        ? 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.'
+                        : hasValidTestPhone
+                          ? 'Recibirás un mensaje de prueba para confirmar que el envío funciona.'
+                          : undefined
+                    }
+                    status={
+                      (hasTriedTestSubmit || testPhoneBlurred) && !hasValidTestPhone
+                        ? {
+                            type: 'error',
+                            message: 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.',
+                          }
                         : undefined
-                  }
-                  status={
-                    activeTestPhone.trim().length > 0 && !hasValidTestPhone
-                      ? {
-                          type: 'error',
-                          message: 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.',
-                        }
-                      : undefined
-                  }
-                  value={activeTestPhone}
-                  onChange={setTestPhoneDraft}
+                    }
+                    value={activeTestPhone}
+                    onBlur={() => setTestPhoneBlurred(true)}
+                    onChange={(val) => {
+                      setTestPhoneDraft(val);
+                      if (testFeedback?.status === 'error') setTestFeedback(null);
+                    }}
+                    isDisabled={sendingTest || isSubmitting}
+                    isRequired
+                  />
+                </VStack>
+                <Button
+                  type="submit"
+                  label={sendingTest ? 'Enviando…' : 'Enviar prueba'}
+                  variant="secondary"
+                  size="sm"
+                  icon={<Send size={14} aria-hidden="true" />}
+                  isLoading={sendingTest}
                   isDisabled={sendingTest || isSubmitting}
                 />
-              </VStack>
-              <Button
-                type="button"
-                label={sendingTest ? 'Enviando…' : 'Enviar prueba'}
-                variant="primary"
-                size="sm"
-                icon={<Send size={14} aria-hidden="true" />}
-                isLoading={sendingTest}
-                isDisabled={sendingTest || isSubmitting || !hasValidTestPhone}
-                onClick={() => void handleSendLiveTest()}
-              />
-            </HStack>
+              </HStack>
+            </form>
 
             {testFeedback ? (
               <Banner

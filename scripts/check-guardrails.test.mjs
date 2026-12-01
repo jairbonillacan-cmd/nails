@@ -1497,3 +1497,32 @@ test('admin-form-dialog-fixed-footer: submit buttons in FormDialog content are b
   assert.deepEqual(linesOf('src/app/admin/login/page.tsx', noDialogSubmit), []);
   assert.deepEqual(linesOf('src/components/booking/BookingForm.tsx', inlineSubmit), []);
 });
+
+test('no-floating-void-in-api: bans void expressions in API routes while allowing VoidKeyword return types and post-commit helpers', () => {
+  const voidCallInApi = [
+    'export async function POST(notify: () => Promise<void>) {',
+    '  void notify();',
+    '  return new Response("ok");',
+    '}',
+  ].join('\n');
+  const safeApi = [
+    'export function helper(): void {}',
+    'export async function POST(runPostCommitSideEffects: (label: string, task: () => Promise<void>) => Promise<void>) {',
+    '  await runPostCommitSideEffects("notify", () => Promise.resolve());',
+    '  return new Response("ok");',
+    '}',
+  ].join('\n');
+  const voidInUi = [
+    'export function Panel(fn: () => Promise<void>) {',
+    '  void fn();',
+    '  return null;',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/api/bookings/route.ts', voidCallInApi), [
+    'no-floating-void-in-api',
+  ]);
+  assert.deepEqual(rulesOf('src/app/api/bookings/route.ts', safeApi), []);
+  assert.deepEqual(rulesOf('src/app/api/bookings/route.test.ts', voidCallInApi), []);
+  assert.deepEqual(rulesOf('src/components/View.tsx', voidInUi), []);
+});

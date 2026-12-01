@@ -33,6 +33,7 @@ export async function fetchNewBookingRangeSlots(
     startDate: string;
     days?: number;
     limit?: number;
+    manageToken?: string;
   },
   signal: AbortSignal,
 ): Promise<{ slots: QuickSlotOption[]; error: string | null }> {
@@ -50,6 +51,7 @@ export async function fetchNewBookingRangeSlots(
   if (cleanExtras.length > 0) qs.set('extraServiceIds', cleanExtras.join(','));
   if (params.addonIds.length > 0) qs.set('addonIds', params.addonIds.join(','));
   if (params.staffId && params.staffId !== 'any') qs.set('staffId', params.staffId);
+  if (params.manageToken) qs.set('manageToken', params.manageToken);
 
   const res = await fetchJsonWithTimeout<{
     days?: Array<{ date: string; slots: AvailableSlot[] }>;

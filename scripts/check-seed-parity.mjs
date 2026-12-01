@@ -103,6 +103,7 @@ function extractDemoSeedEntities(demoSeedText) {
     services: readArrayObjects('services', ['slug', 'name', 'durationMinutes', 'priceCents']),
     addons: readArrayObjects('addons', ['name', 'extraMinutes', 'extraPriceCents']),
     coupons: readArrayObjects('coupons', ['code', 'kind', 'discountType', 'discountValue']),
+    servicePackages: readArrayObjects('servicePackages', ['name', 'totalSessions', 'priceCents']),
   };
 }
 
@@ -302,6 +303,25 @@ export function checkSeedParity(demoSeedText, seedSqlText) {
     }
   }
 
+  const packagesBlock = extractInsertBlock(cleanSql, 'service_packages');
+  const packageTuples = getInsertValuesTuples(packagesBlock);
+  if (demo.servicePackages.length === 0) {
+    diffs.push('demo-seed.ts no contiene paquetes en servicePackages[]');
+  }
+  for (const pkg of demo.servicePackages) {
+    const tuple = packageTuples.find((t) => hasSqlLiteral(t, pkg.name));
+    if (!tuple) {
+      diffs.push(`service_packages: falta paquete "${pkg.name}" en supabase/seed.sql`);
+      continue;
+    }
+    if (!new RegExp(`\\b${pkg.totalSessions}\\b`).test(tuple)) {
+      diffs.push(`service_packages: total_sessions de "${pkg.name}" difiere (esperado ${pkg.totalSessions})`);
+    }
+    if (!new RegExp(`\\b${pkg.priceCents}\\b`).test(tuple)) {
+      diffs.push(`service_packages: price_cents de "${pkg.name}" difiere (esperado ${pkg.priceCents})`);
+    }
+  }
+
   return {
     ok: diffs.length === 0,
     diffs,
@@ -311,6 +331,7 @@ export function checkSeedParity(demoSeedText, seedSqlText) {
       services: demo.services.length,
       addons: demo.addons.length,
       coupons: demo.coupons.length,
+      servicePackages: demo.servicePackages.length,
     },
   };
 }
@@ -331,7 +352,7 @@ function runCli() {
 
   const c = result.counts;
   console.log(
-    `[seed-parity] OK — paridad verificada (${c.staff} staff, ${c.categories} categorías, ${c.services} servicios, ${c.addons} extras, ${c.coupons} cupones).`,
+    `[seed-parity] OK — paridad verificada (${c.staff} staff, ${c.categories} categorías, ${c.services} servicios, ${c.addons} extras, ${c.coupons} cupones, ${c.servicePackages} paquetes).`,
   );
 }
 

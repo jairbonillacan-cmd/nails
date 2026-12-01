@@ -4,6 +4,7 @@ import {
   clearAdminCacheForTests,
   getAdminCacheSnapshot,
   invalidateAdminDomain,
+  isAdminCacheStale,
   mutateAdminCache,
   type AdminCacheDomain,
 } from './useAdminCache';
@@ -32,14 +33,14 @@ function seedAllCacheKeys(): void {
   }
 }
 
-function collectClearedKeys(): SampleKeyName[] {
-  const cleared: SampleKeyName[] = [];
+function collectStaleKeys(): SampleKeyName[] {
+  const stale: SampleKeyName[] = [];
   for (const [name, key] of Object.entries(SAMPLE_KEYS) as Array<[SampleKeyName, string]>) {
-    if (getAdminCacheSnapshot(key) === undefined) {
-      cleared.push(name);
+    if (isAdminCacheStale(key)) {
+      stale.push(name);
     }
   }
-  return cleared.toSorted();
+  return stale.toSorted();
 }
 
 afterEach(() => {
@@ -140,19 +141,24 @@ describe('invalidateAdminDomain', () => {
   ];
 
   for (const { domain, expectedCleared } of matrix) {
-    it(`invalidates every derived cache prefix for domain "${domain}" without blanking overview`, () => {
+    it(`marks derived cache prefixes stale for domain "${domain}" without blanking overview or snapshots`, () => {
       seedAllCacheKeys();
       invalidateAdminDomain(domain);
+      expect(isAdminCacheStale(SAMPLE_KEYS.overview)).toBe(false);
       expect(getAdminCacheSnapshot(SAMPLE_KEYS.overview)).toEqual({ seeded: 'overview' });
-      expect(collectClearedKeys()).toEqual([...expectedCleared].toSorted());
+      expect(collectStaleKeys()).toEqual([...expectedCleared].toSorted());
+      for (const staleName of expectedCleared) {
+        expect(getAdminCacheSnapshot(SAMPLE_KEYS[staleName])).toEqual({ seeded: staleName });
+      }
     });
   }
 
-  it('merges and deduplicates prefixes when multiple domains are passed together', () => {
+  it('merges and deduplicates stale prefixes without blanking snapshots when multiple domains are passed', () => {
     seedAllCacheKeys();
     invalidateAdminDomain('cash', 'whatsapp');
+    expect(isAdminCacheStale(SAMPLE_KEYS.overview)).toBe(false);
     expect(getAdminCacheSnapshot(SAMPLE_KEYS.overview)).toEqual({ seeded: 'overview' });
-    expect(collectClearedKeys()).toEqual([
+    expect(collectStaleKeys()).toEqual([
       'bookingsExact',
       'bookingsRange',
       'reportsMonth',
@@ -162,6 +168,12 @@ describe('invalidateAdminDomain', () => {
       'waSettings',
       'waThreads',
     ]);
+    expect(getAdminCacheSnapshot(SAMPLE_KEYS.bookingsExact)).toEqual({ seeded: 'bookingsExact' });
+    expect(getAdminCacheSnapshot(SAMPLE_KEYS.waThreads)).toEqual({ seeded: 'waThreads' });
+
+    clearAdminCacheForTests();
+    expect(getAdminCacheSnapshot(SAMPLE_KEYS.overview)).toBeUndefined();
+    expect(getAdminCacheSnapshot(SAMPLE_KEYS.bookingsExact)).toBeUndefined();
   });
 
   it('omits the removed dead operations cache key', () => {

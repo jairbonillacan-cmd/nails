@@ -16,6 +16,7 @@ interface UseNewBookingSlotsParams {
   limit?: number;
   preferredStartAt?: string;
   preferredStaffId?: string;
+  manageToken?: string;
   onSyncStart?: () => void;
 }
 
@@ -30,6 +31,7 @@ export function useNewBookingSlots({
   limit = 16,
   preferredStartAt,
   preferredStaffId,
+  manageToken,
   onSyncStart,
 }: UseNewBookingSlotsParams) {
   const [slots, setSlots] = useState<QuickSlotOption[]>([]);
@@ -38,7 +40,7 @@ export function useNewBookingSlots({
   const [selectedSlot, setSelectedSlot] = useState<QuickSlotOption | null>(null);
 
   const syncKey = isOpen
-    ? `${serviceId}|${extraServiceIds.join(',')}|${addonIds.join(',')}|${staffId}|${startDate}|${days}|${limit}|${preferredStartAt ?? ''}`
+    ? `${serviceId}|${extraServiceIds.join(',')}|${addonIds.join(',')}|${staffId}|${startDate}|${days}|${limit}|${preferredStartAt ?? ''}|${manageToken ?? ''}`
     : 'closed';
 
   useExternalSync(syncKey, async (signal, key) => {
@@ -48,7 +50,7 @@ export function useNewBookingSlots({
     onSyncStart?.();
     try {
       const result = await fetchNewBookingRangeSlots(
-        { serviceId, extraServiceIds, addonIds, staffId, startDate, days, limit },
+        { serviceId, extraServiceIds, addonIds, staffId, startDate, days, limit, manageToken },
         signal,
       );
       if (signal.aborted) return;

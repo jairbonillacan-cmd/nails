@@ -18,6 +18,7 @@ import {
   SlotConflictError,
   submitBookingReview,
 } from '@/lib/repositories/db';
+import { runPostCommitSideEffects } from '@/lib/repositories/supabase-repo';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -164,13 +165,17 @@ export async function PATCH(
       speiTrackingKey: body.speiTrackingKey,
     });
     if (body.action === 'upload_proof') {
-      void notifyTeamWebPush({
-        title: 'Comprobante SPEI subido',
-        body: `${booking.client.fullName} envió comprobante (${booking.bookingCode})`,
-        url: '/admin/citas',
-        tag: `proof-${booking.id}`,
-        staffId: booking.staffId,
-      }).catch(() => {});
+      await runPostCommitSideEffects(
+        notifyTeamWebPush({
+          title: 'Comprobante SPEI subido',
+          body: `${booking.client.fullName} envió comprobante (${booking.bookingCode})`,
+          url: '/admin/citas',
+          tag: `proof-${booking.id}`,
+          staffId: booking.staffId,
+        })
+          .then(() => undefined)
+          .catch(() => {}),
+      );
     }
     const extraIds = (booking.extraServiceIds ?? []).filter(
       (id) => id !== booking.serviceId,

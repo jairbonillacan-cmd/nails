@@ -13,15 +13,17 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Divider } from '@astryxdesign/core/Divider';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
-import { BarChart3, CalendarDays, Check, Users } from 'lucide-react';
+import { BarChart3, CalendarDays, Check, RotateCcw, Save, Users } from 'lucide-react';
 import {
   FilterPillBar,
   PageHeader,
   PageSkeleton,
   SkeletonBlock,
+  StatusTag,
 } from '@/components/ui';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { WeeklyScheduleEditor } from '@/components/admin/disponibilidad/WeeklyScheduleEditor';
+import { serializeRulesCanonical } from '@/components/admin/disponibilidad/scheduleConstants';
 import {
   agendaHref,
   equipoHref,
@@ -33,7 +35,10 @@ import {
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
+import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { roleCanAccess } from '@/lib/rbac';
+import type { AvailabilityRule } from '@/lib/types';
 
 type AvailabilityViewTab = 'weekly' | 'breaks' | 'help';
 
@@ -100,6 +105,9 @@ export default function AdminAvailabilityPage() {
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
     () => parsedParams.staff ?? null,
   );
+  const [rulesDraftByStaffId, setRulesDraftByStaffId] = useState<
+    Record<string, AvailabilityRule[]>
+  >({});
   const [savingWeekly, setSavingWeekly] = useState(false);
   const [msg, setMsg] = useState<{ status: 'success' | 'error'; text: string } | null>(null);
   const saveNotice = useEphemeralMessage(3200);
@@ -125,6 +133,16 @@ export default function AdminAvailabilityPage() {
       setTab(horariosParamToViewTab(parsedParams.tab));
     }
   });
+
+  const dirtyStaffIds = data
+    ? Object.keys(rulesDraftByStaffId).filter((sid) => {
+        const draft = rulesDraftByStaffId[sid];
+        if (!draft) return false;
+        const saved = data.schedules.find((sch) => sch.staffId === sid)?.rules ?? [];
+        return serializeRulesCanonical(draft) !== serializeRulesCanonical(saved);
+      })
+    : [];
+  useUnsavedChangesGuard(dirtyStaffIds.length > 0);
 
   if (loading || !data) {
     return (
@@ -191,6 +209,53 @@ export default function AdminAvailabilityPage() {
     setTab(nextTab);
     syncUrl(staffId, nextTab);
   };
+
+  const handleRulesDraftChange = (targetStaffId: string, nextRules: AvailabilityRule[] | null) => {
+    setRulesDraftByStaffId((prev) => {
+      const next = { ...prev };
+      if (nextRules === null) {
+        delete next[targetStaffId];
+      } else {
+        next[targetStaffId] = nextRules;
+      }
+      return next;
+    });
+  };
+
+  const handleSaveWeeklyForStaff = async (targetStaffId: string) => {
+    const rulesToSave = rulesDraftByStaffId[targetStaffId];
+    if (!rulesToSave || savingWeekly) return;
+    setSavingWeekly(true);
+    setMsg(null);
+    try {
+      const result = await fetchJsonWithTimeout('/api/admin/availability', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staffId: targetStaffId, rules: rulesToSave }),
+      });
+      if (result.ok) {
+        invalidateAdminDomain('availability');
+        await refresh();
+        handleRulesDraftChange(targetStaffId, null);
+        saveNotice.show('Horario guardado');
+      } else {
+        setMsg({
+          status: 'error',
+          text:
+            result.error ||
+            'Revisa que cada hora fija esté dentro del horario de apertura y cierre.',
+        });
+      }
+    } finally {
+      setSavingWeekly(false);
+    }
+  };
+
+  const activeDirtyStaffId = dirtyStaffIds.includes(staffId)
+    ? staffId
+    : (dirtyStaffIds[0] ?? null);
+  const activeDirtyStaffName =
+    data.staff.find((s) => s.id === activeDirtyStaffId)?.name ?? 'la profesional';
 
   return (
     <VStack className="ad-page" gap={5}>
@@ -307,9 +372,12 @@ export default function AdminAvailabilityPage() {
           staffId={staffId}
           staffName={staffName}
           currentScheduleRules={currentScheduleRules}
+          rulesDraft={rulesDraftByStaffId[staffId] ?? null}
+          savingWeekly={savingWeekly}
           isOwner={isOwner}
           optimizeContinuousSlots={optimizeContinuousSlots}
           saveNoticeMessage={saveNotice.message}
+          onChangeRulesDraft={(next) => handleRulesDraftChange(staffId, next)}
           onRefresh={async () => {
             invalidateAdminDomain('availability');
             await refresh();
@@ -367,6 +435,60 @@ export default function AdminAvailabilityPage() {
           />
         </VStack>
       )}
+
+      {activeDirtyStaffId ? (
+        <HStack
+          className="ad-sticky-bar fx-sheet-in"
+          justify="between"
+          align="center"
+          gap={3}
+          wrap="wrap"
+          role="region"
+          aria-label="Cambios de horario sin guardar"
+        >
+          <HStack gap={2} align="center" wrap="wrap">
+            <StatusTag label="Sin guardar" tone="warning" />
+            <Text size="sm" weight="medium">
+              Tienes cambios sin guardar en el horario de {activeDirtyStaffName}.
+            </Text>
+          </HStack>
+          <HStack gap={2} align="center" wrap="wrap">
+            {activeDirtyStaffId !== staffId || tab !== 'weekly' ? (
+              <Button
+                type="button"
+                label={`Ver horario de ${activeDirtyStaffName}`}
+                variant="ghost"
+                size="sm"
+                isDisabled={savingWeekly}
+                onClick={() => {
+                  setSelectedStaffId(activeDirtyStaffId);
+                  setTab('weekly');
+                  syncUrl(activeDirtyStaffId, 'weekly');
+                }}
+              />
+            ) : null}
+            <Button
+              type="button"
+              label="Descartar"
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw size={14} aria-hidden="true" />}
+              isDisabled={savingWeekly}
+              onClick={() => handleRulesDraftChange(activeDirtyStaffId, null)}
+            />
+            <Button
+              type="button"
+              label={savingWeekly ? 'Guardando...' : 'Guardar horario'}
+              variant="primary"
+              size="sm"
+              icon={<Save size={15} aria-hidden="true" />}
+              isLoading={savingWeekly}
+              isDisabled={savingWeekly}
+              onClick={() => void handleSaveWeeklyForStaff(activeDirtyStaffId)}
+            />
+          </HStack>
+        </HStack>
+      ) : null}
     </VStack>
   );
 }

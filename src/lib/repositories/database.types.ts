@@ -66,6 +66,9 @@ export interface Database {
           sound_alerts_enabled?: boolean;
           lock_past_bookings?: boolean;
           max_active_bookings_per_client?: number;
+          no_show_deposit_threshold?: number;
+          owner_pin_hash?: string | null;
+          owner_pin_enabled?: boolean;
           privacy_policy_version?: string;
           optimize_continuous_slots?: boolean;
           landing_content: Json;

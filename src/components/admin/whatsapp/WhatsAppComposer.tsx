@@ -254,7 +254,7 @@ export function WhatsAppComposer({
           endContent={
             <Button
               label="Abrir en WhatsApp"
-              variant="primary"
+              variant="secondary"
               size="sm"
               icon={<ExternalLink size={14} aria-hidden="true" />}
               href={directWaMeHref}
@@ -325,7 +325,7 @@ export function WhatsAppComposer({
                 <Button
                   type="button"
                   label="Usar mensaje preaprobado"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<FileText size={14} aria-hidden="true" />}
                   onClick={() => setModeChoice('template')}

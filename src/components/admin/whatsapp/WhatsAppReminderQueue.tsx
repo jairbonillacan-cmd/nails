@@ -235,7 +235,7 @@ export function WhatsAppReminderQueue({
           <Button
             type="button"
             label={isBusy ? 'Reintentando…' : 'Reintentar'}
-            variant="primary"
+            variant="secondary"
             size="sm"
             className={btnClass}
             icon={<RotateCcw size={13} aria-hidden="true" />}
@@ -250,7 +250,7 @@ export function WhatsAppReminderQueue({
             <Button
               type="button"
               label={isBusy ? 'Enviando…' : 'Enviar ahora'}
-              variant="primary"
+              variant="secondary"
               size="sm"
               className={btnClass}
               icon={<Send size={13} aria-hidden="true" />}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
@@ -33,6 +34,8 @@ export function DepositSettingsSection({
   highlighted = false,
   onUpdateDraft,
 }: DepositSettingsSectionProps) {
+  const [clabeBlurred, setClabeBlurred] = useState(false);
+
   const paymentOptions: Array<{ value: PaymentMode; label: string }> = [
     {
       value: 'manual_transfer',
@@ -183,8 +186,17 @@ export function DepositSettingsSection({
               description="18 dígitos sin guiones (los espacios no afectan)."
               placeholder="7229 6901 3959 779869"
               inputMode="numeric"
+              autoCapitalize="none"
+              hasAutoCorrect={false}
+              hasSpellCheck={false}
               value={draft.depositClabe}
-              status={clabeError ? { type: 'error', message: clabeError } : undefined}
+              status={
+                clabeError &&
+                (clabeBlurred || (draft.depositClabe ?? '').replace(/\s+/g, '').length >= 18)
+                  ? { type: 'error', message: clabeError }
+                  : undefined
+              }
+              onBlur={() => setClabeBlurred(true)}
               onChange={(v) => onUpdateDraft({ depositClabe: v })}
             />
             <TextArea

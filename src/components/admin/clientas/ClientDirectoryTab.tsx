@@ -351,7 +351,7 @@ export function ClientDirectoryTab({
                   <Button
                     type="button"
                     label="Nueva clienta"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     className="ad-cl-touch-btn"
                     onClick={onOpenNewClient}

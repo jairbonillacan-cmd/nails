@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import '../../booking.css';
 import { VStack } from '@astryxdesign/core/VStack';
 import { readSignedInClientProfile } from '@/lib/auth/client-portal-profile';
@@ -64,11 +65,7 @@ export async function generateMetadata({
     (await getCachedPublicServiceBySlug(slug));
 
   if (!service) {
-    return {
-      title: 'Reservar cita en línea',
-      description: `Agenda tu cita de uñas en tiempo real en ${settings.name}, ${cityShort}.`,
-      robots: { index: false, follow: false },
-    };
+    notFound();
   }
 
   if (service.isPrivate) {
@@ -148,6 +145,10 @@ export default async function ReservarServicioPage({
         (a, b) => a.displayOrder - b.displayOrder,
       )
     : bootstrap.services;
+
+  if (!activeServices.some((service) => service.slug === slug)) {
+    notFound();
+  }
 
   const requestedOverride = query.servicio?.trim();
   const resolvedSlug =

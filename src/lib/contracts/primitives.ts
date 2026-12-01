@@ -29,7 +29,58 @@ export const OptionalEmailSchema = z
   .optional()
   .nullable();
 
-export const InstagramHandleSchema = z.string().max(120).optional().nullable();
+const INSTAGRAM_USERNAME_RE = /^[a-zA-Z0-9._]{1,30}$/;
+
+function isValidIsoBirthday(value: string): boolean {
+  if (!DATE_KEY_RE.test(value)) return false;
+  const [yearStr, monthStr, dayStr] = value.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+function isValidInstagramHandleInput(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (/[<>"'\s]/.test(trimmed)) return false;
+  const stripped = trimmed
+    .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
+    .replace(/^(?:www\.)?instagram\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@+/, '')
+    .trim();
+  return INSTAGRAM_USERNAME_RE.test(stripped);
+}
+
+export const OptionalBirthdaySchema = z
+  .string()
+  .trim()
+  .max(20)
+  .refine(
+    (value) => value === '' || isValidIsoBirthday(value),
+    'Elige una fecha de cumpleaños válida (AAAA-MM-DD).',
+  )
+  .optional()
+  .nullable();
+
+export const InstagramHandleSchema = z
+  .string()
+  .max(120)
+  .refine(
+    isValidInstagramHandleInput,
+    'Ingresa un usuario de Instagram válido (ej. @tu.usuario).',
+  )
+  .optional()
+  .nullable();
 
 export const CentsNonNegativeSchema = z.number().int().nonnegative();
 
@@ -186,5 +237,5 @@ export const ClientContactFieldsSchema = z.object({
   clientPhone: PhoneInputSchema,
   clientEmail: OptionalEmailSchema,
   clientInstagram: InstagramHandleSchema,
-  clientBirthday: z.string().max(20).optional().nullable(),
+  clientBirthday: OptionalBirthdaySchema,
 });

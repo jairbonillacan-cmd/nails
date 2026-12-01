@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -159,13 +159,21 @@ export function ClientProfileDialog({
   const [editError, setEditError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [nameBlurred, setNameBlurred] = useState(false);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
+  const [hasTriedSave, setHasTriedSave] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingClient, setDeletingClient] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const fullNameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
 
   if (lastClientId !== currentClientId) {
     setLastClientId(currentClientId);
     setSaveSuccess(false);
+    setNameBlurred(false);
+    setPhoneBlurred(false);
+    setHasTriedSave(false);
     setConfirmDeleteOpen(false);
     setDeleteError(null);
   }
@@ -180,6 +188,9 @@ export function ClientProfileDialog({
     setInstagramDraft(client?.instagramHandle ?? '');
     setTechProfileDraft(parsed.profile);
     setFreeNotesDraft(parsed.freeNotes);
+    setNameBlurred(false);
+    setPhoneBlurred(false);
+    setHasTriedSave(false);
     setEditError(null);
   }
 
@@ -231,14 +242,17 @@ export function ClientProfileDialog({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!client || savingEdit || !canManageClients) return;
+    setHasTriedSave(true);
     const trimmedName = fullNameDraft.trim();
     const trimmedPhone = phoneDraft.trim();
     if (trimmedName.length < 2) {
       setEditError('Escribe el nombre completo de la clienta.');
+      fullNameInputRef.current?.focus();
       return;
     }
     if (extractMxPhoneDigits(trimmedPhone).length !== 10) {
       setEditError('Escribe un número de WhatsApp válido de 10 dígitos.');
+      phoneInputRef.current?.focus();
       return;
     }
 
@@ -375,7 +389,7 @@ export function ClientProfileDialog({
                     <HStack gap={1.5} align="center" wrap="wrap">
                       <Button
                         label="Abrir chat"
-                        variant="primary"
+                        variant="secondary"
                         size="md"
                         icon={<MessageCircle size={14} aria-hidden="true" />}
                         href={whatsappHref({ phone: client.phoneE164, clientId: client.id })}
@@ -566,29 +580,49 @@ export function ClientProfileDialog({
                     <VStack gap={3}>
                       <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
                         <TextInput
+                          ref={fullNameInputRef}
                           label="Nombre completo"
                           value={fullNameDraft}
+                          status={
+                            canManageClients && (hasTriedSave || nameBlurred) && !isNameDraftValid
+                              ? {
+                                  type: 'error',
+                                  message: 'Escribe el nombre completo (mínimo 2 letras).',
+                                }
+                              : undefined
+                          }
+                          onBlur={() => setNameBlurred(true)}
                           onChange={(value) => {
                             setSaveSuccess(false);
+                            setEditError(null);
                             setFullNameDraft(value);
                           }}
                           isDisabled={!canManageClients}
                           isRequired
                         />
                         <TextInput
+                          ref={phoneInputRef}
                           label="WhatsApp"
                           type="tel"
+                          inputMode="tel"
+                          autoCapitalize="none"
+                          hasAutoCorrect={false}
+                          hasSpellCheck={false}
                           value={phoneDraft}
                           status={
-                            canManageClients && phoneDraft.trim().length > 0 && !isPhoneDraftValid
+                            canManageClients &&
+                            (hasTriedSave || phoneBlurred) &&
+                            !isPhoneDraftValid
                               ? {
                                   type: 'error',
                                   message: 'Escribe un número de WhatsApp válido de 10 dígitos.',
                                 }
                               : undefined
                           }
+                          onBlur={() => setPhoneBlurred(true)}
                           onChange={(value) => {
                             setSaveSuccess(false);
+                            setEditError(null);
                             setPhoneDraft(value);
                           }}
                           isDisabled={!canManageClients}
@@ -600,6 +634,9 @@ export function ClientProfileDialog({
                         <TextInput
                           label="Instagram (@usuario)"
                           placeholder="@usuario"
+                          autoCapitalize="none"
+                          hasAutoCorrect={false}
+                          hasSpellCheck={false}
                           value={instagramDraft}
                           onChange={(value) => {
                             setSaveSuccess(false);
@@ -611,6 +648,9 @@ export function ClientProfileDialog({
                         <TextInput
                           label="Correo electrónico"
                           type="email"
+                          autoCapitalize="none"
+                          hasAutoCorrect={false}
+                          hasSpellCheck={false}
                           value={emailDraft}
                           onChange={(value) => {
                             setSaveSuccess(false);
@@ -773,12 +813,7 @@ export function ClientProfileDialog({
                         variant="primary"
                         size="md"
                         isLoading={savingEdit}
-                        isDisabled={
-                          savingEdit ||
-                          deletingClient ||
-                          !isNameDraftValid ||
-                          !isPhoneDraftValid
-                        }
+                        isDisabled={savingEdit || deletingClient}
                       />
                     ) : null}
                   </HStack>

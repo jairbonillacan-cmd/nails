@@ -135,6 +135,7 @@ interface CacheEntry<T> {
   isValidating: boolean;
   updatedAt: number;
   scope: string;
+  invalidatedSeq: number;
 }
 
 interface InFlightEntry {
@@ -248,10 +249,21 @@ export function mutateAdminCache<T>(
       isValidating: existing?.isValidating ?? false,
       updatedAt: Date.now(),
       scope: activeScope ?? '',
+      invalidatedSeq: existing?.invalidatedSeq ?? 0,
     });
   }
   notifyKey(key);
   return next;
+}
+
+export function isAdminCacheStale(key: string, staleTimeMs = 0): boolean {
+  const entry = cacheStore.get(key);
+  const currentScope = activeScope ?? '';
+  if (!entry || !entry.hasData || entry.scope !== currentScope || entry.updatedAt === 0) {
+    return true;
+  }
+  if (staleTimeMs <= 0) return false;
+  return Date.now() - entry.updatedAt >= staleTimeMs;
 }
 
 export function invalidateAdminCache(prefix?: string): void {
@@ -266,9 +278,18 @@ export function invalidateAdminCache(prefix?: string): void {
   }
 
   const touched = new Set<string>();
-  for (const key of Array.from(cacheStore.keys())) {
+  for (const [key, entry] of Array.from(cacheStore.entries())) {
     if (key.startsWith(prefix)) {
-      cacheStore.delete(key);
+      if (entry.hasData) {
+        cacheStore.set(key, {
+          ...entry,
+          updatedAt: 0,
+          isValidating: false,
+          invalidatedSeq: entry.invalidatedSeq + 1,
+        });
+      } else {
+        cacheStore.delete(key);
+      }
       touched.add(key);
     }
   }
@@ -326,6 +347,7 @@ function runCachedFetch<T>(
       existing &&
       existing.hasData &&
       existing.scope === requestScope &&
+      existing.updatedAt > 0 &&
       Date.now() - existing.updatedAt < staleTimeMs
     ) {
       return {
@@ -373,6 +395,7 @@ function runCachedFetch<T>(
     isValidating: true,
     updatedAt: prevRecord?.updatedAt ?? 0,
     scope: requestScope,
+    invalidatedSeq: prevRecord?.invalidatedSeq ?? 0,
   });
   notifyKey(key);
 
@@ -394,6 +417,7 @@ function runCachedFetch<T>(
   const promise = rawPromise
     .then((data) => {
       if (!controller.signal.aborted && (activeScope ?? '') === requestScope) {
+        const current = cacheStore.get(key);
         cacheStore.set(key, {
           data,
           hasData: true,
@@ -401,6 +425,7 @@ function runCachedFetch<T>(
           isValidating: false,
           updatedAt: Date.now(),
           scope: requestScope,
+          invalidatedSeq: current?.invalidatedSeq ?? 0,
         });
         notifyKey(key);
       }
@@ -427,6 +452,7 @@ function runCachedFetch<T>(
           isValidating: false,
           updatedAt: latest?.updatedAt ?? 0,
           scope: requestScope,
+          invalidatedSeq: latest?.invalidatedSeq ?? 0,
         });
         notifyKey(key);
       }
@@ -582,9 +608,13 @@ export function useAdminCachedQuery<T>(
   const data = record?.hasData ? record.data : initialData;
   const error = record?.error ?? null;
   const isValidating = Boolean(enabled && key && record?.isValidating);
+  const invalidatedSeq = record?.invalidatedSeq ?? 0;
+  const lastInvalidatedSeqRef = useRef<number>(invalidatedSeq);
 
   useEffect(() => {
-    const force = lastRevalidateKeyRef.current !== revalidateKey;
+    const invalidatedChanged = lastInvalidatedSeqRef.current !== invalidatedSeq;
+    lastInvalidatedSeqRef.current = invalidatedSeq;
+    const force = lastRevalidateKeyRef.current !== revalidateKey || invalidatedChanged;
     lastRevalidateKeyRef.current = revalidateKey;
 
     if (!enabled || !key) {
@@ -606,6 +636,7 @@ export function useAdminCachedQuery<T>(
         isValidating: false,
         updatedAt: Date.now(),
         scope: requestScope,
+        invalidatedSeq: existing?.invalidatedSeq ?? 0,
       });
       notifyKey(key);
       return;
@@ -621,7 +652,7 @@ export function useAdminCachedQuery<T>(
     return () => {
       release();
     };
-  }, [enabled, key, revalidateKey, staleTimeMs]);
+  }, [enabled, invalidatedSeq, key, revalidateKey, staleTimeMs]);
 
   const revalidate = useCallback(async (): Promise<T | undefined> => {
     if (!key) return undefined;

@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -72,6 +72,10 @@ function PortalProfileForm({
   const [birthday, setBirthday] = useState(
     initialProfile.birthday ? formatBirthdayInput(initialProfile.birthday) : '',
   );
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const birthdayRef = useRef<HTMLInputElement>(null);
+
   const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({
     fullName: null,
     email: null,
@@ -138,7 +142,16 @@ function PortalProfileForm({
     };
 
     setFieldErrors(nextErrors);
-    if (nextErrors.fullName || nextErrors.email || nextErrors.birthday) {
+    if (nextErrors.fullName) {
+      fullNameRef.current?.focus();
+      return;
+    }
+    if (nextErrors.email) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (nextErrors.birthday) {
+      birthdayRef.current?.focus();
       return;
     }
 
@@ -205,6 +218,7 @@ function PortalProfileForm({
         />
 
         <TextInput
+          ref={fullNameRef}
           htmlName="portalFullName"
           label="Nombre completo"
           placeholder="Ej. Sofía Ramírez"
@@ -225,6 +239,7 @@ function PortalProfileForm({
         />
 
         <TextInput
+          ref={emailRef}
           htmlName="portalEmail"
           label="Correo electrónico"
           type="email"
@@ -264,6 +279,7 @@ function PortalProfileForm({
         />
 
         <TextInput
+          ref={birthdayRef}
           htmlName="portalBirthday"
           label="Cumpleaños"
           inputMode="numeric"

@@ -58,3 +58,101 @@ export function evaluateClientNoShowPolicy(params: {
       : null,
   };
 }
+
+export type InitialBookingPaymentMode =
+  | 'none'
+  | 'manual_transfer'
+  | 'mercadopago'
+  | 'stripe';
+
+type InitialBookingStatus =
+  | 'pending_payment'
+  | 'pending_confirmation'
+  | 'confirmed';
+
+export interface InitialBookingPolicyResult {
+  status: InitialBookingStatus;
+  depositAmountCents: number;
+  effectiveDepositRequired: boolean;
+  noShowPolicy: NoShowPolicyEvaluation;
+}
+
+export function resolveInitialBookingPolicy(params: {
+  paymentMode: InitialBookingPaymentMode;
+  settingsDepositAmountCents?: number | null;
+  noShowDepositThreshold?: number | null;
+  service: {
+    requiresConfirmation: boolean;
+    depositRequired: boolean;
+    depositAmountCents: number;
+  };
+  extraServices: ReadonlyArray<{
+    requiresConfirmation: boolean;
+    depositRequired: boolean;
+    depositAmountCents: number;
+  }>;
+  clientNoShowCount: number;
+  hasRedeemedPackage: boolean;
+  forceConfirmed?: boolean;
+}): InitialBookingPolicyResult {
+  const settingsDepositCents = params.settingsDepositAmountCents ?? 0;
+  const anyRequiresConfirmation =
+    params.service.requiresConfirmation ||
+    params.extraServices.some((s) => s.requiresConfirmation);
+  const anyDepositRequired =
+    params.service.depositRequired ||
+    params.extraServices.some((s) => s.depositRequired);
+  const configuredDepositCents = Math.max(
+    params.service.depositAmountCents,
+    ...params.extraServices.map((s) => s.depositAmountCents),
+    settingsDepositCents,
+  );
+  const noShowPolicy = evaluateClientNoShowPolicy({
+    noShowCount: params.clientNoShowCount,
+    threshold: params.noShowDepositThreshold,
+    baseDepositAmountCents: configuredDepositCents,
+  });
+  const effectiveDepositRequired = params.hasRedeemedPackage
+    ? false
+    : anyDepositRequired || noShowPolicy.requiresMandatoryDeposit;
+  const depositAmountCents = effectiveDepositRequired
+    ? Math.max(
+        anyDepositRequired
+          ? Math.max(
+              params.service.depositRequired ? params.service.depositAmountCents : 0,
+              ...params.extraServices.map((s) =>
+                s.depositRequired ? s.depositAmountCents : 0,
+              ),
+              settingsDepositCents,
+            )
+          : 0,
+        noShowPolicy.requiresMandatoryDeposit ? noShowPolicy.depositAmountCents : 0,
+      )
+    : 0;
+
+  const needsOnlinePayment =
+    !params.forceConfirmed &&
+    !params.hasRedeemedPackage &&
+    effectiveDepositRequired &&
+    (params.paymentMode === 'mercadopago' || params.paymentMode === 'stripe');
+  const needsManualConfirm =
+    !params.forceConfirmed &&
+    !needsOnlinePayment &&
+    (anyRequiresConfirmation ||
+      (!params.hasRedeemedPackage &&
+        ((effectiveDepositRequired && params.paymentMode === 'manual_transfer') ||
+          noShowPolicy.requiresMandatoryDeposit)));
+
+  const status: InitialBookingStatus = needsOnlinePayment
+    ? 'pending_payment'
+    : needsManualConfirm
+      ? 'pending_confirmation'
+      : 'confirmed';
+
+  return {
+    status,
+    depositAmountCents,
+    effectiveDepositRequired,
+    noShowPolicy,
+  };
+}

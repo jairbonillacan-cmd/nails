@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -28,6 +28,7 @@ import { useCountdownTimer } from '@/lib/hooks/useCountdownTimer';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { usePendingNavigationFallback } from '@/lib/hooks/useRouteProgress';
+import { useStepHeadingFocus } from '@/lib/hooks/useStepHeadingFocus';
 import { useTurnstileChallenge } from '@/lib/hooks/useTurnstileChallenge';
 import { WAITLIST_OFFER_TTL_MINUTES } from '@/lib/notifications/cascade';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
@@ -170,15 +171,6 @@ export function BookingWidget(props: BookingWidgetProps) {
     }
     return eligiblePackages[0] ?? null;
   }, [eligiblePackages, packageSelection, props.initialPackageId, selection.selectedService?.id]);
-
-  const handleChangeRedeemClientPackageId = (packageId: string | null) => {
-    const currentServiceId = selection.selectedService?.id ?? '';
-    setPackageSelection(
-      packageId
-        ? { serviceId: currentServiceId, mode: 'selected', id: packageId }
-        : { serviceId: currentServiceId, mode: 'none' },
-    );
-  };
 
   const applyContactPatch = (patch: ClientContactPatch) => {
     const form = selection.clientForm;
@@ -560,6 +552,21 @@ export function BookingWidget(props: BookingWidgetProps) {
     [selection.selectedService, selection.selectedExtraServices, selection.activeSelectedAddons, flow, selection.timeFormat, timezone, settings.address, actions.chosenStaffId, selection.isPinned, selection.skipsStaffStep, selection.totalDurationMinutes],
   );
 
+  const handleChangeRedeemClientPackageId = (packageId: string | null) => {
+    const currentServiceId = selection.selectedService?.id ?? '';
+    setPackageSelection(
+      packageId
+        ? { serviceId: currentServiceId, mode: 'selected', id: packageId }
+        : { serviceId: currentServiceId, mode: 'none' },
+    );
+    if (packageId && actions.appliedCoupon) {
+      actions.handleRemoveCoupon();
+    }
+  };
+
+  const stepPanelRef = useRef<HTMLDivElement>(null);
+  useStepHeadingFocus(stepPanelRef, flow.step);
+
   const summaryProps = {
     currency: settings.currency, rows: summaryRows, totalPriceCents,
     hasSelectedService: Boolean(selection.selectedService),
@@ -692,7 +699,12 @@ export function BookingWidget(props: BookingWidgetProps) {
               />
             ) : null}
 
-            <VStack key={flow.step} className="rb-step-motion" data-dir={stepMotion.direction}>
+            <VStack
+              key={flow.step}
+              ref={stepPanelRef}
+              className="rb-step-motion"
+              data-dir={stepMotion.direction}
+            >
             <BookingStepRouter
               formId={FORM_ID}
               settings={settings}

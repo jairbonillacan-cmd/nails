@@ -64,9 +64,7 @@ export function LandingCreations({
   const customSrcSet = new Set(mappedCustom.map((item) => item.src));
   const fallbackCreations = LANDING_CREATIONS.filter((item) => !customSrcSet.has(item.src));
   const allCreations: readonly LandingCreation[] =
-    galleryMode === 'custom_only' && mappedCustom.length > 0
-      ? mappedCustom
-      : [...mappedCustom, ...fallbackCreations];
+    galleryMode === 'custom_only' ? mappedCustom : [...mappedCustom, ...fallbackCreations];
   const creations = allCreations;
   const canExpand = allCreations.length > GALLERY_INITIAL_COUNT;
 
@@ -112,51 +110,59 @@ export function LandingCreations({
           subtitle={subtitle}
           tone="light"
         />
-        <ul className="lk-bento" aria-label="Sets de uñas">
-          {creations.map((creation, index) => {
-            const tile = galleryTileClass(index);
-            const isExtra = index >= GALLERY_INITIAL_COUNT;
-            const motion = isExtra ? 'fx-fade-up' : 'lk-pop';
-            const altText = `Set de uñas ${creation.title} (${creation.styleTag}) en ${salonName}`;
-            return (
-              <li
-                key={`${creation.src}-${index}`}
-                className={tile ? `${tile} ${motion}` : motion}
-                data-extra={isExtra && !isExpanded ? 'true' : undefined}
-              >
-                <button
-                  type="button"
-                  className="lk-bento-btn"
-                  aria-haspopup="dialog"
-                  aria-label={`Ver diseño ${creation.title} — Quiero este diseño`}
-                  onClick={() => setSelectedIndex(index)}
+        {creations.length > 0 ? (
+          <ul className="lk-bento" aria-label="Sets de uñas">
+            {creations.map((creation, index) => {
+              const tile = galleryTileClass(index);
+              const isExtra = index >= GALLERY_INITIAL_COUNT;
+              const motion = isExtra ? 'fx-fade-up' : 'lk-pop';
+              const altText = `Set de uñas ${creation.title} (${creation.styleTag}) en ${salonName}`;
+              return (
+                <li
+                  key={`${creation.src}-${index}`}
+                  className={tile ? `${tile} ${motion}` : motion}
+                  data-extra={isExtra && !isExpanded ? 'true' : undefined}
                 >
-                  <img
-                    {...landingPhoto(creation.src, galleryTileSizes(index))}
-                    alt={altText}
-                    width={creation.width}
-                    height={creation.height}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <HStack
-                    className="lk-bento-cap"
-                    wrap="wrap"
-                    aria-hidden="true"
-                    style={{ boxSizing: 'border-box' }}
+                  <button
+                    type="button"
+                    className="lk-bento-btn"
+                    aria-haspopup="dialog"
+                    aria-label={`Ver diseño ${creation.title} — Quiero este diseño`}
+                    onClick={() => setSelectedIndex(index)}
                   >
-                    <Text type="supporting" weight="semibold" color="inherit" maxLines={1}>
-                      {creation.title}
-                    </Text>
-                    <Text className="lk-bento-pill" color="accent">
-                      Quiero este diseño
-                    </Text>
-                  </HStack>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <img
+                      {...landingPhoto(creation.src, galleryTileSizes(index))}
+                      alt={altText}
+                      width={creation.width}
+                      height={creation.height}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <HStack
+                      className="lk-bento-cap"
+                      wrap="wrap"
+                      aria-hidden="true"
+                      style={{ boxSizing: 'border-box' }}
+                    >
+                      <Text type="supporting" weight="semibold" color="inherit" maxLines={1}>
+                        {creation.title}
+                      </Text>
+                      <Text className="lk-bento-pill" color="accent">
+                        Quiero este diseño
+                      </Text>
+                    </HStack>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <VStack align="center" gap={2} paddingBlock={4}>
+            <Text color="inherit" textWrap="pretty" className="lk-soft" style={{ textAlign: 'center' }}>
+              Aún no hay sets personalizados publicados en esta sección. Mira lo más reciente del estudio en Instagram.
+            </Text>
+          </VStack>
+        )}
         <HStack justify="center" gap={3} wrap="wrap">
           {canExpand ? (
             <Button
@@ -192,7 +198,7 @@ export function LandingCreations({
       </VStack>
       <WaveBottom />
 
-      {selectedIndex !== null ? (
+      {selectedIndex !== null && creations.length > 0 ? (
         <LandingCreationLightbox
           salonName={salonName}
           creations={creations}

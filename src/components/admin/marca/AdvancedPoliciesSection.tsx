@@ -29,7 +29,6 @@ export function BookingPoliciesCard({
   const maxActiveBookingsPerClient = draft.maxActiveBookingsPerClient ?? 3;
   const privacyPolicyVersion = draft.privacyPolicyVersion ?? '2026-11';
   const lockPastBookings = draft.lockPastBookings ?? true;
-  const optimizeContinuousSlots = draft.optimizeContinuousSlots ?? false;
 
   return (
     <SurfaceCard
@@ -102,12 +101,6 @@ export function BookingPoliciesCard({
           description="Solo la Dueña podrá editar o cancelar citas que ya pasaron."
           value={lockPastBookings}
           onChange={(v) => onUpdateDraft({ lockPastBookings: v })}
-        />
-        <Switch
-          label="Aprovechar huecos en días con horario libre"
-          description="No cambia tus turnos fijos; solo acomoda espacios en horario libre."
-          value={optimizeContinuousSlots}
-          onChange={(v) => onUpdateDraft({ optimizeContinuousSlots: v })}
         />
         <HStack justify="between" align="center" wrap="wrap" gap={2}>
           <Text type="supporting" color="secondary">

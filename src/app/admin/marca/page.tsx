@@ -47,6 +47,10 @@ import { checkThemeAccentContrast } from '@/lib/contrast';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
+import {
+  useResetOnUnmount,
+  useUnsavedChangesGuard,
+} from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { SalonSettings } from '@/lib/types';
 
@@ -174,6 +178,17 @@ export default function AdminBrandPage() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const saveNotice = useEphemeralMessage(3500);
+
+  const isBrandDirtyEarly = Boolean(
+    data && !areSettingsEqual(draftOverride ?? data.settings, data.settings),
+  );
+
+  useUnsavedChangesGuard(isBrandDirtyEarly);
+  useResetOnUnmount(() => {
+    if (isBrandDirtyEarly && data?.settings) {
+      setSettingsOverride(data.settings);
+    }
+  });
 
   if (legacyRedirectHref || loading || !data) {
     return (
@@ -312,12 +327,6 @@ export default function AdminBrandPage() {
           />
         ) : null}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitSave();
-          }}
-        >
           <VStack
             gap={5}
             className={saving ? 'fx-busy' : undefined}
@@ -325,22 +334,6 @@ export default function AdminBrandPage() {
           >
             <VStack className="ad-config-grid" gap={5}>
               <VStack gap={4}>
-                {activeTab === 'portada' ? (
-                  <>
-                    <LandingContentEditorSection
-                      draft={draft}
-                      defaultLogo={brandLogo}
-                      onUpdateDraft={updateDraft}
-                    />
-                    <BrandIdentitySection
-                      draft={draft}
-                      brandLogo={draft.logoUrl || brandLogo}
-                      activeServiceMode={activeServiceMode}
-                      onUpdateDraft={updateDraft}
-                    />
-                  </>
-                ) : null}
-
                 {activeTab === 'galeria' ? (
                   <LandingGalleryFaqSection
                     draft={draft}
@@ -353,25 +346,50 @@ export default function AdminBrandPage() {
                     }}
                     onNotify={saveNotice.show}
                   />
-                ) : null}
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitSave();
+                    }}
+                  >
+                    <VStack gap={4}>
+                      {activeTab === 'portada' ? (
+                        <>
+                          <LandingContentEditorSection
+                            draft={draft}
+                            defaultLogo={brandLogo}
+                            onUpdateDraft={updateDraft}
+                          />
+                          <BrandIdentitySection
+                            draft={draft}
+                            brandLogo={draft.logoUrl || brandLogo}
+                            activeServiceMode={activeServiceMode}
+                            onUpdateDraft={updateDraft}
+                          />
+                        </>
+                      ) : null}
 
-                {activeTab === 'estilo' ? (
-                  <>
-                    <BookingAppearanceSection
-                      draft={draft}
-                      soundAlertsEnabled={soundAlertsEnabled}
-                      colorReadability={colorReadability}
-                      onUpdateDraft={updateDraft}
-                    />
-                    <EmbedGeneratorCard
-                      appUrl={data.integration.appUrl}
-                      salonName={draft.name}
-                      accentColor={draft.brandAccentLight}
-                      services={data.services}
-                      staff={data.staff}
-                    />
-                  </>
-                ) : null}
+                      {activeTab === 'estilo' ? (
+                        <>
+                          <BookingAppearanceSection
+                            draft={draft}
+                            soundAlertsEnabled={soundAlertsEnabled}
+                            colorReadability={colorReadability}
+                            onUpdateDraft={updateDraft}
+                          />
+                          <EmbedGeneratorCard
+                            appUrl={data.integration.appUrl}
+                            salonName={draft.name}
+                            accentColor={draft.brandAccentLight}
+                            services={data.services}
+                            staff={data.staff}
+                          />
+                        </>
+                      ) : null}
+                    </VStack>
+                  </form>
+                )}
               </VStack>
 
               <VStack gap={4} className="ad-live-sticky">
@@ -386,7 +404,6 @@ export default function AdminBrandPage() {
               </VStack>
             </VStack>
           </VStack>
-        </form>
 
         {isBrandDirty ? (
           <HStack

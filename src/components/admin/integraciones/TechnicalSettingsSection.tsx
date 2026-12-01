@@ -25,11 +25,8 @@ import type {
   SalonSettings,
   ScheduledNotification,
 } from '@/lib/types';
-import {
-  formatDateShortInTimezone,
-  formatPhoneDisplay,
-  formatTimeInTimezone,
-} from '@/lib/format';
+import { formatDateShortInTimezone, formatPhoneDisplay, formatTimeInTimezone } from '@/lib/format';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { describeWorkflowMoment } from '@/lib/notifications/template-preview';
 import { humanizeError } from '@/lib/errors/humanize';
 
@@ -89,6 +86,8 @@ export function TechnicalSettingsSection({
     activeGa4.trim() !== (settings.ga4MeasurementId ?? '').trim() ||
     activeReviewUrl.trim() !== (settings.googleReviewUrl ?? '').trim();
 
+  useUnsavedChangesGuard(isAnalyticsDirty);
+
   const nonWhatsAppNotifications = notifications.filter((item) => item.channel !== 'whatsapp');
 
   return (
@@ -99,45 +98,59 @@ export function TechnicalSettingsSection({
         title="Anuncios y reseñas de Google"
         subtitle="Si no sabes qué es alguno de estos datos, déjalo vacío: todo funciona igual."
       >
-        <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
-          <TextInput
-            label="Anuncios de Instagram y Facebook"
-            placeholder="Ejemplo: 123456789012345"
-            value={activeMetaPixel}
-            onChange={setMetaPixel}
-            isOptional
-          />
-          <TextInput
-            label="Estadísticas de visitas (Google)"
-            placeholder="Ejemplo: G-XXXXXXXXXX"
-            value={activeGa4}
-            onChange={setGa4Id}
-            isOptional
-          />
-          <TextInput
-            label="Enlace para reseñas en Google"
-            placeholder="https://g.page/r/tu-salon/review"
-            value={activeReviewUrl}
-            onChange={setGoogleReviewUrl}
-            isOptional
-          />
-          <Button
-            type="button"
-            label="Guardar ajustes"
-            variant="primary"
-            icon={<Save size={15} aria-hidden="true" />}
-            width="100%"
-            isLoading={savingSettings}
-            isDisabled={!isAnalyticsDirty || savingSettings}
-            onClick={() =>
-              onSaveSettingsPatch({
-                metaPixelId: activeMetaPixel.trim() || null,
-                ga4MeasurementId: activeGa4.trim() || null,
-                googleReviewUrl: activeReviewUrl.trim() || null,
-              })
-            }
-          />
-        </VStack>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSaveSettingsPatch({
+              metaPixelId: activeMetaPixel.trim() || null,
+              ga4MeasurementId: activeGa4.trim() || null,
+              googleReviewUrl: activeReviewUrl.trim() || null,
+            });
+          }}
+        >
+          <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
+            <TextInput
+              label="Anuncios de Instagram y Facebook"
+              placeholder="Ejemplo: 123456789012345"
+              autoCapitalize="none"
+              hasAutoCorrect={false}
+              hasSpellCheck={false}
+              value={activeMetaPixel}
+              onChange={setMetaPixel}
+              isOptional
+            />
+            <TextInput
+              label="Estadísticas de visitas (Google)"
+              placeholder="Ejemplo: G-XXXXXXXXXX"
+              autoCapitalize="none"
+              hasAutoCorrect={false}
+              hasSpellCheck={false}
+              value={activeGa4}
+              onChange={setGa4Id}
+              isOptional
+            />
+            <TextInput
+              type="url"
+              label="Enlace para reseñas en Google"
+              placeholder="https://g.page/r/tu-salon/review"
+              autoCapitalize="none"
+              hasAutoCorrect={false}
+              hasSpellCheck={false}
+              value={activeReviewUrl}
+              onChange={setGoogleReviewUrl}
+              isOptional
+            />
+            <Button
+              type="submit"
+              label="Guardar ajustes"
+              variant="secondary"
+              icon={<Save size={15} aria-hidden="true" />}
+              width="100%"
+              isLoading={savingSettings}
+              isDisabled={!isAnalyticsDirty || savingSettings}
+            />
+          </VStack>
+        </form>
       </SurfaceCard>
 
       <SurfaceCard

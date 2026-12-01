@@ -141,12 +141,27 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const rate = checkRateLimit({
+    bucket: 'public:slot-holds:delete',
+    key: getRequestIp(request),
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rate.allowed) {
+    return createRateLimitedResponse(rate.retryAfterSeconds);
+  }
   const sessionToken = await readClientSessionToken(request);
   if (sessionToken) {
     await getRepository().releaseSlotHold(sessionToken);
   }
   return NextResponse.json(
     { ok: true },
-    { headers: { 'Cache-Control': PRIVATE_NO_STORE, Vary: 'Cookie' } },
+    {
+      headers: {
+        'Cache-Control': PRIVATE_NO_STORE,
+        Vary: 'Cookie',
+        'X-RateLimit-Remaining': String(rate.remaining),
+      },
+    },
   );
 }

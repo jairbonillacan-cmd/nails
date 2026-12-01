@@ -847,3 +847,37 @@ VALUES (
   500
 )
 ON CONFLICT (month_key) DO NOTHING;
+
+INSERT INTO public.service_packages (
+  id,
+  name,
+  description,
+  service_id,
+  total_sessions,
+  price_cents,
+  valid_days,
+  is_active
+)
+VALUES
+  (
+    '10000000-0000-4000-8000-000000001401',
+    'Paquete 4 sesiones Rubber',
+    'Ahorra $200 MXN al prepagar 4 sesiones de nivelación Rubber con vigencia de 6 meses.',
+    (SELECT id FROM public.services WHERE slug = 'rubber'),
+    4,
+    120000,
+    180,
+    true
+  ),
+  (
+    '10000000-0000-4000-8000-000000001402',
+    'Paquete 5 sesiones Gel Manos',
+    '5 visitas de Gel Semipermanente manos con precio preferencial válido por 6 meses.',
+    (SELECT id FROM public.services WHERE slug = 'gel-semipermanente-manos'),
+    5,
+    65000,
+    180,
+    true
+  )
+ON CONFLICT (id) DO NOTHING;
+

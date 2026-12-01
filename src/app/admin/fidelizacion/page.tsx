@@ -89,6 +89,7 @@ import {
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { Coupon, LoyaltyProgram, ServicePackage } from '@/lib/types';
 
@@ -186,6 +187,11 @@ export default function AdminLoyaltyPage() {
   const [confirmDeleteCoupon, setConfirmDeleteCoupon] = useState<Coupon | null>(null);
   const [dispatchingKey, setDispatchingKey] = useState<string | null>(null);
   const saveNotice = useEphemeralMessage(3200);
+
+  const baseLoyalty = data?.loyaltyProgram ?? DEFAULT_LOYALTY_PROGRAM;
+  const loyaltyDraft = loyaltyOverride ?? baseLoyalty;
+  const isLoyaltyDirty = Boolean(data && !areLoyaltyProgramsEqual(loyaltyDraft, baseLoyalty));
+  useUnsavedChangesGuard(isLoyaltyDirty);
 
   const canManage = Boolean(
     data &&
@@ -304,10 +310,7 @@ export default function AdminLoyaltyPage() {
   const currency = data.settings.currency;
   const nowMs = Date.parse(data.serverNowIso) || 0;
   const touchUpDays = normalizeTouchUpDays(data.settings.landingContent?.touchUpDays);
-  const baseLoyalty = data.loyaltyProgram ?? DEFAULT_LOYALTY_PROGRAM;
-  const loyaltyDraft = loyaltyOverride ?? baseLoyalty;
   const activeServices = data.services.filter((s) => s.isActive);
-  const isLoyaltyDirty = !areLoyaltyProgramsEqual(loyaltyDraft, baseLoyalty);
   const normalizedUrlQuery = normalizeSearchToken(urlQuery);
   const filteredNearRewardClients = normalizedUrlQuery
     ? data.nearRewardClients.filter((entry) =>
@@ -439,6 +442,7 @@ export default function AdminLoyaltyPage() {
     }
     invalidateAdminDomain('packages');
     setPackagesSeq((prev) => prev + 1);
+    await refresh();
     saveNotice.show(result.message || 'Paquete guardado');
     return { ok: true };
   };
@@ -455,6 +459,7 @@ export default function AdminLoyaltyPage() {
       if (result.ok) {
         invalidateAdminDomain('packages');
         setPackagesSeq((prev) => prev + 1);
+        await refresh();
         saveNotice.show(result.message || 'Paquete actualizado');
       } else {
         setBannerMsg({
@@ -735,45 +740,6 @@ export default function AdminLoyaltyPage() {
                     setLoyaltyOverride({ ...loyaltyDraft, ...patch })
                   }
                 />
-                {isLoyaltyDirty ? (
-                  <HStack
-                    className="ad-sticky-bar fx-sheet-in"
-                    justify="between"
-                    align="center"
-                    gap={3}
-                    wrap="wrap"
-                    role="region"
-                    aria-label="Cambios sin guardar en sellos"
-                  >
-                    <HStack gap={2} align="center" wrap="wrap">
-                      <StatusTag label="Sin guardar" tone="warning" />
-                      <Text size="sm" weight="medium">
-                        Tienes cambios pendientes en tu tarjeta de sellos.
-                      </Text>
-                    </HStack>
-                    <HStack gap={2} align="center" wrap="wrap">
-                      <Button
-                        type="button"
-                        label="Descartar"
-                        variant="ghost"
-                        size="sm"
-                        icon={<RotateCcw size={14} aria-hidden="true" />}
-                        isDisabled={savingLoyalty}
-                        onClick={() => setLoyaltyOverride(null)}
-                      />
-                      <Button
-                        type="button"
-                        label={savingLoyalty ? 'Guardando…' : 'Guardar cambios'}
-                        variant="primary"
-                        size="sm"
-                        icon={<Save size={14} aria-hidden="true" />}
-                        isLoading={savingLoyalty}
-                        isDisabled={savingLoyalty}
-                        onClick={() => void handleSaveLoyalty()}
-                      />
-                    </HStack>
-                  </HStack>
-                ) : null}
               </VStack>
             ) : (
               <SurfaceCard
@@ -912,7 +878,7 @@ export default function AdminLoyaltyPage() {
                             <Button
                               label="WhatsApp"
                               size="sm"
-                              variant="primary"
+                              variant="secondary"
                               className="ad-cl-touch-btn"
                               icon={<MessageCircle size={14} aria-hidden="true" />}
                               href={whatsappHref({
@@ -1013,6 +979,58 @@ export default function AdminLoyaltyPage() {
             onOpenLoyalty={() => handleChangeTab('sellos')}
             onDispatchCampaign={handleDispatchCampaign}
           />
+        ) : null}
+
+        {isOwner && isLoyaltyDirty ? (
+          <HStack
+            className="ad-sticky-bar fx-sheet-in"
+            justify="between"
+            align="center"
+            gap={3}
+            wrap="wrap"
+            role="region"
+            aria-label="Cambios sin guardar en tarjeta de sellos"
+          >
+            <HStack gap={2} align="center" wrap="wrap">
+              <StatusTag label="Sin guardar" tone="warning" />
+              <Text size="sm" weight="medium">
+                Tienes cambios pendientes en tu tarjeta de sellos.
+              </Text>
+            </HStack>
+            <HStack gap={2} align="center" wrap="wrap">
+              {activeTab !== 'sellos' ? (
+                <Button
+                  type="button"
+                  label="Ir a Sellos"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleChangeTab('sellos')}
+                />
+              ) : null}
+              <Button
+                type="button"
+                label="Descartar"
+                variant="ghost"
+                size="sm"
+                icon={<RotateCcw size={14} aria-hidden="true" />}
+                isDisabled={savingLoyalty}
+                onClick={() => {
+                  setLoyaltyOverride(null);
+                  setBannerMsg(null);
+                }}
+              />
+              <Button
+                type="button"
+                label={savingLoyalty ? 'Guardando…' : 'Guardar cambios'}
+                variant="primary"
+                size="sm"
+                icon={<Save size={14} aria-hidden="true" />}
+                isLoading={savingLoyalty}
+                isDisabled={savingLoyalty}
+                onClick={() => void handleSaveLoyalty()}
+              />
+            </HStack>
+          </HStack>
         ) : null}
 
         <ConfirmActionDialog

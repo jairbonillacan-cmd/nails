@@ -206,7 +206,7 @@ export function AddonsManagerSection({
                 <Button
                   type="button"
                   label="Agregar primer extra"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<Plus size={14} aria-hidden="true" />}
                   onClick={startNewAddon}

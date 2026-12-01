@@ -343,7 +343,7 @@ export function SpecialistOccupancyCard({
                     {canViewTeam && !isSpecialistScope ? (
                       <Button
                         label="Equipo"
-                        variant="primary"
+                        variant="secondary"
                         size="sm"
                         className="ad-caja-touch-btn rb-grow"
                         href={equipoHref({ staffId: row.staffId })}

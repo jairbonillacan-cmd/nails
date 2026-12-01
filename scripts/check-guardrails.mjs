@@ -2724,6 +2724,17 @@ export function checkSourceText(rawRel, text) {
       }
     }
 
+    if (isApiRoute && ts.isVoidExpression(node)) {
+      const { line, col } = getLineCol(sf, node.getStart(sf));
+      addViolation(
+        rel,
+        line,
+        col,
+        'no-floating-void-in-api',
+        'Prohibido usar "void ..." en src/app/api/** (Cloudflare Workers cancela promesas flotantes al devolver Response). Usa runPostCommitSideEffects(...) o await.',
+      );
+    }
+
     ts.forEachChild(node, visit);
   }
 

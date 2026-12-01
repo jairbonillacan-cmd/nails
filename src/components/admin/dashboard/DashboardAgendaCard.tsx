@@ -242,7 +242,7 @@ export function DashboardAgendaCard({
                   ) : null}
                   <Button
                     label="Nueva cita"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     icon={<Plus size={14} aria-hidden="true" />}
                     href={agendaHref({ new: true })}

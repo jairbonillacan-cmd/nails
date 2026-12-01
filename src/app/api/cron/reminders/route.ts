@@ -113,141 +113,167 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const nowMs = Date.now();
+    const startedAtMs = Date.now();
+    const deadlineMs = startedAtMs + 18_000;
+    const nowMs = startedAtMs;
     const env = getRuntimeIntegrationStatus();
     const holdsCleanup = await cleanupExpiredSlotHolds(nowMs);
-    const [staleOutbox, workflows] = await Promise.all([
-      drainStaleOutboxEvents(5 * 60_000, nowMs),
-      getRepository().getNotificationWorkflows(),
-    ]);
+    const expiredDeposits = await expireUnpaidDepositBookings(nowMs, {
+      limit: 15,
+      deadlineMs,
+    });
+    const waitlistRollover =
+      Date.now() < deadlineMs
+        ? await processExpiredWaitlistOffers(nowMs)
+        : { expiredCount: 0, rolledOverCount: 0 };
+
+    const [staleOutbox, workflows] =
+      Date.now() < deadlineMs
+        ? await Promise.all([
+            drainStaleOutboxEvents(5 * 60_000, nowMs),
+            getRepository().getNotificationWorkflows(),
+          ])
+        : [{ drainedCount: 0 }, [] as NotificationWorkflow[]];
     const workflowsById = new Map<string, NotificationWorkflow>(
       workflows.map((w) => [w.id, w]),
     );
     const pendingWhatsAppRecords: RecordWhatsAppMessageInput[] = [];
 
-    const summary = await processDueScheduledNotifications(
-      async ({ notification, booking, settings, whatsappServiceWindow }) => {
-        const workflow = notification.workflowId
-          ? workflowsById.get(notification.workflowId) ?? null
-          : null;
-        const triggerKey = inferReminderTriggerKey(workflow, notification, booking);
-        const emailSituation = resolveEmailSituationFromTrigger(
-          triggerKey,
-          notification,
-          booking,
-        );
-        const fullBodyText = notification.bodyText || notification.previewText;
-        const attemptNumber = (notification.attempts ?? 0) + 1;
+    const summary =
+      Date.now() < deadlineMs
+        ? await processDueScheduledNotifications(
+            async ({ notification, booking, settings, whatsappServiceWindow }) => {
+              const workflow = notification.workflowId
+                ? workflowsById.get(notification.workflowId) ?? null
+                : null;
+              const triggerKey = inferReminderTriggerKey(workflow, notification, booking);
+              const emailSituation = resolveEmailSituationFromTrigger(
+                triggerKey,
+                notification,
+                booking,
+              );
+              const fullBodyText = notification.bodyText || notification.previewText;
+              const attemptNumber = (notification.attempts ?? 0) + 1;
 
-        if (notification.channel === 'email') {
-          return dispatchEmailNotification({
-            to: notification.recipient,
-            subject: notification.subject,
-            bodyText: fullBodyText,
-            booking,
-            settings,
-            appUrl: env.appUrl,
-            situation: emailSituation,
-            idempotencyKey: `cron-reminder-${notification.id}-a${attemptNumber}-email`,
-          });
-        }
+              if (notification.channel === 'email') {
+                return dispatchEmailNotification({
+                  to: notification.recipient,
+                  subject: notification.subject,
+                  bodyText: fullBodyText,
+                  booking,
+                  settings,
+                  appUrl: env.appUrl,
+                  situation: emailSituation,
+                  idempotencyKey: `cron-reminder-${notification.id}-a${attemptNumber}-email`,
+                });
+              }
 
-        if (notification.channel === 'whatsapp') {
-          const templateMeta = buildTemplateMetaForTrigger(
-            triggerKey,
-            booking,
-            settings,
-            env.appUrl,
-          );
-          const interactiveButtons =
-            triggerKey === 'reminder_24h'
-              ? [
-                  { id: `confirm_booking:${booking.id}`, title: 'Confirmo' },
-                  { id: `reschedule_booking:${booking.id}`, title: 'Necesito reagendar' },
-                ]
-              : undefined;
-          const serviceWindow =
-            whatsappServiceWindow ??
-            (await getRepository().getWhatsAppThreadWindow(
-              { phoneE164: notification.recipient },
-              nowMs,
-            ));
-          const workflowIncludesEmail = Boolean(workflow?.channels.includes('email'));
-          const waRes = await dispatchWhatsAppNotification({
-            toPhoneE164: notification.recipient,
-            bodyText: fullBodyText,
-            triggerKey: templateMeta.triggerKey,
-            templateParameters: templateMeta.templateParameters,
-            interactiveButtons,
-            withinServiceWindow: serviceWindow.isOpen,
-            settingsTimezone: settings.timezone,
-            threadContext: {
-              clientId: booking.clientId,
-              bookingId: booking.id,
-              notificationId: notification.id,
-              contactName: booking.client.fullName,
-              senderKind: 'automation',
-              senderName: workflow?.name ?? 'Recordatorio automático',
-              skipPersist: true,
+              if (notification.channel === 'whatsapp') {
+                const templateMeta = buildTemplateMetaForTrigger(
+                  triggerKey,
+                  booking,
+                  settings,
+                  env.appUrl,
+                );
+                const interactiveButtons =
+                  triggerKey === 'reminder_24h'
+                    ? [
+                        { id: `confirm_booking:${booking.id}`, title: 'Confirmo' },
+                        { id: `reschedule_booking:${booking.id}`, title: 'Necesito reagendar' },
+                      ]
+                    : undefined;
+                const serviceWindow =
+                  whatsappServiceWindow ??
+                  (await getRepository().getWhatsAppThreadWindow(
+                    { phoneE164: notification.recipient },
+                    nowMs,
+                  ));
+                const workflowIncludesEmail = Boolean(workflow?.channels.includes('email'));
+                const waRes = await dispatchWhatsAppNotification({
+                  toPhoneE164: notification.recipient,
+                  bodyText: fullBodyText,
+                  triggerKey: templateMeta.triggerKey,
+                  templateParameters: templateMeta.templateParameters,
+                  interactiveButtons,
+                  withinServiceWindow: serviceWindow.isOpen,
+                  settingsTimezone: settings.timezone,
+                  threadContext: {
+                    clientId: booking.clientId,
+                    bookingId: booking.id,
+                    notificationId: notification.id,
+                    contactName: booking.client.fullName,
+                    senderKind: 'automation',
+                    senderName: workflow?.name ?? 'Recordatorio automático',
+                    skipPersist: true,
+                  },
+                  fallbackEmail:
+                    booking.client.email && !workflowIncludesEmail
+                      ? {
+                          to: booking.client.email,
+                          subject: notification.subject,
+                          booking,
+                          settings,
+                          appUrl: env.appUrl,
+                          situation: emailSituation,
+                          idempotencyKey: `cron-reminder-${notification.id}-a${attemptNumber}-wa-fallback`,
+                        }
+                      : undefined,
+                });
+                pendingWhatsAppRecords.push({
+                  phoneE164: notification.recipient,
+                  contactName: booking.client.fullName,
+                  clientId: booking.clientId,
+                  bookingId: booking.id,
+                  notificationId: notification.id,
+                  direction: 'outbound',
+                  senderKind: 'automation',
+                  senderName: workflow?.name ?? 'Recordatorio automático',
+                  messageType: templateMeta.triggerKey ? 'template' : 'text',
+                  bodyText: fullBodyText,
+                  templateTriggerKey: templateMeta.triggerKey ?? null,
+                  templateParams: templateMeta.templateParameters ?? [],
+                  deliveryStatus: waRes.status === 'sent' ? 'sent' : 'failed',
+                  deliveryMode: env.whatsappCloudConfigured
+                    ? waRes.deliveryMode === 'template'
+                      ? 'template'
+                      : waRes.deliveryMode === 'text'
+                        ? 'text'
+                        : 'fallback_email_wame'
+                    : 'demo',
+                  providerMessageId: waRes.providerMessageId,
+                  errorCode: waRes.errorCode ?? null,
+                  errorMessage: waRes.errorMessage,
+                });
+                return waRes;
+              }
+
+              return dispatchSmsNotification({
+                toPhoneE164: notification.recipient,
+                bodyText: fullBodyText,
+              });
             },
-            fallbackEmail:
-              booking.client.email && !workflowIncludesEmail
-                ? {
-                    to: booking.client.email,
-                    subject: notification.subject,
-                    booking,
-                    settings,
-                    appUrl: env.appUrl,
-                    situation: emailSituation,
-                    idempotencyKey: `cron-reminder-${notification.id}-a${attemptNumber}-wa-fallback`,
-                  }
-                : undefined,
-          });
-          pendingWhatsAppRecords.push({
-            phoneE164: notification.recipient,
-            contactName: booking.client.fullName,
-            clientId: booking.clientId,
-            bookingId: booking.id,
-            notificationId: notification.id,
-            direction: 'outbound',
-            senderKind: 'automation',
-            senderName: workflow?.name ?? 'Recordatorio automático',
-            messageType: templateMeta.triggerKey ? 'template' : 'text',
-            bodyText: fullBodyText,
-            templateTriggerKey: templateMeta.triggerKey ?? null,
-            templateParams: templateMeta.templateParameters ?? [],
-            deliveryStatus: waRes.status === 'sent' ? 'sent' : 'failed',
-            deliveryMode: env.whatsappCloudConfigured
-              ? waRes.deliveryMode === 'template'
-                ? 'template'
-                : waRes.deliveryMode === 'text'
-                  ? 'text'
-                  : 'fallback_email_wame'
-              : 'demo',
-            providerMessageId: waRes.providerMessageId,
-            errorCode: waRes.errorCode ?? null,
-            errorMessage: waRes.errorMessage,
-          });
-          return waRes;
-        }
-
-        return dispatchSmsNotification({
-          toPhoneE164: notification.recipient,
-          bodyText: fullBodyText,
-        });
-      },
-      nowMs,
-    );
+            nowMs,
+          )
+        : {
+            processed: 0,
+            sentCount: 0,
+            failedCount: 0,
+            canceledCount: 0,
+            skippedCount: 0,
+            retriedCount: 0,
+          };
 
     for (const record of pendingWhatsAppRecords) {
+      if (Date.now() >= deadlineMs) break;
       await recordWhatsAppMessage(record).catch((err) => {
         logWarn('cron_reminders_thread_record_failed', { error: err });
       });
     }
 
-    const expiredDeposits = await expireUnpaidDepositBookings(nowMs);
-    const waitlistRollover = await processExpiredWaitlistOffers(nowMs);
-    const touchUps = await processProactiveTouchUpInvites(nowMs);
+    const touchUps =
+      Date.now() < deadlineMs
+        ? await processProactiveTouchUpInvites(nowMs)
+        : { eligibleCount: 0, sentCount: 0 };
 
     const result = {
       ...summary,

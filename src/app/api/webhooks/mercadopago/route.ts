@@ -12,13 +12,17 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store',
+} as const;
+
 export async function POST(request: NextRequest) {
   const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) {
     logError('webhook_mercadopago_missing_secret');
     return NextResponse.json(
       { error: 'MERCADOPAGO_WEBHOOK_SECRET no configurado' },
-      { status: 503 },
+      { status: 503, headers: NO_STORE_HEADERS },
     );
   }
 
@@ -32,7 +36,10 @@ export async function POST(request: NextRequest) {
     body = (await request.json()) as typeof body;
   } catch (err) {
     logWarn('webhook_mercadopago_invalid_json', { error: err });
-    return NextResponse.json({ error: 'Payload JSON inválido' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Payload JSON inválido' },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
   const { searchParams } = new URL(request.url);
@@ -60,13 +67,16 @@ export async function POST(request: NextRequest) {
     logWarn('webhook_mercadopago_invalid_signature', { requestId, dataId });
     return NextResponse.json(
       { error: 'Firma de webhook de Mercado Pago inválida' },
-      { status: 401 },
+      { status: 401, headers: NO_STORE_HEADERS },
     );
   }
 
   if (!dataId) {
     logWarn('webhook_mercadopago_missing_data_id', { requestId });
-    return NextResponse.json({ error: 'data.id faltante' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'data.id faltante' },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
   const alreadyPaid = await getRepository().findApprovedBookingPayment(
@@ -74,11 +84,14 @@ export async function POST(request: NextRequest) {
     dataId,
   );
   if (alreadyPaid) {
-    return NextResponse.json({
-      ok: true,
-      idempotent: true,
-      bookingId: alreadyPaid.bookingId,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        idempotent: true,
+        bookingId: alreadyPaid.bookingId,
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   }
 
   const payment = await fetchMercadoPagoPayment({ paymentId: dataId });
@@ -86,7 +99,7 @@ export async function POST(request: NextRequest) {
     logError('webhook_mercadopago_payment_lookup_failed', { dataId, requestId });
     return NextResponse.json(
       { error: 'No se pudo verificar el estado del pago con Mercado Pago' },
-      { status: 502 },
+      { status: 502, headers: NO_STORE_HEADERS },
     );
   }
 
@@ -96,29 +109,38 @@ export async function POST(request: NextRequest) {
       `${requestId}:${dataId}:${payment.status}`,
     );
     if (!claimed && payment.status !== 'approved') {
-      return NextResponse.json({
-        ok: true,
-        idempotent: true,
-        ignored: true,
-        status: payment.status,
-      });
+      return NextResponse.json(
+        {
+          ok: true,
+          idempotent: true,
+          ignored: true,
+          status: payment.status,
+        },
+        { headers: NO_STORE_HEADERS },
+      );
     }
   }
 
   if (payment.status !== 'approved') {
-    return NextResponse.json({
-      ok: true,
-      ignored: true,
-      status: payment.status,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ignored: true,
+        status: payment.status,
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   }
 
   if (!payment.externalReference) {
-    return NextResponse.json({
-      ok: true,
-      ignored: true,
-      reason: 'missing_external_reference',
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ignored: true,
+        reason: 'missing_external_reference',
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   }
 
   const result = await confirmBookingDepositFromWebhook({
@@ -130,16 +152,22 @@ export async function POST(request: NextRequest) {
   });
 
   if (result.status === 'not_found') {
-    return NextResponse.json({
-      ok: true,
-      ignored: true,
-      reason: 'booking_not_found',
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ignored: true,
+        reason: 'booking_not_found',
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   }
 
-  return NextResponse.json({
-    ok: true,
-    idempotent: result.idempotent,
-    bookingId: result.bookingId,
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      idempotent: result.idempotent,
+      bookingId: result.bookingId,
+    },
+    { headers: NO_STORE_HEADERS },
+  );
 }

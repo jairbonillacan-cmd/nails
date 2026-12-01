@@ -585,6 +585,45 @@ describe('Pure-domain shared Zod contracts', () => {
     ).toBe(false);
 
     expect(
+      BrandPatchSchema.safeParse({
+        noShowDepositThreshold: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      BrandPatchSchema.safeParse({
+        noShowDepositThreshold: 10,
+      }).success,
+    ).toBe(true);
+    expect(
+      BrandPatchSchema.safeParse({
+        noShowDepositThreshold: -1,
+      }).success,
+    ).toBe(false);
+    expect(
+      BrandPatchSchema.safeParse({
+        noShowDepositThreshold: 11,
+      }).success,
+    ).toBe(false);
+
+    const trimmedClient = CreateClientSchema.parse({
+      fullName: '  Lucía Morales  ',
+      phone: '  2223334455  ',
+      notes: 'Piel sensible',
+    });
+    expect(trimmedClient.fullName).toBe('Lucía Morales');
+    expect(trimmedClient.phone).toBe('2223334455');
+    expect(trimmedClient.notes).toBe('Piel sensible');
+
+    const patchedClient = PatchClientSchema.parse({
+      clientId: 'client-lucia',
+      fullName: '  Lucía Morales  ',
+      notes: 'Prefiere gel natural',
+    });
+    expect(patchedClient.fullName).toBe('Lucía Morales');
+    expect(patchedClient.notes).toBe('Prefiere gel natural');
+    expect(PatchClientSchema.safeParse({ notes: 'Sin id' }).success).toBe(false);
+
+    expect(
       PushSubscriptionInputSchema.safeParse({
         endpoint: 'https://fcm.googleapis.com/fcm/send/sample-token-123',
         keys: {

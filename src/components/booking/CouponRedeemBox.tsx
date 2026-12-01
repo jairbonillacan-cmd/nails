@@ -59,7 +59,14 @@ export function CouponRedeemBox({
               hasSpellCheck={false}
               value={couponInput}
               onChange={onChangeCouponInput}
-              onEnter={onApplyCoupon}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (!isDisabled && !couponLoading && couponInput.trim()) {
+                    onApplyCoupon();
+                  }
+                }
+              }}
               isDisabled={isDisabled || couponLoading}
               isLoading={couponLoading}
               status={couponError ? { type: 'error', message: couponError } : undefined}

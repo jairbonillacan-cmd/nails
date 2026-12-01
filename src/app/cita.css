@@ -113,7 +113,7 @@
 .ck-anchor-pill {
   display: inline-flex;
   align-items: center;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.875rem;
   border-radius: var(--radius-full);
   border: 1px solid var(--lk-tinte);

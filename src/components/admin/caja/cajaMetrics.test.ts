@@ -870,4 +870,89 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
     expect(formatCajaDepositsBreakdown(0, 4)).toBe('4 sin comprobante');
     expect(formatCajaDepositsBreakdown(0, 0)).toBe('Todo revisado');
   });
+
+  it('validates coupon and gift card editor inputs cleanly', () => {
+    expect(
+      validateCouponEditorInput({
+        code: 'A',
+        kind: 'coupon',
+        discountType: 'percent',
+        value: 15,
+        remainingBalanceMxn: 0,
+        maxUses: 10,
+        minSubtotalMxn: 0,
+        expiresDate: '',
+        recipientName: '',
+        isActive: true,
+      }),
+    ).toEqual({ ok: false, error: 'Escribe un código de al menos 2 caracteres.' });
+
+    expect(
+      validateCouponEditorInput({
+        code: 'PROMO120',
+        kind: 'coupon',
+        discountType: 'percent',
+        value: 120,
+        remainingBalanceMxn: 0,
+        maxUses: 10,
+        minSubtotalMxn: 0,
+        expiresDate: '',
+        recipientName: '',
+        isActive: true,
+      }),
+    ).toEqual({ ok: false, error: 'El descuento en porcentaje debe estar entre 1% y 100%.' });
+
+    expect(
+      validateCouponEditorInput({
+        code: 'VERANO15',
+        kind: 'coupon',
+        discountType: 'percent',
+        value: 15,
+        remainingBalanceMxn: 0,
+        maxUses: 10,
+        minSubtotalMxn: 0,
+        expiresDate: '12/31/2026',
+        recipientName: '',
+        isActive: true,
+      }),
+    ).toEqual({ ok: false, error: 'Elige una fecha de vencimiento válida.' });
+
+    const validCoupon = validateCouponEditorInput({
+      code: ' bienvenida15 ',
+      kind: 'coupon',
+      discountType: 'percent',
+      value: 15,
+      remainingBalanceMxn: 0,
+      maxUses: 50,
+      minSubtotalMxn: 300,
+      expiresDate: '2026-12-31',
+      recipientName: '',
+      isActive: true,
+    });
+    expect(validCoupon.ok).toBe(true);
+    if (validCoupon.ok) {
+      expect(validCoupon.data.code).toBe('BIENVENIDA15');
+      expect(validCoupon.data.discountValue).toBe(15);
+      expect(validCoupon.data.minSubtotalCents).toBe(30000);
+      expect(validCoupon.data.expiresAt).toBe('2026-12-31T23:59:59.000Z');
+    }
+
+    const validGift = validateCouponEditorInput({
+      code: 'GIFT500',
+      kind: 'gift_card',
+      discountType: 'fixed_cents',
+      value: 500,
+      remainingBalanceMxn: 500,
+      maxUses: 0,
+      minSubtotalMxn: 0,
+      expiresDate: '',
+      recipientName: 'Sofía Ramírez',
+      isActive: true,
+    });
+    expect(validGift.ok).toBe(true);
+    if (validGift.ok) {
+      expect(validGift.data.discountValue).toBe(50000);
+      expect(validGift.data.remainingBalanceCents).toBe(50000);
+    }
+  });
 });

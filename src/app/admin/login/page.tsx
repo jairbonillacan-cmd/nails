@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -70,6 +70,8 @@ export default function AdminLoginPage() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [probeError, setProbeError] = useState<string | null>(null);
   const [probeNonce, setProbeNonce] = useState(0);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const isDark = mode === 'dark';
   const brandLogo = isDark ? LANDING_ASSETS.logoWhite : LANDING_ASSETS.logoBlack;
@@ -111,10 +113,12 @@ export default function AdminLoginPage() {
     const cleanEmail = targetEmail.trim();
     if (!cleanEmail) {
       setError('Escribe tu correo.');
+      emailInputRef.current?.focus();
       return;
     }
     if (authMode === 'supabase' && !(targetPassword ?? '').trim()) {
       setError('Escribe tu contraseña.');
+      passwordInputRef.current?.focus();
       return;
     }
 
@@ -251,7 +255,7 @@ export default function AdminLoginPage() {
                   <Button
                     type="button"
                     label="Reintentar"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     className="fx-press"
                     onClick={() => setProbeNonce((prev) => prev + 1)}
@@ -289,6 +293,7 @@ export default function AdminLoginPage() {
                 ) : null}
 
                 <TextInput
+                  ref={emailInputRef}
                   label="Correo"
                   type="email"
                   size="lg"
@@ -298,6 +303,9 @@ export default function AdminLoginPage() {
                     if (error) setError(null);
                   }}
                   autoComplete="email"
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
                   isDisabled={isFormDisabled}
                   isRequired
                 />
@@ -305,6 +313,7 @@ export default function AdminLoginPage() {
                 {authMode === 'supabase' ? (
                   <VStack gap={1.5}>
                     <TextInput
+                      ref={passwordInputRef}
                       label="Contraseña"
                       type={showPassword ? 'text' : 'password'}
                       size="lg"
@@ -314,6 +323,9 @@ export default function AdminLoginPage() {
                         if (error) setError(null);
                       }}
                       autoComplete="current-password"
+                      autoCapitalize="none"
+                      hasAutoCorrect={false}
+                      hasSpellCheck={false}
                       isDisabled={isFormDisabled}
                       isRequired
                     />

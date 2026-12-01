@@ -48,4 +48,25 @@ describe('Client No-Show Deposit Policy (U2)', () => {
     expect(disabled.threshold).toBe(0);
     expect(disabled.reason).toBeNull();
   });
+
+  it('normalizes fractional thresholds and negative no-show counts while supporting custom thresholds', () => {
+    const clampedCount = evaluateClientNoShowPolicy({
+      noShowCount: -3,
+      threshold: 1.9,
+      baseDepositAmountCents: 15_000,
+    });
+    expect(clampedCount.noShowCount).toBe(0);
+    expect(clampedCount.threshold).toBe(1);
+    expect(clampedCount.requiresMandatoryDeposit).toBe(false);
+
+    const customThree = evaluateClientNoShowPolicy({
+      noShowCount: 3,
+      threshold: 3,
+      baseDepositAmountCents: 30_000,
+    });
+    expect(customThree.requiresMandatoryDeposit).toBe(true);
+    expect(customThree.isFlagged).toBe(true);
+    expect(customThree.depositAmountCents).toBe(30_000);
+    expect(customThree.reason).toContain('umbral: 3');
+  });
 });

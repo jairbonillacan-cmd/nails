@@ -417,7 +417,7 @@ export function WhatsAppSimulatorCard({
                     <Button
                       type="button"
                       label="Ver en Mensajes"
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
                       icon={<ArrowRight size={14} aria-hidden="true" />}
                       onClick={() => onOpenChat(simulationResult.phoneE164)}

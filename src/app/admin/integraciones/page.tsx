@@ -23,6 +23,7 @@ import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { useFocusScroll } from '@/lib/hooks/useFocusScroll';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { roleCanAccess } from '@/lib/rbac';
 import type {
@@ -164,6 +165,13 @@ export default function AdminIntegrationsPage() {
         : [],
     [data, optimisticCalendars],
   );
+
+  const isAnyMutationBusyEarly =
+    savingSettings ||
+    Boolean(busyWorkflowId) ||
+    Boolean(busyCalendarStaffId) ||
+    Object.keys(optimisticSettings).length > 0;
+  useUnsavedChangesGuard(Boolean(data && isAnyMutationBusyEarly));
 
   if (loading || !data) {
     return (

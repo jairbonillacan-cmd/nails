@@ -517,9 +517,6 @@ export default function AdminServicesPage() {
                 nameError={serviceNameError}
                 menuPosition={menuPosition}
                 menuPositionCount={orderedServices.length}
-                canViewReports={canViewReports}
-                canViewLoyalty={canViewLoyalty}
-                canViewInventory={canViewInventory}
                 onChangeMenuPosition={setMenuPosition}
                 onChangeDraft={setEditing}
                 onToggleCleanupTime={(checked) => {

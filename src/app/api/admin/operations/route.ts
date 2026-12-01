@@ -244,6 +244,12 @@ export async function POST(request: NextRequest) {
 
     if (parsed.kind === 'coupon') {
       const { recordPayment, paymentMethod, staffId, ...couponFields } = parsed.data;
+      if (staffId) {
+        const exists = await getRepository().staffMemberExists(staffId);
+        if (!exists) {
+          throw new PolicyError('STAFF_NOT_FOUND', 'La profesional seleccionada no existe.');
+        }
+      }
       const coupon = await upsertCoupon(couponFields);
       let cashEntry = null;
       if (
@@ -252,17 +258,22 @@ export async function POST(request: NextRequest) {
         recordPayment &&
         coupon.discountValue > 0
       ) {
-        cashEntry = await addCashEntry({
-          bookingId: null,
-          staffId: staffId ?? null,
-          entryType: 'gift_card_sale',
-          description: `Tarjeta de regalo ${coupon.code}${coupon.recipientName ? ` · ${coupon.recipientName}` : ''}`,
-          amountCents: coupon.discountValue,
-          tipCents: 0,
-          commissionCents: 0,
-          paymentMethod: paymentMethod ?? 'cash',
-          recordedBy: session.user.fullName,
-        });
+        try {
+          cashEntry = await addCashEntry({
+            bookingId: null,
+            staffId: staffId ?? null,
+            entryType: 'gift_card_sale',
+            description: `Tarjeta de regalo ${coupon.code}${coupon.recipientName ? ` · ${coupon.recipientName}` : ''}`,
+            amountCents: coupon.discountValue,
+            tipCents: 0,
+            commissionCents: 0,
+            paymentMethod: paymentMethod ?? 'cash',
+            recordedBy: session.user.fullName,
+          });
+        } catch (err) {
+          await deleteCoupon(coupon.id).catch(() => {});
+          throw err;
+        }
       }
       return NextResponse.json({ coupon, cashEntry }, { headers: ADMIN_PRIVATE_HEADERS });
     }

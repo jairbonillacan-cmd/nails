@@ -120,11 +120,17 @@ export const BookingSummaryCard = memo(function BookingSummaryCard({
         ) : null}
         <HStack justify="between" align="end" gap={2}>
           <Text color="inherit" weight="semibold">
-            {hasSelectedService && totalPriceCents > 0 ? 'Total aprox.' : 'Total'}
+            {hasSelectedService
+              ? totalPriceCents === 0
+                ? 'Total cubierto'
+                : 'Total aprox.'
+              : 'Total'}
           </Text>
           <Text color="inherit" className="lk-serif rb-summary-amount" hasTabularNumbers>
-            {hasSelectedService && totalPriceCents > 0
-              ? formatServicePrice(totalPriceCents, hasStartingPrice, currency)
+            {hasSelectedService
+              ? totalPriceCents === 0
+                ? formatCurrency(0, currency)
+                : formatServicePrice(totalPriceCents, hasStartingPrice, currency)
               : 'Por definir'}
           </Text>
         </HStack>

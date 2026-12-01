@@ -4,10 +4,9 @@ import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
-import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { Check, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
@@ -17,7 +16,6 @@ import {
   addRuleFixedTime,
   copyDayRulesToWeekdays,
   removeRuleFixedTime,
-  serializeRulesCanonical,
   switchDayRuleMode,
   toggleDayRule,
   updateRuleTimeBoundary,
@@ -29,9 +27,12 @@ interface WeeklyScheduleEditorProps {
   staffId: string;
   staffName: string;
   currentScheduleRules: AvailabilityRule[];
+  rulesDraft: AvailabilityRule[] | null;
+  savingWeekly: boolean;
   isOwner: boolean;
   optimizeContinuousSlots: boolean;
   saveNoticeMessage: string | null;
+  onChangeRulesDraft: (next: AvailabilityRule[] | null) => void;
   onRefresh: () => Promise<void>;
   onSavedNotice: (text: string) => void;
   onMessage: (msg: { status: 'success' | 'error'; text: string } | null) => void;
@@ -42,29 +43,27 @@ export function WeeklyScheduleEditor({
   staffId,
   staffName,
   currentScheduleRules,
+  rulesDraft,
+  savingWeekly,
   isOwner,
   optimizeContinuousSlots,
   saveNoticeMessage,
+  onChangeRulesDraft,
   onRefresh,
   onSavedNotice,
   onMessage,
   onSavingStateChange,
 }: WeeklyScheduleEditorProps) {
-  const [rulesDraft, setRulesDraft] = useState<AvailabilityRule[] | null>(null);
   const [newFixedByRule, setNewFixedByRule] = useState<Record<string, string>>({});
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [savingWeekly, setSavingWeekly] = useState(false);
   const [savingOptimize, setSavingOptimize] = useState(false);
   const [optimisticOptimize, setOptimisticOptimize] = useState<boolean | null>(null);
 
   const effectiveOptimizeContinuous = optimisticOptimize ?? optimizeContinuousSlots;
   const rules = rulesDraft ?? currentScheduleRules;
-  const isScheduleDirty =
-    rulesDraft !== null &&
-    serializeRulesCanonical(rules) !== serializeRulesCanonical(currentScheduleRules);
 
   const updateRules = (updater: (prev: AvailabilityRule[]) => AvailabilityRule[]) => {
-    setRulesDraft((prev) => updater(prev ?? currentScheduleRules));
+    onChangeRulesDraft(updater(rulesDraft ?? currentScheduleRules));
   };
 
   const handleCopyDayToWeekdays = (sourceDow: DayOfWeek) => {
@@ -73,36 +72,6 @@ export function WeeklyScheduleEditor({
       status: 'success',
       text: 'Horario copiado de lunes a viernes. Pulsa Guardar horario para aplicar.',
     });
-  };
-
-  const saveWeekly = async () => {
-    if (!isScheduleDirty || savingWeekly) return;
-    setSavingWeekly(true);
-    onSavingStateChange(true);
-    onMessage(null);
-    try {
-      const result = await fetchJsonWithTimeout('/api/admin/availability', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ staffId, rules }),
-      });
-      if (result.ok) {
-        invalidateAdminDomain('availability');
-        await onRefresh();
-        setRulesDraft(null);
-        onSavedNotice('Horario guardado');
-      } else {
-        onMessage({
-          status: 'error',
-          text:
-            result.error ||
-            'Revisa que cada hora fija esté dentro del horario de apertura y cierre.',
-        });
-      }
-    } finally {
-      setSavingWeekly(false);
-      onSavingStateChange(false);
-    }
   };
 
   const handleToggleOptimizeContinuous = async (nextVal: boolean) => {
@@ -239,46 +208,6 @@ export function WeeklyScheduleEditor({
           )}
         </HStack>
       </Collapsible>
-
-      {isScheduleDirty ? (
-        <HStack
-          className="ad-sticky-bar fx-sheet-in"
-          justify="between"
-          align="center"
-          gap={3}
-          wrap="wrap"
-          role="region"
-          aria-label="Cambios de horario sin guardar"
-        >
-          <HStack gap={2} align="center" wrap="wrap">
-            <StatusTag label="Sin guardar" tone="warning" />
-            <Text size="sm" weight="medium">
-              Tienes cambios sin guardar en el horario de {staffName}.
-            </Text>
-          </HStack>
-          <HStack gap={2} align="center" wrap="wrap">
-            <Button
-              type="button"
-              label="Descartar"
-              variant="ghost"
-              size="sm"
-              icon={<RotateCcw size={14} aria-hidden="true" />}
-              isDisabled={savingWeekly}
-              onClick={() => setRulesDraft(null)}
-            />
-            <Button
-              type="button"
-              label={savingWeekly ? 'Guardando...' : 'Guardar horario'}
-              variant="primary"
-              size="sm"
-              icon={<Save size={15} aria-hidden="true" />}
-              isLoading={savingWeekly}
-              isDisabled={savingWeekly}
-              onClick={() => void saveWeekly()}
-            />
-          </HStack>
-        </HStack>
-      ) : null}
     </VStack>
   );
 }

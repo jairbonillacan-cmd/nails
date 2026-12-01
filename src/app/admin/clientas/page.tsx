@@ -486,7 +486,7 @@ export default function AdminClientsPage() {
               bannerMsg.whatsappUrl ? (
                 <Button
                   label="Abrir WhatsApp"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<MessageCircle size={14} aria-hidden="true" />}
                   href={bannerMsg.whatsappUrl}

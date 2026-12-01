@@ -212,7 +212,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
           <Button
             type="button"
             label={isPngActive ? 'Imagen lista' : 'Descargar QR'}
-            variant="primary"
+            variant="secondary"
             size="sm"
             icon={
               isPngActive ? (

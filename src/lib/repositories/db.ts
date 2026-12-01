@@ -42,8 +42,10 @@ import { computeBookingBalance } from '../booking/balance';
 import {
   DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD,
   evaluateClientNoShowPolicy,
+  resolveInitialBookingPolicy,
   type NoShowPolicyEvaluation,
 } from '../booking/no-show-policy';
+import { resolveCajaConfig } from '../caja/caja-config';
 import {
   buildTouchUpBookingUrl,
   computeSuggestedTouchUpDateKey,
@@ -99,10 +101,8 @@ import {
   slugify,
 } from '../format';
 import {
-  buildBookingTemplateParameters,
   dispatchDepositRejectedNotification,
   dispatchEmailNotification,
-  dispatchSalonAlertEmail,
   dispatchTouchUpInviteNotification,
   dispatchWhatsAppNotification,
 } from '../integrations/notifications';
@@ -111,7 +111,6 @@ import {
   getWhatsAppMonthKey,
   sanitizeWhatsAppTemplateName,
 } from '../integrations/whatsapp-templates';
-import { buildWaitlistOfferTemplatePayload } from '../integrations/resend-templates';
 import {
   ClientPortalSnapshotDTOSchema,
   PublicLoyaltySummarySchema,
@@ -138,6 +137,11 @@ import {
   validateMediaDataUrl,
 } from '../storage/media';
 import { dispatchOutboxEvent, type OutboxEventInput } from '../use-cases/outbox';
+import {
+  dispatchSalonBookingAlert as dispatchSharedSalonBookingAlert,
+  dispatchWaitlistPriorityOffer as dispatchSharedWaitlistPriorityOffer,
+  type WaitlistOfferDispatchPayload,
+} from './booking-alerts';
 import { parseDemoDatabase } from './schema';
 import { createSupabaseAdminClient, isSupabaseEnabled } from './supabase-client';
 import {
@@ -146,6 +150,9 @@ import {
   fetchSupabaseActiveLoyaltyProgram,
   fetchSupabaseAddonsByIds,
   fetchSupabaseBookingById,
+  mapSupabaseWorkflowRow,
+  needsSupabaseStaffAdminEmailFallback,
+  persistSupabaseScheduledNotifications,
   fetchSupabaseBookingPaymentSplits,
   fetchSupabaseBookingStaffId,
   fetchSupabaseClientIdsByPhone,
@@ -198,6 +205,9 @@ import {
   type SlotHoldResult,
   type UpdateCashEntryInput,
   type UpdateClientNotesInput,
+  MaxActiveBookingsError,
+  normalizeInstagramHandle,
+  type ActiveBookingRecoveryItem,
   type UpdateScheduledNotificationStatusInput,
   type UpdateWhatsAppMessageStatusInput,
   type UpsertClientPortalProfileInput,
@@ -205,25 +215,12 @@ import {
   type WhatsAppThreadDetailData,
 } from './port';
 
-export { PolicyError, SlotConflictError };
-
-interface ActiveBookingRecoveryItem {
-  bookingCode: string;
-  serviceName: string;
-  staffName: string;
-  startAt: string;
-  manageUrl: string;
-}
-
-export class MaxActiveBookingsError extends PolicyError {
-  readonly activeBookings: ActiveBookingRecoveryItem[];
-
-  constructor(message: string, activeBookings: ActiveBookingRecoveryItem[]) {
-    super('MAX_ACTIVE_BOOKINGS', message);
-    this.name = 'MaxActiveBookingsError';
-    this.activeBookings = activeBookings;
-  }
-}
+export {
+  MaxActiveBookingsError,
+  normalizeInstagramHandle,
+  PolicyError,
+  SlotConflictError,
+};
 import type {
   AdminRole,
   AdminUser,
@@ -396,7 +393,14 @@ function writeDbToDisk(db: DemoDatabase): void {
         ownerPinHash: db.settings.ownerPinHash ?? null,
       },
     };
-    writeRawDemoDb(testDbPath, JSON.stringify(diskPayload, null, 2));
+    writeRawDemoDb(
+      testDbPath,
+      JSON.stringify(
+        diskPayload,
+        null,
+        process.env.NODE_ENV === 'test' ? undefined : 2,
+      ),
+    );
     globalThis.nailsDbPersistedToDisk = true;
   } catch (err) {
     logError('demo_db_write_failed', { error: err });
@@ -642,29 +646,6 @@ function getManageBookingReadBundleFromDemo(token: string): ManageBookingReadBun
     extraServices,
     loyaltySummary: computeClientLoyaltySummaryFromDb(db, booking.clientId),
   };
-}
-
-const INSTAGRAM_HANDLE_RE = /^[a-zA-Z0-9._]{1,30}$/;
-
-export function normalizeInstagramHandle(
-  raw: string | null | undefined,
-): string | undefined {
-  if (raw === null || raw === undefined) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const stripped = trimmed
-    .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
-    .replace(/^(?:www\.)?instagram\.com\//i, '')
-    .replace(/[/?#].*$/, '')
-    .replace(/^@+/, '')
-    .trim();
-  if (!stripped || !INSTAGRAM_HANDLE_RE.test(stripped)) {
-    throw new PolicyError(
-      'INVALID_INSTAGRAM_HANDLE',
-      'Ingresa un usuario de Instagram válido (ej. @tu.usuario).',
-    );
-  }
-  return `@${stripped.toLowerCase()}`;
 }
 
 function resolveExtraServices(
@@ -1026,105 +1007,14 @@ async function dispatchSalonBookingAlert(params: {
   kind: 'canceled' | 'rescheduled';
   reason?: string;
 }): Promise<void> {
-  const env = getRuntimeIntegrationStatus();
-  const tz = params.settings.timezone || 'America/Mexico_City';
-  const dateLabel = formatDateLongInTimezone(params.booking.startAt, tz);
-  const timeLabel = formatTimeInTimezone(params.booking.startAt, tz, false);
-  const subject =
-    params.kind === 'canceled'
-      ? `Aviso al estudio: cita cancelada (${params.booking.bookingCode})`
-      : `Aviso al estudio: cita reagendada (${params.booking.bookingCode})`;
-  const bodyText =
-    params.kind === 'canceled'
-      ? `La clienta ${params.booking.client.fullName} canceló su cita ${params.booking.bookingCode} (${params.booking.service.name} con ${params.booking.staff.name}). Motivo: ${params.reason || 'Sin motivo especificado'}.`
-      : `La clienta ${params.booking.client.fullName} reagendó su cita ${params.booking.bookingCode} (${params.booking.service.name} con ${params.booking.staff.name}) para el ${dateLabel} a las ${timeLabel}.`;
-
-  const createdLogs: ScheduledNotification[] = [];
-  const nowIso = new Date().toISOString();
-
-  if (params.settings.whatsappNumber.trim()) {
-    const salonAlertTrigger: WhatsAppTemplateTriggerKey =
-      params.kind === 'canceled' ? 'booking_canceled' : 'booking_rescheduled';
-    const waRes = await dispatchWhatsAppNotification({
-      toPhoneE164: params.settings.whatsappNumber,
-      bodyText,
-      triggerKey: salonAlertTrigger,
-      templateParameters: buildBookingTemplateParameters({
-        triggerKey: salonAlertTrigger,
-        booking: params.booking,
-        settings: params.settings,
-        appUrl: env.appUrl,
-      }),
-      withinServiceWindow: false,
-      settingsTimezone: tz,
-    });
-    createdLogs.push({
-      id: generateId('ntf'),
-      bookingId: params.booking.id,
-      workflowId: null,
-      channel: 'whatsapp',
-      recipient: params.settings.whatsappNumber,
-      scheduledFor: nowIso,
-      status: waRes.status,
-      subject,
-      previewText: bodyText.slice(0, 160),
-      providerMessageId: waRes.providerMessageId,
-      errorMessage: waRes.errorMessage,
-      sentAt: waRes.status === 'sent' ? nowIso : null,
-      createdAt: nowIso,
-    });
-  }
-
-  if (params.settings.contactEmail.trim()) {
-    const emailRes = await dispatchSalonAlertEmail({
-      to: params.settings.contactEmail,
-      subject,
-      bodyText,
-      kind: params.kind,
-      reason: params.reason,
-      booking: params.booking,
-      settings: params.settings,
-      appUrl: env.appUrl,
-    });
-    createdLogs.push({
-      id: generateId('ntf'),
-      bookingId: params.booking.id,
-      workflowId: null,
-      channel: 'email',
-      recipient: params.settings.contactEmail,
-      scheduledFor: nowIso,
-      status: emailRes.status,
-      subject,
-      previewText: bodyText.slice(0, 160),
-      providerMessageId: emailRes.providerMessageId,
-      errorMessage: emailRes.errorMessage,
-      sentAt: emailRes.status === 'sent' ? nowIso : null,
-      createdAt: nowIso,
-    });
-  }
-
-  if (createdLogs.length > 0) {
-    await withWriteLock((liveDb) => {
-      liveDb.notifications.unshift(...createdLogs);
-    });
-  }
-}
-
-interface WaitlistOfferDispatchPayload {
-  entryId: string;
-  bookingId: string | null;
-  clientId?: string | null;
-  clientName: string;
-  clientPhoneE164: string;
-  clientEmail: string | null;
-  serviceName: string;
-  serviceSlug: string;
-  staffName: string;
-  slotStartAt: string;
-  dateKey: string;
-  offerToken: string;
-  offerExpiresAt: string;
-  settings: SalonSettings;
+  await dispatchSharedSalonBookingAlert({
+    ...params,
+    onLogs: async (createdLogs) => {
+      await withWriteLock((liveDb) => {
+        liveDb.notifications.unshift(...createdLogs);
+      });
+    },
+  });
 }
 
 function assignWaitlistPriorityOfferInLock(
@@ -1181,102 +1071,15 @@ function assignWaitlistPriorityOfferInLock(
 async function dispatchWaitlistPriorityOffer(
   offer: WaitlistOfferDispatchPayload,
 ): Promise<void> {
-  const env = getRuntimeIntegrationStatus();
-  const tz = offer.settings.timezone || 'America/Mexico_City';
-  const dateLabel = formatDateLongInTimezone(offer.slotStartAt, tz);
-  const timeLabel = formatTimeInTimezone(offer.slotStartAt, tz, false);
-  const offerUrl = `${env.appUrl}/reservar/${offer.serviceSlug}?date=${encodeURIComponent(offer.dateKey)}&slot=${encodeURIComponent(offer.slotStartAt)}&offer=${encodeURIComponent(offer.offerToken)}`;
-  const bodyText = `Hola ${offer.clientName}, se liberó un espacio de ${offer.serviceName} con ${offer.staffName} (${dateLabel} ${timeLabel}) en ${offer.settings.name}. Tienes ${WAITLIST_OFFER_TTL_MINUTES} min de prioridad aquí: ${offerUrl}`;
-
-  const nowIso = new Date().toISOString();
-  const waRes = await dispatchWhatsAppNotification({
-    toPhoneE164: offer.clientPhoneE164,
-    bodyText,
-    triggerKey: 'waitlist_offer',
-    templateParameters: [
-      offer.clientName,
-      offer.serviceName,
-      dateLabel,
-      timeLabel,
-      offerUrl,
-    ],
-    withinServiceWindow: false,
-    settingsTimezone: tz,
-    fallbackEmail: offer.clientEmail
-      ? {
-          to: offer.clientEmail,
-          subject: `¡Se liberó un espacio en ${offer.settings.name}! (${dateLabel} ${timeLabel})`,
-          settings: offer.settings,
-          appUrl: env.appUrl,
-          template: buildWaitlistOfferTemplatePayload({
-            clientName: offer.clientName,
-            serviceName: offer.serviceName,
-            staffName: offer.staffName,
-            dateLabel,
-            timeLabel,
-            ttlMinutes: WAITLIST_OFFER_TTL_MINUTES,
-            offerUrl,
-            settings: offer.settings,
-            appUrl: env.appUrl,
-          }),
-          idempotencyKey: `waitlist-offer-${offer.entryId}-${offer.offerToken}`,
-        }
-      : undefined,
+  await dispatchSharedWaitlistPriorityOffer(offer, async (log) => {
+    if (isSupabaseEnabled()) {
+      await persistSupabaseScheduledNotifications([log]);
+    } else {
+      await withWriteLock((liveDb) => {
+        liveDb.notifications.unshift(log);
+      });
+    }
   });
-
-  const log: ScheduledNotification = {
-    id: generateId('ntf'),
-    bookingId: offer.bookingId,
-    clientId: offer.clientId ?? null,
-    workflowId: null,
-    triggerKey: 'waitlist_offer',
-    channel: 'whatsapp',
-    recipient: offer.clientPhoneE164,
-    scheduledFor: nowIso,
-    status: waRes.status,
-    deliveryStatus: waRes.status === 'sent' ? 'sent' : 'failed',
-    subject: `Oferta prioritaria lista de espera (${WAITLIST_OFFER_TTL_MINUTES} min)`,
-    previewText: bodyText,
-    bodyText,
-    providerMessageId: waRes.providerMessageId,
-    errorMessage: waRes.errorMessage,
-    attempts: 1,
-    maxAttempts: 3,
-    nextRetryAt: null,
-    lastAttemptAt: nowIso,
-    sentAt: waRes.status === 'sent' ? nowIso : null,
-    createdAt: nowIso,
-  };
-
-  if (isSupabaseEnabled()) {
-    const supabase = createSupabaseAdminClient();
-    await supabase.from('scheduled_notifications').insert({
-      booking_id: log.bookingId,
-      client_id: log.clientId ?? null,
-      workflow_id: log.workflowId,
-      trigger_key: log.triggerKey ?? null,
-      channel: log.channel,
-      recipient: log.recipient,
-      scheduled_for: log.scheduledFor,
-      status: log.status,
-      delivery_status: log.deliveryStatus ?? null,
-      subject: log.subject,
-      preview_text: log.previewText,
-      body_text: log.bodyText ?? log.previewText,
-      provider_message_id: log.providerMessageId,
-      error_message: log.errorMessage,
-      attempts: log.attempts ?? 1,
-      max_attempts: log.maxAttempts ?? 3,
-      next_retry_at: log.nextRetryAt ?? null,
-      last_attempt_at: log.lastAttemptAt ?? nowIso,
-      sent_at: log.sentAt,
-    });
-  } else {
-    await withWriteLock((liveDb) => {
-      liveDb.notifications.unshift(log);
-    });
-  }
-  publishRealtimeEvent('waitlist_updated');
 }
 
 interface ExtendedQueryAvailabilityInput extends QueryAvailabilityInput {
@@ -2318,56 +2121,17 @@ export async function createBookingAtomic(
       client.updatedAt = nowIso;
     }
 
-    const anyRequiresConfirmation =
-      service.requiresConfirmation || extraServices.some((s) => s.requiresConfirmation);
-    const anyDepositRequired =
-      service.depositRequired || extraServices.some((s) => s.depositRequired);
-    const configuredDepositCents = Math.max(
-      service.depositAmountCents,
-      ...extraServices.map((s) => s.depositAmountCents),
-      db.settings.depositAmountCents ?? 0,
-    );
-    const noShowPolicy = evaluateClientNoShowPolicy({
-      noShowCount: client.noShowCount,
-      threshold: db.settings.noShowDepositThreshold,
-      baseDepositAmountCents: configuredDepositCents,
-    });
-    const effectiveDepositRequired = redeemedPackage
-      ? false
-      : anyDepositRequired || noShowPolicy.requiresMandatoryDeposit;
-    const depositAmountCents = effectiveDepositRequired
-      ? Math.max(
-          anyDepositRequired
-            ? Math.max(
-                service.depositRequired ? service.depositAmountCents : 0,
-                ...extraServices.map((s) =>
-                  s.depositRequired ? s.depositAmountCents : 0,
-                ),
-                db.settings.depositAmountCents ?? 0,
-              )
-            : 0,
-          noShowPolicy.requiresMandatoryDeposit ? noShowPolicy.depositAmountCents : 0,
-        )
-      : 0;
-
-    const needsOnlinePayment =
-      !params.forceConfirmed &&
-      !redeemedPackage &&
-      effectiveDepositRequired &&
-      (db.settings.paymentMode === 'mercadopago' || db.settings.paymentMode === 'stripe');
-    const needsManualConfirm =
-      !params.forceConfirmed &&
-      !needsOnlinePayment &&
-      (anyRequiresConfirmation ||
-        (!redeemedPackage &&
-          ((effectiveDepositRequired && db.settings.paymentMode === 'manual_transfer') ||
-            noShowPolicy.requiresMandatoryDeposit)));
-
-    const status: BookingStatus = needsOnlinePayment
-      ? 'pending_payment'
-      : needsManualConfirm
-        ? 'pending_confirmation'
-        : 'confirmed';
+    const { depositAmountCents, status, noShowPolicy } =
+      resolveInitialBookingPolicy({
+        paymentMode: db.settings.paymentMode,
+        settingsDepositAmountCents: db.settings.depositAmountCents,
+        noShowDepositThreshold: db.settings.noShowDepositThreshold,
+        service,
+        extraServices,
+        clientNoShowCount: client.noShowCount,
+        hasRedeemedPackage: Boolean(redeemedPackage),
+        forceConfirmed: params.forceConfirmed,
+      });
     const bookingCode = generateBookingCode();
     const manageToken = crypto.randomBytes(12).toString('hex');
     const resolvedInstagram = normalizedInstagram ?? client.instagramHandle;
@@ -4083,8 +3847,28 @@ export async function rescheduleBookingAdmin(params: {
       throw new PolicyError('STAFF_NOT_FOUND', 'La profesional seleccionada no está activa.');
     }
 
-    const bufferBefore = booking.service.bufferBeforeMinutes ?? 0;
-    const bufferAfter = booking.service.bufferAfterMinutes ?? 0;
+    const extraServiceIds = (booking.extraServiceIds ?? []).filter(
+      (id) => id && id !== booking.serviceId,
+    );
+    const extraServiceRows =
+      extraServiceIds.length > 0
+        ? (
+            (
+              await supabase
+                .from('services')
+                .select('id, buffer_before_minutes, buffer_after_minutes')
+                .in('id', extraServiceIds)
+            ).data ?? []
+          )
+        : [];
+    const bufferBefore = Math.max(
+      booking.service.bufferBeforeMinutes ?? 0,
+      ...extraServiceRows.map((s) => s.buffer_before_minutes ?? 0),
+    );
+    const bufferAfter = Math.max(
+      booking.service.bufferAfterMinutes ?? 0,
+      ...extraServiceRows.map((s) => s.buffer_after_minutes ?? 0),
+    );
     const nextDurationMinutes = params.durationMinutes ?? booking.totalDurationMinutes;
     const newEndMs = newStartMs + nextDurationMinutes * 60_000;
     const newOccStartMs = newStartMs - bufferBefore * 60_000;
@@ -4184,7 +3968,15 @@ export async function rescheduleBookingAdmin(params: {
     });
 
     const postCommitTask = (async () => {
-      const conn = await fetchSupabaseStaffCalendarConnection(hydrated.staffId);
+      const needsAdminFallback = needsSupabaseStaffAdminEmailFallback([
+        hydrated.staff,
+        booking.staffId !== hydrated.staffId ? booking.staff : null,
+      ]);
+      const [conn, workflowsRes, activeAdmins] = await Promise.all([
+        fetchSupabaseStaffCalendarConnection(hydrated.staffId),
+        supabase.from('notification_workflows').select('*').eq('is_enabled', true),
+        needsAdminFallback ? repo.listActiveAdminUsers() : Promise.resolve([]),
+      ]);
       await dispatchOutboxEvent({
         type: 'SyncCalendar',
         booking: hydrated,
@@ -4199,6 +3991,16 @@ export async function rescheduleBookingAdmin(params: {
             .update({ google_event_id: googleEventId })
             .eq('id', hydrated.id);
         },
+      });
+      await dispatchOutboxEvent({
+        type: 'Notify',
+        booking: hydrated,
+        workflows: (workflowsRes.data ?? []).map(mapSupabaseWorkflowRow),
+        settings,
+        trigger: 'booking_rescheduled',
+        previousStaff: booking.staffId !== hydrated.staffId ? booking.staff : undefined,
+        adminUsers: activeAdmins,
+        onLogs: (logs) => persistSupabaseScheduledNotifications(logs, supabase),
       });
     })();
     await runPostCommitSideEffects(postCommitTask);
@@ -4231,8 +4033,19 @@ export async function rescheduleBookingAdmin(params: {
     }
 
     const service = db.services.find((s) => s.id === booking.serviceId);
-    const bufferBefore = service?.bufferBeforeMinutes ?? 0;
-    const bufferAfter = service?.bufferAfterMinutes ?? 0;
+    const extraServices = resolveExtraServices(
+      db,
+      booking.serviceId,
+      booking.extraServiceIds,
+    );
+    const bufferBefore = Math.max(
+      service?.bufferBeforeMinutes ?? 0,
+      ...extraServices.map((s) => s.bufferBeforeMinutes),
+    );
+    const bufferAfter = Math.max(
+      service?.bufferAfterMinutes ?? 0,
+      ...extraServices.map((s) => s.bufferAfterMinutes),
+    );
     const nextDurationMinutes = params.durationMinutes ?? booking.totalDurationMinutes;
     const newEndMs = newStartMs + nextDurationMinutes * 60_000;
     const newOccStartMs = newStartMs - bufferBefore * 60_000;
@@ -6554,15 +6367,17 @@ export async function adjustInventoryItem(params: {
 
     if (params.reason === 'retail_sale' && delta < 0 && item.retailPriceCents > 0) {
       const qty = Math.abs(delta);
+      const retailAmountCents = Math.round(item.retailPriceCents * qty);
+      const retailPct = resolveCajaConfig(db.settings.landingContent).retailCommissionPercent;
       db.cashEntries.unshift({
         id: `cash-${crypto.randomUUID().slice(0, 8)}`,
         bookingId: null,
         staffId: params.staffId ?? null,
         entryType: 'product_sale',
         description: `Venta producto: ${item.name} (x${qty})`,
-        amountCents: Math.round(item.retailPriceCents * qty),
+        amountCents: retailAmountCents,
         tipCents: 0,
-        commissionCents: Math.round(item.retailPriceCents * qty * 0.1),
+        commissionCents: Math.round((retailAmountCents * retailPct) / 100),
         paymentMethod: params.paymentMethod ?? 'cash',
         occurredAt: nowIso,
         recordedBy: params.createdBy ?? 'Admin',
@@ -7493,9 +7308,10 @@ export async function cleanupExpiredSlotHolds(
 
 export async function expireUnpaidDepositBookings(
   nowMs = Date.now(),
+  options?: { limit?: number; deadlineMs?: number },
 ): Promise<{ expiredCount: number; bookingIds: string[] }> {
   if (isSupabaseEnabled()) {
-    return createSupabaseRepository().expireUnpaidDepositBookings(nowMs);
+    return createSupabaseRepository().expireUnpaidDepositBookings(nowMs, options);
   }
   const db = getSnapshot();
   const expireMinutes = db.settings.unpaidDepositExpireMinutes ?? 120;
@@ -7524,8 +7340,14 @@ export async function expireUnpaidDepositBookings(
     if (hasPaidSplit || hasDepositCash) continue;
     candidateIds.push(booking.id);
   }
+  const limit =
+    typeof options?.limit === 'number' && options.limit > 0
+      ? Math.floor(options.limit)
+      : candidateIds.length;
+  const deadlineMs = options?.deadlineMs;
   const expiredIds: string[] = [];
-  for (const bookingId of candidateIds) {
+  for (const bookingId of candidateIds.slice(0, limit)) {
+    if (deadlineMs && Date.now() >= deadlineMs) break;
     try {
       await updateBookingStatus({
         bookingId,
@@ -9323,6 +9145,11 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
       if (!trimmed) return false;
       return getSnapshot().staff.some((s) => s.id === trimmed);
     },
+    async getStaffMemberById(staffId) {
+      const trimmed = staffId.trim();
+      if (!trimmed) return null;
+      return getSnapshot().staff.find((s) => s.id === trimmed) ?? null;
+    },
     async getWhatsAppContactContextByPhones(
       phones: string[],
     ): Promise<WhatsAppContactContextData> {
@@ -10059,8 +9886,11 @@ export async function processExpiredWaitlistOffers(
 export async function processProactiveTouchUpInvites(
   nowMs = Date.now(),
 ): Promise<{ eligibleCount: number; sentCount: number }> {
-  const MIN_AGE_MS = 18 * 86_400_000;
-  const MAX_AGE_MS = 25 * 86_400_000;
+  const resolveTouchUpWindowMs = (touchUpDaysValue: number) => ({
+    touchUpDays: touchUpDaysValue,
+    minAgeMs: Math.max(7, touchUpDaysValue - 3) * 86_400_000,
+    maxAgeMs: (touchUpDaysValue + 4) * 86_400_000,
+  });
   const nowIso = new Date(nowMs).toISOString();
   const env = getRuntimeIntegrationStatus();
 
@@ -10080,6 +9910,9 @@ export async function processProactiveTouchUpInvites(
     if (!touchUpEnabled) return [];
 
     const tz = db.settings.timezone || 'America/Mexico_City';
+    const { touchUpDays, minAgeMs, maxAgeMs } = resolveTouchUpWindowMs(
+      normalizeTouchUpDays(db.settings.landingContent?.touchUpDays),
+    );
     const targets: TouchUpTarget[] = [];
     const seenClientIds = new Set<string>();
 
@@ -10089,7 +9922,7 @@ export async function processProactiveTouchUpInvites(
         const endMs = new Date(b.endAt).getTime();
         if (!Number.isFinite(endMs)) return false;
         const ageMs = nowMs - endMs;
-        return ageMs >= MIN_AGE_MS && ageMs <= MAX_AGE_MS;
+        return ageMs >= minAgeMs && ageMs <= maxAgeMs;
       })
       .toSorted((a, b) => new Date(b.endAt).getTime() - new Date(a.endAt).getTime());
 
@@ -10110,7 +9943,7 @@ export async function processProactiveTouchUpInvites(
       const hydrated = hydrateBooking(db, booking);
       const suggestedDateKey = computeSuggestedTouchUpDateKey({
         startAt: booking.endAt,
-        daysAhead: 21,
+        touchUpDays,
         timezone: tz,
       });
       const touchUpUrl = buildTouchUpBookingUrl({
@@ -10129,8 +9962,20 @@ export async function processProactiveTouchUpInvites(
 
   if (isSupabaseEnabled()) {
     const supabase = createSupabaseAdminClient();
-    const minEndIso = new Date(nowMs - MAX_AGE_MS).toISOString();
-    const maxEndIso = new Date(nowMs - MIN_AGE_MS).toISOString();
+    const { data: settingsRow } = await supabase
+      .from('salon_settings')
+      .select('landing_content')
+      .eq('id', 'default')
+      .maybeSingle();
+    const rawLanding =
+      settingsRow && typeof settingsRow.landing_content === 'object' && settingsRow.landing_content !== null
+        ? (settingsRow.landing_content as { touchUpDays?: number })
+        : undefined;
+    const { touchUpDays, minAgeMs, maxAgeMs } = resolveTouchUpWindowMs(
+      normalizeTouchUpDays(rawLanding?.touchUpDays),
+    );
+    const minEndIso = new Date(nowMs - maxAgeMs).toISOString();
+    const maxEndIso = new Date(nowMs - minAgeMs).toISOString();
     const context = await fetchSupabaseTouchUpContext(minEndIso, maxEndIso, supabase);
     if (!context) {
       return { eligibleCount: 0, sentCount: 0 };
@@ -10155,7 +10000,7 @@ export async function processProactiveTouchUpInvites(
       seenClientIds.add(hydrated.clientId);
       const suggestedDateKey = computeSuggestedTouchUpDateKey({
         startAt: hydrated.endAt,
-        daysAhead: 21,
+        touchUpDays,
         timezone: tz,
       });
       const touchUpUrl = buildTouchUpBookingUrl({

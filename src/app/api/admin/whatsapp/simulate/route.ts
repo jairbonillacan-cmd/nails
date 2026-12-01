@@ -27,7 +27,6 @@ function isWhatsAppSimulatorAllowed(): boolean {
     return false;
   }
   return (
-    !isSupabaseEnabled() ||
     process.env.NODE_ENV !== 'production' ||
     process.env.WHATSAPP_SIMULATOR_ENABLED === 'true'
   );

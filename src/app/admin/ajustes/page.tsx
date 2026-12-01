@@ -40,6 +40,7 @@ import {
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useFocusScroll } from '@/lib/hooks/useFocusScroll';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { SalonSettings } from '@/lib/types';
 
@@ -89,6 +90,10 @@ export default function AdminSettingsPage() {
   const focusTarget = parsedParams.focus?.toLowerCase() ?? null;
   const focusElementId = resolveAjustesFocusElementId(focusTarget);
   useFocusScroll(focusElementId, Boolean(data));
+  const isDirtyEarly = Boolean(
+    data && !areSettingsEqual(draftOverride ?? data.settings, data.settings),
+  );
+  useUnsavedChangesGuard(isDirtyEarly);
 
   if (loading || !data) {
     return (
@@ -208,77 +213,81 @@ export default function AdminSettingsPage() {
           <Tab value="seguridad" label="Seguridad y cambios" />
         </TabList>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitSave();
-          }}
-        >
+        {activeTab === 'seguridad' ? (
           <VStack
             gap={4}
             className={saving ? 'fx-busy' : undefined}
             aria-busy={saving || undefined}
           >
-            {activeTab === 'cobro' ? (
-              <DepositSettingsSection
-                draft={draft}
-                isDepositEnabled={isDepositEnabled}
-                depositAmountCents={depositAmountCents}
-                depositBeneficiary={depositBeneficiary}
-                mercadoPagoConfigured={data.integration.mercadoPagoConfigured}
-                highlighted={focusTarget === 'clabe' || focusTarget === 'cobro'}
-                onUpdateDraft={updateDraft}
-              />
-            ) : null}
-
-            {activeTab === 'politicas' ? (
-              <VStack gap={4}>
-                <BookingPoliciesCard
+            <OwnerPinCard
+              hasOwnerPin={hasOwnerPin}
+              ownerPinEnabled={Boolean(draft.ownerPinEnabled)}
+              highlighted={focusTarget === 'pin'}
+              onSyncOwnerPinEnabled={(enabled) =>
+                updateDraft({ ownerPinEnabled: enabled })
+              }
+              onRefresh={async () => {
+                invalidateAdminDomain('settings');
+                await refresh();
+              }}
+              onNotify={saveNotice.show}
+            />
+            <OwnerAuditHistoryCard
+              recentAuditLogs={data.recentAuditLogs}
+              adminUsers={data.adminUsers}
+              timezone={tz}
+            />
+          </VStack>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitSave();
+            }}
+          >
+            <VStack
+              gap={4}
+              className={saving ? 'fx-busy' : undefined}
+              aria-busy={saving || undefined}
+            >
+              {activeTab === 'cobro' ? (
+                <DepositSettingsSection
                   draft={draft}
-                  highlighted={focusTarget === 'politicas' || focusTarget === 'reservas'}
+                  isDepositEnabled={isDepositEnabled}
+                  depositAmountCents={depositAmountCents}
+                  depositBeneficiary={depositBeneficiary}
+                  mercadoPagoConfigured={data.integration.mercadoPagoConfigured}
+                  highlighted={focusTarget === 'clabe' || focusTarget === 'cobro'}
                   onUpdateDraft={updateDraft}
                 />
-                <VStack className="ad-config-grid-equal" gap={4}>
-                  <BookingPageSettingsSection
+              ) : null}
+
+              {activeTab === 'politicas' ? (
+                <VStack gap={4}>
+                  <BookingPoliciesCard
                     draft={draft}
+                    highlighted={focusTarget === 'politicas' || focusTarget === 'reservas'}
                     onUpdateDraft={updateDraft}
                   />
-                  <NoShowPolicyCard
-                    noShowDepositThreshold={noShowDepositThreshold}
-                    flaggedNoShowClientsCount={flaggedNoShowClientsCount}
-                    highlighted={focusTarget === 'noshow'}
-                    onChangeNoShowThreshold={(v) =>
-                      updateDraft({ noShowDepositThreshold: v })
-                    }
-                  />
+                  <VStack className="ad-config-grid-equal" gap={4}>
+                    <BookingPageSettingsSection
+                      draft={draft}
+                      onUpdateDraft={updateDraft}
+                    />
+                    <NoShowPolicyCard
+                      noShowDepositThreshold={noShowDepositThreshold}
+                      flaggedNoShowClientsCount={flaggedNoShowClientsCount}
+                      highlighted={focusTarget === 'noshow'}
+                      onChangeNoShowThreshold={(v) =>
+                        updateDraft({ noShowDepositThreshold: v })
+                      }
+                    />
+                  </VStack>
                 </VStack>
-              </VStack>
-            ) : null}
-
-            {activeTab === 'seguridad' ? (
-              <VStack gap={4}>
-                <OwnerPinCard
-                  hasOwnerPin={hasOwnerPin}
-                  ownerPinEnabled={Boolean(draft.ownerPinEnabled)}
-                  highlighted={focusTarget === 'pin'}
-                  onSyncOwnerPinEnabled={(enabled) =>
-                    updateDraft({ ownerPinEnabled: enabled })
-                  }
-                  onRefresh={async () => {
-                    invalidateAdminDomain('settings');
-                    await refresh();
-                  }}
-                  onNotify={saveNotice.show}
-                />
-                <OwnerAuditHistoryCard
-                  recentAuditLogs={data.recentAuditLogs}
-                  adminUsers={data.adminUsers}
-                  timezone={tz}
-                />
-              </VStack>
-            ) : null}
-          </VStack>
-        </form>
+              ) : null}
+            </VStack>
+          </form>
+        )}
 
         {isDirty ? (
           <HStack

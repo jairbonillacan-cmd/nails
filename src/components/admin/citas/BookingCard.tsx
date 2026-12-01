@@ -305,7 +305,7 @@ export const BookingCard = memo(function BookingCard({
                 <Button
                   type="button"
                   label="Cobrar"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<DollarSign size={14} aria-hidden="true" />}
                   isDisabled={isBusy}
@@ -331,7 +331,7 @@ export const BookingCard = memo(function BookingCard({
                 <Button
                   type="button"
                   label={busyStatus === 'confirmed' ? 'Confirmando…' : 'Confirmar'}
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<Check size={14} />}
                   isLoading={busyStatus === 'confirmed'}
@@ -343,7 +343,7 @@ export const BookingCard = memo(function BookingCard({
                 <Button
                   type="button"
                   label="Cobrar"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<DollarSign size={14} aria-hidden="true" />}
                   isDisabled={isBusy}

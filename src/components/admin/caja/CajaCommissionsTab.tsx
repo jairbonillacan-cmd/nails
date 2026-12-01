@@ -313,7 +313,7 @@ export function CajaCommissionsTab({
                         <Button
                           type="button"
                           label="Registrar pago"
-                          variant="primary"
+                          variant="secondary"
                           size="sm"
                           className="ad-caja-touch-btn rb-grow"
                           icon={<Banknote size={14} aria-hidden="true" />}

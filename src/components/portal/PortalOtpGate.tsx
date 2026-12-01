@@ -2,7 +2,7 @@
 
 import { BrandIcon } from '@/components/brand/BrandIcon';
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -46,6 +46,8 @@ export function PortalOtpGate({
   });
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
   const busy = otp.isBusy || loadingSnapshot;
   const errorMessage = snapshotError ?? otp.error;
@@ -56,7 +58,10 @@ export function PortalOtpGate({
     if (busy) return;
     setSnapshotError(null);
     onSetInfo(null);
-    await otp.requestCode();
+    const result = await otp.requestCode();
+    if (!result.ok && otp.step === 'phone') {
+      phoneInputRef.current?.focus();
+    }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -65,7 +70,10 @@ export function PortalOtpGate({
     setSnapshotError(null);
     onSetInfo(null);
     const verified = await otp.verifyCode();
-    if (!verified) return;
+    if (!verified) {
+      codeInputRef.current?.focus();
+      return;
+    }
     setLoadingSnapshot(true);
     try {
       const loaded = await onLoadSnapshot();
@@ -151,10 +159,14 @@ export function PortalOtpGate({
             <form onSubmit={(e) => void handleRequestOtp(e)} noValidate>
               <VStack gap={4}>
                 <TextInput
+                  ref={phoneInputRef}
                   label="Tu WhatsApp"
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
                   size="lg"
                   placeholder="222 412 3987"
                   startIcon={<Text weight="semibold">+52</Text>}
@@ -228,10 +240,12 @@ export function PortalOtpGate({
 
                 <VStack gap={1.5} className="pt-otp-code">
                   <TextInput
+                    ref={codeInputRef}
                     htmlName="portalOtpCode"
                     label="Código de 6 dígitos"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    autoCapitalize="none"
                     enterKeyHint="done"
                     size="lg"
                     placeholder="••••••"
@@ -265,7 +279,7 @@ export function PortalOtpGate({
                   size="lg"
                   width="100%"
                   isLoading={busy}
-                  isDisabled={otp.code.length !== 6 || busy}
+                  isDisabled={busy}
                   className="fx-press"
                 />
 

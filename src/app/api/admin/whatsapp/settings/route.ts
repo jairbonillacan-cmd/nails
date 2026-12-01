@@ -23,8 +23,8 @@ import {
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import { toAdminSettingsDTO } from '@/lib/public-dto';
-import { getRepository } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
+import { getRepository } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +36,6 @@ function isWhatsAppSimulatorAllowed(): boolean {
     return false;
   }
   return (
-    !isSupabaseEnabled() ||
     process.env.NODE_ENV !== 'production' ||
     process.env.WHATSAPP_SIMULATOR_ENABLED === 'true'
   );

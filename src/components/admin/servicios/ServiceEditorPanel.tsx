@@ -14,21 +14,9 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import {
-  BarChart3,
-  Boxes,
-  CalendarDays,
-  Package,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
 import { prepareClientImageFile, readFileAsDataUrl } from '@/components/booking/bookingHelpers';
-import {
-  agendaHref,
-  fidelizacionHref,
-  inventarioHref,
-  reportesHref,
-} from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import type { Service } from '@/lib/types';
 
@@ -49,9 +37,6 @@ interface ServiceEditorPanelProps {
   nameError?: string | null;
   menuPosition: number | null;
   menuPositionCount: number;
-  canViewReports?: boolean;
-  canViewLoyalty?: boolean;
-  canViewInventory?: boolean;
   onChangeMenuPosition: (position: number) => void;
   onChangeDraft: (next: Partial<Service>) => void;
   onToggleCleanupTime: (checked: boolean) => void;
@@ -70,9 +55,6 @@ export function ServiceEditorPanel({
   nameError = null,
   menuPosition,
   menuPositionCount,
-  canViewReports = true,
-  canViewLoyalty = true,
-  canViewInventory = true,
   onChangeMenuPosition,
   onChangeDraft,
   onToggleCleanupTime,
@@ -83,7 +65,6 @@ export function ServiceEditorPanel({
   const hasCustomDeposit = isDepositRequired && effectiveDepositCents !== defaultDepositCents;
   const [photoError, setPhotoError] = useState<string | null>(null);
   const customPhoto = draft.imageUrl?.trim() || null;
-  const serviceNameForLinks = draft.name?.trim() || '';
 
   const handlePhotoFile = async (file: File | null) => {
     if (!file) return;
@@ -328,53 +309,6 @@ export function ServiceEditorPanel({
               />
             </VStack>
           </Collapsible>
-
-          {draft.id && serviceNameForLinks ? (
-            <>
-              <Divider />
-              <VStack gap={1.5}>
-                <Text type="supporting" color="secondary">
-                  Accesos relacionados
-                </Text>
-                <HStack gap={1.5} align="center" wrap="wrap">
-                  <Button
-                    label="Ver citas"
-                    variant="secondary"
-                    size="sm"
-                    icon={<CalendarDays size={14} aria-hidden="true" />}
-                    href={agendaHref({ q: serviceNameForLinks })}
-                  />
-                  {canViewReports ? (
-                    <Button
-                      label="Rentabilidad"
-                      variant="secondary"
-                      size="sm"
-                      icon={<BarChart3 size={14} aria-hidden="true" />}
-                      href={reportesHref({ period: '30d' })}
-                    />
-                  ) : null}
-                  {canViewLoyalty ? (
-                    <Button
-                      label="Paquetes"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Package size={14} aria-hidden="true" />}
-                      href={fidelizacionHref({ tab: 'paquetes' })}
-                    />
-                  ) : null}
-                  {canViewInventory ? (
-                    <Button
-                      label="Insumos"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Boxes size={14} aria-hidden="true" />}
-                      href={inventarioHref({ filter: 'cabin' })}
-                    />
-                  ) : null}
-                </HStack>
-              </VStack>
-            </>
-          ) : null}
         </VStack>
       </form>
   );

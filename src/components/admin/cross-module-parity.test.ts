@@ -67,7 +67,7 @@ describe('cross-module numeric parity on the demo salon', () => {
         timezone: tz,
       }).summary.totalRevenueCollectedCents;
 
-      if (period === 'month') expect(resumen).toBeGreaterThan(0);
+      if (period === '7d') expect(resumen).toBeGreaterThan(0);
       expect({ period, resumen, caja }).toEqual({ period, resumen, caja: resumen });
       expect({ period, resumen, reportes }).toEqual({ period, resumen, reportes: resumen });
     }

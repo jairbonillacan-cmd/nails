@@ -17,6 +17,7 @@ export function HoldExpiredBanner({ message, isReholding, onRehold, onPickAnothe
   return (
     <VStack className="fx-fade-up">
       <Banner
+        collapsible={false}
         status="warning"
         role="alert"
         title="Tu apartado temporal terminó"

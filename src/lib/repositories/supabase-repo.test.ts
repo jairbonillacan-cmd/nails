@@ -319,6 +319,13 @@ function buildMockSupabase(options: {
         }
         return jsonResponse([nextRow], 200);
       }
+      if (rpcName === 'create_booking_atomic' && rawBody && typeof rawBody === 'object') {
+        const rpcPayload = rawBody as Record<string, unknown>;
+        const targetRow = bookingsRows.find((b) => b.id === BOOKING_ID);
+        if (targetRow && typeof rpcPayload.p_manage_token === 'string') {
+          targetRow.manage_token = rpcPayload.p_manage_token;
+        }
+      }
       return jsonResponse(BOOKING_ID, 200);
     }
 
@@ -1123,7 +1130,13 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const { client, requests } = buildMockSupabase({
       bookingsRows: [createdBookingRow],
       rpcHandlers: {
-        create_booking_atomic: () => ({ status: 200, data: BOOKING_ID }),
+        create_booking_atomic: (body) => {
+          const payload = (body ?? {}) as Record<string, unknown>;
+          if (typeof payload.p_manage_token === 'string') {
+            createdBookingRow.manage_token = payload.p_manage_token;
+          }
+          return { status: 200, data: BOOKING_ID };
+        },
       },
     });
     const clock = createFixedClock('2026-12-01T13:00:00.000Z', 'rpc-ok');
@@ -1774,7 +1787,13 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       extraServicesRows: [extraServiceRow],
       bookingsRows: [createdBookingRow],
       rpcHandlers: {
-        create_booking_atomic: () => ({ status: 200, data: BOOKING_ID }),
+        create_booking_atomic: (body) => {
+          const payload = (body ?? {}) as Record<string, unknown>;
+          if (typeof payload.p_manage_token === 'string') {
+            createdBookingRow.manage_token = payload.p_manage_token;
+          }
+          return { status: 200, data: BOOKING_ID };
+        },
       },
     });
     const clock = createFixedClock('2026-12-01T13:00:00.000Z', 'write-0004-0005');
@@ -3215,12 +3234,12 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     await expect(repo.deleteClientProfile(CLIENT_ID)).rejects.toMatchObject({
       code: 'CLIENT_HAS_HISTORY',
     });
-    expect(requests.slice(beforeBlockedDel).length).toBeLessThanOrEqual(3);
+    expect(requests.slice(beforeBlockedDel).length).toBeLessThanOrEqual(4);
 
     const beforeOkDel = requests.length;
     const removed = await repo.deleteClientProfile(emptyClientId);
     expect(removed.id).toBe(emptyClientId);
-    expect(requests.slice(beforeOkDel)).toHaveLength(4);
+    expect(requests.slice(beforeOkDel)).toHaveLength(5);
 
     await expect(repo.deleteClientProfile(emptyClientId)).rejects.toMatchObject({
       code: 'CLIENT_NOT_FOUND',
@@ -3528,7 +3547,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     expect(specData.funnelEvents).toEqual([]);
   });
 
-  it('Phase 5: getBookingsWithRelations & getAdminBookingsRange avoid getSnapshot(), stay <= 7 requests, honor timezone midnight boundaries, and enforce specialist lock', async () => {
+  it('Phase 5: getBookingsWithRelations & getAdminBookingsRange avoid getSnapshot(), stay <= 9 requests, honor timezone midnight boundaries, and enforce specialist lock', async () => {
     const otherStaffId = '11111111-1111-4111-8111-111111111133';
     const lateLocalBookingId = '44444444-4444-4444-8444-444444444466';
     const outsideBookingId = '44444444-4444-4444-8444-444444444477';
@@ -3639,7 +3658,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       to: '2026-12-02',
       role: 'owner',
     });
-    expect(mock.requests.length).toBeLessThanOrEqual(7);
+    expect(mock.requests.length).toBeLessThanOrEqual(9);
     expect(rangeRes.timezone).toBe(TZ);
     expect(rangeRes.bookings.map((b) => b.id)).toEqual([
       otherStaffBookingId,
@@ -3666,7 +3685,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       role: 'specialist',
       staffMemberId: STAFF_ID,
     });
-    expect(mock.requests.slice(beforeSpec).length).toBeLessThanOrEqual(6);
+    expect(mock.requests.slice(beforeSpec).length).toBeLessThanOrEqual(7);
     expect(specBookings.map((b) => b.id)).toEqual([lateLocalBookingId]);
   });
 
@@ -4237,7 +4256,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       nowMs,
     });
     const specialistReqs = mock.requests.slice(beforeSpecialist);
-    expect(specialistReqs.length).toBeLessThanOrEqual(22);
+    expect(specialistReqs.length).toBeLessThanOrEqual(23);
     expect(specialistOverview.clients.map((c) => c.id)).toEqual([CLIENT_ID]);
     expect(specialistOverview.staff.map((s) => s.id)).toEqual([STAFF_ID]);
     expect(specialistOverview.whatsappInboxSummary).toBeUndefined();
@@ -4582,7 +4601,8 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const reportReqs = mock.requests.slice(beforeReport);
     const reportBookingReq = reportReqs.find((r) => r.path === '/rest/v1/bookings');
     const reportFunnelReq = reportReqs.find((r) => r.path === '/rest/v1/funnel_events');
-    expect(reportBookingReq?.search).toContain('start_at=gte.');
+    expect(reportBookingReq?.search).not.toContain('start_at=gte.');
+    expect(reportBookingReq?.search).toContain('start_at=lte.');
     expect(reportBookingReq?.search).not.toContain('inspo_photo_url');
     expect(reportBookingReq?.search).not.toContain('payment_proof_url');
     expect(reportFunnelReq?.search).toContain('limit=5000');
@@ -4703,7 +4723,13 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const { client, requests } = buildMockSupabase({
       bookingsRows: [createdBookingRow],
       rpcHandlers: {
-        create_booking_atomic: () => ({ status: 200, data: BOOKING_ID }),
+        create_booking_atomic: (body) => {
+          const payload = (body ?? {}) as Record<string, unknown>;
+          if (typeof payload.p_manage_token === 'string') {
+            createdBookingRow.manage_token = payload.p_manage_token;
+          }
+          return { status: 200, data: BOOKING_ID };
+        },
       },
     });
     const repo = createSupabaseRepository(
@@ -5328,5 +5354,163 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     const fallbackMissing = await repo.getManageBookingReadBundle('fallback-tok');
     expect(fallbackMissing).toBeNull();
     expect(mock.requests.length).toBeGreaterThan(7);
+  });
+
+  it('Wave 6 parity: keeps ownerPinHash non-enumerable, rejects COUPON_INVALID on createBookingAtomic, skips duplicate PATCH on concurrent idempotency replay, and dispatches alerts/waitlist on cancel & reschedule', async () => {
+    const pinMock = buildMockSupabase({
+      settingsOverrides: {
+        owner_pin_hash: 'salt:digest123',
+        owner_pin_enabled: true,
+        no_show_deposit_threshold: 4,
+      },
+    });
+    const pinClock = createFixedClock('2026-12-01T12:00:00.000Z', 'wave6-pin');
+    const pinRepo = createSupabaseRepository(pinClock, pinMock.client);
+
+    const loadedSettings = await pinRepo.getSalonSettings();
+    expect(loadedSettings.hasOwnerPin).toBe(true);
+    expect(loadedSettings.ownerPinEnabled).toBe(true);
+    expect(loadedSettings.noShowDepositThreshold).toBe(4);
+    expect(loadedSettings.ownerPinHash).toBe('salt:digest123');
+    expect(Object.keys(loadedSettings)).not.toContain('ownerPinHash');
+    expect(JSON.stringify(loadedSettings)).not.toContain('digest123');
+
+    await pinRepo.updateSalonSettings({
+      ownerPinEnabled: true,
+      ownerPinHash: 'salt:next456',
+      noShowDepositThreshold: 3,
+    });
+    const settingsPatch = pinMock.requests.find(
+      (r) => r.method === 'PATCH' && r.path === '/rest/v1/salon_settings',
+    );
+    expect(settingsPatch?.body).toMatchObject({
+      owner_pin_enabled: true,
+      owner_pin_hash: 'salt:next456',
+      no_show_deposit_threshold: 3,
+    });
+
+    const raceStartAt = zonedDateTimeToUtc('2026-12-08', '10:00', TZ).toISOString();
+    const raceEndAt = zonedDateTimeToUtc('2026-12-08', '11:00', TZ).toISOString();
+    const raceOccEndAt = zonedDateTimeToUtc('2026-12-08', '11:15', TZ).toISOString();
+    const raceBookingRow: Database['public']['Tables']['bookings']['Row'] = {
+      id: BOOKING_ID,
+      booking_code: 'NL-W6001',
+      manage_token: 'tok-winner',
+      idempotency_key: 'idem-race-1',
+      service_id: SERVICE_ID,
+      staff_id: STAFF_ID,
+      client_id: CLIENT_ID,
+      start_at: raceStartAt,
+      end_at: raceEndAt,
+      occupied_start_at: raceStartAt,
+      occupied_end_at: raceOccEndAt,
+      occupied_range: `[${raceStartAt},${raceOccEndAt})`,
+      total_duration_minutes: 60,
+      subtotal_cents: 38000,
+      discount_cents: 0,
+      total_price_cents: 38000,
+      deposit_amount_cents: 0,
+      coupon_code: null,
+      status: 'confirmed',
+      source: 'web',
+      client_notes: '',
+      internal_notes: '',
+      inspo_photo_url: null,
+      payment_proof_url: null,
+      proof_delivery_method: 'none',
+      google_event_id: null,
+      cancellation_reason: null,
+      rescheduled_from_id: null,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+
+    const badCouponMock = buildMockSupabase({ couponsRows: [] });
+    const badCouponRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'wave6-coupon'),
+      badCouponMock.client,
+    );
+    await expect(
+      badCouponRepo.createBookingAtomic({
+        serviceId: SERVICE_ID,
+        addonIds: [],
+        staffId: STAFF_ID,
+        startAt: raceStartAt,
+        clientName: 'Sofía Ramírez',
+        clientPhone: '+525511223344',
+        couponCode: 'INVALIDO99',
+        privacyConsentAccepted: true,
+        idempotencyKey: 'idem-bad-coupon',
+      }),
+    ).rejects.toMatchObject({ code: 'COUPON_INVALID' });
+
+    const raceMock = buildMockSupabase({
+      bookingsRows: [raceBookingRow],
+      rpcHandlers: {
+        create_booking_atomic: () => ({ data: BOOKING_ID }),
+      },
+    });
+    const raceRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'wave6-race'),
+      raceMock.client,
+    );
+    const replayed = await raceRepo.createBookingAtomic({
+      serviceId: SERVICE_ID,
+      addonIds: [],
+      staffId: STAFF_ID,
+      startAt: raceStartAt,
+      clientName: 'Sofía Ramírez',
+      clientPhone: '+525511223344',
+      privacyConsentAccepted: true,
+      utmSource: 'ig_bio',
+      idempotencyKey: 'idem-race-1',
+    });
+    expect(replayed.manageToken).toBe('tok-winner');
+    expect(
+      raceMock.requests.some((r) => r.method === 'PATCH' && r.path === '/rest/v1/bookings'),
+    ).toBe(false);
+    expect(
+      raceMock.requests.some((r) => r.method === 'POST' && r.path === '/rest/v1/consents'),
+    ).toBe(false);
+
+    const alertMock = buildMockSupabase({
+      bookingsRows: [
+        {
+          ...raceBookingRow,
+          manage_token: 'tok-resched-w6',
+          idempotency_key: 'idem-alert-w6',
+        },
+      ],
+    });
+    const alertRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'wave6-alerts'),
+      alertMock.client,
+    );
+    await alertRepo.manageClientBookingAction({
+      token: 'tok-resched-w6',
+      action: 'reschedule',
+      newStartAt: zonedDateTimeToUtc('2026-12-08', '13:00', TZ).toISOString(),
+    });
+    expect(
+      alertMock.requests.some(
+        (r) => r.method === 'POST' && r.path === '/rest/v1/scheduled_notifications',
+      ),
+    ).toBe(true);
+    expect(alertMock.requests.some((r) => r.path === '/rest/v1/waitlist_entries')).toBe(true);
+
+    const beforeCancelIdx = alertMock.requests.length;
+    await alertRepo.updateBookingStatus({
+      bookingId: BOOKING_ID,
+      status: 'canceled',
+      cancellationReason: 'Viaje',
+      recordedBy: 'Clienta',
+    });
+    const cancelRequests = alertMock.requests.slice(beforeCancelIdx);
+    expect(
+      cancelRequests.some(
+        (r) => r.method === 'POST' && r.path === '/rest/v1/scheduled_notifications',
+      ),
+    ).toBe(true);
+    expect(cancelRequests.some((r) => r.path === '/rest/v1/waitlist_entries')).toBe(true);
   });
 });

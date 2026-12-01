@@ -17,7 +17,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
      npx wrangler r2 bucket create laikona-nails-media-preview
      ```
 2. **Supabase Free (creado con tu Gmail):**
-   - Ejecuta las migraciones `supabase/migrations/0001` a `0014` en el SQL Editor y luego `supabase/seed.sql`.
+   - Ejecuta las migraciones `supabase/migrations/0001` a `0023` en el SQL Editor y luego `supabase/seed.sql`.
    - En **Authentication → Users** crea el usuario con tu Gmail y contraseña, y vincúlalo como `owner`:
      ```sql
      INSERT INTO public.admin_users (auth_user_id, email, full_name, role, is_active)
@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0022`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0023`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -114,7 +114,8 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    20. `0020_rls_policy_consolidation.sql` — consolida las 22 alertas `multiple_permissive_policies` del Performance Advisor en 19 tablas (idempotente, `DROP POLICY IF EXISTS`; antes vivía como runbook manual).
    21. `0021_revoke_definer_rpc_from_client_roles.sql` — revoca `EXECUTE` a `anon`/`authenticated` en `create_booking_atomic`, `increment_whatsapp_usage` y `purge_expired_slot_holds` (Supabase les otorga `EXECUTE` por privilegios por defecto; `REVOKE ... FROM PUBLIC` no basta).
    22. `0022_fix_increment_whatsapp_usage_ambiguity.sql` — corrige `increment_whatsapp_usage` (la columna `month_key` era ambigua y la cuota de WhatsApp nunca se contaba).
-   > La cadena completa `0001`–`0022` + `seed.sql` se aplica desde una base vacía en cada `npm run db:test` (PGlite local) y en el job **Supabase** de `.github/workflows/verify.yml` (Supabase local real), junto con los tests de `supabase/db-tests/` (RLS, anti-colisión, privilegios de RPC y ejecución real de RPC).
+   23. `0023_owner_pin_parity_and_rpc_hardening.sql` — persiste `owner_pin_hash`, `owner_pin_enabled` y `no_show_deposit_threshold` en `salon_settings`, protege `client_packages.client_id` con `ON DELETE RESTRICT`, excluye `owner_pin_hash` de los RPCs públicos, expone `touch_up_days` en el portal cliente y alinea paridad en `get_admin_bookings_range_bundle` y `get_executive_report_bundle`.
+   > La cadena completa `0001`–`0023` + `seed.sql` se aplica desde una base vacía en cada `npm run db:test` (PGlite local) y en el job **Supabase** de `.github/workflows/verify.yml` (Supabase local real), junto con los tests de `supabase/db-tests/` (RLS, anti-colisión, privilegios de RPC y ejecución real de RPC).
    > Si tu base ya tenía aplicadas `0020`/`0021` antes de que existiera `0019`, aplica las pendientes con `supabase db push --include-all`.
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 

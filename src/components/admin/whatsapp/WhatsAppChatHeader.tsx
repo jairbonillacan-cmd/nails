@@ -167,10 +167,10 @@ export function WhatsAppChatHeader({
               </Text>
             </HStack>
             <HStack gap={1.5} align="center" wrap="wrap">
-              {nextBooking.status !== 'canceled' ? (
+              {nextBooking.status !== 'canceled' && nextBooking.status !== 'completed' ? (
                 <Button
                   label="Cobrar"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   icon={<CreditCard size={14} aria-hidden="true" />}
                   href={agendaHref({

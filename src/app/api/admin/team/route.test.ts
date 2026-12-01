@@ -668,6 +668,9 @@ describe('/api/admin/team contracts, RBAC, password provisioning & booking concu
             409,
           );
         }
+        if (typeof parsedBody?.p_manage_token === 'string') {
+          bookingRow.manage_token = parsedBody.p_manage_token;
+        }
         return jsonResponse('bk-race-1');
       }
 

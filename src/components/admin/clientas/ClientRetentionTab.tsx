@@ -236,7 +236,7 @@ export function ClientRetentionTab({
                         <Button
                           type="button"
                           label="Felicitar por WhatsApp"
-                          variant="primary"
+                          variant="secondary"
                           size="sm"
                           className="ad-cl-touch-btn"
                           icon={<MessageCircle size={14} aria-hidden="true" />}
@@ -424,7 +424,7 @@ export function ClientRetentionTab({
                         <Button
                           type="button"
                           label="Enviar WhatsApp"
-                          variant="primary"
+                          variant="secondary"
                           size="sm"
                           className="ad-cl-touch-btn"
                           icon={<MessageCircle size={14} aria-hidden="true" />}
@@ -442,7 +442,7 @@ export function ClientRetentionTab({
                       ) : (
                         <Button
                           label="Enviar WhatsApp"
-                          variant="primary"
+                          variant="secondary"
                           size="sm"
                           className="ad-cl-touch-btn"
                           icon={<MessageCircle size={14} aria-hidden="true" />}

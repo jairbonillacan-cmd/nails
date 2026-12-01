@@ -640,7 +640,7 @@ a.lk-card:focus-visible,
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.4rem;
   margin: -0.25rem -0.4rem;
   border-radius: 0.5rem;

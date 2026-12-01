@@ -48,7 +48,7 @@ export function OnboardingProgressCard({
                 type="button"
                 label={step.short}
                 size="sm"
-                variant={isCurrent ? 'primary' : 'secondary'}
+                variant={isCurrent ? 'secondary' : 'ghost'}
                 isDisabled={!canJump}
                 icon={
                   isCompleted && !isCurrent ? (

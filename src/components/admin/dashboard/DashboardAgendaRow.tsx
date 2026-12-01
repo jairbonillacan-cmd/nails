@@ -187,7 +187,7 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
           <Button
             type="button"
             label={isConfirming ? 'Confirmando...' : 'Confirmar'}
-            variant="primary"
+            variant="secondary"
             size="sm"
             isLoading={isConfirming}
             isDisabled={isConfirming}

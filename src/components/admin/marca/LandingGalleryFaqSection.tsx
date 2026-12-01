@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -76,9 +76,12 @@ export function LandingGalleryFaqSection({
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [fileMeta, setFileMeta] = useState<{ name: string; size: string } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [hasTriedUploadSubmit, setHasTriedUploadSubmit] = useState(false);
+  const [titleBlurred, setTitleBlurred] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<GalleryItem | null>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const patchLanding = (patch: Partial<LandingContent>) => {
     onUpdateDraft({
@@ -107,6 +110,7 @@ export function LandingGalleryFaqSection({
   };
 
   const handleUploadGalleryItem = async () => {
+    setHasTriedUploadSubmit(true);
     if (!previewDataUrl) {
       setUploadError('Elige primero una foto de tu set.');
       return;
@@ -114,6 +118,7 @@ export function LandingGalleryFaqSection({
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setUploadError('Ponle un nombre corto al diseño (ejemplo: French perlado).');
+      titleInputRef.current?.focus();
       return;
     }
     setUploading(true);
@@ -140,6 +145,8 @@ export function LandingGalleryFaqSection({
       setServiceId('');
       setPreviewDataUrl(null);
       setFileMeta(null);
+      setHasTriedUploadSubmit(false);
+      setTitleBlurred(false);
       await onRefresh();
       onNotify('Foto agregada a tu galería');
     } finally {
@@ -236,87 +243,109 @@ export function LandingGalleryFaqSection({
             ]}
           />
 
-          <VStack gap={3} className="ad-subpanel">
-            <Text weight="semibold" size="sm">
-              Subir nueva foto de set
-            </Text>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleUploadGalleryItem();
+            }}
+          >
+            <VStack gap={3} className="ad-subpanel">
+              <Text weight="semibold" size="sm">
+                Subir nueva foto de set
+              </Text>
 
-            {uploadError ? (
-              <Banner
-                status="error"
-                role="alert"
-                title={uploadError}
-                isDismissable
-                onDismiss={() => setUploadError(null)}
-              />
-            ) : null}
+              {uploadError ? (
+                <Banner
+                  status="error"
+                  role="alert"
+                  title={uploadError}
+                  isDismissable
+                  onDismiss={() => setUploadError(null)}
+                />
+              ) : null}
 
-            <UploadDropzone
-              label="Foto del set"
-              previewUrl={previewDataUrl}
-              previewAlt={title || 'Vista previa del set'}
-              fileName={fileMeta?.name ?? null}
-              fileSizeLabel={fileMeta?.size ?? null}
-              placeholder="Elige o arrastra la foto del diseño"
-              readyLabel="Foto lista para publicar"
-              replaceLabel="Cambiar foto"
-              clearLabel="Quitar"
-              isDisabled={uploading}
-              onSelectFile={(file) => void handleGalleryFile(file)}
-              onClear={() => {
-                setPreviewDataUrl(null);
-                setFileMeta(null);
-              }}
-            />
-
-            <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
-              <TextInput
-                label="Nombre del diseño"
-                placeholder="Ejemplo: French cherry con perlas"
-                value={title}
-                onChange={setTitle}
+              <UploadDropzone
+                label="Foto del set"
+                previewUrl={previewDataUrl}
+                previewAlt={title || 'Vista previa del set'}
+                fileName={fileMeta?.name ?? null}
+                fileSizeLabel={fileMeta?.size ?? null}
+                placeholder="Elige o arrastra la foto del diseño"
+                readyLabel="Foto lista para publicar"
+                replaceLabel="Cambiar foto"
+                clearLabel="Quitar"
                 isDisabled={uploading}
+                onSelectFile={(file) => void handleGalleryFile(file)}
+                onClear={() => {
+                  setPreviewDataUrl(null);
+                  setFileMeta(null);
+                }}
               />
-              <Selector
-                label="Técnica o estilo"
-                value={category}
-                onChange={setCategory}
-                options={GALLERY_CATEGORY_OPTIONS}
-                isDisabled={uploading}
-              />
-            </Grid>
 
-            <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
-              <Selector
-                label="Servicio sugerido al tocar"
-                value={serviceId}
-                onChange={setServiceId}
-                options={serviceOptions}
-                isDisabled={uploading}
-              />
-              <TextInput
-                label="Nota breve (opcional)"
-                placeholder="Ejemplo: Largo M en punta almendra"
-                value={caption}
-                onChange={setCaption}
-                isOptional
-                isDisabled={uploading}
-              />
-            </Grid>
+              <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
+                <TextInput
+                  ref={titleInputRef}
+                  label="Nombre del diseño"
+                  placeholder="Ejemplo: French cherry con perlas"
+                  value={title}
+                  isRequired
+                  status={
+                    (hasTriedUploadSubmit || titleBlurred) && !title.trim()
+                      ? {
+                          type: 'error',
+                          message:
+                            'Ponle un nombre corto al diseño (ejemplo: French perlado).',
+                        }
+                      : undefined
+                  }
+                  onBlur={() => setTitleBlurred(true)}
+                  onChange={(val) => {
+                    setTitle(val);
+                    if (uploadError && val.trim()) setUploadError(null);
+                  }}
+                  isDisabled={uploading}
+                />
+                <Selector
+                  label="Técnica o estilo"
+                  value={category}
+                  onChange={setCategory}
+                  options={GALLERY_CATEGORY_OPTIONS}
+                  isDisabled={uploading}
+                />
+              </Grid>
 
-            <HStack justify="end">
-              <Button
-                type="button"
-                label={uploading ? 'Subiendo foto…' : 'Publicar en galería'}
-                variant="primary"
-                size="sm"
-                icon={<Upload size={14} aria-hidden="true" />}
-                isLoading={uploading}
-                isDisabled={uploading || !previewDataUrl}
-                onClick={() => void handleUploadGalleryItem()}
-              />
-            </HStack>
-          </VStack>
+              <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
+                <Selector
+                  label="Servicio sugerido al tocar"
+                  value={serviceId}
+                  onChange={setServiceId}
+                  options={serviceOptions}
+                  isDisabled={uploading}
+                />
+                <TextInput
+                  label="Nota breve (opcional)"
+                  placeholder="Ejemplo: Largo M en punta almendra"
+                  value={caption}
+                  onChange={setCaption}
+                  isOptional
+                  isDisabled={uploading}
+                />
+              </Grid>
+
+              <HStack justify="end">
+                <Button
+                  type="submit"
+                  label={uploading ? 'Subiendo foto…' : 'Publicar en galería'}
+                  variant="primary"
+                  size="sm"
+                  icon={<Upload size={14} aria-hidden="true" />}
+                  isLoading={uploading}
+                  isDisabled={uploading}
+                />
+              </HStack>
+            </VStack>
+          </form>
 
           <Divider />
 

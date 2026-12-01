@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -147,16 +147,22 @@ export function OwnerPinCard({
 }: OwnerPinCardProps) {
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [newPinBlurred, setNewPinBlurred] = useState(false);
+  const [confirmPinBlurred, setConfirmPinBlurred] = useState(false);
+  const [hasTriedPinSubmit, setHasTriedPinSubmit] = useState(false);
   const [pinSaving, setPinSaving] = useState(false);
   const [pinSuccessMsg, setPinSuccessMsg] = useState<string | null>(null);
   const [pinErrorMsg, setPinErrorMsg] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const newPinInputRef = useRef<HTMLInputElement>(null);
+  const confirmPinInputRef = useRef<HTMLInputElement>(null);
 
   const handleToggleOwnerPin = (nextEnabled: boolean) => {
     setPinErrorMsg(null);
     setPinSuccessMsg(null);
     if (nextEnabled && !hasOwnerPin) {
       setPinErrorMsg('Primero crea un PIN de 4 a 6 números y pulsa "Guardar PIN".');
+      newPinInputRef.current?.focus();
       return;
     }
     onSyncOwnerPinEnabled(nextEnabled);
@@ -164,14 +170,17 @@ export function OwnerPinCard({
 
   const handleSaveOwnerPin = async () => {
     if (pinSaving) return;
+    setHasTriedPinSubmit(true);
     setPinErrorMsg(null);
     setPinSuccessMsg(null);
     if (!/^\d{4,6}$/.test(newPin)) {
       setPinErrorMsg('El PIN debe tener entre 4 y 6 números.');
+      newPinInputRef.current?.focus();
       return;
     }
     if (newPin !== confirmPin) {
       setPinErrorMsg('Los dos PIN no coinciden.');
+      confirmPinInputRef.current?.focus();
       return;
     }
     setPinSaving(true);
@@ -188,6 +197,9 @@ export function OwnerPinCard({
       await onRefresh();
       setNewPin('');
       setConfirmPin('');
+      setNewPinBlurred(false);
+      setConfirmPinBlurred(false);
+      setHasTriedPinSubmit(false);
       onSyncOwnerPinEnabled(true);
       setPinSuccessMsg(
         hasOwnerPin ? 'PIN de dueña actualizado y activado.' : 'PIN de dueña creado y activado.',
@@ -216,6 +228,9 @@ export function OwnerPinCard({
       await onRefresh();
       setNewPin('');
       setConfirmPin('');
+      setNewPinBlurred(false);
+      setConfirmPinBlurred(false);
+      setHasTriedPinSubmit(false);
       onSyncOwnerPinEnabled(false);
       setPinSuccessMsg('PIN de dueña borrado y desactivado.');
       onNotify('PIN borrado');
@@ -226,10 +241,14 @@ export function OwnerPinCard({
 
   const isPinLengthValid = /^\d{4,6}$/.test(newPin);
   const doPinsMatch = newPin === confirmPin;
-  const isPinSubmitDisabled = pinSaving || !isPinLengthValid || !doPinsMatch;
+  const showNewPinError = (hasTriedPinSubmit || newPinBlurred) && !isPinLengthValid;
+  const showConfirmPinError =
+    (hasTriedPinSubmit || confirmPinBlurred) &&
+    (confirmPin.length > 0 || hasTriedPinSubmit) &&
+    !doPinsMatch;
   const pinValidationHint =
     !isPinLengthValid || !doPinsMatch
-      ? confirmPin.length > 0 && isPinLengthValid && !doPinsMatch
+      ? (hasTriedPinSubmit || confirmPinBlurred) && isPinLengthValid && !doPinsMatch
         ? 'Los dos PIN no coinciden. Escribe el mismo PIN en ambos campos.'
         : 'Escribe un PIN de 4 a 6 números y confírmalo igual en ambos campos.'
       : 'Tu PIN se guarda protegido y nunca se muestra en pantalla.';
@@ -296,69 +315,102 @@ export function OwnerPinCard({
 
           <Divider />
 
-          <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
-            <TextInput
-              type="password"
-              label={hasOwnerPin ? 'Nuevo PIN (4 a 6 números)' : 'Crear PIN (4 a 6 números)'}
-              placeholder="••••"
-              inputMode="numeric"
-              autoComplete="new-password"
-              containerClassName="ad-pin-input"
-              value={newPin}
-              status={
-                newPin.length > 0 && !isPinLengthValid
-                  ? { type: 'error', message: 'El PIN debe tener entre 4 y 6 números.' }
-                  : undefined
-              }
-              onChange={(val) => setNewPin(val.replace(/\D/g, '').slice(0, 6))}
-            />
-            <TextInput
-              type="password"
-              label="Repite el PIN"
-              placeholder="••••"
-              inputMode="numeric"
-              autoComplete="new-password"
-              containerClassName="ad-pin-input"
-              value={confirmPin}
-              status={
-                confirmPin.length > 0 && !doPinsMatch
-                  ? { type: 'error', message: 'Los dos PIN no coinciden.' }
-                  : undefined
-              }
-              onChange={(val) => setConfirmPin(val.replace(/\D/g, '').slice(0, 6))}
-            />
-          </Grid>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveOwnerPin();
+            }}
+          >
+            <VStack gap={3}>
+              <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
+                <TextInput
+                  ref={newPinInputRef}
+                  type="password"
+                  label={hasOwnerPin ? 'Nuevo PIN (4 a 6 números)' : 'Crear PIN (4 a 6 números)'}
+                  placeholder="••••"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
+                  containerClassName="ad-pin-input"
+                  value={newPin}
+                  isRequired
+                  status={
+                    showNewPinError
+                      ? { type: 'error', message: 'El PIN debe tener entre 4 y 6 números.' }
+                      : undefined
+                  }
+                  onBlur={() => setNewPinBlurred(true)}
+                  onChange={(val) => {
+                    const next = val.replace(/\D/g, '').slice(0, 6);
+                    setNewPin(next);
+                    if (pinErrorMsg && /^\d{4,6}$/.test(next) && next === confirmPin) {
+                      setPinErrorMsg(null);
+                    }
+                  }}
+                />
+                <TextInput
+                  ref={confirmPinInputRef}
+                  type="password"
+                  label="Repite el PIN"
+                  placeholder="••••"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
+                  containerClassName="ad-pin-input"
+                  value={confirmPin}
+                  isRequired
+                  status={
+                    showConfirmPinError
+                      ? { type: 'error', message: 'Los dos PIN no coinciden.' }
+                      : undefined
+                  }
+                  onBlur={() => setConfirmPinBlurred(true)}
+                  onChange={(val) => {
+                    const next = val.replace(/\D/g, '').slice(0, 6);
+                    setConfirmPin(next);
+                    if (pinErrorMsg && /^\d{4,6}$/.test(newPin) && newPin === next) {
+                      setPinErrorMsg(null);
+                    }
+                  }}
+                />
+              </Grid>
 
-          <Text type="supporting" color="secondary" role="status">
-            {pinValidationHint}
-          </Text>
+              <Text type="supporting" color="secondary" role="status">
+                {pinValidationHint}
+              </Text>
 
-          <HStack gap={2} wrap="wrap">
-            <Button
-              type="button"
-              label={
-                pinSaving ? 'Guardando PIN…' : hasOwnerPin ? 'Cambiar PIN' : 'Guardar PIN'
-              }
-              variant="primary"
-              size="sm"
-              icon={<KeyRound size={14} aria-hidden="true" />}
-              isLoading={pinSaving}
-              isDisabled={isPinSubmitDisabled}
-              onClick={() => void handleSaveOwnerPin()}
-            />
-            {hasOwnerPin ? (
-              <Button
-                type="button"
-                label={pinSaving ? 'Borrando…' : 'Quitar PIN'}
-                variant="ghost"
-                size="sm"
-                icon={<Trash2 size={14} aria-hidden="true" />}
-                isLoading={pinSaving}
-                isDisabled={pinSaving}
-                onClick={() => setConfirmClearOpen(true)}
-              />
-            ) : null}
-          </HStack>
+              <HStack gap={2} wrap="wrap">
+                <Button
+                  type="submit"
+                  label={
+                    pinSaving ? 'Guardando PIN…' : hasOwnerPin ? 'Cambiar PIN' : 'Guardar PIN'
+                  }
+                  variant="primary"
+                  size="sm"
+                  icon={<KeyRound size={14} aria-hidden="true" />}
+                  isLoading={pinSaving}
+                  isDisabled={pinSaving}
+                />
+                {hasOwnerPin ? (
+                  <Button
+                    type="button"
+                    label={pinSaving ? 'Borrando…' : 'Quitar PIN'}
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={14} aria-hidden="true" />}
+                    isLoading={pinSaving}
+                    isDisabled={pinSaving}
+                    onClick={() => setConfirmClearOpen(true)}
+                  />
+                ) : null}
+              </HStack>
+            </VStack>
+          </form>
         </VStack>
       </SurfaceCard>
 

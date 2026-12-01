@@ -12,6 +12,9 @@ import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 export const dynamic = 'force-dynamic';
 
 const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store',
+} as const;
 
 export async function GET(request: NextRequest) {
   const rate = checkRateLimit({
@@ -26,6 +29,7 @@ export async function GET(request: NextRequest) {
       {
         status: 429,
         headers: {
+          ...NO_STORE_HEADERS,
           'Retry-After': String(rate.retryAfterSeconds),
           'X-RateLimit-Remaining': '0',
         },
@@ -36,7 +40,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   if (searchParams.get('schema') === '1') {
     return NextResponse.json(await buildWhatsAppFlowJsonSchema(), {
-      headers: { 'X-RateLimit-Remaining': String(rate.remaining) },
+      headers: { ...NO_STORE_HEADERS, 'X-RateLimit-Remaining': String(rate.remaining) },
     });
   }
 
@@ -44,7 +48,7 @@ export async function GET(request: NextRequest) {
   if (!expectedToken) {
     return NextResponse.json(
       { error: 'Token de verificación no configurado' },
-      { status: 403 },
+      { status: 403, headers: NO_STORE_HEADERS },
     );
   }
 
@@ -60,10 +64,13 @@ export async function GET(request: NextRequest) {
   ) {
     return new NextResponse(challenge, {
       status: 200,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      headers: { ...NO_STORE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
-  return NextResponse.json({ error: 'Token de verificación inválido' }, { status: 403 });
+  return NextResponse.json(
+    { error: 'Token de verificación inválido' },
+    { status: 403, headers: NO_STORE_HEADERS },
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -72,7 +79,10 @@ export async function POST(request: NextRequest) {
     const declaredBytes = Number(contentLengthHeader);
     if (Number.isFinite(declaredBytes) && declaredBytes > MAX_WEBHOOK_BODY_BYTES) {
       logWarn('webhook_whatsapp_payload_too_large', { declaredBytes });
-      return NextResponse.json({ error: 'Payload demasiado grande' }, { status: 413 });
+      return NextResponse.json(
+        { error: 'Payload demasiado grande' },
+        { status: 413, headers: NO_STORE_HEADERS },
+      );
     }
   }
 
@@ -81,14 +91,20 @@ export async function POST(request: NextRequest) {
     logWarn('webhook_whatsapp_payload_too_large', {
       actualBytes: Buffer.byteLength(rawBody, 'utf8'),
     });
-    return NextResponse.json({ error: 'Payload demasiado grande' }, { status: 413 });
+    return NextResponse.json(
+      { error: 'Payload demasiado grande' },
+      { status: 413, headers: NO_STORE_HEADERS },
+    );
   }
 
   const signature = request.headers.get('x-hub-signature-256');
 
   if (!(await verifyMetaWebhookSignatureAsync(rawBody, signature))) {
     logWarn('webhook_whatsapp_invalid_signature');
-    return NextResponse.json({ error: 'Firma inválida' }, { status: 401 });
+    return NextResponse.json(
+      { error: 'Firma inválida' },
+      { status: 401, headers: NO_STORE_HEADERS },
+    );
   }
 
   let rawJson: unknown;
@@ -96,7 +112,10 @@ export async function POST(request: NextRequest) {
     rawJson = rawBody ? (JSON.parse(rawBody) as unknown) : {};
   } catch (err) {
     logWarn('webhook_whatsapp_invalid_json', { error: err });
-    return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'JSON inválido' },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
   const summary = await processWhatsAppWebhookPayload(rawJson, {
@@ -104,19 +123,25 @@ export async function POST(request: NextRequest) {
   });
 
   if (!summary.parsed) {
-    return NextResponse.json({ received: true, parsed: false });
+    return NextResponse.json(
+      { received: true, parsed: false },
+      { headers: NO_STORE_HEADERS },
+    );
   }
 
-  return NextResponse.json({
-    received: true,
-    ...(summary.flowResult ? { result: summary.flowResult } : {}),
-    processed: {
-      messages: summary.processedMessages,
-      statuses: summary.processedStatuses,
-      echoes: summary.processedEchoes,
-      duplicates: summary.duplicatesSkipped,
-      usageIncremented: summary.usageIncremented,
-      attendanceConfirmed: summary.attendanceConfirmed,
+  return NextResponse.json(
+    {
+      received: true,
+      ...(summary.flowResult ? { result: summary.flowResult } : {}),
+      processed: {
+        messages: summary.processedMessages,
+        statuses: summary.processedStatuses,
+        echoes: summary.processedEchoes,
+        duplicates: summary.duplicatesSkipped,
+        usageIncremented: summary.usageIncremented,
+        attendanceConfirmed: summary.attendanceConfirmed,
+      },
     },
-  });
+    { headers: NO_STORE_HEADERS },
+  );
 }

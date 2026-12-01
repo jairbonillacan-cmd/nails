@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { ChevronUp } from 'lucide-react';
-import { formatDuration } from '@/lib/format';
+import { formatCurrency, formatDuration } from '@/lib/format';
 import { formatHoldClock } from './BookingChrome';
 import { BookingSummaryCard, type SummaryRow } from './BookingSummaryCard';
 import { formatServicePrice } from './bookingHelpers';
@@ -155,9 +155,11 @@ export function BookingStickyBar({
           onClick={onOpenSummary}
         >
           <Text className="lk-serif rb-bottom-total" hasTabularNumbers>
-            {hasSelectedService && totalPriceCents > 0
-              ? formatServicePrice(totalPriceCents, hasStartingPrice, currency)
-              : 'Elige un servicio'}
+            {!hasSelectedService
+              ? 'Elige un servicio'
+              : totalPriceCents === 0
+                ? formatCurrency(0, currency)
+                : formatServicePrice(totalPriceCents, hasStartingPrice, currency)}
           </Text>
           <Text type="supporting" color="accent" weight="semibold" className="rb-bottom-hint" hasTabularNumbers>
             {summaryProps.holdRemainingSec > 0 ? <BrandIcon name="duracion" size={1} label="Tiempo de apartado" /> : null}

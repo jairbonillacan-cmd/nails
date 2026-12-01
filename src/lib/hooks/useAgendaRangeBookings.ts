@@ -11,6 +11,7 @@ import type {
 import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
+  getAdminCacheSnapshot,
   invalidateAdminCache,
   prefetchAdminData,
   useAdminCachedQuery,
@@ -114,9 +115,25 @@ function mergeBookingsByFreshness(
   return Array.from(byId.values());
 }
 
-function mergeRecordsPreferringBase<T extends { id: string }>(
+function collectIncomingWinningBookingIds(
+  base: readonly BookingWithRelations[],
+  incoming: readonly BookingWithRelations[],
+): Set<string> {
+  const baseById = new Map(base.map((item) => [item.id, item]));
+  const winners = new Set<string>();
+  for (const item of incoming) {
+    const existing = baseById.get(item.id);
+    if (!existing || pickFresherBooking(existing, item) === item) {
+      winners.add(item.id);
+    }
+  }
+  return winners;
+}
+
+function mergeRecordsByBookingFreshness<T extends { id: string; bookingId: string | null }>(
   base: readonly T[],
   incoming: readonly T[],
+  incomingWonBookingIds: ReadonlySet<string>,
 ): T[] {
   if (incoming.length === 0) return [...base];
   const byId = new Map<string, T>();
@@ -124,7 +141,10 @@ function mergeRecordsPreferringBase<T extends { id: string }>(
     byId.set(item.id, item);
   }
   for (const item of incoming) {
-    if (!byId.has(item.id)) {
+    if (
+      !byId.has(item.id) ||
+      (item.bookingId !== null && incomingWonBookingIds.has(item.bookingId))
+    ) {
       byId.set(item.id, item);
     }
   }
@@ -149,10 +169,22 @@ export function mergeAgendaRangeData(params: {
       cashEntries: [...overviewCashEntries],
     };
   }
+  const incomingWonBookingIds = collectIncomingWinningBookingIds(
+    overviewBookings,
+    rangeData.bookings,
+  );
   return {
     bookings: mergeBookingsByFreshness(overviewBookings, rangeData.bookings),
-    paymentSplits: mergeRecordsPreferringBase(overviewSplits, rangeData.paymentSplits),
-    cashEntries: mergeRecordsPreferringBase(overviewCashEntries, rangeData.cashEntries),
+    paymentSplits: mergeRecordsByBookingFreshness(
+      overviewSplits,
+      rangeData.paymentSplits,
+      incomingWonBookingIds,
+    ),
+    cashEntries: mergeRecordsByBookingFreshness(
+      overviewCashEntries,
+      rangeData.cashEntries,
+      incomingWonBookingIds,
+    ),
   };
 }
 
@@ -217,7 +249,10 @@ export function useAgendaRangeBookings({
   );
 
   useEffect(() => {
-    if (!enabled || !windowRange || !query.data) return;
+    const key = requestUrl;
+    if (!key || !query.data) return;
+    const record = getAdminCacheSnapshot(key);
+    if (!record) return;
     if (typeof window === 'undefined') return;
     const stepDays = view === 'week' ? 7 : view === 'day' ? 7 : 14;
     const prevDateKey = shiftCalendarDateKey(dateKey, -stepDays);
@@ -257,7 +292,7 @@ export function useAgendaRangeBookings({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [enabled, windowRange, query.data, view, dateKey, staffFilter]);
+  }, [requestUrl, query.data, view, dateKey, staffFilter]);
 
   const merged = useMemo(
     () =>

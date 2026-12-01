@@ -30,6 +30,7 @@ import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useBookingAlertSound } from '@/lib/hooks/useBookingAlertSound';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 
 function resolveOnboardingStepIndex(step: string | undefined): number {
   const normalized = (step ?? '').trim().toLowerCase();
@@ -69,6 +70,14 @@ export default function AdminOnboardingPage() {
   >({});
 
   const isOwner = data?.session.user.role === 'owner';
+  const hasUnsavedOnboardingDraft = Boolean(
+    data &&
+      isOwner &&
+      (Object.keys(profileDraft).length > 0 ||
+        Object.keys(depositDraft).length > 0 ||
+        Object.keys(serviceDraftOverrides).length > 0),
+  );
+  useUnsavedChangesGuard(hasUnsavedOnboardingDraft);
 
   if (loading || !data) {
     return (
@@ -167,6 +176,9 @@ export default function AdminOnboardingPage() {
       }
       invalidateAdminDomain('settings', 'services');
       await refresh();
+      if (stepIndex === 0) setProfileDraft({});
+      if (stepIndex === 1) setDepositDraft(INITIAL_ONBOARDING_DEPOSIT);
+      if (stepIndex === 2) setServiceDraftOverrides({});
       goToStep(result.nextStep);
       setMaxReachedStep((prev) => Math.max(prev, result.nextStep));
       if (result.openNotifDialog) {

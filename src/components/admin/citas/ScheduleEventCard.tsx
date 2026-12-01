@@ -156,7 +156,7 @@ export function ScheduleEventCard({
           data-no-drag="true"
           label={busyBookingId === booking.id && busyStatus === 'confirmed' ? '…' : 'Confirmar'}
           size="sm"
-          variant="primary"
+          variant="secondary"
           icon={<Check size={12} aria-hidden="true" />}
           isLoading={busyBookingId === booking.id && busyStatus === 'confirmed'}
           isDisabled={isBusy}
@@ -171,7 +171,7 @@ export function ScheduleEventCard({
           data-no-drag="true"
           label="Cobrar"
           size="sm"
-          variant={isPastUnclosed ? 'primary' : 'secondary'}
+          variant="secondary"
           icon={<DollarSign size={12} aria-hidden="true" />}
           isDisabled={isBusy}
           onClick={() => onOpenCheckout(booking)}
@@ -361,7 +361,7 @@ export function ScheduleEventCard({
                   data-no-drag="true"
                   label="Cobrar"
                   size="sm"
-                  variant="primary"
+                  variant="secondary"
                   icon={<DollarSign size={12} aria-hidden="true" />}
                   isDisabled={isBusy}
                   onClick={() => onOpenCheckout(booking)}

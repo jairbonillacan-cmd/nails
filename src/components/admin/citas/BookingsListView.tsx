@@ -201,7 +201,7 @@ export function BookingsListView({
             <Button
               type="button"
               label="Nueva cita"
-              variant="primary"
+              variant="secondary"
               size="sm"
               icon={<Plus size={14} aria-hidden="true" />}
               onClick={onOpenNewBooking}

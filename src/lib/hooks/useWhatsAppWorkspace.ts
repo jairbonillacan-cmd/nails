@@ -684,13 +684,26 @@ export function useWhatsAppWorkspace({
         }
 
         invalidateAdminDomain('whatsapp');
-        void threadsQuery.revalidate();
         if (nextThreadId) {
           void fetchAdminJson<WhatsAppThreadDetailResponseDTO>(
             ADMIN_CACHE_KEYS.whatsappThreadDetail(nextThreadId),
           )
             .then((fresh) => {
-              mutateAdminCache(ADMIN_CACHE_KEYS.whatsappThreadDetail(nextThreadId), fresh);
+              mutateAdminCache<WhatsAppThreadDetailResponseDTO>(
+                ADMIN_CACHE_KEYS.whatsappThreadDetail(nextThreadId),
+                (current) => {
+                  if (!current || !json.message) return fresh;
+                  const existsInFresh = fresh.messages.some(
+                    (m) => m.id === json.message!.id,
+                  );
+                  return existsInFresh
+                    ? fresh
+                    : {
+                        ...fresh,
+                        messages: [...fresh.messages, json.message],
+                      };
+                },
+              );
             })
             .catch(() => undefined);
         }
@@ -714,7 +727,7 @@ export function useWhatsAppWorkspace({
         setIsSending(false);
       }
     },
-    [isSending, selectedThreadId, threadsQuery],
+    [isSending, selectedThreadId],
   );
 
   const retryMessage = useCallback(
@@ -876,7 +889,6 @@ export function useWhatsAppWorkspace({
           title: json.sideEffectSummary || 'Evento de WhatsApp simulado correctamente.',
         });
         invalidateAdminDomain('whatsapp');
-        void threadsQuery.revalidate();
         if (json.threadId) {
           void fetchAdminJson<WhatsAppThreadDetailResponseDTO>(
             ADMIN_CACHE_KEYS.whatsappThreadDetail(json.threadId),
@@ -886,14 +898,13 @@ export function useWhatsAppWorkspace({
             })
             .catch(() => undefined);
         }
-        void remindersQuery.revalidate();
         void refreshOverviewRef.current?.();
         return true;
       } finally {
         setIsSimulating(false);
       }
     },
-    [isSimulating, remindersQuery, threadsQuery],
+    [isSimulating],
   );
 
   return {

@@ -26,7 +26,10 @@ function getAllowedHostnames(requestHostname?: string | null): Set<string> {
       hosts.add('laikona.devand.net');
     }
   }
-  const cleanReqHost = requestHostname?.trim().toLowerCase().split(':')[0];
+  const cleanReqHost =
+    process.env.NODE_ENV !== 'production'
+      ? requestHostname?.trim().toLowerCase().split(':')[0]
+      : '';
   if (cleanReqHost) {
     hosts.add(cleanReqHost);
   }

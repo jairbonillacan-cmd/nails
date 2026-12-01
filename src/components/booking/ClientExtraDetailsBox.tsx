@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { BrandIcon } from '@/components/brand/BrandIcon';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -33,12 +34,19 @@ export function ClientExtraDetailsBox({
 }: ClientExtraDetailsBoxProps) {
   const hasAnyValue = Boolean(clientInstagram.trim() || clientEmail.trim() || clientBirthday.trim());
   const hasError = Boolean(emailError || birthdayError);
+  const [isOpen, setIsOpen] = useState(hasAnyValue || hasError);
+  const [wasError, setWasError] = useState(hasError);
+  if (hasError !== wasError) {
+    setWasError(hasError);
+    if (hasError) setIsOpen(true);
+  }
   const filledCount = [clientInstagram, clientEmail, clientBirthday].filter((v) => v.trim()).length;
 
   return (
     <Collapsible
       className="rb-extras"
-      defaultIsOpen={hasAnyValue || hasError}
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}
       trigger={
         <HStack gap={3} align="center" className="rb-extras-trigger">
           <VStack className="rb-extras-plus" align="center" justify="center" aria-hidden="true">

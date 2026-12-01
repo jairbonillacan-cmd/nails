@@ -18,6 +18,7 @@ import {
   PolicyError,
   SlotConflictError,
 } from '@/lib/repositories/db';
+import { runPostCommitSideEffects } from '@/lib/repositories/supabase-repo';
 import {
   checkEdgeAwareRateLimit,
   getRequestIp,
@@ -143,13 +144,17 @@ export async function POST(request: NextRequest) {
         booking.depositAmountCents || (settings.depositAmountCents ?? 0),
     });
 
-    void notifyTeamWebPush({
-      title: 'Nueva cita agendada',
-      body: `${booking.client.fullName} reservó ${booking.service.name} (${booking.bookingCode})`,
-      url: '/admin/citas',
-      tag: `booking-${booking.id}`,
-      staffId: booking.staffId,
-    }).catch(() => {});
+    await runPostCommitSideEffects(
+      notifyTeamWebPush({
+        title: 'Nueva cita agendada',
+        body: `${booking.client.fullName} reservó ${booking.service.name} (${booking.bookingCode})`,
+        url: '/admin/citas',
+        tag: `booking-${booking.id}`,
+        staffId: booking.staffId,
+      })
+        .then(() => undefined)
+        .catch(() => {}),
+    );
 
     return NextResponse.json(
       {

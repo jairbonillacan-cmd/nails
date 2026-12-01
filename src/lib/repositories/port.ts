@@ -102,6 +102,47 @@ export class PolicyError extends Error {
   }
 }
 
+export interface ActiveBookingRecoveryItem {
+  bookingCode: string;
+  serviceName: string;
+  staffName: string;
+  startAt: string;
+  manageUrl: string;
+}
+
+export class MaxActiveBookingsError extends PolicyError {
+  readonly activeBookings: ActiveBookingRecoveryItem[];
+
+  constructor(message: string, activeBookings: ActiveBookingRecoveryItem[]) {
+    super('MAX_ACTIVE_BOOKINGS', message);
+    this.name = 'MaxActiveBookingsError';
+    this.activeBookings = activeBookings;
+  }
+}
+
+const PORT_INSTAGRAM_HANDLE_RE = /^[a-zA-Z0-9._]{1,30}$/;
+
+export function normalizeInstagramHandle(
+  raw: string | null | undefined,
+): string | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const stripped = trimmed
+    .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
+    .replace(/^(?:www\.)?instagram\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@+/, '')
+    .trim();
+  if (!stripped || !PORT_INSTAGRAM_HANDLE_RE.test(stripped)) {
+    throw new PolicyError(
+      'INVALID_INSTAGRAM_HANDLE',
+      'Ingresa un usuario de Instagram válido (ej. @tu.usuario).',
+    );
+  }
+  return `@${stripped.toLowerCase()}`;
+}
+
 export interface OutboxEventRecord {
   id: string;
   eventType: string;
@@ -255,6 +296,15 @@ export interface CreateBookingAtomicInput {
   forceConfirmed?: boolean;
   redeemClientPackageId?: string | null;
   authenticatedClientPhoneE164?: string | null;
+  notifyEmail?: boolean;
+  notifyWhatsapp?: boolean;
+  enforceMaxActiveBookings?: boolean;
+  actor?: {
+    id: string;
+    email: string;
+    role: AdminRole;
+    fullName?: string;
+  };
 }
 
 export interface UpdateBookingStatusInput {
@@ -710,6 +760,7 @@ export interface SalonRepository {
     channelId: string,
   ): Promise<CalendarConnection | null>;
   staffMemberExists(staffId: string): Promise<boolean>;
+  getStaffMemberById(staffId: string): Promise<StaffMember | null>;
   getWhatsAppContactContextByPhones(
     phones: string[],
   ): Promise<WhatsAppContactContextData>;
@@ -954,7 +1005,10 @@ export interface SalonRepository {
     bookingId?: string | null;
   }): Promise<ClientPackage>;
   cancelClientPackage(clientPackageId: string): Promise<ClientPackage>;
-  expireUnpaidDepositBookings(nowMs?: number): Promise<{
+  expireUnpaidDepositBookings(
+    nowMs?: number,
+    options?: { limit?: number; deadlineMs?: number },
+  ): Promise<{
     expiredCount: number;
     bookingIds: string[];
   }>;

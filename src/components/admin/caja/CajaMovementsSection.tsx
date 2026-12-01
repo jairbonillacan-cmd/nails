@@ -341,8 +341,8 @@ export function CajaMovementsSection({
                               size="sm"
                               className="ad-caja-touch-btn"
                               href={agendaHref({
+                                ...(entry.bookingId ? { bookingId: entry.bookingId } : {}),
                                 ...(bookingDateKey ? { date: bookingDateKey } : {}),
-                                q: bookingMeta.bookingCode,
                               })}
                             />
                             {canViewClients &&

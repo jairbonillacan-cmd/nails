@@ -22,6 +22,7 @@ import {
   formatDateShortInTimezone,
   formatPhoneDisplay,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
 import type { CashRegisterEntry } from '@/lib/types';
 import { ActionRow, FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
@@ -181,7 +182,10 @@ export function CajaSummaryTab({
                       size="sm"
                       className="ad-caja-touch-btn"
                       icon={<CreditCard size={14} aria-hidden="true" />}
-                      href={agendaHref({ collect: row.bookingId })}
+                      href={agendaHref({
+                        collect: row.bookingId,
+                        date: getDateKeyInTimezone(new Date(row.startAt), tz),
+                      })}
                     />
                   </HStack>
                 }

@@ -129,6 +129,9 @@ export function CouponsSubSection({
                   label="Buscar código"
                   isLabelHidden
                   placeholder="Buscar código o destinataria..."
+                  autoCapitalize="none"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
                   value={query}
                   onChange={setQuery}
                   startIcon={<Search size={14} aria-hidden="true" />}

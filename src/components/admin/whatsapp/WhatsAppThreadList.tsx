@@ -249,7 +249,7 @@ export function WhatsAppThreadList({
                 <Button
                   type="button"
                   label="Reintentar"
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   onClick={onRefresh}
                 />
@@ -285,7 +285,7 @@ export function WhatsAppThreadList({
                   <Button
                     type="button"
                     label="Nuevo mensaje"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     icon={<SquarePen size={14} aria-hidden="true" />}
                     onClick={onOpenNewChat}
@@ -312,7 +312,7 @@ export function WhatsAppThreadList({
                     <Button
                       type="button"
                       label="Reintentar"
-                      variant="primary"
+                      variant="secondary"
                       size="md"
                       onClick={onRefresh}
                     />

@@ -14,15 +14,21 @@ import {
 } from '../availability/engine';
 import { checkManagePolicyWindow } from '../availability/policy';
 import {
+  DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD,
+  resolveInitialBookingPolicy,
+} from '../booking/no-show-policy';
+import {
   buildTouchUpBookingUrl,
   computeSuggestedTouchUpDateKey,
+  normalizeTouchUpDays,
 } from '../booking/recurrence';
+import { resolveCajaConfig } from '../caja/caja-config';
 import {
   isActiveBookingStatus,
   transitionBookingStatus,
 } from '../booking/state-machine';
 import { computeBookingBalance } from '../booking/balance';
-import { generateBookingCode, systemClock, type Clock } from '../clock';
+import { generateBookingCode, generateId, systemClock, type Clock } from '../clock';
 import {
   isSafeExternalProofUrl,
   isSafeInternalBookingMediaPath,
@@ -53,7 +59,11 @@ import {
 } from '../loyalty/packages';
 import { computeClientLoyaltySummary } from '../loyalty/stamps';
 import { shiftMetricDateKey } from '../metrics';
-import { shouldSkipWhatsappCascade } from '../notifications/cascade';
+import {
+  selectNextWaitlistCandidate,
+  shouldSkipWhatsappCascade,
+  WAITLIST_OFFER_TTL_MINUTES,
+} from '../notifications/cascade';
 import {
   canonicalizeWhatsAppPhoneE164,
   computeNotificationRetryAt,
@@ -145,11 +155,18 @@ import type {
   WhatsAppTemplateTriggerKey,
   WhatsAppThread,
 } from '../types';
+import {
+  dispatchSalonBookingAlert,
+  dispatchWaitlistPriorityOffer,
+} from './booking-alerts';
 import type { Database } from './database.types';
 import { createSupabaseAdminClient } from './supabase-client';
 import {
+  MaxActiveBookingsError,
+  normalizeInstagramHandle,
   PolicyError,
   SlotConflictError,
+  type ActiveBookingRecoveryItem,
   type AdjustInventoryInput,
   type AdminBookingsRangeData,
   type AdminOverviewData,
@@ -278,7 +295,7 @@ function mapLandingContent(raw: unknown): SalonSettings['landingContent'] {
   return parsed.success ? parsed.data : base;
 }
 
-function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
+function mapSettingsRowBase(row: Tables['salon_settings']['Row']): SalonSettings {
   return {
     id: 'default',
     name: row.name,
@@ -346,6 +363,16 @@ function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
     ...(typeof row.optimize_continuous_slots === 'boolean'
       ? { optimizeContinuousSlots: row.optimize_continuous_slots }
       : {}),
+    ...(typeof row.no_show_deposit_threshold === 'number'
+      ? { noShowDepositThreshold: row.no_show_deposit_threshold }
+      : { noShowDepositThreshold: DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD }),
+    ...(typeof row.owner_pin_enabled === 'boolean'
+      ? {
+          ownerPinEnabled:
+            row.owner_pin_enabled && Boolean(row.owner_pin_hash),
+        }
+      : { ownerPinEnabled: false }),
+    hasOwnerPin: Boolean(row.owner_pin_hash),
     landingContent: mapLandingContent(row.landing_content),
     whatsappBookingEnabled: row.whatsapp_booking_enabled,
     smsRemindersEnabled: row.sms_reminders_enabled,
@@ -363,7 +390,24 @@ function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
   };
 }
 
-function needsStaffAdminEmailFallback(
+function attachNonEnumerableOwnerPinHash(
+  settings: SalonSettings,
+  ownerPinHash: string | null | undefined,
+): SalonSettings {
+  Object.defineProperty(settings, 'ownerPinHash', {
+    value: ownerPinHash ?? null,
+    enumerable: false,
+    configurable: true,
+    writable: false,
+  });
+  return settings;
+}
+
+function mapSettingsRow(row: Tables['salon_settings']['Row']): SalonSettings {
+  return attachNonEnumerableOwnerPinHash(mapSettingsRowBase(row), row.owner_pin_hash);
+}
+
+export function needsSupabaseStaffAdminEmailFallback(
   staff: ReadonlyArray<Pick<StaffMember, 'notificationEmail'> | null | undefined>,
 ): boolean {
   if (!getRuntimeIntegrationStatus().resendConfigured) return false;
@@ -702,6 +746,8 @@ function mapWorkflowRow(
     messageTemplate: row.message_template,
   };
 }
+
+export const mapSupabaseWorkflowRow = mapWorkflowRow;
 
 function mapNotificationRow(
   row: Tables['scheduled_notifications']['Row'],
@@ -1367,6 +1413,140 @@ export async function runPostCommitSideEffects(
       clearTimeout(timerId);
     }
   }
+}
+
+export async function persistSupabaseScheduledNotifications(
+  logs: ScheduledNotification[],
+  clientOverride?: SupabaseClient<Database>,
+): Promise<void> {
+  if (logs.length === 0) return;
+  const supabase = clientOverride ?? createSupabaseAdminClient();
+  await supabase.from('scheduled_notifications').insert(
+    logs.map((log) => ({
+      booking_id: log.bookingId,
+      client_id: log.clientId ?? null,
+      workflow_id: log.workflowId,
+      trigger_key: log.triggerKey ?? null,
+      channel: log.channel,
+      recipient: log.recipient,
+      scheduled_for: log.scheduledFor,
+      status: log.status,
+      delivery_status:
+        log.deliveryStatus ??
+        (log.status === 'sent'
+          ? 'sent'
+          : log.status === 'failed'
+            ? 'failed'
+            : log.status === 'pending'
+              ? 'queued'
+              : null),
+      subject: log.subject,
+      preview_text: log.previewText,
+      body_text: log.bodyText ?? log.previewText,
+      provider_message_id: log.providerMessageId,
+      error_message: log.errorMessage,
+      attempts: log.attempts ?? (log.status === 'pending' ? 0 : 1),
+      max_attempts: log.maxAttempts ?? 3,
+      next_retry_at: log.nextRetryAt ?? null,
+      last_attempt_at: log.lastAttemptAt ?? (log.sentAt ?? null),
+      sent_at: log.sentAt,
+    })),
+  );
+}
+
+async function assignAndDispatchSupabaseWaitlistOffer(params: {
+  supabase: SupabaseClient<Database>;
+  vacatedSlot: { id: string | null; serviceId: string; staffId: string; startAt: string };
+  settings: SalonSettings;
+  nowMs?: number;
+}): Promise<void> {
+  const { supabase, vacatedSlot, settings } = params;
+  const nowMs = params.nowMs ?? Date.now();
+  const slotStartMs = Date.parse(vacatedSlot.startAt);
+  if (!Number.isFinite(slotStartMs) || slotStartMs <= nowMs) return;
+
+  const tz = settings.timezone || 'America/Mexico_City';
+  const dateKey = getDateKeyInTimezone(new Date(vacatedSlot.startAt), tz);
+  const waitingRes = await supabase
+    .from('waitlist_entries')
+    .select('*')
+    .eq('status', 'waiting')
+    .eq('service_id', vacatedSlot.serviceId);
+  const waitingEntries = (waitingRes.data ?? []).map(mapWaitlistRow);
+  const candidate = selectNextWaitlistCandidate(waitingEntries, {
+    serviceId: vacatedSlot.serviceId,
+    staffId: vacatedSlot.staffId,
+    dateKey,
+    nowMs,
+  });
+  if (!candidate) return;
+
+  const nowIso = new Date(nowMs).toISOString();
+  const offerToken = generateId('wlo');
+  const offerExpiresAt = new Date(
+    nowMs + WAITLIST_OFFER_TTL_MINUTES * 60_000,
+  ).toISOString();
+
+  const { data: claimedRow } = await supabase
+    .from('waitlist_entries')
+    .update({
+      status: 'notified',
+      notified_at: nowIso,
+      priority_offer_token: offerToken,
+      priority_offer_expires_at: offerExpiresAt,
+      priority_offer_slot_start_at: vacatedSlot.startAt,
+      priority_offer_staff_id: vacatedSlot.staffId,
+    })
+    .eq('id', candidate.id)
+    .eq('status', 'waiting')
+    .select('id')
+    .maybeSingle();
+  if (!claimedRow?.id) return;
+
+  const normalizedPhone = normalizePhoneE164(candidate.clientPhoneE164);
+  const [serviceRes, staffRes, clientsRes] = await Promise.all([
+    supabase
+      .from('services')
+      .select('id, name, slug')
+      .eq('id', vacatedSlot.serviceId)
+      .maybeSingle(),
+    supabase
+      .from('staff_members')
+      .select('id, name')
+      .eq('id', vacatedSlot.staffId)
+      .maybeSingle(),
+    normalizedPhone
+      ? supabase
+          .from('clients')
+          .select('id, phone_e164, email')
+          .in('phone_e164', phoneLookupVariants(normalizedPhone))
+      : Promise.resolve({
+          data: [] as Array<{ id: string; phone_e164: string; email: string | null }>,
+        }),
+  ]);
+  const matchedClient = (clientsRes.data ?? []).find((row) =>
+    phonesMatchE164(row.phone_e164, candidate.clientPhoneE164),
+  );
+
+  await dispatchWaitlistPriorityOffer(
+    {
+      entryId: candidate.id,
+      bookingId: vacatedSlot.id,
+      clientId: matchedClient?.id ?? null,
+      clientName: candidate.clientName,
+      clientPhoneE164: candidate.clientPhoneE164,
+      clientEmail: candidate.clientEmail ?? matchedClient?.email ?? null,
+      serviceName: serviceRes.data?.name ?? 'Servicio',
+      serviceSlug: serviceRes.data?.slug ?? 'servicio',
+      staffName: staffRes.data?.name ?? 'Profesional',
+      slotStartAt: vacatedSlot.startAt,
+      dateKey,
+      offerToken,
+      offerExpiresAt,
+      settings,
+    },
+    (log) => persistSupabaseScheduledNotifications([log], supabase),
+  );
 }
 
 async function hydrateBookingRowWithClient(
@@ -2118,6 +2298,7 @@ function buildEmptyClientPortalSnapshot(phoneE164: string): ClientPortalSnapshot
 function assembleClientPortalSnapshot(params: {
   client: ClientProfile;
   timezone: string;
+  touchUpDays?: number | null;
   bookingRows: Tables['bookings']['Row'][];
   bookingAddonRows: Tables['booking_addons']['Row'][];
   serviceRows: Tables['services']['Row'][];
@@ -2128,6 +2309,7 @@ function assembleClientPortalSnapshot(params: {
   nowMs: number;
 }): ClientPortalSnapshotDTO {
   const tz = params.timezone.trim() || 'America/Mexico_City';
+  const touchUpDays = normalizeTouchUpDays(params.touchUpDays);
   const todayKey = getDateKeyInTimezone(new Date(params.nowMs), tz);
   const serviceById = new Map(
     params.serviceRows.map((row) => {
@@ -2152,7 +2334,7 @@ function assembleClientPortalSnapshot(params: {
       const staffBookingSlug = st?.bookingSlug ?? '';
       const rawSuggestedDateKey = computeSuggestedTouchUpDateKey({
         startAt: b.startAt,
-        daysAhead: 21,
+        touchUpDays,
         timezone: tz,
       });
       const suggestedDateKey =
@@ -2235,6 +2417,7 @@ function assembleAdminBookingsRangeResult(params: {
   bookingAddonRows: Tables['booking_addons']['Row'][];
   serviceRows: Tables['services']['Row'][];
   staffRows: Tables['staff_members']['Row'][];
+  staffServiceRows?: Tables['staff_services']['Row'][];
   clientRows: Tables['clients']['Row'][];
   splitRows: Tables['payment_splits']['Row'][];
   cashRows: Tables['cash_register_entries']['Row'][];
@@ -2251,9 +2434,10 @@ function assembleAdminBookingsRangeResult(params: {
       return [mapped.id, mapped];
     }),
   );
+  const staffLinks = params.staffServiceRows ?? [];
   const staffById = new Map<string, StaffMember>(
     params.staffRows.map((row) => {
-      const mapped = mapStaffRow(row, []);
+      const mapped = mapStaffRow(row, staffLinks);
       return [mapped.id, mapped];
     }),
   );
@@ -2886,6 +3070,9 @@ export function createSupabaseRepository(
       funnelEventsRes,
       whatsappThreadsRes,
       whatsappMessagesRes,
+      servicePackagesRes,
+      clientPackagesRes,
+      pushSubscriptionsRes,
     ] = await Promise.all([
       supabase.from('audit_logs').select('*'),
       supabase.from('booking_payments').select('*'),
@@ -2895,6 +3082,9 @@ export function createSupabaseRepository(
       supabase.from('funnel_events').select('*'),
       supabase.from('whatsapp_threads').select('*'),
       supabase.from('whatsapp_messages').select('*'),
+      supabase.from('service_packages').select('*'),
+      supabase.from('client_packages').select('*'),
+      supabase.from('push_subscriptions').select('*'),
     ]);
 
     const staffLinks = staffServicesRes.data ?? [];
@@ -2941,6 +3131,9 @@ export function createSupabaseRepository(
       whatsappThreads: (whatsappThreadsRes.data ?? []).map(mapWhatsAppThreadRow),
       whatsappMessages: (whatsappMessagesRes.data ?? []).map(mapWhatsAppMessageRow),
       funnelEvents: (funnelEventsRes.data ?? []).map(mapFunnelEventRow),
+      servicePackages: (servicePackagesRes.data ?? []).map(mapServicePackageRow),
+      clientPackages: (clientPackagesRes.data ?? []).map(mapClientPackageRow),
+      pushSubscriptions: (pushSubscriptionsRes.data ?? []).map(mapPushSubscriptionRow),
     };
   }
 
@@ -2991,6 +3184,9 @@ export function createSupabaseRepository(
           ),
           serviceRows: asBundleRows<Tables['services']['Row']>(bundle.services),
           staffRows: asBundleRows<Tables['staff_members']['Row']>(bundle.staff),
+          staffServiceRows: asBundleRows<Tables['staff_services']['Row']>(
+            bundle.staff_services,
+          ),
           clientRows: asBundleRows<Tables['clients']['Row']>(bundle.clients),
           splitRows: asBundleRows<Tables['payment_splits']['Row']>(
             bundle.payment_splits,
@@ -3043,13 +3239,18 @@ export function createSupabaseRepository(
     const staffQuery = effectiveStaffId
       ? supabase.from('staff_members').select('*').eq('id', effectiveStaffId)
       : supabase.from('staff_members').select('*');
+    const staffServicesQuery = effectiveStaffId
+      ? supabase.from('staff_services').select('*').eq('staff_id', effectiveStaffId)
+      : supabase.from('staff_services').select('*');
 
-    const [settingsRes, bookingsRes, servicesRes, staffRes] = await Promise.all([
-      supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
-      bookingsQuery,
-      supabase.from('services').select('*'),
-      staffQuery,
-    ]);
+    const [settingsRes, bookingsRes, servicesRes, staffRes, staffServicesRes] =
+      await Promise.all([
+        supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
+        bookingsQuery,
+        supabase.from('services').select('*'),
+        staffQuery,
+        staffServicesQuery,
+      ]);
 
     const timezone = settingsRes.data?.timezone || 'America/Mexico_City';
     const rawBookingRows = bookingsRes.data ?? [];
@@ -3069,43 +3270,13 @@ export function createSupabaseRepository(
       return { bookings: [], paymentSplits: [], cashEntries: [], timezone };
     }
 
-    const services = (servicesRes.data ?? []).map(mapServiceRow);
-    const servicesById = new Map<string, Service>(services.map((s) => [s.id, s]));
     const bookingIds = filteredRows.map((row) => row.id);
     const clientIds = Array.from(new Set(filteredRows.map((row) => row.client_id)));
 
-    const candidateAddonBookingIds = includePayments
-      ? filteredRows
-          .filter((row) => {
-            const baseService = servicesById.get(row.service_id);
-            if (!baseService) return false;
-            const extraIds = Array.isArray(row.extra_service_ids)
-              ? row.extra_service_ids
-              : [];
-            let expectedPrice = baseService.priceCents;
-            let expectedDuration = baseService.durationMinutes;
-            for (const extraId of extraIds) {
-              const extraService = servicesById.get(extraId);
-              if (extraService) {
-                expectedPrice += extraService.priceCents;
-                expectedDuration += extraService.durationMinutes;
-              }
-            }
-            return (
-              row.subtotal_cents !== expectedPrice ||
-              row.total_duration_minutes !== expectedDuration
-            );
-          })
-          .map((row) => row.id)
-      : bookingIds;
-
     const [clientsRes, addonsRes, splitsRes, cashRes] = await Promise.all([
       supabase.from('clients').select('*').in('id', clientIds),
-      candidateAddonBookingIds.length > 0
-        ? supabase
-            .from('booking_addons')
-            .select('*')
-            .in('booking_id', candidateAddonBookingIds)
+      bookingIds.length > 0
+        ? supabase.from('booking_addons').select('*').in('booking_id', bookingIds)
         : Promise.resolve({ data: [] as Tables['booking_addons']['Row'][] }),
       includePayments
         ? supabase.from('payment_splits').select('*').in('booking_id', bookingIds)
@@ -3125,6 +3296,7 @@ export function createSupabaseRepository(
       bookingAddonRows: addonsRes.data ?? [],
       serviceRows: servicesRes.data ?? [],
       staffRows: staffRes.data ?? [],
+      staffServiceRows: staffServicesRes.data ?? [],
       clientRows: clientsRes.data ?? [],
       splitRows: splitsRes.data ?? [],
       cashRows: cashRes.data ?? [],
@@ -3751,6 +3923,7 @@ export function createSupabaseRepository(
           bookingAddonsRes,
           clientsRes,
           paymentSplitsRes,
+          bookingCashRes,
           reviewsRes,
           loyaltyStampsRes,
           notificationsRes,
@@ -3776,6 +3949,9 @@ export function createSupabaseRepository(
             ? supabase.from('payment_splits').select('*').in('booking_id', bookingIds)
             : Promise.resolve({ data: [] as Tables['payment_splits']['Row'][] }),
           bookingIds.length > 0
+            ? supabase.from('cash_register_entries').select('*').in('booking_id', bookingIds)
+            : Promise.resolve({ data: [] as Tables['cash_register_entries']['Row'][] }),
+          bookingIds.length > 0
             ? supabase.from('booking_reviews').select('*').in('booking_id', bookingIds)
             : Promise.resolve({ data: [] as Tables['booking_reviews']['Row'][] }),
           loyaltyPrograms.length > 0 && clientIds.length > 0
@@ -3792,6 +3968,18 @@ export function createSupabaseRepository(
                 data: [] as Tables['scheduled_notifications']['Row'][],
               }),
         ]);
+
+        const cashById = new Map<string, CashRegisterEntry>();
+        for (const row of cashRes.data ?? []) {
+          if (row.staff_id === ownStaffId) {
+            cashById.set(row.id, mapCashEntryRow(row));
+          }
+        }
+        for (const row of bookingCashRes.data ?? []) {
+          if (row.booking_id && bookingIdSet.has(row.booking_id) && !cashById.has(row.id)) {
+            cashById.set(row.id, mapCashEntryRow(row));
+          }
+        }
 
         const staffLinks = staffServicesRes.data ?? [];
         const staff = (staffRes.data ?? [])
@@ -3847,9 +4035,7 @@ export function createSupabaseRepository(
           reviews,
           inventory: [],
           inventoryMovements: [],
-          cashEntries: (cashRes.data ?? [])
-            .filter((row) => row.staff_id === ownStaffId)
-            .map(mapCashEntryRow),
+          cashEntries: Array.from(cashById.values()),
           paymentSplits: (paymentSplitsRes.data ?? [])
             .map(mapPaymentSplitRow)
             .filter((s) => bookingIdSet.has(s.bookingId)),
@@ -4782,12 +4968,21 @@ export function createSupabaseRepository(
           const rawClient = bundle.client;
           if (isTypedRow<Tables['clients']['Row']>(rawClient)) {
             const rawProgram = bundle.loyalty_program;
+            const rawTouchUpDays =
+              typeof bundle.touch_up_days === 'number' ||
+              typeof bundle.touch_up_days === 'string'
+                ? Number(bundle.touch_up_days)
+                : undefined;
             return assembleClientPortalSnapshot({
               client: mapClientRow(rawClient),
               timezone:
                 typeof bundle.timezone === 'string' && bundle.timezone.trim()
                   ? bundle.timezone.trim()
                   : 'America/Mexico_City',
+              touchUpDays:
+                rawTouchUpDays !== undefined && Number.isFinite(rawTouchUpDays)
+                  ? rawTouchUpDays
+                  : undefined,
               bookingRows: asBundleRows<Tables['bookings']['Row']>(bundle.bookings),
               bookingAddonRows: asBundleRows<Tables['booking_addons']['Row']>(
                 bundle.booking_addons,
@@ -4859,6 +5054,7 @@ export function createSupabaseRepository(
       return assembleClientPortalSnapshot({
         client,
         timezone: settings.timezone || 'America/Mexico_City',
+        touchUpDays: settings.landingContent?.touchUpDays,
         bookingRows,
         bookingAddonRows: bookingAddonsRes.data ?? [],
         serviceRows: servicesRes.data ?? [],
@@ -5052,6 +5248,18 @@ export function createSupabaseRepository(
       return Boolean(data?.id);
     },
 
+    async getStaffMemberById(staffId: string): Promise<StaffMember | null> {
+      const trimmed = staffId.trim();
+      if (!trimmed) return null;
+      const supabase = getClient();
+      const [staffRes, linksRes] = await Promise.all([
+        supabase.from('staff_members').select('*').eq('id', trimmed).maybeSingle(),
+        supabase.from('staff_services').select('*').eq('staff_id', trimmed),
+      ]);
+      if (!staffRes.data) return null;
+      return mapStaffRow(staffRes.data, linksRes.data ?? []);
+    },
+
     async getWhatsAppContactContextByPhones(
       phones: string[],
     ): Promise<WhatsAppContactContextData> {
@@ -5185,7 +5393,6 @@ export function createSupabaseRepository(
           'id, booking_code, service_id, staff_id, client_id, start_at, end_at, occupied_start_at, occupied_end_at, total_duration_minutes, subtotal_cents, discount_cents, total_price_cents, deposit_amount_cents, status, source, utm_source, utm_medium, utm_campaign, cancellation_reason, created_at, updated_at',
         );
       if (scopeStaffId) bookingsQuery = bookingsQuery.eq('staff_id', scopeStaffId);
-      if (bufferedFromIso) bookingsQuery = bookingsQuery.gte('start_at', bufferedFromIso);
       if (bufferedToIso) bookingsQuery = bookingsQuery.lte('start_at', bufferedToIso);
 
       let reviewsQuery = supabase
@@ -5626,6 +5833,65 @@ export function createSupabaseRepository(
             }
           : ctx;
 
+      const phoneE164 = normalizePhoneE164(params.clientPhone);
+      const normalizedInstagram = normalizeInstagramHandle(params.clientInstagram) ?? null;
+      const nowIso = clock.now().toISOString();
+      const existingClientRes = await supabase
+        .from('clients')
+        .select('*')
+        .in('phone_e164', phoneLookupVariants(phoneE164));
+      const existingClientRow = (existingClientRes.data ?? []).find((row) =>
+        phonesMatchE164(row.phone_e164, phoneE164),
+      );
+
+      if (params.enforceMaxActiveBookings && existingClientRow) {
+        const maxActive = settings.maxActiveBookingsPerClient ?? 3;
+        const clientBookingsRes = await supabase
+          .from('bookings')
+          .select('id, booking_code, service_id, staff_id, start_at, end_at, status, manage_token')
+          .eq('client_id', existingClientRow.id)
+          .in('status', ['pending_payment', 'pending_confirmation', 'confirmed'])
+          .gt('end_at', nowIso)
+          .order('start_at', { ascending: true });
+        const activeFutureBookings = (clientBookingsRes.data ?? []).filter(
+          (b) => isActiveBookingStatus(b.status) && Date.parse(b.end_at) > clock.nowMs(),
+        );
+        if (activeFutureBookings.length >= maxActive) {
+          const serviceNameMap = new Map<string, string>([
+            [service.id, service.name],
+            ...extraServices.map((s) => [s.id, s.name] as const),
+          ]);
+          const missingServiceIds = Array.from(
+            new Set(
+              activeFutureBookings
+                .map((b) => b.service_id)
+                .filter((id) => !serviceNameMap.has(id)),
+            ),
+          );
+          if (missingServiceIds.length > 0) {
+            const srvRes = await supabase
+              .from('services')
+              .select('id, name')
+              .in('id', missingServiceIds);
+            for (const srvRow of srvRes.data ?? []) {
+              serviceNameMap.set(srvRow.id, srvRow.name);
+            }
+          }
+          const staffNameMap = new Map(ctx.staffMembers.map((st) => [st.id, st.name] as const));
+          const activeBookings: ActiveBookingRecoveryItem[] = activeFutureBookings.map((b) => ({
+            bookingCode: b.booking_code,
+            serviceName: serviceNameMap.get(b.service_id) ?? 'Servicio',
+            staffName: staffNameMap.get(b.staff_id) ?? 'Profesional',
+            startAt: b.start_at,
+            manageUrl: `/cita/${b.manage_token}`,
+          }));
+          throw new MaxActiveBookingsError(
+            `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Cancela o reagenda una cita existente antes de agendar otra.`,
+            activeBookings,
+          );
+        }
+      }
+
       const slot = resolveBookableSlotOrThrow({
         ctx: ctxForSlot,
         startAt: params.startAt,
@@ -5639,22 +5905,18 @@ export function createSupabaseRepository(
       let appliedCouponCode: string | null = null;
       let appliedCouponId: string | null = null;
       if (params.couponCode?.trim()) {
-        const couponCheck = await validateCouponCode(params.couponCode, subtotalCents);
-        if (couponCheck.valid) {
-          discountCents = couponCheck.discountCents;
-          appliedCouponCode = couponCheck.coupon.code;
-          appliedCouponId = couponCheck.coupon.id;
+        const couponCheck = await validateCouponCode(
+          params.couponCode,
+          subtotalCents,
+          existingClientRow?.id ?? null,
+        );
+        if (!couponCheck.valid) {
+          throw new PolicyError('COUPON_INVALID', couponCheck.error);
         }
+        discountCents = couponCheck.discountCents;
+        appliedCouponCode = couponCheck.coupon.code;
+        appliedCouponId = couponCheck.coupon.id;
       }
-
-      const phoneE164 = normalizePhoneE164(params.clientPhone);
-      const normalizedInstagram = normalizeOptionalInstagram(params.clientInstagram);
-      const nowIso = clock.now().toISOString();
-      const existingClientRes = await supabase
-        .from('clients')
-        .select('*')
-        .eq('phone_e164', phoneE164)
-        .maybeSingle();
 
       let clientId = '';
       let clientProfile: ClientProfile | null = null;
@@ -5675,8 +5937,8 @@ export function createSupabaseRepository(
         };
       };
 
-      if (existingClientRes.data) {
-        const synced = await syncExistingBookingClient(existingClientRes.data);
+      if (existingClientRow) {
+        const synced = await syncExistingBookingClient(existingClientRow);
         clientId = synced.clientId;
         clientProfile = synced.clientProfile;
       } else {
@@ -5700,10 +5962,12 @@ export function createSupabaseRepository(
           const racedClientRes = await supabase
             .from('clients')
             .select('*')
-            .eq('phone_e164', phoneE164)
-            .maybeSingle();
-          if (racedClientRes.data) {
-            const synced = await syncExistingBookingClient(racedClientRes.data);
+            .in('phone_e164', phoneLookupVariants(phoneE164));
+          const racedRow = (racedClientRes.data ?? []).find((row) =>
+            phonesMatchE164(row.phone_e164, phoneE164),
+          );
+          if (racedRow) {
+            const synced = await syncExistingBookingClient(racedRow);
             clientId = synced.clientId;
             clientProfile = synced.clientProfile;
           }
@@ -5761,21 +6025,19 @@ export function createSupabaseRepository(
         discountCents += packageDiscountCents;
       }
 
-      const needsManualConfirm =
-        !params.forceConfirmed &&
-        (service.requiresConfirmation ||
-          (!redeemedPackage &&
-            service.depositRequired &&
-            settings.paymentMode === 'manual_transfer'));
-      const status = needsManualConfirm ? 'pending_confirmation' : 'confirmed';
+      const { depositAmountCents, status, noShowPolicy } = resolveInitialBookingPolicy({
+        paymentMode: settings.paymentMode,
+        settingsDepositAmountCents: settings.depositAmountCents,
+        noShowDepositThreshold: settings.noShowDepositThreshold,
+        service,
+        extraServices,
+        clientNoShowCount: clientProfile.noShowCount,
+        hasRedeemedPackage: Boolean(redeemedPackage),
+        forceConfirmed: params.forceConfirmed,
+      });
       let bookingCode = generateBookingCode(clock);
       let manageToken = clock.randomUUID().replace(/-/g, '');
       const totalPriceCents = Math.max(0, subtotalCents - discountCents);
-      const depositAmountCents = redeemedPackage
-        ? 0
-        : service.depositRequired
-          ? service.depositAmountCents
-          : 0;
 
       const initialInspoPhotoUrl =
         validatedInspo.kind === 'url' ? validatedInspo.url : null;
@@ -5856,6 +6118,21 @@ export function createSupabaseRepository(
           'No se pudo guardar la cita. Intenta de nuevo.',
         );
         throw new PolicyError(pgErr.code || 'BOOKING_FAILED', pgErr.message);
+      }
+
+      if (params.idempotencyKey) {
+        const postRpcRow = await supabase
+          .from('bookings')
+          .select('idempotency_key, manage_token')
+          .eq('id', createdBookingId)
+          .maybeSingle();
+        if (
+          postRpcRow.data &&
+          postRpcRow.data.idempotency_key === params.idempotencyKey &&
+          postRpcRow.data.manage_token !== manageToken
+        ) {
+          return getBookingByIdHydrated(createdBookingId);
+        }
       }
 
       if (redeemedPackage) {
@@ -6051,11 +6328,31 @@ export function createSupabaseRepository(
         createdBookingRes.data,
         createdAddonsRes.data ?? [],
       );
+      if (
+        customPrice !== null &&
+        customPrice !== computedTotals.subtotalCents &&
+        params.actor
+      ) {
+        await supabase.from('audit_logs').insert({
+          actor_id: params.actor.id,
+          actor_email: params.actor.email,
+          actor_role: params.actor.role,
+          action: 'booking_price_override',
+          entity_type: 'booking',
+          entity_id: createdBooking.id,
+          metadata: {
+            bookingCode: createdBooking.bookingCode,
+            computedSubtotalCents: computedTotals.subtotalCents,
+            customPriceCents: customPrice,
+          },
+        });
+      }
       const staffMember =
         ctx.staffMembers.find((member) => member.id === createdBooking.staffId) ??
         buildFallbackStaffForBooking(createdBooking, settings.defaultCommissionPercent);
       const hydrated: BookingWithRelations = {
         ...createdBooking,
+        ...(noShowPolicy.requiresMandatoryDeposit ? { noShowPolicyEnforced: true } : {}),
         service,
         staff: staffMember,
         client: clientProfile,
@@ -6064,7 +6361,16 @@ export function createSupabaseRepository(
       const connection = ctx.calendarConnections.find(
         (c) => c.staffId === hydrated.staffId && c.isConnected,
       );
-      const enabledWorkflows = (workflowsRes.data ?? []).map(mapWorkflowRow);
+      const enabledWorkflows = (workflowsRes.data ?? [])
+        .map(mapWorkflowRow)
+        .map((wf) => ({
+          ...wf,
+          channels: wf.channels.filter((ch) => {
+            if (ch === 'email' && params.notifyEmail === false) return false;
+            if (ch === 'whatsapp' && params.notifyWhatsapp === false) return false;
+            return true;
+          }),
+        }));
 
       await dispatchOutboxEvent({
         type: 'Realtime',
@@ -6089,7 +6395,7 @@ export function createSupabaseRepository(
           },
         });
 
-        const activeAdmins = needsStaffAdminEmailFallback([hydrated.staff])
+        const activeAdmins = needsSupabaseStaffAdminEmailFallback([hydrated.staff])
           ? await this.listActiveAdminUsers()
           : ([] as AdminUser[]);
         await dispatchOutboxEvent({
@@ -6487,7 +6793,11 @@ export function createSupabaseRepository(
         payload: { staffId: hydrated.staffId, startAt: hydrated.startAt },
       });
 
-      if (calendarEffects.length > 0 || notifyEffects.length > 0) {
+      if (
+        calendarEffects.length > 0 ||
+        notifyEffects.length > 0 ||
+        transition.nextStatus === 'canceled'
+      ) {
         const postCommitTask = (async () => {
           const [calRes, workflowsRes] = await Promise.all([
             calendarEffects.length > 0
@@ -6528,7 +6838,7 @@ export function createSupabaseRepository(
           }
 
           const activeAdmins =
-            notifyEffects.length > 0 && needsStaffAdminEmailFallback([hydrated.staff])
+            notifyEffects.length > 0 && needsSupabaseStaffAdminEmailFallback([hydrated.staff])
               ? await this.listActiveAdminUsers()
               : ([] as AdminUser[]);
           for (const effect of notifyEffects) {
@@ -6541,6 +6851,29 @@ export function createSupabaseRepository(
               reason: hydrated.cancellationReason ?? undefined,
               adminUsers: activeAdmins,
               onLogs: persistScheduledNotifications,
+            });
+          }
+
+          if (transition.nextStatus === 'canceled') {
+            if (params.recordedBy === 'Clienta') {
+              await dispatchSalonBookingAlert({
+                booking: hydrated,
+                settings,
+                kind: 'canceled',
+                reason: hydrated.cancellationReason ?? undefined,
+                onLogs: persistScheduledNotifications,
+              });
+            }
+            await assignAndDispatchSupabaseWaitlistOffer({
+              supabase,
+              vacatedSlot: {
+                id: hydrated.id,
+                serviceId: hydrated.serviceId,
+                staffId: hydrated.staffId,
+                startAt: hydrated.startAt,
+              },
+              settings,
+              nowMs: clock.nowMs(),
             });
           }
         })();
@@ -6711,7 +7044,7 @@ export function createSupabaseRepository(
         const proofPostCommitTask = (async () => {
           const [proofSettings, activeAdmins] = await Promise.all([
             getSalonSettings(),
-            needsStaffAdminEmailFallback([hydrated.staff])
+            needsSupabaseStaffAdminEmailFallback([hydrated.staff])
               ? this.listActiveAdminUsers()
               : Promise.resolve([] as AdminUser[]),
           ]);
@@ -6839,7 +7172,7 @@ export function createSupabaseRepository(
       });
 
       const postCommitTask = (async () => {
-        const needsAdminFallback = needsStaffAdminEmailFallback([
+        const needsAdminFallback = needsSupabaseStaffAdminEmailFallback([
           hydrated.staff,
           hydratedBefore.staffId !== hydrated.staffId ? hydratedBefore.staff : null,
         ]);
@@ -6878,6 +7211,25 @@ export function createSupabaseRepository(
               : undefined,
           adminUsers: activeAdmins,
           onLogs: persistScheduledNotifications,
+        });
+
+        await dispatchSalonBookingAlert({
+          booking: hydrated,
+          settings,
+          kind: 'rescheduled',
+          onLogs: persistScheduledNotifications,
+        });
+
+        await assignAndDispatchSupabaseWaitlistOffer({
+          supabase,
+          vacatedSlot: {
+            id: hydratedBefore.id,
+            serviceId: hydratedBefore.serviceId,
+            staffId: hydratedBefore.staffId,
+            startAt: hydratedBefore.startAt,
+          },
+          settings,
+          nowMs: clock.nowMs(),
         });
       })();
 
@@ -7424,6 +7776,15 @@ export function createSupabaseRepository(
       }
       if (patch.optimizeContinuousSlots !== undefined) {
         dbPatch.optimize_continuous_slots = patch.optimizeContinuousSlots;
+      }
+      if (patch.noShowDepositThreshold !== undefined) {
+        dbPatch.no_show_deposit_threshold = patch.noShowDepositThreshold;
+      }
+      if (patch.ownerPinEnabled !== undefined) {
+        dbPatch.owner_pin_enabled = patch.ownerPinEnabled;
+      }
+      if (patch.ownerPinHash !== undefined) {
+        dbPatch.owner_pin_hash = patch.ownerPinHash;
       }
       if (patch.landingContent !== undefined) {
         const currentRow = await supabase
@@ -8363,7 +8724,7 @@ export function createSupabaseRepository(
       if (params.birthday !== undefined) patch.birthday = params.birthday;
       if (params.email !== undefined) patch.email = params.email;
       if (params.instagramHandle !== undefined) {
-        patch.instagram_handle = normalizeOptionalInstagram(params.instagramHandle);
+        patch.instagram_handle = normalizeInstagramHandle(params.instagramHandle) ?? null;
       }
 
       const { data, error } = await supabase
@@ -8390,17 +8751,19 @@ export function createSupabaseRepository(
         throw new PolicyError('CLIENT_NOT_FOUND', 'Clienta no encontrada.');
       }
       const supabase = getClient();
-      const [clientRes, bookingsRes, redemptionsRes] = await Promise.all([
+      const [clientRes, bookingsRes, redemptionsRes, packagesRes] = await Promise.all([
         supabase.from('clients').select('*').eq('id', cleanId).maybeSingle(),
         supabase.from('bookings').select('id').eq('client_id', cleanId).limit(1),
         supabase.from('coupon_redemptions').select('id').eq('client_id', cleanId).limit(1),
+        supabase.from('client_packages').select('id').eq('client_id', cleanId).limit(1),
       ]);
       if (!clientRes.data) {
         throw new PolicyError('CLIENT_NOT_FOUND', 'Clienta no encontrada.');
       }
       if (
         (bookingsRes.data ?? []).length > 0 ||
-        (redemptionsRes.data ?? []).length > 0
+        (redemptionsRes.data ?? []).length > 0 ||
+        (packagesRes.data ?? []).length > 0
       ) {
         throw new PolicyError(
           'CLIENT_HAS_HISTORY',
@@ -8414,7 +8777,7 @@ export function createSupabaseRepository(
         .select('*')
         .maybeSingle();
       if (deletedRes.error) {
-        if (deletedRes.error.code === '23503') {
+        if (deletedRes.error.code === '23503' || deletedRes.error.code === '23001') {
           throw new PolicyError(
             'CLIENT_HAS_HISTORY',
             'No se puede eliminar esta clienta porque ya tiene citas o paquetes registrados.',
@@ -8748,15 +9111,20 @@ export function createSupabaseRepository(
         delta < 0 &&
         existingRes.data.retail_price_cents > 0
       ) {
+        const settings = await getSalonSettings();
+        const retailCommissionPct = resolveCajaConfig(
+          settings.landingContent,
+        ).retailCommissionPercent;
         const qty = Math.abs(delta);
+        const amountCents = Math.round(existingRes.data.retail_price_cents * qty);
         await supabase.from('cash_register_entries').insert({
           booking_id: null,
           staff_id: params.staffId ?? null,
           entry_type: 'product_sale',
           description: `Venta producto: ${existingRes.data.name} (x${qty})`,
-          amount_cents: Math.round(existingRes.data.retail_price_cents * qty),
+          amount_cents: amountCents,
           tip_cents: 0,
-          commission_cents: Math.round(existingRes.data.retail_price_cents * qty * 0.1),
+          commission_cents: Math.round((amountCents * retailCommissionPct) / 100),
           payment_method: params.paymentMethod ?? 'cash',
           occurred_at: nowIso,
           recorded_by: params.createdBy ?? 'Admin',
@@ -11654,7 +12022,10 @@ export function createSupabaseRepository(
       return mapClientPackageRow(data);
     },
 
-    async expireUnpaidDepositBookings(nowMs = clock.nowMs()) {
+    async expireUnpaidDepositBookings(
+      nowMs = clock.nowMs(),
+      options?: { limit?: number; deadlineMs?: number },
+    ) {
       const supabase = getClient();
       const settings = await getSalonSettings();
       const expireMinutes = settings.unpaidDepositExpireMinutes ?? 120;
@@ -11663,7 +12034,7 @@ export function createSupabaseRepository(
       }
       const nowIso = new Date(nowMs).toISOString();
       const cutoffIso = new Date(nowMs - expireMinutes * 60_000).toISOString();
-      const { data: candidates } = await supabase
+      let candidateQuery = supabase
         .from('bookings')
         .select(
           'id, deposit_amount_cents, payment_proof_url, package_redemption_id',
@@ -11674,7 +12045,12 @@ export function createSupabaseRepository(
         .is('payment_proof_url', null)
         .is('package_redemption_id', null)
         .lte('created_at', cutoffIso)
-        .gt('start_at', nowIso);
+        .gt('start_at', nowIso)
+        .order('created_at', { ascending: true });
+      if (options?.limit && options.limit > 0) {
+        candidateQuery = candidateQuery.limit(options.limit);
+      }
+      const { data: candidates } = await candidateQuery;
 
       const candidateIds = (candidates ?? []).map((row) => row.id);
       if (candidateIds.length === 0) {
@@ -11710,6 +12086,9 @@ export function createSupabaseRepository(
 
       const expiredIds: string[] = [];
       for (const bookingId of candidateIds) {
+        if (options?.deadlineMs !== undefined && Date.now() >= options.deadlineMs) {
+          break;
+        }
         if (paidSet.has(bookingId)) continue;
         try {
           await this.updateBookingStatus({

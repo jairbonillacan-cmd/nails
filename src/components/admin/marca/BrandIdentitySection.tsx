@@ -91,11 +91,19 @@ export function BrandIdentitySection({
           <TextInput
             label="Instagram del salón"
             placeholder="@laikona.nailsss"
+            autoCapitalize="none"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
             value={draft.instagramHandle}
             onChange={(v) => onUpdateDraft({ instagramHandle: v })}
           />
           <TextInput
             label="WhatsApp del salón (+52...)"
+            type="tel"
+            inputMode="tel"
+            autoCapitalize="none"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
             value={draft.whatsappNumber}
             onChange={(v) => onUpdateDraft({ whatsappNumber: v })}
           />
@@ -130,13 +138,21 @@ export function BrandIdentitySection({
         />
         <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
           <TextInput
+            type="url"
             label="Link de Google Maps"
+            autoCapitalize="none"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
             value={draft.mapsUrl}
             onChange={(v) => onUpdateDraft({ mapsUrl: v })}
           />
           <TextInput
+            type="url"
             label="Link de Instagram"
             placeholder="https://www.instagram.com/laikona.nailsss/"
+            autoCapitalize="none"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
             value={draft.instagramUrl ?? ''}
             onChange={(v) => onUpdateDraft({ instagramUrl: v })}
             isOptional

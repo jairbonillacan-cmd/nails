@@ -8,16 +8,41 @@ import {
   getRepository,
   syncCalendarConnectionBusyBlocks,
 } from '@/lib/repositories/db';
+import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store',
+} as const;
+
 export async function POST(request: NextRequest) {
+  const rate = checkRateLimit({
+    bucket: 'webhook:google-calendar',
+    key: getRequestIp(request),
+    limit: 180,
+    windowMs: 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Demasiadas notificaciones consecutivas.' },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          'Retry-After': String(rate.retryAfterSeconds),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    );
+  }
+
   const expectedToken = process.env.GOOGLE_WEBHOOK_TOKEN?.trim();
   if (!expectedToken) {
     logError('webhook_gcal_missing_token');
     return NextResponse.json(
       { error: 'GOOGLE_WEBHOOK_TOKEN no configurado' },
-      { status: 503 },
+      { status: 503, headers: NO_STORE_HEADERS },
     );
   }
 
@@ -26,13 +51,13 @@ export async function POST(request: NextRequest) {
     logWarn('webhook_gcal_invalid_channel_token');
     return NextResponse.json(
       { error: 'Token de canal Google Calendar inválido' },
-      { status: 401 },
+      { status: 401, headers: NO_STORE_HEADERS },
     );
   }
 
   const channelId = request.headers.get('x-goog-channel-id')?.trim() ?? '';
   if (!channelId) {
-    return NextResponse.json({ ok: true, matched: false });
+    return NextResponse.json({ ok: true, matched: false }, { headers: NO_STORE_HEADERS });
   }
 
   const messageNumber = request.headers.get('x-goog-message-number')?.trim() ?? '';
@@ -43,13 +68,16 @@ export async function POST(request: NextRequest) {
       `${channelId}:${messageNumber}:${resourceState}`,
     );
     if (!claimed) {
-      return NextResponse.json({ ok: true, idempotent: true, matched: true });
+      return NextResponse.json(
+        { ok: true, idempotent: true, matched: true },
+        { headers: NO_STORE_HEADERS },
+      );
     }
   }
 
   const connection = await getRepository().getCalendarConnectionByWatchChannelId(channelId);
   if (!connection) {
-    return NextResponse.json({ ok: true, matched: false });
+    return NextResponse.json({ ok: true, matched: false }, { headers: NO_STORE_HEADERS });
   }
 
   try {
@@ -66,12 +94,15 @@ export async function POST(request: NextRequest) {
       logWarn('webhook_gcal_freebusy_not_synced', { staffId: connection.staffId });
     }
 
-    return NextResponse.json({
-      ok: true,
-      matched: true,
-      staffId: connection.staffId,
-      busyCount: freeBusy.busyBlocks.length,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        matched: true,
+        staffId: connection.staffId,
+        busyCount: freeBusy.busyBlocks.length,
+      },
+      { headers: NO_STORE_HEADERS },
+    );
   } catch (err) {
     logError('webhook_gcal_sync_exception', {
       staffId: connection.staffId,
@@ -79,7 +110,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(
       { error: 'No se pudo sincronizar Google Calendar' },
-      { status: 500 },
+      { status: 500, headers: NO_STORE_HEADERS },
     );
   }
 }

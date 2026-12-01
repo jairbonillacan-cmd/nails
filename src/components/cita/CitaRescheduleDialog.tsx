@@ -264,112 +264,119 @@ export function CitaRescheduleDialog({
                   }
                 />
               ) : (
-                <VStack className="fx-busy" data-busy={busy ? 'true' : 'false'} aria-busy={busy}>
-                  <Grid columns={{ minWidth: 190, max: 2 }} gap={3} className="fx-stagger">
-                    {days.map((day) => (
-                      <Card key={day.date} variant="muted" padding={3}>
-                        <VStack gap={2}>
-                          <Text weight="semibold" className="rb-first-upper">
-                            {formatDateShortInTimezone(`${day.date}T18:00:00Z`, timezone)}
-                          </Text>
-                          <HStack gap={1.5} wrap="wrap">
-                            {day.slots.slice(0, 6).map((slot) => {
-                              const isSelected =
-                                activeSelectedSlot?.startAt === slot.startAt &&
-                                activeSelectedSlot.staffId === slot.staffId;
-                              return (
-                                <Button
-                                  key={slot.startAt}
-                                  type="button"
-                                  label={slot.localTime12}
-                                  variant={isSelected ? 'primary' : 'secondary'}
-                                  aria-pressed={isSelected}
-                                  size="md"
-                                  className="fx-press fx-tabular"
-                                  isDisabled={busy}
-                                  onClick={() => setSelectedSlot(slot)}
-                                />
-                              );
-                            })}
-                          </HStack>
-                        </VStack>
-                      </Card>
-                    ))}
-                  </Grid>
-                </VStack>
-              )}
+                <form
+                  noValidate
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (activeSelectedSlot && !busy) {
+                      onConfirmReschedule(activeSelectedSlot);
+                    }
+                  }}
+                >
+                  <VStack gap={3}>
+                    <VStack className="fx-busy" data-busy={busy ? 'true' : 'false'} aria-busy={busy}>
+                      <Grid columns={{ minWidth: 190, max: 2 }} gap={3} className="fx-stagger">
+                        {days.map((day) => (
+                          <Card key={day.date} variant="muted" padding={3}>
+                            <VStack gap={2}>
+                              <Text weight="semibold" className="rb-first-upper">
+                                {formatDateShortInTimezone(`${day.date}T18:00:00Z`, timezone)}
+                              </Text>
+                              <HStack gap={1.5} wrap="wrap">
+                                {day.slots.map((slot) => {
+                                  const isSelected =
+                                    activeSelectedSlot?.startAt === slot.startAt &&
+                                    activeSelectedSlot.staffId === slot.staffId;
+                                  return (
+                                    <Button
+                                      key={slot.startAt}
+                                      type="button"
+                                      label={slot.localTime12}
+                                      variant={isSelected ? 'primary' : 'secondary'}
+                                      aria-pressed={isSelected}
+                                      size="md"
+                                      className="fx-press fx-tabular"
+                                      isDisabled={busy}
+                                      onClick={() => setSelectedSlot(slot)}
+                                    />
+                                  );
+                                })}
+                              </HStack>
+                            </VStack>
+                          </Card>
+                        ))}
+                      </Grid>
+                    </VStack>
 
-              <Collapsible
-                className="rb-fold"
-                trigger={
-                  <Text type="supporting" weight="semibold">
-                    Motivo del cambio (opcional)
-                  </Text>
-                }
-              >
-                <VStack gap={2} paddingBlockStart={2}>
-                  <HStack gap={1.5} wrap="wrap">
-                    {RESCHEDULE_REASON_OPTIONS.map((option) => (
-                      <Button
-                        key={option}
-                        type="button"
-                        label={option}
-                        size="md"
-                        className="fx-press"
-                        isDisabled={busy}
-                        aria-pressed={reasonChoice === option}
-                        variant={reasonChoice === option ? 'primary' : 'secondary'}
-                        onClick={() => onSelectChip(option)}
-                      />
-                    ))}
-                  </HStack>
-                  <TextArea
-                    label="Detalles adicionales"
-                    placeholder="Agrega cualquier nota sobre tu cambio de horario"
-                    value={reason}
-                    onChange={onChangeReason}
-                    isDisabled={busy}
-                    isOptional
-                    rows={2}
-                  />
-                </VStack>
-              </Collapsible>
-
-              {days.length > 0 ? (
-                <HStack justify="between" align="center" gap={2} wrap="wrap" paddingBlockStart={2}>
-                  <Text type="supporting" color="secondary" hasTabularNumbers>
-                    {activeSelectedSlot
-                      ? `Nuevo horario: ${formatDateShortInTimezone(activeSelectedSlot.startAt, timezone)} · ${activeSelectedSlot.localTime12}`
-                      : 'Toca un horario para continuar'}
-                  </Text>
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      type="button"
-                      label="Cancelar"
-                      variant="ghost"
-                      size="md"
-                      isDisabled={busy}
-                      onClick={() => handleGuardOpenChange(false)}
-                    />
-                    <Button
-                      type="button"
-                      label="Confirmar nuevo horario"
-                      variant="primary"
-                      size="md"
-                      className="fx-press"
-                      isLoading={
-                        busy &&
-                        Boolean(activeSelectedSlot) &&
-                        submittingSlotStartAt === activeSelectedSlot?.startAt
+                    <Collapsible
+                      className="rb-fold"
+                      trigger={
+                        <Text type="supporting" weight="semibold">
+                          Motivo del cambio (opcional)
+                        </Text>
                       }
-                      isDisabled={busy || !activeSelectedSlot}
-                      onClick={() => {
-                        if (activeSelectedSlot) onConfirmReschedule(activeSelectedSlot);
-                      }}
-                    />
-                  </HStack>
-                </HStack>
-              ) : null}
+                    >
+                      <VStack gap={2} paddingBlockStart={2}>
+                        <HStack gap={1.5} wrap="wrap">
+                          {RESCHEDULE_REASON_OPTIONS.map((option) => (
+                            <Button
+                              key={option}
+                              type="button"
+                              label={option}
+                              size="md"
+                              className="fx-press"
+                              isDisabled={busy}
+                              aria-pressed={reasonChoice === option}
+                              variant={reasonChoice === option ? 'primary' : 'secondary'}
+                              onClick={() => onSelectChip(option)}
+                            />
+                          ))}
+                        </HStack>
+                        <TextArea
+                          label="Detalles adicionales"
+                          placeholder="Agrega cualquier nota sobre tu cambio de horario"
+                          value={reason}
+                          onChange={onChangeReason}
+                          isDisabled={busy}
+                          isOptional
+                          rows={2}
+                        />
+                      </VStack>
+                    </Collapsible>
+
+                    <HStack justify="between" align="center" gap={2} wrap="wrap" paddingBlockStart={2}>
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {activeSelectedSlot
+                          ? `Nuevo horario: ${formatDateShortInTimezone(activeSelectedSlot.startAt, timezone)} · ${activeSelectedSlot.localTime12}`
+                          : 'Toca un horario para continuar'}
+                      </Text>
+                      <HStack gap={2} wrap="wrap">
+                        <Button
+                          type="button"
+                          label="Cancelar"
+                          variant="ghost"
+                          size="md"
+                          isDisabled={busy}
+                          onClick={() => handleGuardOpenChange(false)}
+                        />
+                        <Button
+                          type="submit"
+                          label="Confirmar nuevo horario"
+                          variant="primary"
+                          size="md"
+                          className="fx-press"
+                          isLoading={
+                            busy &&
+                            Boolean(activeSelectedSlot) &&
+                            submittingSlotStartAt === activeSelectedSlot?.startAt
+                          }
+                          isDisabled={busy || !activeSelectedSlot}
+                        />
+                      </HStack>
+                    </HStack>
+                  </VStack>
+                </form>
+              )}
             </>
           )}
         </VStack>

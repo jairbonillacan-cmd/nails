@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -69,6 +69,9 @@ function PackageFormBody({
     editingPkg ? (editingPkg.validDays ?? 0) : 120,
   );
   const [pkgActive, setPkgActive] = useState(editingPkg?.isActive ?? true);
+  const [pkgNameBlurred, setPkgNameBlurred] = useState(false);
+  const [hasTriedPkgSubmit, setHasTriedPkgSubmit] = useState(false);
+  const pkgNameInputRef = useRef<HTMLInputElement>(null);
 
   const effectivePkgServiceId = pkgServiceId || activeServices[0]?.id || '';
   const selectedService = activeServices.find((srv) => srv.id === effectivePkgServiceId) ?? null;
@@ -79,6 +82,7 @@ function PackageFormBody({
   });
 
   const isPkgNameValid = pkgName.trim().length >= 2;
+  const showPkgNameError = (hasTriedPkgSubmit || pkgNameBlurred) && !isPkgNameValid;
   const packageSubmitHint = !isPkgNameValid
     ? 'Escribe un nombre para el paquete (mínimo 2 letras) para guardar.'
     : !effectivePkgServiceId
@@ -87,7 +91,9 @@ function PackageFormBody({
 
   const handlePackageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setHasTriedPkgSubmit(true);
     if (!isPkgNameValid) {
+      pkgNameInputRef.current?.focus();
       controls.submit(async () =>
         formSubmitError('Escribe un nombre para el paquete (mínimo 2 letras).'),
       );
@@ -117,9 +123,16 @@ function PackageFormBody({
     <form id={PACKAGE_EDITOR_FORM_ID} noValidate onSubmit={handlePackageSubmit}>
       <VStack gap={3}>
         <TextInput
+          ref={pkgNameInputRef}
           label="Nombre del paquete"
           placeholder="Ej. 5 retoques de Rubber"
           value={pkgName}
+          status={
+            showPkgNameError
+              ? { type: 'error', message: 'Escribe un nombre de al menos 2 letras.' }
+              : undefined
+          }
+          onBlur={() => setPkgNameBlurred(true)}
           onChange={setPkgName}
           isRequired
         />

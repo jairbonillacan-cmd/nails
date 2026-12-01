@@ -109,6 +109,14 @@ export async function POST(request: NextRequest) {
 
     if (rawKind === 'assign') {
       const parsed = AssignClientPackageSchema.parse(raw);
+      let resolvedCommissionPct = 0;
+      if (parsed.staffId) {
+        const staffMember = await getRepository().getStaffMemberById(parsed.staffId);
+        if (!staffMember) {
+          throw new PolicyError('STAFF_NOT_FOUND', 'La profesional seleccionada no existe.');
+        }
+        resolvedCommissionPct = staffMember.commissionPercent;
+      }
       const clientPackage = await assignClientPackage({
         clientId: parsed.clientId,
         packageId: parsed.packageId,
@@ -116,23 +124,32 @@ export async function POST(request: NextRequest) {
       });
       let cashEntry = null;
       if (parsed.recordPayment) {
-        const [servicePackages, client] = await Promise.all([
+        const [servicePackages, client, settings] = await Promise.all([
           listServicePackagesAsync(),
           getRepository().getClientById(parsed.clientId),
+          getRepository().getSalonSettings(),
         ]);
         const matchedPkg = servicePackages.find((p) => p.id === parsed.packageId);
         if (matchedPkg && matchedPkg.priceCents > 0) {
-          cashEntry = await addCashEntry({
-            bookingId: null,
-            staffId: parsed.staffId ?? null,
-            entryType: 'service_income',
-            description: `Paquete ${clientPackage.packageName}${client?.fullName ? ` · ${client.fullName}` : ''}`,
-            amountCents: matchedPkg.priceCents,
-            tipCents: 0,
-            commissionCents: 0,
-            paymentMethod: parsed.paymentMethod ?? 'cash',
-            recordedBy: session.user.fullName,
-          });
+          const pct = parsed.staffId
+            ? resolvedCommissionPct || settings.defaultCommissionPercent
+            : 0;
+          try {
+            cashEntry = await addCashEntry({
+              bookingId: null,
+              staffId: parsed.staffId ?? null,
+              entryType: 'service_income',
+              description: `Paquete ${clientPackage.packageName}${client?.fullName ? ` · ${client.fullName}` : ''}`,
+              amountCents: matchedPkg.priceCents,
+              tipCents: 0,
+              commissionCents: Math.round((matchedPkg.priceCents * pct) / 100),
+              paymentMethod: parsed.paymentMethod ?? 'cash',
+              recordedBy: session.user.fullName,
+            });
+          } catch (err) {
+            await cancelClientPackage(clientPackage.id).catch(() => {});
+            throw err;
+          }
         }
       }
       return NextResponse.json(

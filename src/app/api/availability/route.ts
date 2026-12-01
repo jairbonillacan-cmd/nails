@@ -39,10 +39,20 @@ export async function GET(request: NextRequest) {
   }
 
   const rateHeaders = { 'X-RateLimit-Remaining': String(rate.remaining) };
+  const privateHeaders = {
+    ...rateHeaders,
+    'Cache-Control': 'private, no-store',
+    Vary: 'Cookie',
+  };
+  const publicCacheHeaders = {
+    ...rateHeaders,
+    'Cache-Control': 'public, max-age=15, stale-while-revalidate=30',
+  };
 
   try {
     const { searchParams } = new URL(request.url);
     const rawMode = searchParams.get('mode') || 'range';
+    const isAdminPreview = searchParams.get('adminPreview') === '1';
 
     if (rawMode === 'diagnose') {
       return NextResponse.json(
@@ -147,7 +157,7 @@ export async function GET(request: NextRequest) {
     const waitlistOfferToken = query.offer ?? null;
     const normalizedExtraIds = query.extraServiceIds.filter((id) => id !== serviceId);
     const isMicroCacheable =
-      !sessionToken && !waitlistOfferToken && !query.manageToken;
+      !sessionToken && !waitlistOfferToken && !query.manageToken && !isAdminPreview;
 
     if (query.mode === 'quick_search') {
       const days = Math.min(query.days ?? 14, 45);
@@ -168,7 +178,9 @@ export async function GET(request: NextRequest) {
       const quickResult = isMicroCacheable
         ? await getOrLoadAvailabilityMicroCache(quickKey, loadQuick)
         : await loadQuick();
-      return NextResponse.json(quickResult, { headers: rateHeaders });
+      return NextResponse.json(quickResult, {
+        headers: isMicroCacheable ? publicCacheHeaders : privateHeaders,
+      });
     }
 
     const days = query.days ?? 35;
@@ -194,7 +206,9 @@ export async function GET(request: NextRequest) {
       ? await getOrLoadAvailabilityMicroCache(availKey, loadAvailability)
       : await loadAvailability();
 
-    return NextResponse.json(data, { headers: rateHeaders });
+    return NextResponse.json(data, {
+      headers: isMicroCacheable ? publicCacheHeaders : privateHeaders,
+    });
   } catch (err) {
     if (err instanceof PolicyError) {
       return NextResponse.json(

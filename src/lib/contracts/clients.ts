@@ -3,6 +3,7 @@ import { CampaignKindSchema } from './enums';
 import {
   InstagramHandleSchema,
   NonEmptyIdSchema,
+  OptionalBirthdaySchema,
   OptionalEmailSchema,
   PhoneInputSchema,
 } from './primitives';
@@ -12,7 +13,7 @@ export const CreateClientSchema = z.object({
   phone: PhoneInputSchema.trim().max(30),
   email: OptionalEmailSchema,
   instagramHandle: InstagramHandleSchema,
-  birthday: z.string().max(20).optional().nullable(),
+  birthday: OptionalBirthdaySchema,
   technicalNotes: z.string().max(1000).optional(),
   notes: z.string().max(1000).optional(),
 });
@@ -23,7 +24,7 @@ export const PatchClientSchema = z.object({
   phone: PhoneInputSchema.trim().max(30).optional(),
   notes: z.string().max(1000).optional(),
   technicalNotes: z.string().max(1000).optional(),
-  birthday: z.string().max(20).optional().nullable(),
+  birthday: OptionalBirthdaySchema,
   email: OptionalEmailSchema,
   instagramHandle: InstagramHandleSchema,
 });
@@ -104,7 +105,7 @@ export const PatchClientPortalProfileSchema = z.object({
   fullName: z.string().trim().min(2, 'Escribe tu nombre completo').max(120),
   email: OptionalEmailSchema,
   instagramHandle: InstagramHandleSchema,
-  birthday: z.string().trim().max(20).optional().nullable(),
+  birthday: OptionalBirthdaySchema,
 });
 
 export const DispatchCampaignSchema = z.object({

@@ -100,6 +100,7 @@ function AdminRescheduleForm({
     limit: 24,
     preferredStartAt: booking.startAt,
     preferredStaffId: effectiveStaffId,
+    manageToken: booking.manageToken,
   });
 
   const daySlots = useMemo(

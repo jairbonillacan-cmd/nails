@@ -252,7 +252,7 @@ export function CajaDepositsTab({
                         <Button
                           type="button"
                           label="Confirmar anticipo"
-                          variant="primary"
+                          variant="secondary"
                           size="sm"
                           className="ad-caja-touch-btn"
                           icon={<Check size={14} aria-hidden="true" />}

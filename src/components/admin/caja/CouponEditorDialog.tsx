@@ -181,6 +181,9 @@ function CouponEditorForm({
                 label="Código"
                 description="Lo que tu clienta escribe al reservar."
                 placeholder={isGiftCard ? 'Ej. REGALO-ANA' : 'Ej. CUMPLE20'}
+                autoCapitalize="characters"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
                 value={input.code}
                 onChange={(next) => update({ code: next.toUpperCase() })}
                 containerClassName="rb-grow"
