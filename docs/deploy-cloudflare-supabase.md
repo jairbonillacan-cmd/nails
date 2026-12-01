@@ -87,7 +87,7 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
 
 ---
 
-## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0021`, Auth y Realtime)
+## 3. Configuración de Supabase (PostgreSQL, Migraciones `0001`–`0022`, Auth y Realtime)
 
 ### 3.1 Crear proyecto y aplicar migraciones
 1. Crea un proyecto nuevo en **Supabase** (región recomendada para Puebla, México: **US East** o **US West**).
@@ -113,7 +113,9 @@ Usa esta lista corta para lanzar **`https://laikona.devand.net`** con servicios 
    19. `0019_staff_notification_email.sql` — columna `notification_email` por profesional en `staff_members`.
    20. `0020_rls_policy_consolidation.sql` — consolida las 22 alertas `multiple_permissive_policies` del Performance Advisor en 19 tablas (idempotente, `DROP POLICY IF EXISTS`; antes vivía como runbook manual).
    21. `0021_revoke_definer_rpc_from_client_roles.sql` — revoca `EXECUTE` a `anon`/`authenticated` en `create_booking_atomic`, `increment_whatsapp_usage` y `purge_expired_slot_holds` (Supabase les otorga `EXECUTE` por privilegios por defecto; `REVOKE ... FROM PUBLIC` no basta).
-   > La cadena completa `0001`–`0021` + `seed.sql` se aplica desde una base vacía en cada `npm run db:test` (PGlite local) y en el job **Supabase** de `.github/workflows/verify.yml` (Supabase local real), junto con los tests de `supabase/db-tests/` (RLS, anti-colisión, privilegios de RPC).
+   22. `0022_fix_increment_whatsapp_usage_ambiguity.sql` — corrige `increment_whatsapp_usage` (la columna `month_key` era ambigua y la cuota de WhatsApp nunca se contaba).
+   > La cadena completa `0001`–`0022` + `seed.sql` se aplica desde una base vacía en cada `npm run db:test` (PGlite local) y en el job **Supabase** de `.github/workflows/verify.yml` (Supabase local real), junto con los tests de `supabase/db-tests/` (RLS, anti-colisión, privilegios de RPC y ejecución real de RPC).
+   > Si tu base ya tenía aplicadas `0020`/`0021` antes de que existiera `0019`, aplica las pendientes con `supabase db push --include-all`.
 3. Ejecuta `supabase/seed.sql` una sola vez para sembrar el estudio **LAIKONA NAILS**, el catálogo base, los turnos fijos (`Karla`, `Paty`, `Tere`) y las 9 plantillas oficiales `es_MX` en `public.whatsapp_templates`.
 
 ### 3.2 Usuarios Administradores (Supabase Auth + `public.admin_users`)
