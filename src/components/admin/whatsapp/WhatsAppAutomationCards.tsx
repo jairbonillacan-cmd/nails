@@ -227,6 +227,7 @@ export function WhatsAppAutomationCards({
 
   const [testingWorkflow, setTestingWorkflow] = useState<NotificationWorkflow | null>(null);
   const [testPhoneDraft, setTestPhoneDraft] = useState('');
+  const [testPhoneSubmitted, setTestPhoneSubmitted] = useState(false);
 
   const isOwner = role === 'owner';
   const canToggle = role === 'owner' || role === 'admin';
@@ -292,6 +293,7 @@ export function WhatsAppAutomationCards({
 
   const openTestDialog = (wf: NotificationWorkflow) => {
     setTestingWorkflow(wf);
+    setTestPhoneSubmitted(false);
     setTestPhoneDraft(defaultTestPhone);
   };
 
@@ -494,7 +496,6 @@ export function WhatsAppAutomationCards({
           formId: WORKFLOW_EDIT_FORM_ID,
           submitLabel: 'Guardar cambios',
           submitIcon: <Save size={14} aria-hidden="true" />,
-          isSubmitDisabled: !messageDraft.trim(),
         }}
       >
         {(controls) => (
@@ -611,7 +612,7 @@ export function WhatsAppAutomationCards({
                   description="Escribe el texto como quieras que lo reciba tu clienta."
                   status={
                     !messageDraft.trim()
-                      ? { type: 'error', message: 'Escribe el texto del mensaje para poder guardar.' }
+                      ? { type: 'error', message: 'Escribe el texto del mensaje.' }
                       : undefined
                   }
                   value={messageDraft}
@@ -674,7 +675,6 @@ export function WhatsAppAutomationCards({
           formId: WORKFLOW_TEST_FORM_ID,
           submitLabel: 'Enviar prueba',
           submitIcon: <Send size={14} aria-hidden="true" />,
-          isSubmitDisabled: !hasValidTestPhone,
         }}
       >
         {(controls) => (
@@ -683,6 +683,10 @@ export function WhatsAppAutomationCards({
             onSubmit={(event) => {
               event.preventDefault();
               if (!testingWorkflow) return;
+              if (!hasValidTestPhone) {
+                setTestPhoneSubmitted(true);
+                return;
+              }
               controls.submit(async () => {
                 const canonical = canonicalizeWhatsAppPhoneE164(testPhoneDraft);
                 if (!canonical) {
@@ -713,17 +717,15 @@ export function WhatsAppAutomationCards({
                 label="WhatsApp de destino"
                 placeholder="+52 222 000 0000"
                 description={
-                  testPhoneDraft.trim().length === 0
-                    ? 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.'
-                    : hasValidTestPhone
-                      ? 'En modo de prueba se guardará de inmediato en Mensajes y en el historial.'
-                      : undefined
+                  hasValidTestPhone
+                    ? 'En modo de prueba se guardará de inmediato en Mensajes y en el historial.'
+                    : '10 dígitos.'
                 }
                 status={
-                  testPhoneDraft.trim().length > 0 && !hasValidTestPhone
+                  (testPhoneSubmitted || testPhoneDraft.trim().length > 0) && !hasValidTestPhone
                     ? {
                         type: 'error',
-                        message: 'Escribe un WhatsApp válido de 10 dígitos para enviar la prueba.',
+                        message: 'Escribe un WhatsApp válido de 10 dígitos.',
                       }
                     : undefined
                 }

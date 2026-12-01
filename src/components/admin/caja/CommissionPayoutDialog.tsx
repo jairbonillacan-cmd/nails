@@ -39,6 +39,7 @@ export function CommissionPayoutDialog({
   const [method, setMethod] = useState<PaymentMethod>(draft.method);
   const [amountMxn, setAmountMxn] = useState<number>(draft.amountMxn);
   const [note, setNote] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
   const amountCents = Math.max(0, Math.round((amountMxn || 0) * 100));
   const isPartial = amountCents !== draft.totalCents;
 
@@ -59,7 +60,6 @@ export function CommissionPayoutDialog({
         formId: PAYOUT_FORM_ID,
         submitLabel: `Registrar pago de ${formatCurrency(amountCents, currency)}`,
         submitIcon: <Banknote size={15} aria-hidden="true" />,
-        isSubmitDisabled: amountCents <= 0,
       }}
     >
       {(controls) => (
@@ -67,7 +67,10 @@ export function CommissionPayoutDialog({
           id={PAYOUT_FORM_ID}
           onSubmit={(e) => {
             e.preventDefault();
-            if (amountCents <= 0) return;
+            if (amountCents <= 0) {
+              setShowErrors(true);
+              return;
+            }
             const cleanNote = note.trim();
             controls.submit(() =>
               onRecordCashEntry({
@@ -106,6 +109,11 @@ export function CommissionPayoutDialog({
                 description={isPartial ? 'Pago parcial o ajustado' : 'Total calculado'}
                 value={amountMxn}
                 min={0}
+                status={
+                  showErrors && amountCents <= 0
+                    ? { type: 'error', message: 'Escribe cuánto le entregas (mayor a $0).' }
+                    : undefined
+                }
                 onChange={setAmountMxn}
               />
               <VStack gap={1.5}>

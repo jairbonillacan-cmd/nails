@@ -111,6 +111,17 @@ function stripAccents(value: string): string {
     .toLowerCase();
 }
 
+const SEARCH_STOPWORDS = new Set([
+  'a', 'al', 'como', 'con', 'de', 'del', 'el', 'en', 'es', 'hago', 'la', 'las', 'lo', 'los',
+  'me', 'mi', 'mis', 'para', 'por', 'que', 'se', 'su', 'sus', 'un', 'una', 'y',
+]);
+
+function toSearchTokens(normalizedQuery: string): string[] {
+  return normalizedQuery
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 1 && !SEARCH_STOPWORDS.has(token));
+}
+
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (year < 2020 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31) {
     return false;
@@ -622,14 +633,19 @@ export function buildQuickSearchResults(
           .slice(0, 4);
 
   const allowedNav = getQuickNavTargets(role).filter((item) => item.visible);
+  const navTokens = toSearchTokens(normalized);
   const matchedNav = !normalized
     ? allowedNav.slice(0, 5)
     : allowedNav
-        .filter((item) =>
-          stripAccents(`${item.label} ${item.description} ${item.keywords}`).includes(
-            normalized,
-          ),
-        )
+        .filter((item) => {
+          const haystack = stripAccents(`${item.label} ${item.description} ${item.keywords}`);
+          if (haystack.includes(normalized)) return true;
+          const words = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
+          return (
+            navTokens.length > 0 &&
+            navTokens.every((token) => words.has(token) || [...words].some((w) => w.startsWith(token)))
+          );
+        })
         .slice(0, 6);
 
   const flatOptions: FlatSearchOption[] = [];

@@ -90,6 +90,7 @@ export default function AdminServicesPage() {
     parsedParams.tab === 'extras' ? 'addons' : 'services',
   );
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
+  const [nameSubmitted, setNameSubmitted] = useState(false);
   const [highlightedServiceId, setHighlightedServiceId] = useState<string | null>(
     parsedParams.id ?? null,
   );
@@ -210,6 +211,7 @@ export default function AdminServicesPage() {
 
   const closeEditor = () => {
     setEditing(null);
+    setNameSubmitted(false);
     setCleanupEnabledOverride(null);
     setMenuPosition(null);
     lastUrlSyncKeyRef.current = '';
@@ -333,11 +335,9 @@ export default function AdminServicesPage() {
   const canViewInventory = roleCanAccess(data.session.user.role, 'inventory');
 
   const isServiceNameValid = (activeDraft.name ?? '').trim().length >= 2;
-  const serviceSubmitDisabled = !isServiceDirty || !isServiceNameValid;
-  const serviceSubmitHint = !isServiceNameValid
-    ? 'Escribe el nombre del servicio (mínimo 2 letras) para poder guardarlo.'
-    : !isServiceDirty
-      ? 'Haz un cambio en el servicio para activar el botón de guardar.'
+  const serviceNameError =
+    nameSubmitted && !isServiceNameValid
+      ? 'Escribe el nombre del servicio (mínimo 2 letras).'
       : null;
 
   return (
@@ -491,8 +491,7 @@ export default function AdminServicesPage() {
             formId: SERVICE_EDITOR_FORM_ID,
             submitLabel: activeDraft.id ? 'Guardar cambios' : 'Crear servicio',
             submitIcon: <Save size={15} aria-hidden="true" />,
-            isSubmitDisabled: serviceSubmitDisabled,
-            disabledHint: serviceSubmitHint,
+            hasNoChanges: !isServiceDirty,
             secondaryAction: isServiceDirty ? (
               <StatusTag label="Sin guardar" tone="warning" className="fx-pop" />
             ) : undefined,
@@ -515,6 +514,7 @@ export default function AdminServicesPage() {
                 hasCleanupTime={hasCleanupTime}
                 hasCustomAdvancedValues={hasCustomAdvancedValues}
                 saving={controls.isSubmitting}
+                nameError={serviceNameError}
                 menuPosition={menuPosition}
                 menuPositionCount={orderedServices.length}
                 canViewReports={canViewReports}
@@ -535,7 +535,10 @@ export default function AdminServicesPage() {
                 }}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (serviceSubmitDisabled) return;
+                  if (!isServiceNameValid) {
+                    setNameSubmitted(true);
+                    return;
+                  }
                   controls.submit(saveService);
                 }}
               />

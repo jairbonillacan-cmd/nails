@@ -179,6 +179,16 @@ describe('parseAdminDateJump & quick search', () => {
       ),
     ).toBe(true);
 
+    for (const phrase of ['no sale la hora', '¿por qué no aparece la hora?', 'no hay lugar']) {
+      expect(
+        buildQuickSearchResults(payload, phrase).matchedNav.some((n) => n.id === 'availability-diagnostic'),
+        phrase,
+      ).toBe(true);
+    }
+    expect(
+      buildQuickSearchResults(payload, 'cómo hago el corte de la caja').matchedNav.some((n) => n.id === 'caja-close'),
+    ).toBe(true);
+
     const pkgResults = buildQuickSearchResults(payload, 'paquete prepagado');
     expect(pkgResults.matchedNav.some((n) => n.id === 'assign-package' && n.href === '/admin/fidelizacion?tab=paquetes')).toBe(true);
 
@@ -190,6 +200,7 @@ describe('parseAdminDateJump & quick search', () => {
       },
     };
     expect(buildQuickSearchResults(specialistPayload, 'corte de caja').matchedNav.some((n) => n.id === 'caja-close')).toBe(false);
+    expect(buildQuickSearchResults(specialistPayload, 'cómo hago el corte de la caja').matchedNav.some((n) => n.id === 'caja-close')).toBe(false);
     expect(buildQuickSearchResults(specialistPayload, 'paquete prepagado').matchedNav.some((n) => n.id === 'assign-package')).toBe(false);
     expect(buildQuickSearchResults(specialistPayload, 'bloquear').matchedNav.some((n) => n.id === 'block-time')).toBe(true);
   });

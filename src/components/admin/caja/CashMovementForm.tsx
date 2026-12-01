@@ -77,6 +77,7 @@ export function CashMovementDialog({
   });
   const [quantity, setQuantity] = useState<number>(1);
   const [desc, setDesc] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
   const [amountMxn, setAmountMxn] = useState<number>(0);
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [staffId, setStaffId] = useState<string>(NO_STAFF_VALUE);
@@ -155,9 +156,17 @@ export function CashMovementDialog({
     }
   };
 
-  const canSubmit = selectedProduct
-    ? selectedProduct.stockQuantity >= safeQuantity
-    : desc.trim().length > 0 && manualAmountCents > 0;
+  const stockBlockedReason =
+    selectedProduct && selectedProduct.stockQuantity < safeQuantity
+      ? 'No hay suficientes existencias para esta cantidad.'
+      : null;
+  const descError =
+    showErrors && !selectedProduct && !desc.trim() ? 'Escribe el concepto.' : null;
+  const amountError =
+    showErrors && !selectedProduct && manualAmountCents <= 0
+      ? 'Escribe un monto mayor a $0.'
+      : null;
+  const isManualValid = desc.trim().length > 0 && manualAmountCents > 0;
 
   const submitLabel =
     entryType === 'expense'
@@ -213,13 +222,17 @@ export function CashMovementDialog({
           ) : (
             <Plus size={15} aria-hidden="true" />
           ),
-        isSubmitDisabled: !canSubmit,
+        blockedReason: stockBlockedReason,
       }}
     >
       {(controls) => {
         const handleSubmit = (e: React.FormEvent) => {
           e.preventDefault();
-          if (!canSubmit) return;
+          if (stockBlockedReason) return;
+          if (!selectedProduct && !isManualValid) {
+            setShowErrors(true);
+            return;
+          }
           if (selectedProduct) {
             controls.submit(() =>
               onRecordCashEntry({
@@ -318,6 +331,7 @@ export function CashMovementDialog({
                           : 'Ej. Servicio sin cita o ajuste'
                     }
                     value={desc}
+                    status={descError ? { type: 'error', message: descError } : undefined}
                     onChange={setDesc}
                     isRequired
                   />
@@ -326,6 +340,7 @@ export function CashMovementDialog({
                       label={`Monto (${currency})`}
                       value={amountMxn}
                       min={0}
+                      status={amountError ? { type: 'error', message: amountError } : undefined}
                       onChange={setAmountMxn}
                     />
                     <HStack gap={1.5} wrap="wrap" role="group" aria-label="Montos frecuentes">
@@ -403,17 +418,6 @@ export function CashMovementDialog({
                 ))}
               </VStack>
 
-              {!canSubmit ? (
-                <Text type="supporting" color="secondary" role="status">
-                  {selectedProduct
-                    ? 'No hay suficientes existencias disponibles para esta cantidad.'
-                    : !desc.trim() && manualAmountCents <= 0
-                      ? 'Escribe un concepto y un monto mayor a $0 para guardar.'
-                      : !desc.trim()
-                        ? 'Escribe el concepto para habilitar Guardar.'
-                        : 'Escribe un monto mayor a $0 para habilitar Guardar.'}
-                </Text>
-              ) : null}
             </VStack>
           </form>
         );

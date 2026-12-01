@@ -93,8 +93,43 @@ Fidelización frente a Reportes: Reportes no repite ningún KPI de Fidelización
 | Tema aplicado = tema pedido | 270/270 |
 | Pantallas restringidas por rol | 12 (Recepción: Mi página, Ajustes, Conexiones; Profesional: 9 módulos) muestran el aviso de acceso; Guía inicial muestra "Solo disponible para la Dueña". |
 
-Tras los cambios de Equipo y del CSS táctil se repitió en Resumen, Agenda, Caja, Equipo e Inventario (90 cargas): 0 en todo.
+Tras los cambios de Equipo y del CSS táctil se repitió en Resumen, Agenda, Caja, Equipo e Inventario (90 cargas): 0 en todo. Se repitió completo (270) sobre `main` integrado y tras la migración de validación: 0 en todo.
 
-## Pendiente
+## Diálogos: recorrido uno por uno
 
-- Integrar en `main`: `StaffEditorSection.tsx` y `scripts/check-guardrails.mjs` tienen cambios sin confirmar de otra persona en `main`. No chocan con los de esta rama (otras líneas), pero `git merge` no corre con esos archivos sucios.
+`dialog-sweep.mjs` (todo botón Agregar/Nuevo/Registrar/Editar/Cobrar/Corte/Bloquear… de los 15 módulos) y `dialog-targeted.mjs` (los que se abren desde filas, pestañas, menús "Más", enlaces `?bookingId=`/`?collect=`/`?clientId=` y `Ctrl+K`), a 390×844 táctil y 1280×800. 29 diálogos distintos:
+
+Comprobante de anticipo · Nueva cita · Iniciar conversación por WhatsApp · Registrar movimiento · Corte de caja · Nueva clienta · Nuevo servicio · Agregar profesional · Agregar persona al panel · Editar acceso · Agregar producto · Código QR · Búsqueda `Ctrl+K` · Detalle de cita · Cobrar cita (cajón) · Buscar hora libre · Cerrar días o vacaciones · Ficha de clienta · Categorías del menú · Personalizar caja · Pagar a profesional · Editar movimiento · Nuevo cupón o tarjeta de regalo · Nuevo paquete de sesiones · Código técnico del mensaje · Editar producto · Comisión de profesional · Editar profesional · Vista previa de plantilla.
+
+| Medición | Resultado |
+|---|---|
+| Más de un modal abierto a la vez | 0 (los traspasos —comprobante, código de plantilla— cierran el anterior) |
+| Diálogo más ancho que la pantalla / desborde interno | 0 |
+| Botón de envío fuera de la pantalla | 0 |
+| Se cierra con Escape | 17/17 de los medidos en el recorrido dirigido |
+| Errores de consola al abrir | 0 |
+
+## Validación de formularios (Fase 2)
+
+Hallazgo: 13 formularios deshabilitaban "Guardar" hasta ser válidos (con un aviso aparte), en lugar de marcar el campo. Corrección en el tipo: `FormDialogSubmitFooter` ya no acepta `isSubmitDisabled`/`disabledHint`; solo `hasNoChanges` ("Aún no hay cambios por guardar") y `blockedReason` (bloqueos reales: cuota de WhatsApp agotada, sin profesionales, sin existencias). TypeScript impide volver al patrón anterior.
+
+Migrados a error en el campo al enviar (y al salir del campo en teléfonos), que se limpia al corregir: Nueva clienta, Profesional (Equipo), Servicio, Extra, Categorías, Registrar movimiento, Pagar a profesional, Bloquear horario, Iniciar conversación de WhatsApp, Mensaje de prueba de automatización. Comisión % usa `hasNoChanges`. Ningún campo bloquea pegar; el único `autocomplete="off"` es el PIN de dueña.
+
+## Flujos de la Fase 4 por rol
+
+`flows.mjs`, Dueña / Recepción / Profesional, 21/21:
+
+| Flujo | Resultado |
+|---|---|
+| `Ctrl+K` "corte de caja" | Dueña y Recepción lo ven; Profesional no (RBAC) |
+| `Ctrl+K` con frase natural ("no sale la hora", "¿por qué no aparece la hora?", "cómo hago el corte de la caja") | Encuentra la acción. Antes fallaba: se buscaba la frase entera; ahora por palabras, ignorando artículos (prueba en `adminSearchIndex.test.ts`) |
+| Horarios › diagnóstico por enlace | Abre en ~1 s para los 3 roles |
+| Caja › corte de caja | Muestra fondo inicial, esperado y cuadre |
+| Revisión de comprobante SPEI desde Resumen | Abre con Confirmar y Rechazar |
+| Nueva clienta | Enviar vacío marca los campos; escribir limpia el error; pegar permitido |
+| Reportes | 14 cifras (Dueña/Recepción) y 7 (Profesional) visibles en la primera pantalla en < 0.7 s |
+| Consola | 0 errores |
+
+## Estado
+
+Integrado en `main` y desplegado por CI (`verify` + Supabase real con migraciones desde cero, RLS y E2E). Nada pendiente.

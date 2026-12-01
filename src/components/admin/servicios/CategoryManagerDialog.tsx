@@ -29,17 +29,23 @@ export function CategoryManagerDialog({
   const ordered = categories.toSorted((a, b) => a.displayOrder - b.displayOrder);
   const [names, setNames] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
 
-  const changed = ordered.filter((cat) => {
+  const edited = ordered.filter((cat) => {
     const draft = names[cat.id];
-    return draft !== undefined && draft.trim() !== cat.name && draft.trim().length >= 2;
+    return draft !== undefined && draft.trim() !== cat.name;
   });
+  const changed = edited.filter((cat) => (names[cat.id] ?? '').trim().length >= 2);
+  const invalidIds = new Set(edited.filter((cat) => (names[cat.id] ?? '').trim().length < 2).map((cat) => cat.id));
   const hasNew = newName.trim().length >= 2;
-  const canSave = changed.length > 0 || hasNew;
+  const isNewInvalid = newName.trim().length > 0 && !hasNew;
+  const hasNoChanges = edited.length === 0 && newName.trim().length === 0;
+  const nameRuleError = 'Escribe al menos 2 letras.';
 
   const reset = () => {
     setNames({});
     setNewName('');
+    setShowErrors(false);
   };
 
   const save = async (): Promise<FormSubmitResult> => {
@@ -88,10 +94,7 @@ export function CategoryManagerDialog({
         formId: 'category-manager-form',
         submitLabel: 'Guardar',
         submitIcon: <Save size={15} aria-hidden="true" />,
-        isSubmitDisabled: !canSave,
-        disabledHint: !canSave
-          ? 'Cambia un nombre o escribe una nueva categoría (mínimo 2 letras) para guardar.'
-          : null,
+        hasNoChanges,
       }}
     >
       {(controls) => (
@@ -99,7 +102,10 @@ export function CategoryManagerDialog({
           id="category-manager-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!canSave) return;
+            if (invalidIds.size > 0 || isNewInvalid) {
+              setShowErrors(true);
+              return;
+            }
             controls.submit(save);
           }}
         >
@@ -109,6 +115,11 @@ export function CategoryManagerDialog({
                 key={cat.id}
                 label={`Categoría ${index + 1}`}
                 value={names[cat.id] ?? cat.name}
+                status={
+                  showErrors && invalidIds.has(cat.id)
+                    ? { type: 'error', message: nameRuleError }
+                    : undefined
+                }
                 onChange={(v) => setNames((prev) => ({ ...prev, [cat.id]: v }))}
                 isDisabled={controls.isSubmitting}
               />
@@ -117,6 +128,7 @@ export function CategoryManagerDialog({
               label="Nueva categoría"
               placeholder="Ejemplo: Pestañas"
               value={newName}
+              status={showErrors && isNewInvalid ? { type: 'error', message: nameRuleError } : undefined}
               onChange={setNewName}
               isOptional
               isDisabled={controls.isSubmitting}

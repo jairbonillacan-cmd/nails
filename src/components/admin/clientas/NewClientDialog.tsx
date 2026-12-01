@@ -4,7 +4,6 @@ import type React from 'react';
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Grid } from '@astryxdesign/core/Grid';
-import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { DateInput } from '@astryxdesign/core/DateInput';
@@ -69,16 +68,12 @@ function NewClientFormBody({
   onCreateClient,
   controls,
 }: NewClientFormBodyProps) {
+  const [showErrors, setShowErrors] = useState(false);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
   const isNameValid = newName.trim().length >= 2;
   const phoneDigits = extractMxPhoneDigits(newPhone.trim());
   const isPhoneValid = phoneDigits.length === 10;
-  const submitHint = !isNameValid && !newPhone.trim()
-    ? 'Escribe el nombre completo y el WhatsApp de 10 dígitos para guardar.'
-    : !isNameValid
-      ? 'Escribe el nombre completo de la clienta (mínimo 2 letras).'
-      : !isPhoneValid
-        ? 'Escribe un número de WhatsApp válido de 10 dígitos.'
-        : null;
+  const showPhoneError = !isPhoneValid && (showErrors || (phoneBlurred && newPhone.trim().length > 0));
 
   const createClient = async (): Promise<FormSubmitResult> => {
     if (!isNameValid) {
@@ -108,7 +103,10 @@ function NewClientFormBody({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isNameValid || !isPhoneValid) return;
+    if (!isNameValid || !isPhoneValid) {
+      setShowErrors(true);
+      return;
+    }
     controls.submit(createClient);
   };
 
@@ -119,6 +117,11 @@ function NewClientFormBody({
           label="Nombre completo"
           placeholder="Ejemplo: Sofía Ramírez"
           value={newName}
+          status={
+            showErrors && !isNameValid
+              ? { type: 'error', message: 'Escribe el nombre completo (mínimo 2 letras).' }
+              : undefined
+          }
           onChange={setNewName}
           isRequired
         />
@@ -129,11 +132,12 @@ function NewClientFormBody({
             placeholder="222 123 4567"
             value={newPhone}
             status={
-              newPhone.trim().length > 0 && !isPhoneValid
+              showPhoneError
                 ? { type: 'error', message: 'Escribe un WhatsApp válido de 10 dígitos.' }
                 : undefined
             }
             onChange={setNewPhone}
+            onBlur={() => setPhoneBlurred(true)}
             isRequired
           />
           <TextInput
@@ -171,11 +175,6 @@ function NewClientFormBody({
           rows={3}
           isOptional
         />
-        {submitHint ? (
-          <Text type="supporting" color="secondary" role="status">
-            {submitHint}
-          </Text>
-        ) : null}
       </VStack>
     </form>
   );
@@ -207,9 +206,6 @@ export function NewClientDialog({
     onOpenChange(open);
   };
 
-  const isSubmitDisabled =
-    newName.trim().length < 2 || extractMxPhoneDigits(newPhone.trim()).length !== 10;
-
   return (
     <FormDialog
       isOpen={isOpen}
@@ -220,7 +216,6 @@ export function NewClientDialog({
       submitFooter={{
         formId: 'new-client-form',
         submitLabel: 'Guardar clienta',
-        isSubmitDisabled,
       }}
     >
       {(controls) => (

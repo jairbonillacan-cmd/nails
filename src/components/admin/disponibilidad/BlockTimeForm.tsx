@@ -6,6 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -74,7 +75,6 @@ function getSubmitIcon(mode: BlockTimeMode): React.ReactNode {
 interface BlockTimeFormStateSummary {
   readonly mode: BlockTimeMode;
   readonly repeat: boolean;
-  readonly isSubmitDisabled: boolean;
 }
 
 interface BlockTimeFormBodyProps {
@@ -126,6 +126,7 @@ function BlockTimeFormBody({
   const [mode, setMode] = useState<BlockTimeMode>(initialMode);
   const [staffId, setStaffId] = useState(resolvedStaffId);
   const [reason, setReason] = useState(prefill?.reason ?? '');
+  const [showErrors, setShowErrors] = useState(false);
   const [startDate, setStartDate] = useState(initialDate);
   const [endDate, setEndDate] = useState(initialEndDate);
   const [startTime, setStartTime] = useState(() =>
@@ -202,11 +203,10 @@ function BlockTimeFormBody({
     onStateChange?.({
       mode: next.mode,
       repeat: next.mode === 'partial' && next.repeat,
-      isSubmitDisabled: computeDisabled(next),
     });
   };
 
-  const isSubmitDisabled = computeDisabled({
+  const isInvalid = computeDisabled({
     mode,
     staffId: effectiveStaffId,
     startDate,
@@ -270,7 +270,10 @@ function BlockTimeFormBody({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitDisabled) return;
+    if (isInvalid) {
+      setShowErrors(true);
+      return;
+    }
     const draft: BlockTimeDraft = {
       mode,
       staffId: effectiveStaffId,
@@ -362,6 +365,11 @@ function BlockTimeFormBody({
             <Selector
               label={mode === 'special_hours' ? 'Cierra a las' : 'Hora de fin'}
               value={endTime}
+              status={
+                showErrors && startTime >= endTime
+                  ? { type: 'error', message: 'Debe ser después de la hora de inicio.' }
+                  : undefined
+              }
               onChange={(val) => {
                 if (val) {
                   setEndTime(val);
@@ -448,6 +456,9 @@ function BlockTimeFormBody({
                         />
                       ))}
                     </Grid>
+                    {showErrors && weekdays.length === 0 ? (
+                      <Banner status="error" role="alert" title="Elige al menos un día." />
+                    ) : null}
                   </VStack>
                 ) : (
                   <NumberInput
@@ -545,11 +556,9 @@ export function BlockTimeForm({
     (prefill?.staffId && prefill.staffId !== 'any'
       ? prefill.staffId
       : (visibleStaff[0]?.id ?? ''));
-  const initialDate = prefill?.dateKey || todayKey;
   const [summary, setSummary] = useState<BlockTimeFormStateSummary>({
     mode: initialMode,
     repeat: initialMode === 'partial' && Boolean(prefill?.repeat),
-    isSubmitDisabled: !resolvedStaffId || !initialDate,
   });
 
   const formId = 'unified-block-time-form';
@@ -565,7 +574,7 @@ export function BlockTimeForm({
         formId,
         submitLabel: getSubmitLabel(summary.mode, summary.repeat),
         submitIcon: getSubmitIcon(summary.mode),
-        isSubmitDisabled: summary.isSubmitDisabled,
+        blockedReason: resolvedStaffId ? null : 'Primero agrega una profesional en Equipo.',
       }}
     >
       {(controls) => (

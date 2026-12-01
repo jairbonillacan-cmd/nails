@@ -6,6 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Token } from '@astryxdesign/core/Token';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -53,6 +54,7 @@ export function AddonsManagerSection({
   const [addonPrice, setAddonPrice] = useState(100);
   const [appliesToAll, setAppliesToAll] = useState(true);
   const [serviceIds, setServiceIds] = useState<string[]>([]);
+  const [showErrors, setShowErrors] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [optimisticActiveById, setOptimisticActiveById] = useState<Record<string, boolean>>({});
 
@@ -71,6 +73,7 @@ export function AddonsManagerSection({
     setAddonPrice(100);
     setAppliesToAll(true);
     setServiceIds([]);
+    setShowErrors(false);
     setDialogOpen(true);
   };
 
@@ -82,6 +85,7 @@ export function AddonsManagerSection({
     setAddonPrice(Math.round(addon.extraPriceCents / 100));
     setAppliesToAll(addon.appliesToAll);
     setServiceIds([...addon.serviceIds]);
+    setShowErrors(false);
     setDialogOpen(true);
   };
 
@@ -98,11 +102,11 @@ export function AddonsManagerSection({
 
   const isNameValid = addonName.trim().length >= 2;
   const isScopeValid = appliesToAll || serviceIds.length > 0;
-  const submitDisabled = !isNameValid || !isScopeValid;
-  const submitHint = !isNameValid
-    ? 'Escribe el nombre del extra (mínimo 2 letras) para poder guardarlo.'
-    : !isScopeValid
-      ? 'Selecciona al menos un servicio o activa «Aplica a todos los servicios».'
+  const nameError =
+    showErrors && !isNameValid ? 'Escribe el nombre del extra (mínimo 2 letras).' : null;
+  const scopeError =
+    showErrors && !isScopeValid
+      ? 'Elige al menos un servicio o activa «Aplica a todos los servicios».'
       : null;
 
   const saveAddon = async (): Promise<FormSubmitResult> => {
@@ -283,8 +287,6 @@ export function AddonsManagerSection({
           formId: ADDON_EDITOR_FORM_ID,
           submitLabel: editingAddonId ? 'Guardar cambios' : 'Agregar extra',
           submitIcon: <Save size={15} aria-hidden="true" />,
-          isSubmitDisabled: submitDisabled,
-          disabledHint: submitHint,
         }}
       >
         {(controls) => (
@@ -292,7 +294,10 @@ export function AddonsManagerSection({
             id={ADDON_EDITOR_FORM_ID}
             onSubmit={(e: React.FormEvent) => {
               e.preventDefault();
-              if (submitDisabled) return;
+              if (!isNameValid || !isScopeValid) {
+                setShowErrors(true);
+                return;
+              }
               controls.submit(saveAddon);
             }}
           >
@@ -301,6 +306,7 @@ export function AddonsManagerSection({
                 label="Nombre"
                 placeholder="Ejemplo: Efecto Aura o Piedrería"
                 value={addonName}
+                status={nameError ? { type: 'error', message: nameError } : undefined}
                 onChange={setAddonName}
                 isRequired
               />
@@ -360,6 +366,7 @@ export function AddonsManagerSection({
                       />
                     ))}
                   </Grid>
+                  {scopeError ? <Banner status="error" role="alert" title={scopeError} /> : null}
                 </VStack>
               ) : null}
             </VStack>

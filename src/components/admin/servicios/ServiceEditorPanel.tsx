@@ -46,6 +46,7 @@ interface ServiceEditorPanelProps {
   hasCleanupTime: boolean;
   hasCustomAdvancedValues: boolean;
   saving: boolean;
+  nameError?: string | null;
   menuPosition: number | null;
   menuPositionCount: number;
   canViewReports?: boolean;
@@ -66,6 +67,7 @@ export function ServiceEditorPanel({
   hasCleanupTime,
   hasCustomAdvancedValues,
   saving,
+  nameError = null,
   menuPosition,
   menuPositionCount,
   canViewReports = true,
@@ -106,6 +108,7 @@ export function ServiceEditorPanel({
             label="Nombre"
             placeholder="Ejemplo: Uñas acrílicas"
             value={draft.name || ''}
+            status={nameError ? { type: 'error', message: nameError } : undefined}
             onChange={(v) => onChangeDraft({ ...draft, name: v })}
             isRequired
           />

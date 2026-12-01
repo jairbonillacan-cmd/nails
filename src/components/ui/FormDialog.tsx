@@ -21,8 +21,8 @@ export interface FormDialogSubmitFooter {
   readonly formId: string;
   readonly submitLabel: string;
   readonly submitIcon?: ReactNode;
-  readonly isSubmitDisabled?: boolean;
-  readonly disabledHint?: string | null;
+  readonly hasNoChanges?: boolean;
+  readonly blockedReason?: string | null;
   readonly cancelLabel?: string;
   readonly secondaryAction?: ReactNode;
 }
@@ -76,6 +76,12 @@ export function FormDialog({
     });
   };
 
+  const footerNotice = submitFooter?.blockedReason
+    ? submitFooter.blockedReason
+    : submitFooter?.hasNoChanges
+      ? 'Aún no hay cambios por guardar.'
+      : null;
+
   const controls: FormDialogControls = {
     isSubmitting,
     submit,
@@ -124,9 +130,9 @@ export function FormDialog({
           isOpen && submitFooter ? (
             <LayoutFooter hasDivider>
               <VStack gap={2}>
-                {submitFooter.isSubmitDisabled && submitFooter.disabledHint ? (
+                {footerNotice ? (
                   <Text type="supporting" color="secondary" role="status">
-                    {submitFooter.disabledHint}
+                    {footerNotice}
                   </Text>
                 ) : null}
                 <HStack gap={2} justify="end" align="center" wrap="wrap">
@@ -149,7 +155,7 @@ export function FormDialog({
                     variant="primary"
                     icon={submitFooter.submitIcon}
                     isLoading={isSubmitting}
-                    isDisabled={Boolean(submitFooter.isSubmitDisabled) || isSubmitting}
+                    isDisabled={footerNotice !== null || isSubmitting}
                   />
                 </HStack>
               </VStack>

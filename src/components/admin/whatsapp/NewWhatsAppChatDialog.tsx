@@ -94,10 +94,14 @@ export function NewWhatsAppChatDialog({
     }),
   );
   const [fallbackWaMeUrl, setFallbackWaMeUrl] = useState<string | null>(null);
+  const [showPhoneError, setShowPhoneError] = useState(false);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
 
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
+      setShowPhoneError(false);
+      setPhoneBlurred(false);
       const nextPhone = initialPhone ?? '';
       const nextName = initialName ?? '';
       setSelectedClientId('');
@@ -234,7 +238,7 @@ export function NewWhatsAppChatDialog({
         formId,
         submitLabel: 'Enviar mensaje',
         submitIcon: <Send size={14} aria-hidden="true" />,
-        isSubmitDisabled: !hasValidPhone || quotaReached,
+        blockedReason: quotaReached ? 'Límite mensual alcanzado: escribe desde tu WhatsApp.' : null,
       }}
     >
       {(controls) => (
@@ -242,6 +246,10 @@ export function NewWhatsAppChatDialog({
           id={formId}
           onSubmit={(e) => {
             e.preventDefault();
+            if (!hasValidPhone) {
+              setShowPhoneError(true);
+              return;
+            }
             controls.submit(handleSubmit);
           }}
         >
@@ -300,15 +308,9 @@ export function NewWhatsAppChatDialog({
                 label="WhatsApp"
                 type="tel"
                 placeholder="+52 222 000 0000"
-                description={
-                  hasValidPhone
-                    ? `Número listo: ${canonicalPhone}`
-                    : phoneInput.trim().length === 0
-                      ? 'Escribe un WhatsApp de 10 dígitos para habilitar el envío.'
-                      : undefined
-                }
+                description={hasValidPhone ? `Número listo: ${canonicalPhone}` : '10 dígitos.'}
                 status={
-                  phoneInput.trim().length > 0 && !hasValidPhone
+                  !hasValidPhone && (showPhoneError || (phoneBlurred && phoneInput.trim().length > 0))
                     ? {
                         type: 'error',
                         message: 'Escribe un WhatsApp válido de 10 dígitos para enviar.',
@@ -317,6 +319,7 @@ export function NewWhatsAppChatDialog({
                 }
                 value={phoneInput}
                 onChange={setPhoneInput}
+                onBlur={() => setPhoneBlurred(true)}
                 isRequired
               />
               <TextInput

@@ -88,6 +88,7 @@ export function StaffEditorSection({
   const [sRoleTitle, setSRoleTitle] = useState('Especialista');
   const [sNotificationEmail, setSNotificationEmail] = useState('');
   const [emailBlurred, setEmailBlurred] = useState(false);
+  const [nameSubmitted, setNameSubmitted] = useState(false);
   const [sBio, setSBio] = useState('');
   const [sCommission, setSCommission] = useState(defaultCommissionPercent || 35);
   const [sServiceIds, setSServiceIds] = useState<string[] | null>(null);
@@ -146,6 +147,7 @@ export function StaffEditorSection({
     setSRoleTitle(match.roleTitle);
     setSNotificationEmail(match.notificationEmail ?? '');
     setEmailBlurred(false);
+    setNameSubmitted(false);
     setSBio(match.bio);
     setSCommission(match.commissionPercent);
     setSServiceIds(match.serviceIds.length > 0 ? [...match.serviceIds] : [...allServiceIds]);
@@ -162,6 +164,7 @@ export function StaffEditorSection({
     setSRoleTitle(st.roleTitle);
     setSNotificationEmail(st.notificationEmail ?? '');
     setEmailBlurred(false);
+    setNameSubmitted(false);
     setSBio(st.bio);
     setSCommission(st.commissionPercent);
     setSServiceIds(st.serviceIds.length > 0 ? [...st.serviceIds] : [...allServiceIds]);
@@ -177,6 +180,7 @@ export function StaffEditorSection({
     setSRoleTitle('Especialista');
     setSNotificationEmail('');
     setEmailBlurred(false);
+    setNameSubmitted(false);
     setSBio('');
     setSCommission(defaultCommissionPercent || 35);
     setSServiceIds(null);
@@ -436,7 +440,6 @@ export function StaffEditorSection({
           ) : (
             <UserPlus size={15} aria-hidden="true" />
           ),
-          isSubmitDisabled: sName.trim().length < 2,
         }}
       >
         {(controls) => (
@@ -444,7 +447,10 @@ export function StaffEditorSection({
             id="staff-editor-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (sName.trim().length < 2) return;
+              if (sName.trim().length < 2) {
+                setNameSubmitted(true);
+                return;
+              }
               controls.submit(saveStaff);
             }}
           >
@@ -470,6 +476,11 @@ export function StaffEditorSection({
                     label="Nombre"
                     placeholder="Ejemplo: Fernanda Ruiz"
                     value={sName}
+                    status={
+                      nameSubmitted && sName.trim().length < 2
+                        ? { type: 'error', message: 'Escribe su nombre (mínimo 2 letras).' }
+                        : undefined
+                    }
                     onChange={setSName}
                     isRequired
                   />
@@ -637,11 +648,6 @@ export function StaffEditorSection({
                     </VStack>
                   </VStack>
                 </>
-              ) : null}
-              {sName.trim().length < 2 ? (
-                <Text type="supporting" color="secondary" role="status">
-                  Escribe el nombre de la profesional (mínimo 2 letras) para poder guardar.
-                </Text>
               ) : null}
             </VStack>
           </form>

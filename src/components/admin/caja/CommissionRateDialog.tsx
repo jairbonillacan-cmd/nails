@@ -175,7 +175,7 @@ export function CommissionRateDialog({
         formId: COMMISSION_FORM_ID,
         submitLabel: `Guardar ${clamped}%`,
         submitIcon: <Percent size={14} aria-hidden="true" />,
-        isSubmitDisabled: isUnchanged,
+        hasNoChanges: isUnchanged,
       }}
     >
       {(controls) =>
