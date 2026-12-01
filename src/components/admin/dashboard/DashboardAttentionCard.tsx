@@ -161,7 +161,7 @@ export function DashboardAttentionCard({
           </VStack>
         ) : (
           <VStack gap={0} className="ad-task-list">
-            {visibleItems.map((item) => {
+            {visibleItems.map((item, itemIndex) => {
               const deposit =
                 (item.kind === 'deposit_review' || item.kind === 'deposit_missing_proof') &&
                 item.bookingId
@@ -247,7 +247,7 @@ export function DashboardAttentionCard({
                         <Button
                           type="button"
                           label={isConfirming ? 'Confirmando…' : item.primaryLabel}
-                          variant="primary"
+                          variant={itemIndex === 0 ? 'primary' : 'secondary'}
                           size="sm"
                           isLoading={isConfirming}
                           isDisabled={isBusy}
@@ -256,7 +256,7 @@ export function DashboardAttentionCard({
                       ) : (
                         <Button
                           label={isNotifying ? 'Marcando…' : item.primaryLabel}
-                          variant="primary"
+                          variant={itemIndex === 0 ? 'primary' : 'secondary'}
                           size="sm"
                           icon={
                             item.primaryExternal ? (

@@ -62,6 +62,22 @@ Recorrido en código y navegador (1280×800, 1024×768 y 390×844; roles Dueña 
 | Menús "Más" en móvil: las opciones-enlace salían centradas. | La regla táctil `.ad-shell a[href]` (centraba todo enlace en `pointer: coarse`) ya no aplica a filas de lista de Astryx, que ya miden ≥ 44 px. |
 | Animaciones de entrada que la regla no detectaba: `ad-enter` ("Qué hacer ahora") y `fx-drawer-in` (cobro y recibo). | Eliminadas con sus `@keyframes`; `admin-no-entrance-motion` ahora también las bloquea (con autoprueba). `fx-sheet-in` se mantiene: la regla lo reserva para avisar de cambios sin guardar. |
 
+## Una acción primaria por pantalla
+
+Medido con `scratchpad/sweep/primary-sweep.mjs` (botones con el fondo primario de la marca, por módulo y rol).
+
+| Pantalla | Antes | Ahora |
+|---|---|---|
+| Resumen | 6 ("Qué hacer ahora": un primario por tarea) | 1: solo la tarea más urgente |
+| WhatsApp | 2 ("Nuevo" + "Iniciar nueva conversación", misma acción) | 1: el estado vacío queda secundario |
+| Caja | 2 ("Registrar movimiento" + "Cobrar" por fila) | 1 |
+| Inventario | 2 ("Agregar producto" + "Vender" por fila) | 1 |
+| Conexiones | 3 ("Conectar Google Calendar" por profesional + "Abrir panel de WhatsApp") | 0: ninguna acción domina la pantalla |
+
+El resto de módulos ya tenía 0 o 1. En Guía inicial el paso actual del asistente usa el color primario como estado, no como acción.
+
+Fidelización frente a Reportes: Reportes no repite ningún KPI de Fidelización (solo "repiten" por profesional y periodo). La cifra compartida, "Cerca de premio", ya está en la prueba de paridad.
+
 ## Barrido automatizado
 
 `scratchpad/sweep/admin-sweep.mjs` (Playwright headless): 15 módulos × 3 roles (Dueña, Recepción, Profesional) × claro/oscuro × 1280×800, 1024×768 y 390×844 táctil = 270 cargas, con más de 6,000 controles medidos.

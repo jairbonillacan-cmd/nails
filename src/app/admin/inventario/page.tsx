@@ -358,7 +358,7 @@ export default function AdminInventoryPage() {
                               <Button
                                 label="Vender"
                                 size="sm"
-                                variant="primary"
+                                variant="secondary"
                                 icon={<ShoppingBag size={13} aria-hidden="true" />}
                                 href={cajaHref({ tab: 'resumen', quickSaleProductId: item.id })}
                               />

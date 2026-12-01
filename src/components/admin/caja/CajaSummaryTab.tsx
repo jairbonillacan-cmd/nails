@@ -177,7 +177,7 @@ export function CajaSummaryTab({
                     </VStack>
                     <Button
                       label="Cobrar"
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
                       className="ad-caja-touch-btn"
                       icon={<CreditCard size={14} aria-hidden="true" />}
