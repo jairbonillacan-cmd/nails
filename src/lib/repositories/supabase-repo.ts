@@ -9598,6 +9598,25 @@ export function createSupabaseRepository(
       return mapAuditLogRow(data);
     },
 
+    async listAuditLogsForEntity(params): Promise<AuditLogEntry[]> {
+      const supabase = getClient();
+      const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
+      const { data, error } = await supabase
+        .from('audit_logs')
+        .select('*')
+        .eq('entity_type', params.entityType)
+        .eq('entity_id', params.entityId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) {
+        throw new PolicyError(
+          'AUDIT_LOG_READ_FAILED',
+          humanizeError(error.message, 'No se pudo leer el historial de la cita.'),
+        );
+      }
+      return (data ?? []).map(mapAuditLogRow);
+    },
+
     registerMediaAsset: registerMediaAssetInternal,
 
     async getMediaAccessOwner(rawStoragePath: string): Promise<MediaAccessOwner | null> {

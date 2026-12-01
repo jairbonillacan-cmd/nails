@@ -54,6 +54,7 @@ import {
   getProofBadgeMeta,
   isDisplayableProofImage,
 } from './BookingCard';
+import { BookingActivitySection } from './BookingActivitySection';
 import { BookingPopoverActions } from './BookingPopoverActions';
 import { BookingPopoverClientContext } from './BookingPopoverClientContext';
 import { BookingResultPhotoSection } from './BookingResultPhotoSection';
@@ -642,6 +643,15 @@ export function BookingQuickPopover({
                     onSaved={refreshAdminData}
                   />
                 ) : null}
+
+                <BookingActivitySection
+                  key={`activity-${booking.id}`}
+                  booking={booking}
+                  paymentSplits={paymentSplits}
+                  cashEntries={cashEntries}
+                  currency={currency}
+                  timezone={timezone}
+                />
 
                 {confirmCopy ? null : (
                   <BookingPopoverActions section="secondary" {...sharedActionProps} />

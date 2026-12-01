@@ -892,6 +892,11 @@ export interface SalonRepository {
   awardLoyaltyStamp(params: AwardLoyaltyStampInput): Promise<LoyaltyStamp>;
   recordConsent(params: RecordConsentInput): Promise<ConsentRecord>;
   writeAuditLog(params: WriteAuditLogInput): Promise<AuditLogEntry>;
+  listAuditLogsForEntity(params: {
+    entityType: string;
+    entityId: string;
+    limit?: number;
+  }): Promise<AuditLogEntry[]>;
 
   registerMediaAsset(input: RegisterMediaAssetInput): Promise<MediaAssetRecord>;
   getMediaAccessOwner(storagePath: string): Promise<MediaAccessOwner | null>;
