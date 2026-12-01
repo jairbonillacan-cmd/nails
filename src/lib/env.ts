@@ -68,6 +68,16 @@ const optionalBooleanFlag = z.preprocess(
 const RESEND_FROM_RE =
   /^(?:[^<>\r\n]+<\s*[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+\s*>|[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)$/;
 
+export const RESEND_SANDBOX_SENDER_DOMAIN = 'resend.dev';
+
+export function extractSenderDomain(fromEmail: string | undefined | null): string {
+  const raw = (fromEmail ?? '').trim();
+  const address = raw.match(/<\s*([^<>\s]+)\s*>/)?.[1] ?? raw;
+  const atIdx = address.lastIndexOf('@');
+  const domain = atIdx >= 0 ? address.slice(atIdx + 1).trim().toLowerCase() : '';
+  return domain || RESEND_SANDBOX_SENDER_DOMAIN;
+}
+
 export const EnvSchema = z.object({
   NODE_ENV: z.preprocess(
     emptyToUndefined,
@@ -137,6 +147,7 @@ export interface RuntimeIntegrationStatus {
   r2Configured: boolean;
   googleCalendarConfigured: boolean;
   resendConfigured: boolean;
+  resendSenderDomain?: string | null;
   whatsappCloudConfigured: boolean;
   whatsappCoexistenceEnabled: boolean;
   whatsappWebhookConfigured: boolean;
@@ -411,6 +422,9 @@ export function getRuntimeIntegrationStatus(
     r2Configured,
     googleCalendarConfigured: Boolean(googleClientId && googleClientSecret),
     resendConfigured: Boolean(resendApiKey),
+    resendSenderDomain: resendApiKey
+      ? extractSenderDomain(env?.RESEND_FROM_EMAIL ?? raw.RESEND_FROM_EMAIL)
+      : null,
     whatsappCloudConfigured: Boolean(whatsappToken && whatsappPhoneId),
     whatsappCoexistenceEnabled: isWhatsAppCoexistenceEnabled(raw),
     whatsappWebhookConfigured: Boolean(whatsappAppSecret && whatsappVerifyToken),

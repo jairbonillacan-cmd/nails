@@ -6850,6 +6850,8 @@ export function createSupabaseRepository(
               trigger: effect.trigger,
               reason: hydrated.cancellationReason ?? undefined,
               adminUsers: activeAdmins,
+              skipContactEmail:
+                transition.nextStatus === 'canceled' && params.recordedBy === 'Clienta',
               onLogs: persistScheduledNotifications,
             });
           }
@@ -7210,6 +7212,7 @@ export function createSupabaseRepository(
               ? hydratedBefore.staff
               : undefined,
           adminUsers: activeAdmins,
+          skipContactEmail: true,
           onLogs: persistScheduledNotifications,
         });
 

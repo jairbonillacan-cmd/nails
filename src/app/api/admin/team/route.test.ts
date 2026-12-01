@@ -248,6 +248,63 @@ describe('/api/admin/team contracts, RBAC, password provisioning & booking concu
     expect(JSON.stringify(storedUser)).not.toContain('SecretValue99!');
   });
 
+  it('saves, edits and clears the staff notification email for owner and reception, rejecting invalid emails and specialists', async () => {
+    const owner = makeCookie('owner');
+    const admin = makeCookie('admin');
+    const specialist = makeCookie('specialist');
+    const target = getSnapshot().staff[0];
+    if (!target) throw new Error('Missing seeded staff');
+
+    const postStaff = (cookie: string, notificationEmail: string | null | undefined) =>
+      postAdminTeam(
+        new NextRequest('http://localhost:3000/api/admin/team', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie },
+          body: JSON.stringify({
+            kind: 'staff',
+            data: {
+              id: target.id,
+              name: target.name,
+              ...(notificationEmail === undefined ? {} : { notificationEmail }),
+            },
+          }),
+        }),
+      );
+
+    const saved = await postStaff(owner.cookie, '  Karla.Demo@Example.com ');
+    expect(saved.status).toBe(200);
+    const savedJson = (await saved.json()) as { staff: { notificationEmail: string | null } };
+    expect(savedJson.staff.notificationEmail).toBe('karla.demo@example.com');
+
+    const edited = await postStaff(admin.cookie, 'karla.avisos@outlook.com');
+    expect(edited.status).toBe(200);
+    expect(getSnapshot().staff.find((s) => s.id === target.id)?.notificationEmail).toBe(
+      'karla.avisos@outlook.com',
+    );
+
+    const untouched = await postStaff(admin.cookie, undefined);
+    expect(untouched.status).toBe(200);
+    expect(getSnapshot().staff.find((s) => s.id === target.id)?.notificationEmail).toBe(
+      'karla.avisos@outlook.com',
+    );
+
+    const invalid = await postStaff(owner.cookie, 'karla@@gmail');
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { error: string }).error).toContain('correo');
+
+    const forbidden = await postStaff(specialist.cookie, 'otra@gmail.com');
+    expect(forbidden.status).toBe(403);
+
+    const cleared = await postStaff(admin.cookie, '   ');
+    expect(cleared.status).toBe(200);
+    expect(getSnapshot().staff.find((s) => s.id === target.id)?.notificationEmail).toBeNull();
+
+    await postStaff(owner.cookie, 'temporal@gmail.com');
+    const clearedNull = await postStaff(owner.cookie, null);
+    expect(clearedNull.status).toBe(200);
+    expect(getSnapshot().staff.find((s) => s.id === target.id)?.notificationEmail).toBeNull();
+  });
+
   it('provisions and updates confirmed Supabase Auth users in upsertAdminUser', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'mock-anon-key');

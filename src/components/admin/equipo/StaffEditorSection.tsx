@@ -14,6 +14,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Divider } from '@astryxdesign/core/Divider';
+import { Banner } from '@astryxdesign/core/Banner';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { CalendarDays, Check, Clock, Copy, Pencil, Percent, Save, UserPlus, Users } from 'lucide-react';
 import {
@@ -39,7 +40,8 @@ import {
   type FormSubmitResult,
 } from '@/lib/forms/form-submit';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { Service, StaffMember } from '@/lib/types';
+import { describeWorkerNotificationEmail } from '@/lib/notifications/worker-email';
+import type { AdminUser, Service, StaffMember } from '@/lib/types';
 
 const CommissionRateDialog = dynamic(
   () =>
@@ -49,8 +51,92 @@ const CommissionRateDialog = dynamic(
   { ssr: false },
 );
 
+function StaffNotificationEmailTag({
+  staff,
+  adminUsers,
+}: {
+  staff: StaffMember;
+  adminUsers: readonly AdminUser[];
+}) {
+  const avisos = describeWorkerNotificationEmail(staff, adminUsers);
+  if (avisos.email && avisos.source === 'profile') {
+    return <StatusTag tone="accent" label="Recibe avisos" />;
+  }
+  if (avisos.email && avisos.source === 'access') {
+    return <StatusTag tone="neutral" label="Avisos a su acceso" />;
+  }
+  if (!staff.isActive) return null;
+  return <StatusTag tone="warning" label="Sin correo de avisos" />;
+}
+
+function StaffRowSubtitle({
+  staff,
+  adminUsers,
+}: {
+  staff: StaffMember;
+  adminUsers: readonly AdminUser[];
+}) {
+  const avisos = describeWorkerNotificationEmail(staff, adminUsers);
+  const roleLine = `${staff.roleTitle.trim() || 'Especialista'}${staff.bio.trim() ? ` · ${staff.bio.trim()}` : ''}`;
+  return (
+    <>
+      <Text type="supporting" color="secondary" textWrap="pretty">
+        {roleLine}
+      </Text>
+      {avisos.email ? (
+        <Text type="supporting" color="secondary" className="ad-link-url">
+          {avisos.source === 'access'
+            ? `Avisos: ${avisos.email} (su correo de acceso)`
+            : `Avisos: ${avisos.email}`}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+interface StaffEmailDeliveryStatus {
+  readonly isLive: boolean;
+  readonly isConfigured: boolean;
+  readonly senderDomain: string | null;
+}
+
+function StaffEmailDeliveryNotice({ delivery }: { delivery: StaffEmailDeliveryStatus }) {
+  if (!delivery.isLive) {
+    return (
+      <Text type="supporting" color="secondary">
+        Modo demo: los avisos por correo se registran, pero no se envían.
+      </Text>
+    );
+  }
+  if (!delivery.isConfigured) {
+    return (
+      <Banner
+        status="warning"
+        title="Los avisos por correo están apagados"
+        description="Falta conectar el servicio de correo del salón."
+      />
+    );
+  }
+  if (!delivery.senderDomain || delivery.senderDomain === 'resend.dev') {
+    return (
+      <Banner
+        status="warning"
+        title="Los avisos salen de un remitente de prueba"
+        description="Solo llegan al correo de la cuenta de envío. Configura un dominio propio para que lleguen a cada profesional."
+      />
+    );
+  }
+  return (
+    <Text type="supporting" color="secondary">
+      {`Los avisos de citas se envían desde @${delivery.senderDomain}.`}
+    </Text>
+  );
+}
+
 interface StaffEditorSectionProps {
   staff: StaffMember[];
+  adminUsers?: readonly AdminUser[];
+  emailDelivery?: StaffEmailDeliveryStatus;
   services: Service[];
   appUrl: string;
   currency?: 'MXN' | 'USD';
@@ -67,6 +153,8 @@ interface StaffEditorSectionProps {
 
 export function StaffEditorSection({
   staff,
+  adminUsers = [],
+  emailDelivery,
   services,
   appUrl,
   currency = 'MXN',
@@ -231,6 +319,10 @@ export function StaffEditorSection({
   };
 
   const trimmedNotificationEmail = sNotificationEmail.trim();
+  const accessFallbackEmail = editingStaffId
+    ? describeWorkerNotificationEmail({ id: editingStaffId, notificationEmail: null }, adminUsers)
+        .email
+    : null;
   const isNotificationEmailInvalid =
     trimmedNotificationEmail.length > 0 &&
     !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(trimmedNotificationEmail);
@@ -318,6 +410,11 @@ export function StaffEditorSection({
           />
         }
       >
+        {emailDelivery ? (
+          <VStack paddingInline={4} paddingBlock={2}>
+            <StaffEmailDeliveryNotice delivery={emailDelivery} />
+          </VStack>
+        ) : null}
         {staff.length === 0 ? (
           <VStack className="ad-empty" gap={2}>
             <EmptyStateCard
@@ -343,12 +440,10 @@ export function StaffEditorSection({
                         <Text weight="semibold">{st.name}</Text>
                         <StatusTag tone="neutral" label={`${st.commissionPercent}% comisión`} hasTabularNumbers />
                         <StatusTag tone="neutral" label={`${st.serviceIds.length} servicios`} hasTabularNumbers />
-                        {st.notificationEmail ? (
-                          <StatusTag tone="accent" label={st.notificationEmail} />
-                        ) : null}
+                        <StaffNotificationEmailTag staff={st} adminUsers={adminUsers} />
                       </HStack>
                     }
-                    subtitle={`${st.roleTitle.trim() || 'Especialista'}${st.bio.trim() ? ` · ${st.bio.trim()}` : ''}`}
+                    subtitle={<StaffRowSubtitle staff={st} adminUsers={adminUsers} />}
                     isSelected={isEditingThis || highlightedStaffId === st.id}
                     isMuted={!st.isActive}
                     onClick={() => startEditingStaff(st)}
@@ -502,7 +597,11 @@ export function StaffEditorSection({
                 >
                   <TextInput
                     label="Correo para avisos de citas"
-                    description="Recibe correo cuando le agendan, confirman, mueven o cancelan una cita."
+                    description={
+                      !trimmedNotificationEmail && accessFallbackEmail
+                        ? `Si lo dejas vacío, los avisos llegan a ${accessFallbackEmail} (su correo de acceso).`
+                        : 'Recibe correo cuando le agendan, confirman, mueven o cancelan una cita.'
+                    }
                     placeholder="ejemplo@gmail.com"
                     type="email"
                     inputMode="email"

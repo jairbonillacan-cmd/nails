@@ -29,7 +29,7 @@ const StaffNotificationEmailSchema = z
   .trim()
   .max(254, 'El correo electrónico es demasiado largo.')
   .email('Escribe un correo electrónico válido.')
-  .or(z.literal(''))
+  .or(z.string().trim().length(0))
   .nullable()
   .optional()
   .transform((value) => {

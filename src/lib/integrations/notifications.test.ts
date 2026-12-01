@@ -516,4 +516,205 @@ describe('Laikona Nails Resend Emails & WhatsApp Official UTILITY Dispatch', () 
     ]);
     expect(mockResendEmailsSend).toHaveBeenCalledTimes(3);
   });
+
+  it('covers confirmed, proof_uploaded and canceled worker alerts with .ics only when the slot stays booked', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://laikona.devand.net');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-worker-2' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const workerBooking: BookingWithRelations = {
+      ...booking,
+      client: { ...booking.client, email: null },
+      staff: { ...booking.staff, notificationEmail: 'tere.unas@gmail.com' },
+    };
+    const salonSettings = { ...settings, contactEmail: 'recepcion.real@gmail.com' };
+
+    const expectations = [
+      { trigger: 'booking_confirmed', hasIcs: true },
+      { trigger: 'proof_uploaded', hasIcs: false },
+      { trigger: 'booking_canceled', hasIcs: false },
+    ] as const;
+
+    for (const { trigger, hasIcs } of expectations) {
+      mockResendEmailsSend.mockClear();
+      const logs = await buildAndSendImmediateNotifications({
+        booking: workerBooking,
+        workflows: [],
+        settings: salonSettings,
+        trigger,
+        reason: trigger === 'booking_canceled' ? 'Se enfermó' : undefined,
+      });
+      expect(logs.map((l) => l.recipient)).toEqual([
+        'tere.unas@gmail.com',
+        'recepcion.real@gmail.com',
+      ]);
+      expect(logs.every((l) => l.status === 'sent' && l.channel === 'email')).toBe(true);
+      expect(mockResendEmailsSend).toHaveBeenCalledTimes(2);
+      for (const call of mockResendEmailsSend.mock.calls) {
+        const arg = call[0] as {
+          attachments?: Array<{ filename: string }>;
+          template: { variables: Record<string, string> };
+        };
+        expect(Boolean(arg.attachments?.length)).toBe(hasIcs);
+        expect(arg.template.variables.ADMIN_URL).toContain('/admin/citas');
+        expect(arg.template.variables.ADMIN_URL).toContain(
+          `staff=${encodeURIComponent(booking.staffId)}`,
+        );
+      }
+    }
+  });
+
+  it('resolves the worker Gmail from admin access when notificationEmail is null, ignoring synthetic seed domains', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-worker-3' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const karlaBooking: BookingWithRelations = {
+      ...booking,
+      client: { ...booking.client, email: null },
+      staff: { ...booking.staff, notificationEmail: null },
+    };
+    const adminUsers = [
+      {
+        id: 'adm-seed',
+        email: 'karla@laikona.nails',
+        fullName: 'Karla',
+        role: 'specialist' as const,
+        staffMemberId: booking.staffId,
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'adm-real',
+        email: 'karla.acceso@example.com',
+        fullName: 'Karla',
+        role: 'specialist' as const,
+        staffMemberId: booking.staffId,
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const logs = await buildAndSendImmediateNotifications({
+      booking: karlaBooking,
+      workflows: [],
+      settings: { ...settings, contactEmail: 'hola@laikona.nails' },
+      trigger: 'booking_created',
+      adminUsers,
+    });
+
+    expect(logs.map((l) => l.recipient)).toEqual(['karla.acceso@example.com']);
+
+    const onlySynthetic = await buildAndSendImmediateNotifications({
+      booking: karlaBooking,
+      workflows: [],
+      settings: { ...settings, contactEmail: 'hola@laikona.nails' },
+      trigger: 'booking_created',
+      adminUsers: [adminUsers[0]!],
+    });
+    expect(onlySynthetic).toHaveLength(0);
+  });
+
+  it('deduplicates worker vs salon email, honors skipContactEmail, and sends one email when old and new worker share an inbox', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-worker-4' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const workerBooking: BookingWithRelations = {
+      ...booking,
+      client: { ...booking.client, email: null },
+      staff: { ...booking.staff, notificationEmail: 'Recepcion.Real@Gmail.com' },
+    };
+
+    const deduped = await buildAndSendImmediateNotifications({
+      booking: workerBooking,
+      workflows: [],
+      settings: { ...settings, contactEmail: ' recepcion.real@gmail.com ' },
+      trigger: 'booking_canceled',
+    });
+    expect(deduped.map((l) => l.recipient)).toEqual(['recepcion.real@gmail.com']);
+
+    const skipped = await buildAndSendImmediateNotifications({
+      booking: { ...workerBooking, staff: { ...workerBooking.staff, notificationEmail: 'tere.unas@gmail.com' } },
+      workflows: [],
+      settings: { ...settings, contactEmail: 'recepcion.real@gmail.com' },
+      trigger: 'booking_rescheduled',
+      skipContactEmail: true,
+      previousStaff: {
+        ...booking.staff,
+        id: 'staff-prev',
+        name: 'Paty',
+        notificationEmail: 'tere.unas@gmail.com',
+      },
+    });
+    expect(skipped.map((l) => l.recipient)).toEqual(['tere.unas@gmail.com']);
+  });
+
+  it('marks the worker alert as failed (not silently sent) when Resend rejects both template and HTML fallback', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend
+      .mockResolvedValueOnce({ data: null, error: { message: 'Template not found' } })
+      .mockResolvedValueOnce({ data: null, error: { message: 'The domain is not verified' } });
+
+    const { booking, settings } = buildSampleBooking();
+    const logs = await buildAndSendImmediateNotifications({
+      booking: {
+        ...booking,
+        client: { ...booking.client, email: null },
+        staff: { ...booking.staff, notificationEmail: 'tere.unas@gmail.com' },
+      },
+      workflows: [],
+      settings: { ...settings, contactEmail: 'hola@laikona.nails' },
+      trigger: 'proof_uploaded',
+    });
+
+    expect(mockResendEmailsSend).toHaveBeenCalledTimes(2);
+    const htmlCall = mockResendEmailsSend.mock.calls[1]?.[0] as { html?: string };
+    expect(htmlCall.html).toContain('Abrir en mi agenda');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.status).toBe('failed');
+    expect(logs[0]?.errorMessage).toBeTruthy();
+  });
+
+  it('keys client emails by booking version so a second reschedule within 24h is not swallowed by Resend idempotency', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test_worker_key');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'LAIKONA NAILS <citas@laikona.devand.net>');
+    mockResendEmailsSend.mockReset();
+    mockResendEmailsSend.mockResolvedValue({ data: { id: 're-client-1' }, error: null });
+
+    const { booking, settings } = buildSampleBooking();
+    const db = createInitialDemoDatabase();
+    const workflow = db.workflows.find((w) => w.triggerEvent === 'booking_rescheduled');
+    if (!workflow) throw new Error('Missing reschedule workflow in seed');
+    const clientBooking: BookingWithRelations = {
+      ...booking,
+      client: { ...booking.client, email: 'clienta@gmail.com' },
+      staff: { ...booking.staff, notificationEmail: null },
+    };
+    const emailOnly = { ...workflow, isEnabled: true, channels: ['email' as const] };
+
+    const keys: string[] = [];
+    for (const updatedAt of ['2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z']) {
+      mockResendEmailsSend.mockClear();
+      await buildAndSendImmediateNotifications({
+        booking: { ...clientBooking, updatedAt },
+        workflows: [emailOnly],
+        settings: { ...settings, contactEmail: 'hola@laikona.nails' },
+        trigger: 'booking_rescheduled',
+      });
+      const opts = mockResendEmailsSend.mock.calls[0]?.[1] as { idempotencyKey?: string };
+      keys.push(opts.idempotencyKey ?? '');
+    }
+    expect(keys[0]).toContain('2026-12-01T10:00:00.000Z');
+    expect(new Set(keys).size).toBe(2);
+  });
 });

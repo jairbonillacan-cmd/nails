@@ -177,11 +177,14 @@ describe('Public DTO schemas and mappers (S3)', () => {
           isActive: fc.boolean(),
           displayOrder: fc.integer({ min: 0, max: 50 }),
           serviceIds: fc.array(fc.string({ minLength: 1, maxLength: 15 }), { maxLength: 8 }),
+          notificationEmail: fc.option(fc.emailAddress(), { nil: null }),
         }),
         (staff: StaffMember) => {
           const dto = toPublicStaffDTO(staff);
           expect('commissionPercent' in dto).toBe(false);
           expect('isActive' in dto).toBe(false);
+          expect('notificationEmail' in dto).toBe(false);
+          expect(Object.keys(dto)).not.toContain('notificationEmail');
           expect(PublicStaffDTOSchema.safeParse(dto).success).toBe(true);
         },
       ),

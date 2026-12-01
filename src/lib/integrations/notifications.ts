@@ -19,6 +19,10 @@ import {
 import { humanizeExternalProviderError } from '../http/admin-errors';
 import { generateBookingIcs } from '../ics';
 import { logError, logWarn } from '../logger';
+import {
+  resolveSalonContactEmail,
+  resolveWorkerNotificationEmail,
+} from '../notifications/worker-email';
 import { inferReminderTriggerKey } from '../notifications/whatsapp-inbox';
 import { escapeHtml } from '../sanitize';
 import type {
@@ -651,6 +655,11 @@ export async function dispatchSalonAlertEmail(params: {
     }
 
     if (result.error) {
+      logError('notification_salon_alert_provider_error', {
+        bookingId: params.booking.id,
+        kind: params.kind,
+        error: result.error.message,
+      });
       return {
         status: 'failed',
         providerMessageId: null,
@@ -664,6 +673,11 @@ export async function dispatchSalonAlertEmail(params: {
       errorMessage: null,
     };
   } catch (err) {
+    logError('notification_salon_alert_exception', {
+      bookingId: params.booking.id,
+      kind: params.kind,
+      error: err,
+    });
     return {
       status: 'failed',
       providerMessageId: null,
@@ -1521,44 +1535,6 @@ export function buildBookingTemplateParameters(params: {
   ];
 }
 
-const SYNTHETIC_DEMO_EMAIL_DOMAINS = new Set([
-  'nails.studio',
-  'laikona.nails',
-  'laikonanails.mx',
-  'ejemplo.mx',
-]);
-
-function normalizeDeliverableEmail(raw: string | null | undefined): string | null {
-  const cleaned = (raw ?? '').trim().toLowerCase();
-  if (!cleaned || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleaned)) {
-    return null;
-  }
-  return cleaned;
-}
-
-function isSyntheticSeedEmail(email: string): boolean {
-  const atIdx = email.lastIndexOf('@');
-  if (atIdx < 0) return true;
-  return SYNTHETIC_DEMO_EMAIL_DOMAINS.has(email.slice(atIdx + 1));
-}
-
-function resolveWorkerNotificationEmail(
-  staff: StaffMember,
-  adminUsers?: readonly AdminUser[],
-): string | null {
-  const direct = normalizeDeliverableEmail(staff.notificationEmail);
-  if (direct) return direct;
-  if (!adminUsers || adminUsers.length === 0) return null;
-  for (const user of adminUsers) {
-    if (!user.isActive || user.staffMemberId !== staff.id) continue;
-    const candidate = normalizeDeliverableEmail(user.email);
-    if (candidate && !isSyntheticSeedEmail(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 function buildTeamAlertMessage(params: {
   kind: SalonAlertKind;
   booking: BookingWithRelations;
@@ -1672,8 +1648,8 @@ async function dispatchTeamBookingAlertLogs(params: {
   }
 
   if (!params.skipContactEmail) {
-    const contactEmail = normalizeDeliverableEmail(params.settings.contactEmail);
-    if (contactEmail && !isSyntheticSeedEmail(contactEmail) && !seenEmails.has(contactEmail)) {
+    const contactEmail = resolveSalonContactEmail(params.settings);
+    if (contactEmail && !seenEmails.has(contactEmail)) {
       seenEmails.add(contactEmail);
       primaryRecipients.push(contactEmail);
     }
@@ -1856,7 +1832,7 @@ export async function buildAndSendImmediateNotifications(params: {
             settings: params.settings,
             appUrl: env.appUrl,
             situation: emailSituation,
-            idempotencyKey: `${clientTrigger}-${params.booking.id}-${wf.id}-email`,
+            idempotencyKey: `${clientTrigger}-${params.booking.id}-${params.booking.updatedAt}-${wf.id}-email`,
           });
         } else if (channel === 'whatsapp') {
           res = await dispatchWhatsAppNotification({
@@ -1887,7 +1863,7 @@ export async function buildAndSendImmediateNotifications(params: {
                   settings: params.settings,
                   appUrl: env.appUrl,
                   situation: emailSituation,
-                  idempotencyKey: `${clientTrigger}-${params.booking.id}-${wf.id}-wa-fallback`,
+                  idempotencyKey: `${clientTrigger}-${params.booking.id}-${params.booking.updatedAt}-${wf.id}-wa-fallback`,
                 }
               : undefined,
           });

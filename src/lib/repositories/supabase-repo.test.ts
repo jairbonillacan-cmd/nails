@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFixedClock } from '../clock';
 import { zonedDateTimeToUtc } from '../availability/engine';
 import { dispatchOutboxEvent } from '../use-cases/outbox';
@@ -60,6 +60,7 @@ function buildMockSupabase(options: {
   serviceOverrides?: Partial<Database['public']['Tables']['services']['Row']>;
   extraServicesRows?: Array<Database['public']['Tables']['services']['Row']>;
   extraStaffRows?: Array<Database['public']['Tables']['staff_members']['Row']>;
+  staffOverrides?: Partial<Database['public']['Tables']['staff_members']['Row']>;
   clientOverrides?: Partial<Database['public']['Tables']['clients']['Row']>;
   extraClientsRows?: Array<Database['public']['Tables']['clients']['Row']>;
   rulesRows?: Array<Database['public']['Tables']['availability_rules']['Row']>;
@@ -212,6 +213,7 @@ function buildMockSupabase(options: {
     display_order: 0,
     created_at: '2026-12-01T10:00:00.000Z',
     updated_at: '2026-12-01T10:00:00.000Z',
+    ...options.staffOverrides,
   };
 
   const clientRow: Database['public']['Tables']['clients']['Row'] = {
@@ -1086,7 +1088,26 @@ function buildMockSupabase(options: {
     },
   );
 
-  return { client, requests };
+  return { client, requests, fetch: mockFetch };
+}
+
+function collectEmailRecipients(requests: readonly RecordedRequest[]): string[] {
+  const recipients: string[] = [];
+  for (const r of requests) {
+    if (r.method !== 'POST' || r.path !== '/rest/v1/scheduled_notifications') continue;
+    const rows = Array.isArray(r.body) ? r.body : [r.body];
+    for (const row of rows) {
+      if (
+        row &&
+        typeof row === 'object' &&
+        (row as { channel?: unknown }).channel === 'email' &&
+        typeof (row as { recipient?: unknown }).recipient === 'string'
+      ) {
+        recipients.push((row as { recipient: string }).recipient);
+      }
+    }
+  }
+  return recipients;
 }
 
 describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M4)', () => {
@@ -5512,5 +5533,158 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       ),
     ).toBe(true);
     expect(cancelRequests.some((r) => r.path === '/rest/v1/waitlist_entries')).toBe(true);
+  });
+
+  it('Supabase worker emails: client cancel/reschedule email the salon once, admin reassignment notifies the previous worker, and clearing notificationEmail persists null', async () => {
+    const PATY_ID = '11111111-1111-4111-8111-111111111112';
+    const startAt = zonedDateTimeToUtc('2027-01-12', '10:00', TZ).toISOString();
+    const endAt = zonedDateTimeToUtc('2027-01-12', '11:00', TZ).toISOString();
+    const occEndAt = zonedDateTimeToUtc('2027-01-12', '11:15', TZ).toISOString();
+    const bookingRow: Database['public']['Tables']['bookings']['Row'] = {
+      id: BOOKING_ID,
+      booking_code: 'NL-MAIL1',
+      manage_token: 'tok-mail-1',
+      idempotency_key: 'idem-mail-1',
+      service_id: SERVICE_ID,
+      staff_id: STAFF_ID,
+      client_id: CLIENT_ID,
+      start_at: startAt,
+      end_at: endAt,
+      occupied_start_at: startAt,
+      occupied_end_at: occEndAt,
+      occupied_range: `[${startAt},${occEndAt})`,
+      total_duration_minutes: 60,
+      subtotal_cents: 38000,
+      discount_cents: 0,
+      total_price_cents: 38000,
+      deposit_amount_cents: 0,
+      coupon_code: null,
+      status: 'confirmed',
+      source: 'web',
+      client_notes: '',
+      internal_notes: '',
+      inspo_photo_url: null,
+      payment_proof_url: null,
+      proof_delivery_method: 'none',
+      google_event_id: null,
+      cancellation_reason: null,
+      rescheduled_from_id: null,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+    };
+    const buildMailMock = () =>
+      buildMockSupabase({
+        settingsOverrides: { contact_email: 'recepcion.real@gmail.com' },
+        staffOverrides: { notification_email: 'valeria.unas@gmail.com' },
+        extraStaffRows: [
+          {
+            id: PATY_ID,
+            name: 'Paty',
+            role_title: 'Nail Artist',
+            bio: '',
+            avatar_url: null,
+            booking_slug: 'paty',
+            commission_percent: 40,
+            is_active: true,
+            display_order: 1,
+            notification_email: 'paty.unas@gmail.com',
+            created_at: '2026-12-01T10:00:00.000Z',
+            updated_at: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        bookingsRows: [{ ...bookingRow }],
+      });
+
+    const reschedMock = buildMailMock();
+    const reschedRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'mail-resched'),
+      reschedMock.client,
+    );
+    await reschedRepo.manageClientBookingAction({
+      token: 'tok-mail-1',
+      action: 'reschedule',
+      newStartAt: zonedDateTimeToUtc('2027-01-12', '13:00', TZ).toISOString(),
+    });
+    const reschedRecipients = collectEmailRecipients(reschedMock.requests);
+    expect(reschedRecipients.filter((r) => r === 'recepcion.real@gmail.com')).toHaveLength(1);
+    expect(reschedRecipients).toContain('valeria.unas@gmail.com');
+
+    const cancelMock = buildMailMock();
+    const cancelRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'mail-cancel'),
+      cancelMock.client,
+    );
+    await cancelRepo.updateBookingStatus({
+      bookingId: BOOKING_ID,
+      status: 'canceled',
+      cancellationReason: 'Viaje',
+      recordedBy: 'Clienta',
+    });
+    const cancelRecipients = collectEmailRecipients(cancelMock.requests);
+    expect(cancelRecipients.filter((r) => r === 'recepcion.real@gmail.com')).toHaveLength(1);
+    expect(cancelRecipients).toContain('valeria.unas@gmail.com');
+
+    const adminCancelMock = buildMailMock();
+    const adminCancelRepo = createSupabaseRepository(
+      createFixedClock('2026-12-01T12:00:00.000Z', 'mail-admin-cancel'),
+      adminCancelMock.client,
+    );
+    await adminCancelRepo.updateBookingStatus({
+      bookingId: BOOKING_ID,
+      status: 'canceled',
+      cancellationReason: 'La profesional se enfermó',
+      recordedBy: 'Recepción',
+    });
+    expect(collectEmailRecipients(adminCancelMock.requests)).toEqual(
+      expect.arrayContaining(['valeria.unas@gmail.com', 'recepcion.real@gmail.com']),
+    );
+    expect(
+      collectEmailRecipients(adminCancelMock.requests).filter(
+        (r) => r === 'recepcion.real@gmail.com',
+      ),
+    ).toHaveLength(1);
+
+    const adminMock = buildMailMock();
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://mock-nails.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-test-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-role-test-key');
+    vi.stubGlobal('fetch', adminMock.fetch);
+    try {
+      const { rescheduleBookingAdmin } = await import('./db');
+      const moved = await rescheduleBookingAdmin({
+        bookingId: BOOKING_ID,
+        startAt: zonedDateTimeToUtc('2027-01-12', '12:00', TZ).toISOString(),
+        staffId: PATY_ID,
+        actor: { id: 'adm-owner', email: 'duena@gmail.com', role: 'owner' },
+      });
+      expect(moved.staffId).toBe(PATY_ID);
+      const adminRecipients = collectEmailRecipients(adminMock.requests);
+      expect(adminRecipients).toEqual([
+        'paty.unas@gmail.com',
+        'recepcion.real@gmail.com',
+        'valeria.unas@gmail.com',
+      ]);
+
+      const staffRepo = createSupabaseRepository(
+        createFixedClock('2026-12-01T12:00:00.000Z', 'mail-clear'),
+        adminMock.client,
+      );
+      await staffRepo.upsertStaffMember({ id: STAFF_ID, name: 'Valeria Mendoza', notificationEmail: null });
+      await staffRepo.upsertStaffMember({
+        id: STAFF_ID,
+        name: 'Valeria Mendoza',
+        notificationEmail: '  Valeria.Nueva@Outlook.com ',
+      });
+      const staffPatches = adminMock.requests.filter(
+        (r) => r.method === 'PATCH' && r.path === '/rest/v1/staff_members',
+      );
+      expect(staffPatches[0]?.body).toMatchObject({ notification_email: null });
+      expect(staffPatches[1]?.body).toMatchObject({
+        notification_email: 'valeria.nueva@outlook.com',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
