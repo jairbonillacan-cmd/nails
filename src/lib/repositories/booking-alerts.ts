@@ -1,11 +1,17 @@
+import { agendaHref, withAdminBaseUrl } from '../admin-links';
 import { generateId } from '../clock';
 import { getRuntimeIntegrationStatus } from '../env';
-import { formatDateLongInTimezone, formatTimeInTimezone } from '../format';
+import {
+  formatDateLongInTimezone,
+  formatTimeInTimezone,
+  getDateKeyInTimezone,
+} from '../format';
 import {
   buildBookingTemplateParameters,
   dispatchSalonAlertEmail,
   dispatchWhatsAppNotification,
 } from '../integrations/notifications';
+import { resolveSalonContactEmail } from '../notifications/worker-email';
 import { buildWaitlistOfferTemplatePayload } from '../integrations/resend-templates';
 import { WAITLIST_OFFER_TTL_MINUTES } from '../notifications/cascade';
 import { publishRealtimeEvent } from '../realtime';
@@ -89,23 +95,34 @@ export async function dispatchSalonBookingAlert(params: {
     });
   }
 
-  if (params.settings.contactEmail.trim()) {
+  const contactEmail = resolveSalonContactEmail(params.settings);
+  if (contactEmail) {
+    const normalizedUrl = env.appUrl.replace(/\/+$/, '');
     const emailRes = await dispatchSalonAlertEmail({
-      to: params.settings.contactEmail,
+      to: contactEmail,
       subject,
       bodyText,
       kind: params.kind,
       reason: params.reason,
       booking: params.booking,
       settings: params.settings,
-      appUrl: env.appUrl,
+      appUrl: normalizedUrl,
+      adminUrl: withAdminBaseUrl(
+        normalizedUrl,
+        agendaHref({
+          date: getDateKeyInTimezone(new Date(params.booking.startAt), tz),
+          staff: params.booking.staffId,
+        }),
+      ),
+      includeCalendar: params.kind === 'rescheduled',
+      idempotencyKey: `salon-${params.kind}-${params.booking.id}-${params.booking.updatedAt}-${contactEmail}`,
     });
     createdLogs.push({
       id: generateId('ntf'),
       bookingId: params.booking.id,
       workflowId: null,
       channel: 'email',
-      recipient: params.settings.contactEmail,
+      recipient: contactEmail,
       scheduledFor: nowIso,
       status: emailRes.status,
       subject,

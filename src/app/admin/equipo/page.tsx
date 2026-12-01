@@ -189,6 +189,12 @@ export default function AdminTeamPage() {
       <VStack className="ad-config-grid-equal" gap={5}>
         <StaffEditorSection
           staff={displayStaff}
+          adminUsers={displayAdminUsers}
+          emailDelivery={{
+            isLive: data.integration.mode === 'supabase',
+            isConfigured: data.integration.resendConfigured,
+            senderDomain: data.integration.resendSenderDomain ?? null,
+          }}
           services={data.services}
           appUrl={data.integration.appUrl}
           currency={data.settings.currency}

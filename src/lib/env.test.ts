@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import robots from '@/app/robots';
 import {
   EnvSchema,
+  RESEND_SANDBOX_SENDER_DOMAIN,
   assertProductionEnvValid,
+  extractSenderDomain,
   isPublicAppUrl,
   getConfiguredRetentionNoticeEmail,
   getConfiguredWhatsAppMonthlyQuota,
@@ -138,6 +140,17 @@ describe('Strict Environment Validation (M5 + Wave 6 Production Hardening)', () 
     expect(status.r2Configured).toBe(true);
     expect(status.googleCalendarConfigured).toBe(true);
     expect(status.resendConfigured).toBe(true);
+    expect(status.resendSenderDomain).toBe('laikonanails.mx');
+    expect(demo.resendSenderDomain).toBeNull();
+    expect(
+      getRuntimeIntegrationStatus({ ...fullEnv, RESEND_FROM_EMAIL: '' }).resendSenderDomain,
+    ).toBe(RESEND_SANDBOX_SENDER_DOMAIN);
+    expect(extractSenderDomain('citas@Laikona.Devand.Net')).toBe('laikona.devand.net');
+    expect(extractSenderDomain('LAIKONA NAILS <citas@laikona.devand.net>')).toBe(
+      'laikona.devand.net',
+    );
+    expect(extractSenderDomain('Prueba <onboarding@resend.dev>')).toBe('resend.dev');
+    expect(extractSenderDomain(undefined)).toBe(RESEND_SANDBOX_SENDER_DOMAIN);
     expect(status.whatsappCloudConfigured).toBe(true);
     expect(status.twilioSmsConfigured).toBe(true);
     expect(status.stripeConfigured).toBe(true);
