@@ -119,7 +119,13 @@ Hallazgos de esa pasada (modal encima de modal), corregidos:
 | Ficha de clienta › Paquetes › Cancelar paquete | `ConfirmActionDialog` encima de la ficha | `InlineConfirm` en la tarjeta del paquete (verificado: 1 modal abierto) |
 | Agenda › Lista de espera (cajón) › Quitar | `ConfirmActionDialog` encima del cajón | `InlineConfirm` en la fila (verificado: 1 modal abierto) |
 
-El resto de `ConfirmActionDialog` (Horarios: fechas especiales y bloqueos; Mi página: galería/FAQ y seguridad; Conexiones: Google Calendar; WhatsApp: cola; Fidelización; Agenda: calendario) se monta a nivel de página, no dentro de otro diálogo. Sin datos demo para probar en vivo: foto de visita (ninguna visita demo tiene foto), PIN de dueña (no hay PIN configurado en demo) y avisos de la Guía inicial (piden permiso de notificaciones del navegador).
+El resto de `ConfirmActionDialog` (Horarios: fechas especiales y bloqueos; Mi página: galería/FAQ y seguridad; Conexiones: Google Calendar; WhatsApp: cola; Fidelización; Agenda: calendario) se monta a nivel de página, no dentro de otro diálogo. Casos sin datos demo, probados en vivo sobre una copia de la base demo (`live-cases.mjs`, 390 y 1280; la base se restauró después):
+
+| Caso | Preparación | Resultado |
+|---|---|---|
+| Ficha › foto de visita | Foto asignada a una visita completada | Panel dentro de la ficha, 1 modal abierto, "Cerrar foto" lo oculta |
+| Caja › Descargar para Excel con PIN de dueña | PIN de prueba local activado vía `/api/admin/brand` y retirado al final | "Autorizar descarga para Excel": 1 modal, cabe en pantalla, botón visible; PIN incorrecto rechazado (403) con mensaje; pegar permitido |
+| Guía inicial › avisos | Permiso de notificaciones concedido al navegador de prueba | "Entérate cuando alguien agende": 1 modal, cabe en pantalla |
 
 ## Validación de formularios (Fase 2)
 
