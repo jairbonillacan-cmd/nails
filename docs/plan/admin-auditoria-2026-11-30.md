@@ -109,6 +109,18 @@ Comprobante de anticipo · Nueva cita · Iniciar conversación por WhatsApp · R
 | Se cierra con Escape | 17/17 de los medidos en el recorrido dirigido |
 | Errores de consola al abrir | 0 |
 
+Inventario completo desde el código (`<FormDialog|FormDialogLauncher|Dialog|Drawer|ConfirmActionDialog>` en `src/app/admin`, `src/components/admin` y `src/components/ui`: 57 usos). `dialog-extra.mjs` cubrió los que faltaban, contando también `<dialog open>` anidados (el filtro anterior los ocultaba): Reagendar (traspaso desde el detalle), Lista de espera (cajón), Nuevo extra, Editar automatización, Probar envío, Vista previa de inserción web, y las confirmaciones Pausar servicio, Pausar profesional y Eliminar movimiento (traspaso desde Editar). 24/24 a 390 y 1280.
+
+Hallazgos de esa pasada (modal encima de modal), corregidos:
+
+| Dónde | Antes | Ahora |
+|---|---|---|
+| Ficha de clienta › Historial › foto de visita | `Dialog` encima de la ficha | Panel dentro de la tarjeta, con "Abrir imagen" y "Cerrar foto" |
+| Ficha de clienta › Paquetes › Cancelar paquete | `ConfirmActionDialog` encima de la ficha | `InlineConfirm` en la tarjeta del paquete (verificado: 1 modal abierto) |
+| Agenda › Lista de espera (cajón) › Quitar | `ConfirmActionDialog` encima del cajón | `InlineConfirm` en la fila (verificado: 1 modal abierto) |
+
+El resto de `ConfirmActionDialog` (Horarios: fechas especiales y bloqueos; Mi página: galería/FAQ y seguridad; Conexiones: Google Calendar; WhatsApp: cola; Fidelización; Agenda: calendario) se monta a nivel de página, no dentro de otro diálogo. Sin datos demo para probar en vivo: foto de visita (ninguna visita demo tiene foto), PIN de dueña (no hay PIN configurado en demo) y avisos de la Guía inicial (piden permiso de notificaciones del navegador).
+
 ## Validación de formularios (Fase 2)
 
 Hallazgo: 13 formularios deshabilitaban "Guardar" hasta ser válidos (con un aviso aparte), en lugar de marcar el campo. Corrección en el tipo: `FormDialogSubmitFooter` ya no acepta `isSubmitDisabled`/`disabledHint`; solo `hasNoChanges` ("Aún no hay cambios por guardar") y `blockedReason` (bloqueos reales: cuota de WhatsApp agotada, sin profesionales, sin existencias). TypeScript impide volver al patrón anterior.

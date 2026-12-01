@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { Calendar, ExternalLink } from 'lucide-react';
 import { agendaHref } from '@/lib/admin-links';
 import {
@@ -158,67 +157,40 @@ export function ClientVisitHistorySection({
             />
           </HStack>
         ) : null}
-      </SurfaceCard>
-
-      <Dialog
-        isOpen={Boolean(previewInspo)}
-        onOpenChange={(open) => {
-          if (!open) setPreviewInspo(null);
-        }}
-        width="min(34rem, 94vw)"
-        maxHeight="min(90dvh, calc(100dvh - 2rem))"
-        padding={5}
-      >
-        <Layout
-          header={
-            <DialogHeader
-              title={previewInspo?.title ?? 'Foto de referencia'}
-              subtitle={previewInspo?.subtitle}
-              hasDivider
-              onOpenChange={(open) => {
-                if (!open) setPreviewInspo(null);
-              }}
+        {previewInspo ? (
+          <VStack gap={3} padding={3} role="region" aria-label={previewInspo.title}>
+            <VStack gap={0.5}>
+              <Text weight="semibold">{previewInspo.title}</Text>
+              <Text type="supporting" color="secondary">
+                {previewInspo.subtitle}
+              </Text>
+            </VStack>
+            <img
+              src={previewInspo.url}
+              alt={previewInspo.title}
+              className="ad-inspo-preview-img"
             />
-          }
-          content={
-            <LayoutContent>
-              {previewInspo ? (
-                <VStack gap={3} align="center">
-                  <img
-                    src={previewInspo.url}
-                    alt={`Referencia de ${previewInspo.title}`}
-                    className="ad-inspo-preview-img"
-                  />
-                </VStack>
-              ) : null}
-            </LayoutContent>
-          }
-          footer={
-            previewInspo ? (
-              <LayoutFooter hasDivider>
-                <HStack justify="end" gap={2} wrap="wrap">
-                  <Button
-                    label="Abrir imagen"
-                    variant="secondary"
-                    size="md"
-                    icon={<ExternalLink size={14} aria-hidden="true" />}
-                    href={previewInspo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                  <Button
-                    type="button"
-                    label="Cerrar"
-                    variant="primary"
-                    size="md"
-                    onClick={() => setPreviewInspo(null)}
-                  />
-                </HStack>
-              </LayoutFooter>
-            ) : undefined
-          }
-        />
-      </Dialog>
+            <HStack justify="end" gap={2} wrap="wrap">
+              <Button
+                label="Abrir imagen"
+                variant="secondary"
+                size="sm"
+                icon={<ExternalLink size={14} aria-hidden="true" />}
+                href={previewInspo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+              <Button
+                type="button"
+                label="Cerrar foto"
+                variant="secondary"
+                size="sm"
+                onClick={() => setPreviewInspo(null)}
+              />
+            </HStack>
+          </VStack>
+        ) : null}
+      </SurfaceCard>
     </>
   );
 }

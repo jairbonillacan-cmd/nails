@@ -11,13 +11,13 @@ import { Package, PackageCheck, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import type { ServicePackage } from '@/lib/types';
 import {
-  ConfirmActionDialog,
   FilterPillBar,
   PackageStatusTag,
   StatusTag,
   SurfaceCard,
   type FilterPillOption,
 } from '@/components/ui';
+import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import type { PackageAssignPaymentOptions } from './ClientLoyaltyTab';
 import type { ClientPackageRow } from './clientasTypes';
 
@@ -115,7 +115,19 @@ export function ClientProfilePackagesSection({
                   />
                 ))}
               </ul>
-              {canManageClients && isActivePkg ? (
+              {confirmCancelPkg?.id === pkg.id ? (
+                <InlineConfirm
+                  title={`¿Cancelar paquete "${pkg.packageName}"?`}
+                  description={`Quedarán sin efecto las ${pkg.remainingSessions} sesiones disponibles de este paquete.`}
+                  confirmLabel="Sí, cancelar paquete"
+                  cancelLabel="Volver"
+                  isLoading={cancelingPkgId === pkg.id}
+                  onCancel={() => setConfirmCancelPkg(null)}
+                  onConfirm={() => {
+                    void onCancelPackage(pkg).then(() => setConfirmCancelPkg(null));
+                  }}
+                />
+              ) : canManageClients && isActivePkg ? (
                 <HStack justify="end" gap={1.5} wrap="wrap">
                   <Button
                     type="button"
@@ -204,24 +216,6 @@ export function ClientProfilePackagesSection({
         ) : null}
       </VStack>
 
-      {confirmCancelPkg ? (
-        <ConfirmActionDialog
-          isOpen
-          onOpenChange={(open) => {
-            if (!open && !cancelingPkgId) setConfirmCancelPkg(null);
-          }}
-          title={`¿Cancelar paquete "${confirmCancelPkg.packageName}"?`}
-          description={`Quedarán sin efecto las ${confirmCancelPkg.remainingSessions} sesiones disponibles de este paquete.`}
-          confirmLabel="Sí, cancelar paquete"
-          cancelLabel="Volver"
-          variant="destructive"
-          isLoading={cancelingPkgId === confirmCancelPkg.id}
-          onConfirm={async () => {
-            await onCancelPackage(confirmCancelPkg);
-            setConfirmCancelPkg(null);
-          }}
-        />
-      ) : null}
     </SurfaceCard>
   );
 }

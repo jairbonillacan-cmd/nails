@@ -9,12 +9,12 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { CalendarPlus, Check, MessageCircle, X } from 'lucide-react';
 import {
   ActionRow,
-  ConfirmActionDialog,
   EmptyStateCard,
   StatusTag,
   SurfaceCard,
   WaitlistStatusTag,
 } from '@/components/ui';
+import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { Service, WaitlistEntry } from '@/lib/types';
 import { buildWhatsAppLink, formatDateKeyDisplay, formatPhoneDisplay } from '@/lib/format';
@@ -121,6 +121,26 @@ export function WaitlistPanel({
               w.clientPhoneE164,
               `Hola ${w.clientName}, se abrió un lugar en ${salonName} para ${srv?.name || 'tu servicio'} el ${formatDateKeyDisplay(w.desiredDate)}. ¿Te gustaría agendarlo?`,
             );
+            if (confirmCancelEntry?.id === w.id) {
+              return (
+                <InlineConfirm
+                  key={w.id}
+                  title={`¿Quitar a ${w.clientName} de la lista de espera?`}
+                  description="Quedará marcada como vencida y ya no aparecerá en tus pendientes del día."
+                  confirmLabel="Sí, quitar"
+                  cancelLabel="Volver"
+                  isLoading={busyEntry?.id === w.id}
+                  onCancel={() => setConfirmCancelEntry(null)}
+                  onConfirm={() =>
+                    void handleUpdateWaitlistStatus(
+                      w.id,
+                      'expired',
+                      'Clienta quitada de la lista de espera',
+                    )
+                  }
+                />
+              );
+            }
             return (
               <ActionRow
                 key={w.id}
@@ -215,27 +235,6 @@ export function WaitlistPanel({
         </VStack>
       )}
 
-      {confirmCancelEntry ? (
-        <ConfirmActionDialog
-          isOpen
-          onOpenChange={(open) => {
-            if (!open && !busyEntry) setConfirmCancelEntry(null);
-          }}
-          title={`¿Quitar a ${confirmCancelEntry.clientName} de la lista de espera?`}
-          description="Quedará marcada como vencida y ya no aparecerá en tus pendientes del día."
-          confirmLabel="Sí, quitar"
-          cancelLabel="Volver"
-          variant="destructive"
-          isLoading={busyEntry?.id === confirmCancelEntry.id}
-          onConfirm={() =>
-            void handleUpdateWaitlistStatus(
-              confirmCancelEntry.id,
-              'expired',
-              'Clienta quitada de la lista de espera',
-            )
-          }
-        />
-      ) : null}
     </>
   );
 
