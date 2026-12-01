@@ -100,6 +100,7 @@ export function NewBookingDialog({
   const [clientName, setClientName] = useState(prefill?.clientName ?? '');
   const [clientPhone, setClientPhone] = useState(prefill?.clientPhone ?? '');
   const [clientInstagram, setClientInstagram] = useState(prefill?.clientInstagram ?? '');
+  const [clientEmail, setClientEmail] = useState('');
   const [advanced, setAdvanced] = useState<NewBookingAdvancedState>(() =>
     createInitialAdvancedState(prefill?.internalNotes ?? ''),
   );
@@ -213,7 +214,13 @@ export function NewBookingDialog({
 
   const submitBookingRequest = async (ownerPin?: string) => {
     if (saving) return;
-    const validationError = validateNewBookingInput({ serviceId: effectiveServiceId, selectedSlot, clientName, clientPhone });
+    const validationError = validateNewBookingInput({
+      serviceId: effectiveServiceId,
+      selectedSlot,
+      clientName,
+      clientPhone,
+      clientEmail,
+    });
     if (validationError || !selectedSlot) {
       setFormError(validationError ?? 'Elige un horario disponible para guardar la cita.');
       return;
@@ -239,6 +246,7 @@ export function NewBookingDialog({
         clientName: clientName.trim(),
         clientPhone: clientPhone.trim(),
         clientInstagram: clientInstagram.trim() || null,
+        clientEmail: clientEmail.trim() || null,
         internalNotes: advanced.internalNotes.trim() || undefined,
         customPriceCents,
         ownerPin,
@@ -256,6 +264,7 @@ export function NewBookingDialog({
       setClientName('');
       setClientPhone('');
       setClientInstagram('');
+      setClientEmail('');
       setExtraServiceIds([]);
       setAddonIds([]);
       setAdvanced(createInitialAdvancedState());
@@ -300,6 +309,7 @@ export function NewBookingDialog({
             <LayoutContent>
               <form
                 id="new-booking-form"
+                noValidate
                 onSubmit={(e: React.FormEvent) => {
                   e.preventDefault();
                   void submitBookingRequest();
@@ -319,6 +329,7 @@ export function NewBookingDialog({
                     clientName={clientName}
                     clientPhone={clientPhone}
                     clientInstagram={clientInstagram}
+                    clientEmail={clientEmail}
                     onChangeName={(val) => {
                       setClientName(val);
                       if (formError) setFormError(null);
@@ -328,10 +339,15 @@ export function NewBookingDialog({
                       if (formError) setFormError(null);
                     }}
                     onChangeInstagram={setClientInstagram}
+                    onChangeEmail={(val) => {
+                      setClientEmail(val);
+                      if (formError) setFormError(null);
+                    }}
                     onPickExistingClient={(client) => {
                       setClientName(client.fullName);
                       setClientPhone(client.phoneE164);
                       setClientInstagram(client.instagramHandle ?? '');
+                      setClientEmail(client.email ?? '');
                       if (formError) setFormError(null);
                     }}
                   />

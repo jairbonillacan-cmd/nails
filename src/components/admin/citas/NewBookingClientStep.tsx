@@ -15,9 +15,11 @@ interface NewBookingClientStepProps {
   clientName: string;
   clientPhone: string;
   clientInstagram: string;
+  clientEmail: string;
   onChangeName: (value: string) => void;
   onChangePhone: (value: string) => void;
   onChangeInstagram: (value: string) => void;
+  onChangeEmail: (value: string) => void;
   onPickExistingClient: (client: ClientProfile) => void;
 }
 
@@ -26,9 +28,11 @@ export function NewBookingClientStep({
   clientName,
   clientPhone,
   clientInstagram,
+  clientEmail,
   onChangeName,
   onChangePhone,
   onChangeInstagram,
+  onChangeEmail,
   onPickExistingClient,
 }: NewBookingClientStepProps) {
   const clientSuggestions = useMemo(() => {
@@ -72,7 +76,7 @@ export function NewBookingClientStep({
           </Text>
         </HStack>
 
-        <Grid columns={{ minWidth: 180, max: 3 }} gap={3}>
+        <Grid columns={{ minWidth: 180, max: 2 }} gap={3}>
           <TextInput
             label="Nombre"
             value={clientName}
@@ -90,6 +94,18 @@ export function NewBookingClientStep({
             autoComplete="tel"
             inputMode="tel"
             isRequired
+          />
+          <TextInput
+            type="email"
+            label="Correo (opcional)"
+            value={clientEmail}
+            onChange={onChangeEmail}
+            placeholder="clienta@gmail.com"
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
           />
           <TextInput
             label="Instagram (opcional)"

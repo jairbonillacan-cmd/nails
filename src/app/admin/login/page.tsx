@@ -13,6 +13,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, MapPin, Moon, Sun } from 'lucide-react';
+import { sanitizeAdminReturnPath } from '@/lib/admin-return-path';
 import type { AdminRole, AdminUser } from '@/lib/types';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
@@ -142,7 +143,7 @@ export default function AdminLoginPage() {
         setError(res.status === 429 ? res.error : (res.data?.error || fallback));
         return;
       }
-      router.push('/admin');
+      router.push(sanitizeAdminReturnPath(new URLSearchParams(window.location.search).get('next')));
       router.refresh();
     } finally {
       setLoadingEmail(null);

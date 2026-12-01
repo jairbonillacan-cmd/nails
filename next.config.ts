@@ -183,6 +183,13 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    return [
+      { source: '/admin/agenda', destination: '/admin/citas', permanent: false },
+      { source: '/admin/horarios', destination: '/admin/disponibilidad', permanent: false },
+      { source: '/admin/clientes', destination: '/admin/clientas', permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

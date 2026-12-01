@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AdminOverviewPayload } from '@/lib/admin/overview-types';
+import { buildAdminLoginHref } from '@/lib/admin-return-path';
 import {
   ADMIN_CACHE_KEYS,
   AdminFetchError,
@@ -114,7 +115,7 @@ export function AdminProvider({
           setAdminCacheScope(null);
           setData(null);
           setError(null);
-          router.push('/admin/login');
+          router.push(buildAdminLoginHref(`${window.location.pathname}${window.location.search}`));
           return;
         }
         setError(

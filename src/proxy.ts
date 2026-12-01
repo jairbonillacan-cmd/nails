@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { buildAdminLoginHref } from './lib/admin-return-path';
 
 const ADMIN_SESSION_COOKIE = 'nails_admin_session';
 const SIGNED_TOKEN_SHAPE_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -46,7 +47,7 @@ export function proxy(request: NextRequest) {
 
   if (!isAuthenticated) {
     const redirectResponse = NextResponse.redirect(
-      new URL('/admin/login', request.url),
+      new URL(buildAdminLoginHref(`${pathname}${request.nextUrl.search}`), request.url),
     );
     redirectResponse.headers.set('Cache-Control', 'private, no-store');
     redirectResponse.headers.set('Vary', 'Cookie');
