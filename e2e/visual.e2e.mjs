@@ -11,10 +11,21 @@ const BASELINE_DIR = path.join(ROOT, '__visual__', 'baseline');
 const OUTPUT_DIR = path.join(ROOT, '__visual__', 'output');
 const FIXED_TIME = '2026-11-16T16:00:00-06:00';
 
-const VIEWPORTS = [
-  { name: 'mobile', width: 375, height: 812 },
-  { name: 'desktop', width: 1280, height: 800 },
-];
+const FULL_MATRIX = process.env.VISUAL_MATRIX === 'full';
+
+const VIEWPORTS = FULL_MATRIX
+  ? [360, 375, 414, 768, 1024, 1280, 1440].flatMap((width) =>
+      ['light', 'dark'].map((colorScheme) => ({
+        name: `${width}-${colorScheme}`,
+        width,
+        height: width < 768 ? 812 : 900,
+        colorScheme,
+      })),
+    )
+  : [
+      { name: 'mobile', width: 375, height: 812, colorScheme: 'light' },
+      { name: 'desktop', width: 1280, height: 800, colorScheme: 'light' },
+    ];
 
 const SCREENS = [
   { name: 'landing', route: '/' },
@@ -103,7 +114,7 @@ async function captureScreen(browser, viewport, screen) {
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
-    colorScheme: 'light',
+    colorScheme: viewport.colorScheme,
     locale: 'es-MX',
     timezoneId: 'America/Mexico_City',
   });

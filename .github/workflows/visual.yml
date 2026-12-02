@@ -7,6 +7,13 @@ on:
         description: Regenerate the baselines instead of comparing
         type: boolean
         default: false
+      matrix:
+        description: "basic = 375/1280 light; full = 360–1440 px in light and dark"
+        type: choice
+        options:
+          - basic
+          - full
+        default: basic
 
 permissions:
   contents: read
@@ -41,6 +48,7 @@ jobs:
           E2E_BASE_URL: http://127.0.0.1:3000
           VISUAL_REQUIRE: '1'
           VISUAL_UPDATE: ${{ inputs.update && '1' || '0' }}
+          VISUAL_MATRIX: ${{ inputs.matrix }}
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3000 &
           SERVER_PID=$!
