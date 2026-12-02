@@ -31,6 +31,11 @@ export async function registerAppServiceWorker(
   }
 }
 
+export function serviceWorkerScriptUrl(version: string | undefined): string {
+  const trimmed = version?.trim();
+  return trimmed ? `/sw.js?v=${encodeURIComponent(trimmed)}` : '/sw.js';
+}
+
 export function subscribeOnlineStatus(
   target: OnlineEventTargetLike | null | undefined,
   onChange: (isOffline: boolean) => void,
@@ -97,7 +102,10 @@ export function useServiceWorker(options?: { register?: boolean }): ServiceWorke
 
     let cancelled = false;
     const runRegister = () => {
-      void registerAppServiceWorker(navigator.serviceWorker).then((ok) => {
+      void registerAppServiceWorker(
+        navigator.serviceWorker,
+        serviceWorkerScriptUrl(process.env.NEXT_PUBLIC_SW_VERSION),
+      ).then((ok) => {
         if (!cancelled && ok) {
           setSwReady(true);
         }

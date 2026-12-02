@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { checkSourceText, checkUnusedAdminClasses } from './check-guardrails.mjs';
+import {
+  checkSourceText,
+  checkUnusedAdminClasses,
+  FILE_SIZE_BASELINE,
+  FILE_SIZE_LIMIT,
+} from './check-guardrails.mjs';
 import { checkSeedParity } from './check-seed-parity.mjs';
 
 const ISOLATED_RULES = new Set(['api-route-protected']);
@@ -316,6 +321,18 @@ test('H2 admin-auth-required: requires requireAdmin in every exported admin rout
     ),
     [],
   );
+});
+
+test('file-size: new UI files stay under the limit and big legacy files cannot grow', () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `export const v${i} = ${i};`).join('\n');
+  assert.ok(!rulesOf('src/components/Small.tsx', lines(FILE_SIZE_LIMIT)).includes('file-size'));
+  assert.ok(rulesOf('src/components/Big.tsx', lines(FILE_SIZE_LIMIT + 1)).includes('file-size'));
+  assert.ok(!rulesOf('src/lib/big-domain.ts', lines(FILE_SIZE_LIMIT + 1)).includes('file-size'));
+  assert.ok(!rulesOf('src/components/Big.test.tsx', lines(FILE_SIZE_LIMIT + 1)).includes('file-size'));
+  for (const [rel, baseline] of Object.entries(FILE_SIZE_BASELINE)) {
+    assert.ok(!rulesOf(rel, lines(baseline)).includes('file-size'));
+    assert.ok(rulesOf(rel, lines(baseline + 1)).includes('file-size'));
+  }
 });
 
 test('api-route-protected: public API routes need a rate limit or requireAdmin', () => {

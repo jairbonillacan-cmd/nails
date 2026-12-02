@@ -3,6 +3,7 @@ import { getRepository } from '@/lib/repositories/db';
 import { generateBookingIcs } from '@/lib/ics';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import { isManageLinkExpired } from '@/lib/cita/manage-link';
 
 const PRIVATE_NO_STORE = 'private, no-store';
 
@@ -48,7 +49,7 @@ export async function GET(
   }
   const repo = getRepository();
   const booking = await repo.getBookingByToken(token);
-  if (!booking) {
+  if (!booking || isManageLinkExpired(booking.endAt, Date.now())) {
     return NextResponse.json(
       { error: 'Cita no encontrada' },
       {

@@ -173,8 +173,14 @@ const allowedDevOrigins = Array.from(
   new Set(['192.168.1.186', ...extraDevOrigins]),
 );
 
+const serviceWorkerVersion =
+  process.env.GITHUB_SHA?.trim().slice(0, 12) || Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   distDir,
+  env: {
+    NEXT_PUBLIC_SW_VERSION: serviceWorkerVersion,
+  },
   poweredByHeader: false,
   allowedDevOrigins,
   experimental: {
