@@ -11,6 +11,7 @@ Punto de entrada para retomar el trabajo desde cualquier máquina (oficina, lapt
 | [implementation_plan.md](./implementation_plan.md) | Plan original de arquitectura e implementación (decisiones acordadas con el cliente, stack, módulos, anti-colisión, WhatsApp, multi-admin, SMS) |
 | [architecture_review.md](./architecture_review.md) | Revisión de arquitectura #1: hallazgos críticos C1–C8, concurrencia A1–A7, frontend F1–F5, harness H1–H6 |
 | [super_mejoras.md](./super_mejoras.md) | Revisión #2 (complementa a la #1): bugs de dominio D1–D7, seguridad S1–S8, rendimiento medido P1–P4, datos M1–M6, integraciones, UX, funciones U1–U8, nuevas reglas de guardrail y **roadmap unificado** |
+| [plan-mejora-7-fases.md](./plan-mejora-7-fases.md) | Plan integral de mejora en 7 fases (dic 2026): lanzamiento seguro, rendimiento público, embudo de reservas, post-reserva, admin de operación y configuración, sistema de diseño y mantenibilidad |
 | [bench-availability.md](./bench-availability.md) | Benchmark reproducible del motor de disponibilidad (129 ms → 18 ms) |
 | [../feature-map.md](../feature-map.md) | Mapa determinista de rutas, selectores y flujos críticos para la verificación en navegador |
 | [../screenshots/README.md](../screenshots/README.md) | Capturas de pruebas en navegador de Nails y referencias competitivas de Cal.com y AgendaPro |
