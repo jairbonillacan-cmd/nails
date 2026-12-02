@@ -279,9 +279,12 @@ describe('route loading, error, 404, theme, and performance invariants', () => {
 
     const homePageSource = readText('src/app/page.tsx');
     expect(homePageSource).toContain('getCachedPublicBootstrap(');
-    expect(homePageSource).toContain('getPublicReviewsForService(null)');
+    expect(homePageSource).toContain('getCachedStudioReviews(');
 
     const cachedBootstrapHelper = readText('src/lib/public/bootstrap.ts');
+    expect(cachedBootstrapHelper).toContain('getPublicReviewsForService(null)');
+    expect(cachedBootstrapHelper).toContain('unstable_cache(');
+    expect(cachedBootstrapHelper).toContain('PUBLIC_CATALOG_CACHE_TAG');
     const reservarSlugPage = readText('src/app/reservar/[slug]/page.tsx');
     const linksPage = readText('src/app/links/page.tsx');
     expect(cachedBootstrapHelper).toContain('cache(');

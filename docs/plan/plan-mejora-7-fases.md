@@ -233,7 +233,11 @@ Tareas originales:
 - **N4 resuelto restando:** la intro ya no se mostraba (`LandingIntro` siempre salía con `data-phase="done"`). Se borraron `LandingIntro`, `useIntroCurtain`, `lib/intro.ts`, la lectura de `cookies()` en `page.tsx` y ~90 líneas de CSS de la cortina. La landing ya no depende de cookies.
 - **H3 verificado:** la parte pública solo descarga las 4 fuentes de `next/font` (DM Sans 400/500/700 y Source Serif 500). Los `@fontsource` del tema solo entran por `astryx-themes.ts`, que carga el admin. La duplicación queda en el admin (Inter + Jakarta + `@fontsource`) y depende de la decisión de tipografía de la Dueña.
 - **Pendiente:**
-  - 2.1/2.2 (caché en Workers e ISR): requiere crear un bucket R2 de caché y una base D1 en la cuenta de Cloudflare.
+  - 2.2 página completa en caché (ISR): bloqueado. Sin `force-dynamic`, `next build` genera la landing con los datos del entorno de build, y `.env.production.local` no tiene `SUPABASE_SERVICE_ROLE_KEY`. La landing saldría con datos demo. Requiere decidir si el build usa la llave de servicio, o generar la landing solo en la primera visita.
+- **2.1 hecho (2 dic):**
+  - Bucket R2 `laikona-nails-cache` (*incremental cache*) y base D1 `laikona-nails-tag-cache` (*tag cache* `d1-next-tag-cache`, el recomendado en la versión 1.20.19 instalada). Ambos están en `open-next.config.ts` y `wrangler.jsonc`. `cf:deploy` crea la tabla `revalidations`.
+  - Plan B de 2.2 aplicado: el bootstrap público y las reseñas del estudio se guardan con `unstable_cache` (60 s, tag `public-catalog`), compartido entre aislados del Worker. `invalidatePublicEdgeCache('all')`, que ya llaman las rutas del admin que cambian catálogo, marca el tag con `revalidateTag(…, { expire: 0 })`. Solo se activa en producción; en desarrollo y pruebas no hay caché compartida.
+  - Desplegado en la versión `45ce21a8`. Las rutas públicas responden 200; la landing en caliente tarda de 400 a 500 ms.
   - 2.4 (`ResponsiveImage` y variantes en R2).
   - 2.6 (Web Vitals y Lighthouse CI).
 

@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import type {
   PublicBootstrapData,
   PublicServiceReviewsData,
@@ -157,6 +158,13 @@ export async function getOrLoadAvailabilityMicroCache<T>(
   return fresh;
 }
 
+export const PUBLIC_CATALOG_CACHE_TAG = 'public-catalog';
+export const PUBLIC_CATALOG_REVALIDATE_SECONDS = 60;
+
+export function isSharedPublicCacheEnabled(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
 export function invalidatePublicEdgeCache(
   scope: 'all' | 'availability' = 'all',
 ): void {
@@ -167,6 +175,9 @@ export function invalidatePublicEdgeCache(
   if (scope === 'all') {
     state.catalogGeneration += 1;
     state.bundleEntry = null;
+    if (isSharedPublicCacheEnabled()) {
+      revalidateTag(PUBLIC_CATALOG_CACHE_TAG, { expire: 0 });
+    }
   }
 }
 

@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import { ViewTransition } from 'react';
 import { preload } from 'react-dom';
 import './landing.css';
-import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
-import { getRepository } from '@/lib/repositories/db';
+import {
+  getCachedPublicBootstrap,
+  getCachedStudioReviews,
+} from '@/lib/public/bootstrap';
 import {
   toPublicGalleryItemDTO,
   type PublicReviewDTO,
@@ -44,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const [bootstrap, reviewsData] = await Promise.all([
     getCachedPublicBootstrap(),
-    getRepository().getPublicReviewsForService(null),
+    getCachedStudioReviews(),
   ]);
   const siteOrigin = getSiteOrigin();
   const publicSettings = bootstrap.settings;
