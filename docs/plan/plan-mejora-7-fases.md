@@ -238,8 +238,13 @@ Tareas originales:
   - Bucket R2 `laikona-nails-cache` (*incremental cache*) y base D1 `laikona-nails-tag-cache` (*tag cache* `d1-next-tag-cache`, el recomendado en la versión 1.20.19 instalada). Ambos están en `open-next.config.ts` y `wrangler.jsonc`. `cf:deploy` crea la tabla `revalidations`.
   - Plan B de 2.2 aplicado: el bootstrap público y las reseñas del estudio se guardan con `unstable_cache` (60 s, tag `public-catalog`), compartido entre aislados del Worker. `invalidatePublicEdgeCache('all')`, que ya llaman las rutas del admin que cambian catálogo, marca el tag con `revalidateTag(…, { expire: 0 })`. Solo se activa en producción; en desarrollo y pruebas no hay caché compartida.
   - Desplegado en la versión `45ce21a8`. Las rutas públicas responden 200; la landing en caliente tarda de 400 a 500 ms.
-  - 2.4 (`ResponsiveImage` y variantes en R2).
-  - 2.6 (Web Vitals y Lighthouse CI).
+  - Comprobado en R2: la entrada que sube `cf:deploy` se lee desde el bucket remoto y es idéntica al archivo del build. El conteo de `r2 bucket info` tarda en actualizarse.
+- **2.4 revisado:** las fotos de la landing ya pasan por `landingPhoto()` (`srcSet` 480 + original y `sizes`), con `width`/`height`, `decoding="async"` y `fetchPriority="high"` solo en el hero. Los `<img>` restantes son íconos SVG, que no necesitan variantes. Falta generar variantes al subir desde Mi página: un Worker no puede redimensionar sin Cloudflare Images (binding `IMAGES`), que es un servicio de la cuenta.
+- **2.5 revisado:** los pasos del widget, los diálogos de la landing y los paneles pesados del admin ya cargan con `next/dynamic`.
+- **Pendiente de Fase 2:**
+  - 2.2 ISR (ver arriba).
+  - 2.4 variantes al subir (requiere activar Cloudflare Images).
+  - 2.6 Web Vitals: requiere una columna o tabla nueva en Supabase para guardar la métrica, más el panel en Reportes; y Lighthouse CI en `verify.yml`.
 
 ### 2.1 Prueba de concepto de caché en Workers (N5; hacer primero)
 - Configurar en `open-next.config.ts` un *incremental cache* (R2) y un *tag cache* (D1 o el recomendado por la versión instalada de `@opennextjs/cloudflare`; **verificar** en su documentación).
