@@ -16,6 +16,7 @@
     "deadcode": "knip",
     "test": "vitest run",
     "test:e2e": "node e2e/nails.e2e.mjs",
+    "test:visual": "node e2e/visual.e2e.mjs",
     "db:test": "node scripts/db-test.mjs",
     "doctor": "node scripts/run-astryx-doctor.mjs",
     "verify": "npm run typecheck && npm run guardrails && npm run deadcode && npm run test && npm run db:test && npm run build && npm run doctor",
