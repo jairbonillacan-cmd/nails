@@ -540,6 +540,8 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
 - **7.3 avance:** `npm run test:visual` (`e2e/visual.e2e.mjs`) captura 10 pantallas clave: inicio, servicio, Mis citas, cita y acceso al admin, en 375 y 1280 px, con la hora fija. Compara contra `e2e/__visual__/baseline/` en el propio Chromium, sin dependencias nuevas, y deja capturas y diffs en `e2e/__visual__/output/`. El flujo manual `Visual regression` de GitHub Actions instala Playwright. Con `update` genera las baselines como artefacto, para revisarlas y subirlas.
   - Con `VISUAL_MATRIX=full` (o `matrix: full` en el flujo) recorre 360, 375, 414, 768, 1024, 1280 y 1440 px, en claro y en oscuro.
 - **5.1 revisado en navegador (2 dic):** el layout del admin ya arma en el servidor los datos de Resumen (`buildAdminOverviewPayload`), y Resumen, Caja y Clientas pintan con ellos sin llamar a la API de datos. Agenda pintaba con esos datos, pero luego pedía tres rangos de citas: uno de 14 días antes de saber el ancho de pantalla, otro repetido y el de la vista Día. Ahora espera a conocer la vista y hace una sola petición.
+- **7.4 en `db.ts`:** el almacén demo (archivo, caché, candado de escritura, `getSnapshot`) pasó a `demo-store.ts`, y la bandeja de WhatsApp demo a `db-whatsapp.ts`. `db.ts` reexporta las funciones públicas y baja de 10,350 a 8,940 líneas.
+- **7.1 primer paso:** 35 radios de `admin.css` que equivalían a `--radius-container`, `--radius-element` y `--radius-inner` ahora usan esos tokens del tema `nails-admin`, sin cambio visual (10, 8 y 5 px medidos en el navegador).
 - **Pendiente:**
   - 7.3: generar y subir las primeras baselines desde CI y, después, correr el flujo en cada PR.
   - Refactors grandes, cada uno en su propio PR con E2E antes y después:
