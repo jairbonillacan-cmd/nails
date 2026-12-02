@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { ViewTransition } from 'react';
-import { cookies } from 'next/headers';
 import { preload } from 'react-dom';
 import './landing.css';
 import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
@@ -12,8 +11,6 @@ import {
 import { resolveLandingContent } from '@/lib/landing-config';
 import { getSiteOrigin } from '@/lib/seo/site-url';
 import { LandingView } from '@/components/LandingView';
-import { LandingIntro } from '@/components/landing/LandingIntro';
-import { INTRO_COOKIE } from '@/lib/intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,11 +64,8 @@ export default async function HomePage() {
     .filter((review) => review.comment.trim().length > 0)
     .slice(0, 8);
 
-  const showIntro = !(await cookies()).has(INTRO_COOKIE);
-
   return (
     <ViewTransition enter="lk-page-in" exit="lk-page-out" default="none">
-    {showIntro ? <LandingIntro /> : null}
     <LandingView
       initialSettings={publicSettings}
       categories={bootstrap.categories}

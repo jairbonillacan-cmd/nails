@@ -80,8 +80,7 @@ summary,
 }
 
 .lk-root,
-.lk-portal,
-.lk-curtain {
+.lk-portal {
   color-scheme: light;
   --font-family-body: var(--font-public-sans), 'DM Sans', 'DM Sans Fallback', system-ui, sans-serif;
   --font-family-heading: var(--font-public-serif), 'Source Serif 4', 'Source Serif 4 Fallback', Georgia, serif;
@@ -98,7 +97,7 @@ summary,
   --lk-ancho: 82.5rem;
 }
 
-html[data-palette='monochrome'] :is(.lk-root, .lk-portal, .lk-curtain) {
+html[data-palette='monochrome'] :is(.lk-root, .lk-portal) {
   --color-accent: var(--color-on-light);
   --color-accent-muted: color-mix(in srgb, var(--color-on-light) 12%, var(--color-on-dark));
   --color-text-accent: var(--color-on-light);
@@ -1438,10 +1437,6 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-}
-
-.lk-curtain[data-phase='done'] {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
