@@ -224,7 +224,7 @@ export function SpecialistOccupancyCard({
                     >
                       <Button
                         label="Agenda"
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         className="ad-caja-row-btn"
                         href={agendaHref({ staff: row.staffId })}
