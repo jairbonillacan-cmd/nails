@@ -244,7 +244,12 @@ Tareas originales:
 - **Pendiente de Fase 2:**
   - 2.2 ISR (ver arriba).
   - 2.4 variantes al subir (requiere activar Cloudflare Images).
-  - 2.6 Web Vitals: requiere una columna o tabla nueva en Supabase para guardar la métrica, más el panel en Reportes; y Lighthouse CI en `verify.yml`.
+  - 2.6 Web Vitals reales: requiere una columna o tabla nueva en Supabase para guardar la métrica, más el panel en Reportes.
+- **2.6 Lighthouse CI hecho (2 dic):** flujo `Lighthouse` (push a `main` y manual), móvil, mediana de 3 corridas, con reportes en el artefacto `lighthouse-reports`.
+  - Línea base de laboratorio: `/` LCP 6.1 s, rendimiento 54–56, JS 420 KB; `/reservar` LCP 3.3–3.9 s, rendimiento 76–81, JS 545 KB. Accesibilidad ≥ 95 y CLS ≤ 0.05 pasan.
+  - Trinquete: el flujo falla si LCP pasa de 7 s (`/`) o 4.5 s (`/reservar`), o si el JS crece. Bajar los límites conforme mejore.
+  - Causa medida en `/`: no es la red (TTFB < 60 ms; la imagen LCP tiene `fetchpriority=high` y es descubrible). Es el hilo principal con CPU 4× más lenta: ~2.4 s de hidratación de React (`react-dom`), 1.5 s de estilo y layout, y 65 KB de un parser ICU de `@formatjs` que viaja a la landing.
+  - Siguiente paso (PR propio con E2E): convertir `LandingView` en componentes de servidor con islas de cliente pequeñas, y quitar el parser ICU del bundle público.
 
 ### 2.1 Prueba de concepto de caché en Workers (N5; hacer primero)
 - Configurar en `open-next.config.ts` un *incremental cache* (R2) y un *tag cache* (D1 o el recomendado por la versión instalada de `@opennextjs/cloudflare`; **verificar** en su documentación).
