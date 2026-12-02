@@ -330,7 +330,6 @@ export function CajaSummaryTab({
                 data-active={isSelected ? 'true' : undefined}
                 data-dimmed={methodFilter !== 'all' && !isSelected ? 'true' : undefined}
                 aria-pressed={isSelected}
-                aria-label={`${method.label}: ${formatCurrency(totals.cents, currency)}, ${totals.count} ${totals.count === 1 ? 'cobro' : 'cobros'}. ${isSelected ? 'Quitar filtro' : 'Filtrar'}`}
                 onClick={() => onToggleMethodFilter(method.id)}
               >
                 <HStack justify="between" align="center" gap={2}>

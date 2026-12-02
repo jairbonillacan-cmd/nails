@@ -8,6 +8,7 @@
     "themes/**",
     "docs/audits/**",
     "scripts/vitest/**",
+    "scripts/sync-resend-templates.d.mts",
     "open-next.config.ts"
   ],
   "ignoreDependencies": [

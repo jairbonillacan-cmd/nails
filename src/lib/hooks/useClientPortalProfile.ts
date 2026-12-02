@@ -12,6 +12,7 @@ export interface ClientPortalProfileUpdateInput {
   email: string | null;
   instagramHandle: string | null;
   birthday: string | null;
+  marketingOptIn?: boolean;
 }
 
 export function useClientPortalProfile(shouldLoad: boolean) {

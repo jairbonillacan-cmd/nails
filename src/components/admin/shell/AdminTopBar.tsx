@@ -181,7 +181,7 @@ export function AdminTopBar({
         <button
           type="button"
           className="ad-topbar-search fx-press"
-          aria-label={canSeeClients ? 'Buscar clientas, citas o servicios' : 'Buscar citas o servicios'}
+          aria-keyshortcuts="Control+K"
           onClick={onOpenQuickSearch}
         >
           <Search size={15} strokeWidth={1.85} className="ad-topbar-search-icon" aria-hidden="true" />

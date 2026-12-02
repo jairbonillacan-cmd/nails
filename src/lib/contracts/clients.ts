@@ -86,6 +86,7 @@ export const ClientPortalProfileSchema = z.object({
   lastStaffSlug: z.string().max(160).nullable().optional(),
   lastStaffName: z.string().max(200).nullable().optional(),
   redeemablePackages: z.array(RedeemableClientPackageSummarySchema).optional(),
+  marketingOptIn: z.boolean().optional(),
 });
 
 export type ClientPortalProfile = z.infer<typeof ClientPortalProfileSchema>;
@@ -106,6 +107,7 @@ export const PatchClientPortalProfileSchema = z.object({
   email: OptionalEmailSchema,
   instagramHandle: InstagramHandleSchema,
   birthday: OptionalBirthdaySchema,
+  marketingOptIn: z.boolean().optional(),
 });
 
 export const DispatchCampaignSchema = z.object({

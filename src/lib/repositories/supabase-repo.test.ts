@@ -3865,7 +3865,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
 
     const beforeProfile = mock.requests.length;
     const portalRec = await repo.getClientPortalRecordByPhone('+525511223344');
-    expect(mock.requests.slice(beforeProfile).length).toBeLessThanOrEqual(2);
+    expect(mock.requests.slice(beforeProfile).length).toBeLessThanOrEqual(3);
     expect(portalRec.client?.id).toBe(CLIENT_ID);
     expect(portalRec.latestBooking?.serviceId).toBe(SERVICE_ID);
     expect(portalRec.latestBooking?.status).toBe('completed');
@@ -4042,7 +4042,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       birthday: '1997-08-15',
     });
     expect(upserted.client?.fullName).toBe('Sofía Actualizada');
-    expect(mock.requests.slice(beforeUpsert).length).toBeLessThanOrEqual(3);
+    expect(mock.requests.slice(beforeUpsert).length).toBeLessThanOrEqual(4);
 
     const beforeWf = mock.requests.length;
     expect(await repo.getNotificationWorkflows()).toHaveLength(1);
@@ -4312,7 +4312,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
 
     const beforeCampaigns = mock.requests.length;
     const audience = await repo.getCampaignAudienceData();
-    expect(mock.requests.slice(beforeCampaigns).length).toBe(4);
+    expect(mock.requests.slice(beforeCampaigns).length).toBe(5);
     expect(audience.clients.length).toBeGreaterThanOrEqual(1);
     expect(audience.services.length).toBeGreaterThanOrEqual(1);
 

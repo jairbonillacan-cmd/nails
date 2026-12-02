@@ -382,7 +382,7 @@ export default function AdminLoginPage() {
                           type="button"
                           className="ad-row-item ad-login-demo-btn fx-press"
                           disabled={Boolean(loadingEmail)}
-                          aria-label={`Entrar como ${displayName} (${meta.label})`}
+                          aria-label={`${displayName} ${meta.label} ${isSigning ? 'Entrando…' : meta.hint}: entrar`}
                           onClick={() => void signIn(u.email)}
                         >
                           <HStack gap={3} align="center" className="rb-grow" style={{ flexWrap: 'nowrap' }}>

@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { User } from 'lucide-react';
 import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
@@ -72,6 +73,7 @@ function PortalProfileForm({
   const [birthday, setBirthday] = useState(
     initialProfile.birthday ? formatBirthdayInput(initialProfile.birthday) : '',
   );
+  const [marketingOptIn, setMarketingOptIn] = useState(Boolean(initialProfile.marketingOptIn));
   const fullNameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const birthdayRef = useRef<HTMLInputElement>(null);
@@ -164,9 +166,11 @@ function PortalProfileForm({
       email: trimmedEmail || null,
       instagramHandle: normalizedInstagram,
       birthday: birthdayIso,
+      ...(initialProfile.isRegistered ? { marketingOptIn } : {}),
     });
 
     if (updated) {
+      setMarketingOptIn(Boolean(updated.marketingOptIn));
       setFullName(updated.fullName);
       setEmail(updated.email ?? '');
       setInstagramHandle(updated.instagramHandle ?? '');
@@ -298,6 +302,21 @@ function PortalProfileForm({
           isOptional
           description="Formato día/mes/año, por ejemplo 15/08/1997."
         />
+
+        {initialProfile.isRegistered ? (
+          <CheckboxInput
+            htmlName="portalMarketingOptIn"
+            label="Avísame de mi retoque, promociones y en mi cumpleaños"
+            description="Puedes quitarlo cuando quieras. Los avisos de tus citas te siguen llegando."
+            value={marketingOptIn}
+            onChange={(next) => {
+              setMarketingOptIn(next);
+              if (saveSuccess || saveError) onDismissFeedback();
+            }}
+            isDisabled={isSaving}
+            isOptional
+          />
+        ) : null}
 
         <HStack justify="end">
           <Button

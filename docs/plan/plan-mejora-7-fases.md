@@ -356,7 +356,17 @@ Tareas originales:
 - **4.1 acción principal:** ya existía. La pantalla pone primero lo que toca hacer (`data-action-first`): anticipo cuando está pendiente, asistencia cuando está confirmada, reseña cuando está completada y "Reservar de nuevo" cuando está cancelada o no llegó. "Cómo llegar" ya estaba (`CitaLocationCard`).
 - **4.4:** ya existía como flujo "Encuesta post-cita y reseña Google (2 horas después)" en el seed, más la tarjeta de reseña con desvío a Google.
 - **4.5:** la versión del service worker se genera en el build (`NEXT_PUBLIC_SW_VERSION`: el SHA de Git en CI o un sello de tiempo). Se registra como `/sw.js?v=…`, y cada deploy instala cachés nuevos y borra los viejos. *Network-first* para `/cita/*` ya existía.
-- **Pendiente:** 4.2 (preferencias y baja de marketing en `/mis-citas`) y 4.3 (catálogo único de plantillas con snapshots). Ambos son trabajo de varios días sobre `notifications.ts`, y la baja de marketing depende del texto legal de la Dueña.
+- **4.2 hecho:**
+  - "Mis datos" en `/mis-citas` tiene la casilla "Avísame de mi retoque, promociones y en mi cumpleaños".
+  - Cada cambio se guarda como un registro nuevo en `consents`, así queda el historial para LFPDPPP. Manda la respuesta más reciente (`lib/marketing-consent.ts`, con prueba de propiedad).
+  - Las campañas de cumpleaños y reactivación ya excluyen a quien dijo que no.
+  - Quien nunca respondió (clientas anteriores al consentimiento) sigue apareciendo. Cambiar eso es decisión de la Dueña.
+  - "Reservar de nuevo" con servicio y especialista ya existía (`lastServiceSlug`/`lastStaffSlug`).
+- **4.3 hecho:**
+  - `resend-templates.contract.test.ts` revisa las 11 plantillas. Cada `{{{VARIABLE}}}` que muestra una plantilla debe estar declarada y debe enviarla la app; si falta, la clienta ve el texto de ejemplo ("Sofía", "NL-DEMO01"). Además hay un snapshot por mensaje.
+  - **Bug encontrado:** el recordatorio de 24 h mandaba `CONFIRM_URL` y `RESCHEDULE_URL`, pero la plantilla no los declaraba ni los usaba. Ahora el botón principal es "Confirmar asistencia" y hay un enlace "reagenda aquí".
+  - **Aplicar en producción:** `npm run resend:sync-templates`.
+  - Pendiente: guía de voz y unificar el texto base de email y WhatsApp. Es trabajo de contenido con la Dueña.
 
 ### 4.1 `/cita/[token]` (ya permite reprogramar y cancelar con política)
 - Estado en una línea grande y **una** acción principal según el estado:
@@ -518,9 +528,20 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
   - 5.4: rechazo de anticipo con motivo (`DepositProofReviewDialog`).
   - 6.2: checklist de arranque con estado real en Resumen (`overview-loader.ts`).
   - 6.5: exportación con límite (de la Fase 1).
+- **7.2 hecho:**
+  - axe-core está en `devDependencies`. El E2E con navegador (`E2E_BROWSER=1`) revisa cada ruta pública y falla con violaciones *serious* o *critical*. `E2E_REQUIRE_AXE=1` exige que axe esté instalado.
+  - Auditoría manual del 2 dic con axe 4.14 (WCAG 2.2 AA) sobre las 7 rutas públicas y las 16 del admin. Se corrigió:
+    - Marquesina con `aria-label` sin rol.
+    - Buscador del admin, filtros por especialista, filtros de WhatsApp y Servicios, mosaicos de Caja y botones de cuentas de prueba: el nombre accesible no incluía el texto visible.
+    - Contraste del código de cita en Resumen (4.38:1) y de "Descanso" en Disponibilidad (3:1). Causa: `opacity` sobre texto secundario; ahora usa el color secundario. Lo mismo en filas pasadas, citas completadas y mosaicos atenuados.
+  - Queda 1 hallazgo aceptado: `target-size` en las franjas del calendario cubiertas por citas. La acción equivalente, "Nueva cita", cumple el tamaño (excepción de WCAG 2.5.8).
+- **7.4 avance:** los 40 mapeadores de filas de Supabase y sus helpers (1,045 líneas) pasaron a `supabase-mappers.ts` sin cambiar lógica. `supabase-repo.ts` bajó de 12,180 a 11,130 líneas.
 - **Pendiente:**
-  - Requiere instalar Playwright y un navegador en CI: 7.2 axe en el E2E y 7.3 regresión visual.
-  - Refactors grandes que conviene hacer en PRs separados con E2E antes y después: 5.1 RSC en las páginas del admin, 7.1 `admin.css` hacia el tema y 7.4 dividir `supabase-repo.ts`.
+  - 7.3 regresión visual: requiere Playwright y un navegador en CI.
+  - Refactors grandes, cada uno en su propio PR con E2E antes y después:
+    - 5.1 RSC en las páginas del admin.
+    - 7.1 `admin.css` hacia el tema.
+    - Seguir dividiendo `supabase-repo.ts` y `db.ts` por agregado.
   - Esperan decisiones de la Dueña: tipografía del admin, textos legales, política de cancelación y fotos reales.
 
 ### 7.1 Sistema de diseño (H10)
