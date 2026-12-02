@@ -147,11 +147,14 @@ import { parseDemoDatabase } from './schema';
 import { createSupabaseAdminClient, isSupabaseEnabled } from './supabase-client';
 import {
   createSupabaseRepository,
+  persistSupabaseScheduledNotifications,
+  runPostCommitSideEffects,
+} from './supabase-repo';
+import {
   fetchSupabaseActiveInventoryItemById,
   fetchSupabaseActiveLoyaltyProgram,
   fetchSupabaseAddonsByIds,
   fetchSupabaseBookingById,
-  persistSupabaseScheduledNotifications,
   fetchSupabaseBookingPaymentSplits,
   fetchSupabaseBookingStaffId,
   fetchSupabaseClientIdsByPhone,
@@ -164,8 +167,7 @@ import {
   fetchSupabaseStaffCalendarConnection,
   fetchSupabaseStaffMemberById,
   fetchSupabaseTouchUpContext,
-  runPostCommitSideEffects,
-} from './supabase-repo';
+} from './supabase-lookups';
 import {
   mapWorkflowRow,
   needsSupabaseStaffAdminEmailFallback,

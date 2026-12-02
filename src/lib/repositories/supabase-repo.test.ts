@@ -6,8 +6,8 @@ import { dispatchOutboxEvent } from '../use-cases/outbox';
 import { createInitialDemoDatabase } from '../demo-seed';
 import type { Database } from './database.types';
 import { PolicyError, SlotConflictError } from './port';
+import { createSupabaseRepository } from './supabase-repo';
 import {
-  createSupabaseRepository,
   fetchSupabaseBookingById,
   fetchSupabaseBookingPaymentSplits,
   fetchSupabaseBookingStaffId,
@@ -15,7 +15,7 @@ import {
   fetchSupabaseOverdueWaitlistContext,
   fetchSupabaseServicesByIds,
   fetchSupabaseTouchUpContext,
-} from './supabase-repo';
+} from './supabase-lookups';
 
 interface RecordedRequest {
   method: string;
