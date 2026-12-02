@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialDemoDatabase } from '@/lib/demo-seed';
-import { toPublicServiceDTO, toPublicSettingsDTO } from '@/lib/public-dto';
+import { toPublicServiceDTO, toPublicSettingsDTO, toPublicStaffDTO } from '@/lib/public-dto';
+import { mergeWeeklyHours, weeklyHoursForStaff } from '@/lib/availability/weekly-hours';
+import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
 import type { PublicServiceDTO, PublicSettingsDTO } from '@/lib/public-dto';
 import {
   SALON_FAQS,
@@ -118,21 +120,7 @@ describe('structured-data pure SEO builders', () => {
       latitude: 19.0357,
       longitude: -98.2121,
     });
-    expect(salon?.openingHoursSpecification).toEqual([
-      {
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: [
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-          'Friday',
-          'Saturday',
-        ],
-        opens: '10:00',
-        closes: '19:00',
-      },
-    ]);
+    expect(salon?.openingHoursSpecification).toBeUndefined();
     expect(salon?.sameAs).toEqual([
       'https://www.instagram.com/laikona.nailsss/',
       'https://maps.google.com/?q=Calle+25+Sur+1904+Volcanes+Puebla',
@@ -173,7 +161,9 @@ describe('structured-data pure SEO builders', () => {
       settings,
       services: publicServices,
       reviewsSummary: { count: 0, average: 5 },
-      schedules: db.schedules,
+      weeklyHours: mergeWeeklyHours(
+        db.staff.map((member) => weeklyHoursForStaff(member.id, db.schedules)),
+      ),
     });
 
     const salon = doc['@graph'][0];
@@ -193,6 +183,30 @@ describe('structured-data pure SEO builders', () => {
         closes: '20:30',
       },
     ]);
+  });
+
+  it('publishes the same days and first start as the Visítanos section, both from Horarios', () => {
+    const { db, settings, publicServices } = buildFixture();
+    const staff = db.staff.map((member) => toPublicStaffDTO(member, db.schedules));
+    const doc = buildHomeStructuredData({
+      siteOrigin: 'https://laikonanails.com',
+      settings,
+      services: publicServices,
+      reviewsSummary: { count: 0, average: 5 },
+      weeklyHours: mergeWeeklyHours(staff.map((member) => member.weeklyHours)),
+    });
+    const specs = doc['@graph'][0]?.openingHoursSpecification;
+    const visit = deriveSalonVisitHours(staff, '24h');
+
+    expect(Array.isArray(specs)).toBe(true);
+    const published = (Array.isArray(specs) ? specs : []).flatMap((spec) =>
+      spec && typeof spec === 'object' && 'dayOfWeek' in spec && Array.isArray(spec.dayOfWeek)
+        ? spec.dayOfWeek
+        : [],
+    );
+    expect(published).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+    expect(visit?.days).toBe('Lunes a sábado');
+    expect(visit?.text).toBe('Citas de 10:00 a 18:00');
   });
 
   it('strips unsafe javascript: and data: URLs from sameAs and images', () => {

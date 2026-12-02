@@ -1267,3 +1267,55 @@ dialog.astryx-dialog:has(.rb-help) > * {
 .rb-help-foot > a {
   flex: none;
 }
+
+@property --rb-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --rb-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.rb-srv-tabs [role="tablist"] {
+  --rb-fade-size: 2.5rem;
+  --rb-fade-dir: right;
+  --rb-fade-start-pos: 0;
+  --rb-fade-end-pos: 100%;
+  scroll-padding-inline: var(--rb-fade-size);
+}
+
+.rb-srv-tabs [role="tablist"]:dir(rtl) {
+  --rb-fade-dir: left;
+  --rb-fade-start-pos: 100%;
+  --rb-fade-end-pos: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .rb-srv-tabs [role="tablist"] {
+      mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to var(--rb-fade-dir), black, transparent) var(--rb-fade-start-pos) 0 / var(--rb-fade-start) 100% no-repeat no-clip,
+        linear-gradient(to var(--rb-fade-dir), transparent, black) var(--rb-fade-end-pos) 0 / var(--rb-fade-end) 100% no-repeat no-clip;
+      animation: rb-reveal-fade-start linear both, rb-hide-fade-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--rb-fade-size), calc(100% - var(--rb-fade-size)) 100%;
+    }
+  }
+}
+
+@keyframes rb-reveal-fade-start {
+  to {
+    --rb-fade-start: var(--rb-fade-size);
+  }
+}
+
+@keyframes rb-hide-fade-end {
+  from {
+    --rb-fade-end: var(--rb-fade-size);
+  }
+}

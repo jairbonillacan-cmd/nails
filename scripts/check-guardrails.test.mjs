@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { checkSourceText } from './check-guardrails.mjs';
+import { checkSourceText, checkUnusedAdminClasses } from './check-guardrails.mjs';
 import { checkSeedParity } from './check-seed-parity.mjs';
 
 function rulesOf(rel, text) {
@@ -1525,4 +1525,13 @@ test('no-floating-void-in-api: bans void expressions in API routes while allowin
   assert.deepEqual(rulesOf('src/app/api/bookings/route.ts', safeApi), []);
   assert.deepEqual(rulesOf('src/app/api/bookings/route.test.ts', voidCallInApi), []);
   assert.deepEqual(rulesOf('src/components/View.tsx', voidInUi), []);
+});
+test('css-unused-admin-class: flags admin classes no component uses, honoring template prefixes', () => {
+  const css = ['.ad-used { color: red; }', '.ad-dead, .ad-used:focus-visible { gap: 0; }', '.ad-nav-sec-x { gap: 0; }'].join('\n');
+  const sources = ['<VStack className="ad-used" />', 'const c = `ad-nav-sec-${id}`;'];
+  const violations = checkUnusedAdminClasses('src/app/admin/admin.css', css, sources);
+  assert.deepEqual(violations.map((v) => [v.rule, v.line, v.message.includes('.ad-dead')]), [
+    ['css-unused-admin-class', 2, true],
+  ]);
+  assert.equal(checkUnusedAdminClasses('src/app/admin/admin.css', '.ad-usedx { gap: 0; }', sources).length, 1);
 });

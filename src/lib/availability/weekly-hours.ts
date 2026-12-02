@@ -1,11 +1,18 @@
 import { formatTimeHHMM12h } from '../format';
 import type { AvailabilityRule, AvailabilitySchedule } from '../types';
 
+interface DailyHours {
+  day: number;
+  opens: string;
+  closes: string;
+}
+
 export interface WeeklyHours {
   days: number[];
   startTimes: string[];
   firstStart: string;
   lastStart: string;
+  dailyHours: DailyHours[];
 }
 
 const DAY_SHORT: readonly string[] = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -39,6 +46,24 @@ function byWeekOrder(a: number, b: number): number {
   return WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b);
 }
 
+function widenDay(
+  bounds: Map<number, DailyHours>,
+  day: number,
+  opens: string,
+  closes: string,
+): void {
+  const current = bounds.get(day);
+  bounds.set(day, {
+    day,
+    opens: current && byClock(current.opens, opens) <= 0 ? current.opens : opens,
+    closes: current && byClock(current.closes, closes) >= 0 ? current.closes : closes,
+  });
+}
+
+function sortedDailyHours(bounds: Map<number, DailyHours>): DailyHours[] {
+  return [...bounds.values()].toSorted((a, b) => byWeekOrder(a.day, b.day));
+}
+
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -66,11 +91,17 @@ export function summarizeWeeklyRules(rules: readonly AvailabilityRule[]): Weekly
   const lastStart = hasFixedStarts ? starts.at(-1) : ends.at(-1);
   if (firstStart === undefined || lastStart === undefined) return null;
 
+  const bounds = new Map<number, DailyHours>();
+  for (const rule of valid) {
+    widenDay(bounds, rule.dayOfWeek, normalizeHHMM(rule.startTime), normalizeHHMM(rule.endTime));
+  }
+
   return {
     days: [...new Set(valid.map((rule) => rule.dayOfWeek))].toSorted(byWeekOrder),
     startTimes: hasFixedStarts ? starts : [],
     firstStart,
     lastStart,
+    dailyHours: sortedDailyHours(bounds),
   };
 }
 
@@ -88,11 +119,16 @@ export function mergeWeeklyHours(entries: readonly (WeeklyHours | null)[]): Week
   const firstStart = present.map((entry) => entry.firstStart).toSorted(byClock)[0];
   const lastStart = present.map((entry) => entry.lastStart).toSorted(byClock).at(-1);
   if (firstStart === undefined || lastStart === undefined) return null;
+  const bounds = new Map<number, DailyHours>();
+  for (const daily of present.flatMap((entry) => entry.dailyHours)) {
+    widenDay(bounds, daily.day, daily.opens, daily.closes);
+  }
   return {
     days: [...new Set(present.flatMap((entry) => entry.days))].toSorted(byWeekOrder),
     startTimes: [],
     firstStart,
     lastStart,
+    dailyHours: sortedDailyHours(bounds),
   };
 }
 
@@ -145,6 +181,6 @@ export function formatSalonWeeklyHours(
 ): { days: string; text: string } {
   return {
     days: formatWeekdays(hours.days, 'long'),
-    text: `De ${formatClock(hours.firstStart, timeFormat)} a ${formatClock(hours.lastStart, timeFormat)} · Solo con cita`,
+    text: `Citas de ${formatClock(hours.firstStart, timeFormat)} a ${formatClock(hours.lastStart, timeFormat)}`,
   };
 }

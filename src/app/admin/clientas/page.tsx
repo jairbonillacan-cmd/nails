@@ -14,6 +14,7 @@ import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import { ClientDirectoryTab } from '@/components/admin/clientas/ClientDirectoryTab';
 import {
   assignClientPackageRequest,
+  buildPendingCollectionByClient,
   cancelClientPackageRequest,
   createClientProfileRequest,
   deleteClientProfileRequest,
@@ -167,6 +168,9 @@ export default function AdminClientsPage() {
   const [redeemingPkgId, setRedeemingPkgId] = useState<string | null>(null);
   const [cancelingPkgId, setCancelingPkgId] = useState<string | null>(null);
 
+  const pendingCollectionByClient = buildPendingCollectionByClient(
+    providerData?.uncollectedBookings ?? [],
+  );
   const touchUpDays = normalizeTouchUpDays(data?.settings.landingContent?.touchUpDays);
   const noShowThreshold = data?.settings.noShowDepositThreshold ?? 2;
   const currentMonth = data ? data.serverTodayKey.slice(5, 7) : '';
@@ -541,6 +545,7 @@ export default function AdminClientsPage() {
             tz={tz}
             currency={currency}
             metrics={metricsByClientId.get(selectedClient.id) ?? null}
+            pendingCollectionCents={pendingCollectionByClient.get(selectedClient.id) ?? 0}
             noShowThreshold={noShowThreshold}
             noShowStats={noShowStatsByClient.get(selectedClient.id) ?? null}
             canManageClients={canManageClients}

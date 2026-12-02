@@ -93,6 +93,15 @@ export const PublicStaffDTOSchema = z.object({
       startTimes: z.array(z.string()),
       firstStart: z.string(),
       lastStart: z.string(),
+      dailyHours: z
+        .array(
+          z.object({
+            day: z.number().int().min(0).max(6),
+            opens: z.string(),
+            closes: z.string(),
+          }),
+        )
+        .default([]),
     })
     .nullable()
     .default(null),

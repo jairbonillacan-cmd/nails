@@ -2905,6 +2905,32 @@ export function checkCssText(rawRel, text) {
   return violations;
 }
 
+export function checkUnusedAdminClasses(cssRel, cssText, sourceTexts) {
+  const corpus = sourceTexts.join('\n');
+  const dynamicPrefixes = [...corpus.matchAll(/[`'"](ad-[a-z0-9-]*?)\$\{/g)].map((m) => m[1]);
+  const seen = new Set();
+  const violations = [];
+  const lines = cssText.split('\n');
+  lines.forEach((line, index) => {
+    for (const match of line.matchAll(/\.(ad-[a-zA-Z0-9_-]+)/g)) {
+      const cls = match[1];
+      if (seen.has(cls)) continue;
+      seen.add(cls);
+      const usedLiterally = new RegExp(`(^|[^a-zA-Z0-9_-])${cls}(?![a-zA-Z0-9_-])`).test(corpus);
+      const usedDynamically = dynamicPrefixes.some((prefix) => cls.startsWith(prefix));
+      if (usedLiterally || usedDynamically) continue;
+      violations.push({
+        rel: cssRel,
+        line: index + 1,
+        col: 1,
+        rule: 'css-unused-admin-class',
+        message: `".${cls}" está definida en el CSS del admin pero ningún componente la usa. Bórrala (Subtract Before You Add) o úsala en lugar de duplicar estilos.`,
+      });
+    }
+  });
+  return violations;
+}
+
 function walkCssFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -2930,6 +2956,12 @@ function runCli() {
 
   for (const { full, rel } of cssFiles) {
     allViolations.push(...checkCssText(rel, fs.readFileSync(full, 'utf-8')));
+  }
+
+  const sourceTexts = files.map(({ full }) => fs.readFileSync(full, 'utf-8'));
+  for (const { full, rel } of cssFiles) {
+    if (!rel.startsWith('src/app/admin/')) continue;
+    allViolations.push(...checkUnusedAdminClasses(rel, fs.readFileSync(full, 'utf-8'), sourceTexts));
   }
 
   if (allViolations.length > 0) {

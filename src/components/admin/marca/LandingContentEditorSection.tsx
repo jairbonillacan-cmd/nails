@@ -544,7 +544,7 @@ export function LandingContentEditorSection({
             />
             <TextInput
               label="Horario y nota"
-              placeholder={derivedHours?.text ?? 'De 10:00 a.m. a 6:00 p.m. · Solo con cita'}
+              placeholder={derivedHours?.text ?? 'Citas de 10:00 a.m. a 6:00 p.m.'}
               value={draft.landingContent.visitHoursText ?? ''}
               onChange={(v) => patchLanding({ visitHoursText: v })}
               isOptional

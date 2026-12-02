@@ -17,6 +17,7 @@ import type {
 import { buildWhatsAppLink, formatCurrency } from '@/lib/format';
 import { resolveLandingContent } from '@/lib/landing-config';
 import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
+import { mergeWeeklyHours } from '@/lib/availability/weekly-hours';
 import {
   buildHomeStructuredData,
   buildSalonFaqs,
@@ -84,6 +85,7 @@ export function LandingView({
   useRevealOnScroll('#lk-landing');
   const { settings: liveSettings } = useSalonAppearance();
   const settings = liveSettings ?? initialSettings;
+  const salonHours = mergeWeeklyHours(staff.map((member) => member.weeklyHours));
   const landing = resolveLandingContent(settings, deriveSalonVisitHours(staff));
   const { sections } = landing;
 
@@ -112,6 +114,7 @@ export function LandingView({
     settings,
     services,
     reviewsSummary,
+    weeklyHours: salonHours,
   });
 
   const secondaryCtaHref = sections.showCreations
