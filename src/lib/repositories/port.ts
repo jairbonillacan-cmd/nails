@@ -179,6 +179,7 @@ export interface ClientPortalRecordData {
     Booking,
     'clientId' | 'serviceId' | 'staffId' | 'status' | 'startAt'
   > | null;
+  marketingOptIn?: boolean;
 }
 
 export interface UpsertClientPortalProfileInput {
@@ -684,6 +685,7 @@ export interface CampaignAudienceData {
   clients: ClientProfile[];
   bookings: Booking[];
   services: Array<Pick<Service, 'id' | 'name'>>;
+  marketingDeclinedClientIds?: string[];
 }
 
 export interface WhatsAppRemindersSnapshotData {

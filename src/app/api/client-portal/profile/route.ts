@@ -73,6 +73,7 @@ async function buildProfilePayload(
     profile: {
       ...profile,
       redeemablePackages,
+      ...(record.client ? { marketingOptIn: record.marketingOptIn ?? false } : {}),
     },
   });
 }
@@ -135,14 +136,29 @@ export async function PATCH(request: NextRequest) {
   try {
     const rawBody: unknown = await request.json();
     const parsed = PatchClientPortalProfileSchema.parse(rawBody);
-    const updatedRecord = await getRepository().upsertClientPortalProfileByPhone({
+    const repo = getRepository();
+    const updatedRecord = await repo.upsertClientPortalProfileByPhone({
       phoneE164: session.phoneE164,
       fullName: parsed.fullName,
       email: parsed.email,
       instagramHandle: parsed.instagramHandle,
       birthday: parsed.birthday,
     });
-    const body = await buildProfilePayload(session.phoneE164, updatedRecord);
+    let finalRecord = updatedRecord;
+    if (
+      updatedRecord.client &&
+      parsed.marketingOptIn !== undefined &&
+      parsed.marketingOptIn !== Boolean(updatedRecord.marketingOptIn)
+    ) {
+      const settings = await repo.getSalonSettings();
+      await repo.recordConsent({
+        clientId: updatedRecord.client.id,
+        policyVersion: settings.privacyPolicyVersion || '2026-11',
+        marketingOptIn: parsed.marketingOptIn,
+      });
+      finalRecord = { ...updatedRecord, marketingOptIn: parsed.marketingOptIn };
+    }
+    const body = await buildProfilePayload(session.phoneE164, finalRecord);
     return NextResponse.json(body, { status: 200, headers: PRIVATE_HEADERS });
   } catch (err) {
     if (err instanceof z.ZodError) {

@@ -78,9 +78,11 @@ export async function GET(request: NextRequest) {
   const todayKey = getDateKeyInTimezone(now, tz);
   const bookingUrl = `${env.appUrl}/reservar`;
   const serviceNameById = new Map(audience.services.map((s) => [s.id, s.name]));
+  const declined = new Set(audience.marketingDeclinedClientIds ?? []);
+  const reachableClients = audience.clients.filter((client) => !declined.has(client.id));
 
   const birthdays = findUpcomingBirthdayClients(
-    audience.clients,
+    reachableClients,
     todayKey,
     birthdayWindowDays,
     {
@@ -90,7 +92,7 @@ export async function GET(request: NextRequest) {
   );
 
   const reactivation = findInactiveReactivationClients(
-    audience.clients,
+    reachableClients,
     audience.bookings,
     now.getTime(),
     inactiveDays,

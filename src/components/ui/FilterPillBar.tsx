@@ -92,7 +92,7 @@ export function FilterPillBar<T extends string>({
       {options.map((opt) => {
         const isActive = value === opt.value;
         const hasCount = typeof opt.count === 'number';
-        const ariaText = hasCount ? `${opt.label} (${opt.count})` : opt.label;
+        const ariaText = hasCount ? `${opt.label} ${opt.count}` : opt.label;
 
         return (
           <ToggleButton
@@ -111,7 +111,7 @@ export function FilterPillBar<T extends string>({
             {hasCount ? (
               <HStack gap={1.5} align="center">
                 <Text color="inherit" weight={isActive ? 'semibold' : 'medium'}>
-                  {opt.label}
+                  {`${opt.label} `}
                 </Text>
                 <Badge variant="neutral" label={String(opt.count)} />
               </HStack>

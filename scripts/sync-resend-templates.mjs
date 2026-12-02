@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_FROM = 'LAIKONA NAILS <citas@laikona.devand.net>';
 const DEFAULT_REPLY_TO = 'jairbonillacan@gmail.com';
@@ -517,6 +518,8 @@ Adjuntamos tu archivo de calendario (.ics).
       { key: 'DATE_LABEL', type: 'string', fallback: 'mañana viernes 27 de noviembre' },
       { key: 'TIME_LABEL', type: 'string', fallback: '10:00 a.m.' },
       { key: 'MANAGE_URL', type: 'string', fallback: `${DEFAULT_SITE_URL}/mis-citas` },
+      { key: 'CONFIRM_URL', type: 'string', fallback: `${DEFAULT_SITE_URL}/mis-citas` },
+      { key: 'RESCHEDULE_URL', type: 'string', fallback: `${DEFAULT_SITE_URL}/mis-citas` },
       { key: 'WHATSAPP_URL', type: 'string', fallback: `${DEFAULT_SITE_URL}/links` },
       ...COMMON_FOOTER_VARS,
     ],
@@ -529,7 +532,7 @@ Adjuntamos tu archivo de calendario (.ics).
       headline: 'Mañana te esperamos.',
       bodyHtml: `
               <p class="dm-body" style="margin:0;font-family:${SANS};font-size:15px;line-height:1.78;color:${C.body};">
-                Hola <strong class="dm-ink" style="color:${C.ink};">{{{CLIENT_NAME}}}</strong>, te recordamos los detalles de tu visita de mañana en el estudio. Si necesitas mover tu horario, puedes hacerlo directo desde tu enlace personal.
+                Hola <strong class="dm-ink" style="color:${C.ink};">{{{CLIENT_NAME}}}</strong>, te recordamos los detalles de tu visita de mañana en el estudio. Confirma con un toque o, si necesitas mover tu horario, <a href="{{{RESCHEDULE_URL}}}" class="dm-accent" style="color:${C.cereza};">reagenda aquí</a>.
               </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="dm-border-ink" style="margin-top:26px;border-top:1px solid ${C.ink};border-bottom:1px solid ${C.hairline};">
                 <tr>
@@ -564,8 +567,8 @@ Adjuntamos tu archivo de calendario (.ics).
                 { marginTop: 0 },
               )}`,
       primaryCta: {
-        label: 'Gestionar mi cita',
-        href: '{{{MANAGE_URL}}}',
+        label: 'Confirmar asistencia',
+        href: '{{{CONFIRM_URL}}}',
       },
       secondaryLink: {
         label: 'Avisar por WhatsApp',
@@ -587,7 +590,9 @@ Servicio: {{{SERVICE_NAME}}}
 Artista: {{{STAFF_NAME}}}
 Ubicación: {{{ADDRESS}}}
 
-Gestionar mi cita: {{{MANAGE_URL}}}
+Confirmar asistencia: {{{CONFIRM_URL}}}
+Reagendar: {{{RESCHEDULE_URL}}}
+Ver mi cita: {{{MANAGE_URL}}}
 WhatsApp: {{{WHATSAPP_URL}}}
 
 {{{SALON_NAME}}} · {{{INSTAGRAM_HANDLE}}} · {{{SITE_URL}}}`,
@@ -1692,6 +1697,15 @@ function serveGallery(port = 3099) {
   });
 }
 
+const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
+const selfPath = fileURLToPath(import.meta.url);
+const isMain =
+  entryPath.length > 0 &&
+  (process.platform === 'win32'
+    ? entryPath.toLowerCase() === selfPath.toLowerCase()
+    : entryPath === selfPath);
+
+function runCli() {
 if (process.argv.includes('--serve')) {
   const portIdx = process.argv.indexOf('--port');
   const port = portIdx !== -1 ? Number(process.argv[portIdx + 1]) || 3099 : 3099;
@@ -1719,4 +1733,9 @@ if (process.argv.includes('--serve')) {
   console.log(`Wrote ${RESEND_TEMPLATES.length} HTML previews to ${outDir}`);
 } else {
   syncAllTemplates();
+}
+}
+
+if (isMain) {
+  runCli();
 }

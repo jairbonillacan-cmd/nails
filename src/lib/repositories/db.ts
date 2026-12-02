@@ -100,6 +100,7 @@ import {
   normalizePhoneE164,
   slugify,
 } from '../format';
+import { clientIdsWhoDeclinedMarketing, latestMarketingOptIn } from '../marketing-consent';
 import {
   dispatchDepositRejectedNotification,
   dispatchEmailNotification,
@@ -150,8 +151,6 @@ import {
   fetchSupabaseActiveLoyaltyProgram,
   fetchSupabaseAddonsByIds,
   fetchSupabaseBookingById,
-  mapSupabaseWorkflowRow,
-  needsSupabaseStaffAdminEmailFallback,
   persistSupabaseScheduledNotifications,
   fetchSupabaseBookingPaymentSplits,
   fetchSupabaseBookingStaffId,
@@ -167,6 +166,10 @@ import {
   fetchSupabaseTouchUpContext,
   runPostCommitSideEffects,
 } from './supabase-repo';
+import {
+  mapWorkflowRow,
+  needsSupabaseStaffAdminEmailFallback,
+} from './supabase-mappers';
 import {
   PolicyError,
   SlotConflictError,
@@ -3995,7 +3998,7 @@ export async function rescheduleBookingAdmin(params: {
       await dispatchOutboxEvent({
         type: 'Notify',
         booking: hydrated,
-        workflows: (workflowsRes.data ?? []).map(mapSupabaseWorkflowRow),
+        workflows: (workflowsRes.data ?? []).map(mapWorkflowRow),
         settings,
         trigger: 'booking_rescheduled',
         previousStaff: booking.staffId !== hydrated.staffId ? booking.staff : undefined,
@@ -8700,6 +8703,7 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         clients: [...db.clients],
         bookings: [...db.bookings],
         services: db.services.map((s) => ({ id: s.id, name: s.name })),
+        marketingDeclinedClientIds: [...clientIdsWhoDeclinedMarketing(db.consents ?? [])],
       };
     },
     async getWhatsAppRemindersSnapshot(params?: {
@@ -9040,7 +9044,11 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
           latestStartMs = score;
         }
       }
-      return { client: { ...client }, latestBooking };
+      return {
+        client: { ...client },
+        latestBooking,
+        marketingOptIn: latestMarketingOptIn(db.consents ?? [], client.id),
+      };
     },
     async getClientPortalSnapshotByPhone(phoneE164: string) {
       return computeClientPortalSnapshotByPhone(getSnapshot(), phoneE164);
@@ -9114,7 +9122,11 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
             latestStartMs = score;
           }
         }
-        return { client: { ...savedClient }, latestBooking };
+        return {
+          client: { ...savedClient },
+          latestBooking,
+          marketingOptIn: latestMarketingOptIn(db.consents ?? [], savedClient.id),
+        };
       });
     },
     async getNotificationWorkflows() {

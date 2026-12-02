@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const BASE_URL = (process.env.E2E_BASE_URL || 'http://127.0.0.1:1717').replace(/\/$/, '');
 const RUN_BROWSER = process.env.E2E_BROWSER === '1';
+const REQUIRE_AXE = process.env.E2E_REQUIRE_AXE === '1';
 const E2E_BACKEND = process.env.E2E_BACKEND === 'supabase' ? 'supabase' : 'demo';
 let RUBBER_SERVICE_ID = 'srv-rubber';
 
@@ -685,6 +686,50 @@ async function loadPlaywrightModule() {
   return import(browserPkg);
 }
 
+let axeSourcePromise = null;
+
+async function loadAxeSource() {
+  if (!axeSourcePromise) {
+    axeSourcePromise = (async () => {
+      const mod = await import('axe-core');
+      const source = mod.default?.source ?? mod.source;
+      return typeof source === 'string' ? source : null;
+    })().catch(() => null);
+  }
+  return axeSourcePromise;
+}
+
+async function assertNoSeriousAxeViolations(page, route) {
+  const source = await loadAxeSource();
+  if (!source) {
+    if (REQUIRE_AXE) {
+      assert.fail('axe-core no está instalado y E2E_REQUIRE_AXE=1 lo exige.');
+    }
+    return;
+  }
+  await page.addScriptTag({ content: source });
+  const violations = await page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+    });
+    return result.violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        help: v.help,
+        targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
+      }));
+  });
+  assert.deepEqual(
+    violations,
+    [],
+    `Accesibilidad (axe) en ${route}: ${violations
+      .map((v) => `${v.impact} ${v.id} — ${v.help} → ${v.targets.join(' | ')}`)
+      .join('; ')}`,
+  );
+}
+
 async function createDemoWaitlistOfferForSlot(slot, adminAuth) {
   const suffix = crypto.randomInt(1000, 9999);
   const dateKey = toPueblaDateKey(slot.startAt);
@@ -1345,6 +1390,7 @@ async function testOptionalPlaywrightBrowser() {
       assert.equal(res?.status(), 200, `Ruta ${route} devolvió ${res?.status()}`);
       const h1Count = await page.locator('h1').count();
       assert.ok(h1Count >= 1, `Ruta ${route} debe tener al menos un <h1>`);
+      await assertNoSeriousAxeViolations(page, route);
     }
 
     assert.deepEqual(pageErrors, [], `Errores JS en navegador: ${pageErrors.join('; ')}`);
@@ -1369,7 +1415,10 @@ async function testPwaServiceWorkerAndEmbedMode() {
     swCache.includes('no-cache'),
     `GET /sw.js debe incluir no-cache en Cache-Control, recibido: ${swCache}`,
   );
-  assert.match(sw.text, /laikona-v\d+/, 'Service Worker debe declarar caché versionado laikona-vN');
+  assert.ok(
+    sw.text.includes("searchParams.get('v')") && sw.text.includes('laikona-pages-${SW_VERSION}'),
+    'Service Worker debe versionar su caché con la versión del build (?v=)',
+  );
   assert.ok(sw.text.includes('/admin'), 'Service Worker debe excluir rutas /admin del caché');
 
   const embedPage = await fetchText('/reservar?embed=1');

@@ -131,7 +131,7 @@ export function LandingView({
       <JsonLdScript id="jsonld-home" data={homeStructuredData} />
 
       {sections.showMarquee ? (
-        <VStack className="lk-marquee" aria-label={marquee.join('. ')}>
+        <VStack className="lk-marquee" role="note" aria-label={marquee.join('. ')}>
           <HStack className="lk-marquee-track" aria-hidden="true">
             {[...marquee, ...marquee, ...marquee, ...marquee].map((item, index) => (
               <Text key={`${item}-${index}`} color="inherit">

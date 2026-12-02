@@ -359,6 +359,7 @@ describe('GET /api/client-portal/profile route security and client persistence',
           expiresAt: expect.any(String),
         },
       ],
+      marketingOptIn: expect.any(Boolean),
     });
   });
 
@@ -447,6 +448,7 @@ describe('GET /api/client-portal/profile route security and client persistence',
       lastStaffSlug: expect.any(String),
       lastStaffName: expect.any(String),
       redeemablePackages: [],
+      marketingOptIn: false,
     });
   });
 
@@ -536,6 +538,31 @@ describe('GET /api/client-portal/profile route security and client persistence',
     if (!reloadBody.authenticated) return;
     expect(reloadBody.profile.fullName).toBe('Sofía Ramírez Vega');
     expect(reloadBody.profile.instagramHandle).toBe('@sofia.nails.pue');
+
+    for (const desired of [true, false]) {
+      const toggleRes = await patchClientPortalProfile(
+        new NextRequest('http://localhost:3000/api/client-portal/profile', {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            cookie: `${CLIENT_PORTAL_COOKIE}=${sofiaToken ?? ''}`,
+          },
+          body: JSON.stringify({ fullName: 'Sofía Ramírez Vega', marketingOptIn: desired }),
+        }),
+      );
+      expect(toggleRes.status).toBe(200);
+      const toggleBody = ClientPortalProfileResponseSchema.parse(await toggleRes.json());
+      if (!toggleBody.authenticated) throw new Error('expected an authenticated profile');
+      expect(toggleBody.profile.marketingOptIn).toBe(desired);
+      const persisted = await getClientPortalProfile(
+        new NextRequest('http://localhost:3000/api/client-portal/profile', {
+          headers: { cookie: `${CLIENT_PORTAL_COOKIE}=${sofiaToken ?? ''}` },
+        }),
+      );
+      const persistedBody = ClientPortalProfileResponseSchema.parse(await persisted.json());
+      if (!persistedBody.authenticated) throw new Error('expected an authenticated profile');
+      expect(persistedBody.profile.marketingOptIn).toBe(desired);
+    }
 
     const brandNewPhone = '+522229994411';
     const newToken = createClientPortalSessionToken(brandNewPhone);
