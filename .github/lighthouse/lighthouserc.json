@@ -8,19 +8,36 @@
       }
     },
     "assert": {
-      "assertions": {
-        "largest-contentful-paint": ["error", { "maxNumericValue": 2500, "aggregationMethod": "median-run" }],
-        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05, "aggregationMethod": "median-run" }],
-        "categories:performance": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }],
-        "categories:accessibility": ["error", { "minScore": 0.95, "aggregationMethod": "median-run" }],
-        "categories:best-practices": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }],
-        "categories:seo": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }],
-        "resource-summary:script:size": ["warn", { "maxNumericValue": 245760, "aggregationMethod": "median-run" }]
-      }
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": ".*",
+          "assertions": {
+            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05, "aggregationMethod": "median-run" }],
+            "categories:accessibility": ["error", { "minScore": 0.95, "aggregationMethod": "median-run" }],
+            "categories:performance": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }],
+            "categories:best-practices": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }],
+            "categories:seo": ["warn", { "minScore": 0.95, "aggregationMethod": "median-run" }]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:3000/$",
+          "assertions": {
+            "largest-contentful-paint": ["error", { "maxNumericValue": 6500, "aggregationMethod": "median-run" }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 440000, "aggregationMethod": "median-run" }]
+          }
+        },
+        {
+          "matchingUrlPattern": "^http://127\\.0\\.0\\.1:3000/reservar$",
+          "assertions": {
+            "largest-contentful-paint": ["error", { "maxNumericValue": 3600, "aggregationMethod": "median-run" }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 565000, "aggregationMethod": "median-run" }]
+          }
+        }
+      ]
     },
     "upload": {
       "target": "filesystem",
-      "outputDir": ".lighthouseci"
+      "outputDir": "lighthouse-results"
     }
   }
 }

@@ -52,12 +52,12 @@ jobs:
       - name: Summarize results
         if: always()
         run: |
-          if [ -f .lighthouseci/manifest.json ]; then
+          if [ -f lighthouse-results/manifest.json ]; then
             {
               echo "## Lighthouse (mobile, median of 3)"
               echo '| URL | Perf | A11y | Best practices | SEO |'
               echo '|---|---|---|---|---|'
-              node -e "const m=require('./.lighthouseci/manifest.json');for(const r of m.filter(x=>x.isRepresentativeRun)){const s=r.summary;const p=k=>Math.round((s[k]??0)*100);console.log('| '+r.url+' | '+p('performance')+' | '+p('accessibility')+' | '+p('best-practices')+' | '+p('seo')+' |')}"
+              node -e "const m=require('./lighthouse-results/manifest.json');for(const r of m.filter(x=>x.isRepresentativeRun)){const s=r.summary;const p=k=>Math.round((s[k]??0)*100);console.log('| '+r.url+' | '+p('performance')+' | '+p('accessibility')+' | '+p('best-practices')+' | '+p('seo')+' |')}"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -66,5 +66,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-reports
-          path: .lighthouseci
+          path: lighthouse-results
           retention-days: 14
