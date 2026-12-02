@@ -4,7 +4,6 @@
       "url": ["http://127.0.0.1:3000/", "http://127.0.0.1:3000/reservar"],
       "numberOfRuns": 3,
       "settings": {
-        "preset": "mobile",
         "skipAudits": ["is-on-https", "redirects-http", "uses-http2"]
       }
     },
