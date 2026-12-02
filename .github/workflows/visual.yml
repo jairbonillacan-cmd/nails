@@ -1,0 +1,59 @@
+name: Visual regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      update:
+        description: Regenerate the baselines instead of comparing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Capture and compare 10 key screens
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          VISUAL_REQUIRE: '1'
+          VISUAL_UPDATE: ${{ inputs.update && '1' || '0' }}
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/public/bootstrap > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:visual
+
+      - name: Upload screenshots, diffs and baselines
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression
+          path: e2e/__visual__/

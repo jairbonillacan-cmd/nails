@@ -16,3 +16,4 @@ next-env.d.ts
 themes/*/*.png
 themes/*/preview.html
 themes/*/sheet*.html
+e2e/__visual__/output/

@@ -536,8 +536,10 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
     - Contraste del código de cita en Resumen (4.38:1) y de "Descanso" en Disponibilidad (3:1). Causa: `opacity` sobre texto secundario; ahora usa el color secundario. Lo mismo en filas pasadas, citas completadas y mosaicos atenuados.
   - Queda 1 hallazgo aceptado: `target-size` en las franjas del calendario cubiertas por citas. La acción equivalente, "Nueva cita", cumple el tamaño (excepción de WCAG 2.5.8).
 - **7.4 avance:** los 40 mapeadores de filas de Supabase y sus helpers (1,045 líneas) pasaron a `supabase-mappers.ts` sin cambiar lógica. `supabase-repo.ts` bajó de 12,180 a 11,130 líneas.
+  - Segundo corte: los ensambladores puros y los constructores de respaldo pasaron a `supabase-assemblers.ts`, y las consultas sueltas `fetchSupabase*` a `supabase-lookups.ts`. `supabase-repo.ts` queda en 10,329 líneas.
+- **7.3 avance:** `npm run test:visual` (`e2e/visual.e2e.mjs`) captura 10 pantallas clave: inicio, servicio, Mis citas, cita y acceso al admin, en 375 y 1280 px, con la hora fija. Compara contra `e2e/__visual__/baseline/` en el propio Chromium, sin dependencias nuevas, y deja capturas y diffs en `e2e/__visual__/output/`. El flujo manual `Visual regression` de GitHub Actions instala Playwright. Con `update` genera las baselines como artefacto, para revisarlas y subirlas.
 - **Pendiente:**
-  - 7.3 regresión visual: requiere Playwright y un navegador en CI.
+  - 7.3: generar y subir las primeras baselines desde CI; después, correr el flujo en cada PR. Falta la matriz completa de anchos y el modo oscuro.
   - Refactors grandes, cada uno en su propio PR con E2E antes y después:
     - 5.1 RSC en las páginas del admin.
     - 7.1 `admin.css` hacia el tema.
