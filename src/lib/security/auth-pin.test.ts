@@ -22,7 +22,7 @@ describe('Owner Authorization PIN (scrypt + timingSafeEqual)', () => {
 
     expect(hashA).not.toBe(hashB);
     expect(hashA).toMatch(/^scrypt\$16384\$8\$1\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
-    expect(hashA).not.toContain('2468');
+    expect(hashA.split('$')).not.toContain('2468');
 
     expect(verifyOwnerPin('2468', hashA)).toBe(true);
     expect(verifyOwnerPin('2468', hashB)).toBe(true);

@@ -13,6 +13,23 @@
       "binding": "SALON_MEDIA_BUCKET",
       "bucket_name": "laikona-nails-media",
       "preview_bucket_name": "laikona-nails-media-preview"
+    },
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "laikona-nails-cache"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "laikona-nails-tag-cache",
+      "database_id": "424d9385-fb82-4320-a149-c203613b2efa"
+    }
+  ],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "laikona-nails"
     }
   ],
   "triggers": {
