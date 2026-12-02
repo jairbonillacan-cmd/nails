@@ -10,7 +10,11 @@ import type { MetricPeriod } from '@/lib/metrics/periods';
 import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { AdminUser, LoyaltyProgram } from '@/lib/types';
 import { computeCajaPeriodSummary, filterCashEntries } from './caja/cajaMetrics';
-import { buildLoyaltyByClientId } from './clientas/clientasActions';
+import {
+  buildLoyaltyByClientId,
+  buildReturningClients,
+  buildVisitCountByClient,
+} from './clientas/clientasActions';
 import { computeClientMetricsMap, filterAndSortClients } from './clientas/clientasMetrics';
 import { buildDashboardMetrics } from './dashboard/dashboardMetrics';
 
@@ -123,6 +127,33 @@ describe('cross-module numeric parity on the demo salon', () => {
 
     expect(resumenYFidelizacion.length).toBeGreaterThan(0);
     expect(clientas.toSorted()).toEqual(resumenYFidelizacion.toSorted());
+  });
+
+  it('Clientas "regresan (2+ visitas)" counts the same visits as each row badge', async () => {
+    const overview = await loadOwnerOverview();
+    const metricsByClientId = computeClientMetricsMap({
+      clients: overview.clients,
+      bookings: overview.bookings,
+      clientPackagesByClientId: new Map(),
+      loyaltyByClientId: new Map(),
+      noShowStatsByClient: new Map(),
+      noShowThreshold: 2,
+      currentMonth: '',
+      nowMs: Date.parse(overview.serverNowIso),
+    });
+    const visitCountByClient = buildVisitCountByClient(overview);
+    for (const client of overview.clients) {
+      expect(visitCountByClient.get(client.id) ?? 0).toBe(
+        metricsByClientId.get(client.id)?.completedVisits ?? 0,
+      );
+    }
+    const returningIds = buildReturningClients(overview, visitCountByClient).map(
+      (entry) => entry.client.id,
+    );
+    const rowsWithTwoPlus = overview.clients
+      .filter((client) => (metricsByClientId.get(client.id)?.completedVisits ?? 0) >= 2)
+      .map((client) => client.id);
+    expect(returningIds.toSorted()).toEqual(rowsWithTwoPlus.toSorted());
   });
 
   it('a client with no stamps is never "near" a 2-stamp reward in any module', () => {

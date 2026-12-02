@@ -57,7 +57,7 @@ export function LandingVisit({
           <SectionHeading id="visita-t" title={title} align="start" />
           <VStack as="dl" gap={4} style={{ margin: 0 }}>
             <HStack gap={3} align="start">
-              <dt>
+              <dt style={{ flexShrink: 0, lineHeight: 0 }}>
                 <img
                   src={LANDING_ASSETS.iconPin}
                   alt="Dirección"
@@ -72,7 +72,7 @@ export function LandingVisit({
               </VStack>
             </HStack>
             <HStack gap={3} align="start">
-              <dt>
+              <dt style={{ flexShrink: 0, lineHeight: 0 }}>
                 <img
                   src={LANDING_ASSETS.iconClock}
                   alt="Horario"
@@ -90,7 +90,7 @@ export function LandingVisit({
               </VStack>
             </HStack>
             <HStack gap={3} align="start">
-              <dt>
+              <dt style={{ flexShrink: 0, lineHeight: 0 }}>
                 <img
                   src={LANDING_ASSETS.iconMessage}
                   alt="Contacto"

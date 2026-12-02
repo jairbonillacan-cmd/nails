@@ -306,7 +306,7 @@ export default function AdminOverviewPage() {
 
       <DashboardKpiRow data={data} metrics={metrics} />
 
-      <VStack className="ad-main" gap={4}>
+      <VStack className="ad-main ad-main-top" gap={4}>
         <DashboardAgendaCard
           data={data}
           metrics={metrics}

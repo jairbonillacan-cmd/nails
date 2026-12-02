@@ -294,7 +294,7 @@ export default function AdminClientsPage() {
       id: 'total-clients',
       label: 'Total clientas',
       value: String(directoryKpis.totalClients),
-      sub: `${returningClients.length} frecuentes (2+ visitas)`,
+      sub: `${returningClients.length} ${returningClients.length === 1 ? 'regresó' : 'regresaron'} (2+ visitas)`,
     },
     {
       id: 'vip-clients',
