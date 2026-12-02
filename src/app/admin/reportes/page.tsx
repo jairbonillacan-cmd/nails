@@ -137,6 +137,18 @@ export default function AdminReportsPage() {
     ? `Tus citas y resultados${report?.scopeStaffName ? `, ${report.scopeStaffName}` : ''}.`
     : 'Cómo le va al salón.';
 
+  const occupancyTotals = (report?.specialistOccupancy ?? []).reduce(
+    (acc, row) => ({
+      booked: acc.booked + row.bookedMinutes,
+      available: acc.available + row.availableMinutes,
+    }),
+    { booked: 0, available: 0 },
+  );
+  const occupancyPercent =
+    occupancyTotals.available > 0
+      ? Math.min(100, Math.round((occupancyTotals.booked / occupancyTotals.available) * 100))
+      : 0;
+
   const kpiCards: MetricTileItem[] = report
     ? [
         {
@@ -154,6 +166,13 @@ export default function AdminReportsPage() {
               ? formatCurrency(report.cashSummary.averageTicketCents, currency)
               : '—',
           sub: 'Por cobro registrado',
+          tone: 'default',
+        },
+        {
+          id: 'occupancy',
+          label: isSpecialistScope ? 'Tu ocupación' : 'Ocupación del equipo',
+          value: `${occupancyPercent}%`,
+          sub: `${Math.round(occupancyTotals.booked / 60)} h de ${Math.round(occupancyTotals.available / 60)} h disponibles`,
           tone: 'default',
         },
         {
