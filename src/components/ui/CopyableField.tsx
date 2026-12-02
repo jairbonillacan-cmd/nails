@@ -39,7 +39,7 @@ const BOX_SURFACE_STYLE: CSSProperties = {
   boxSizing: 'border-box',
   borderRadius: 'var(--radius-element)',
   background: 'var(--ad-surface-alt, var(--color-background-surface))',
-  border: '0.0625rem solid var(--ad-border, var(--color-border))',
+  border: '0.0625rem solid var(--color-border)',
 };
 
 export function CopyableField({

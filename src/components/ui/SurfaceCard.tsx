@@ -28,12 +28,12 @@ interface SurfaceCardProps {
 
 const TONE_SURFACE_STYLES: Record<SurfaceCardTone, CSSProperties> = {
   default: {
-    background: 'var(--ad-surface, var(--color-background-surface))',
-    border: '0.0625rem solid var(--ad-border, var(--color-border))',
+    background: 'var(--color-background-surface)',
+    border: '0.0625rem solid var(--color-border)',
   },
   subtle: {
     background: 'var(--ad-surface-alt, var(--color-background-muted))',
-    border: '0.0625rem solid var(--ad-border, var(--color-border))',
+    border: '0.0625rem solid var(--color-border)',
   },
   accent: {
     background:
@@ -43,9 +43,9 @@ const TONE_SURFACE_STYLES: Record<SurfaceCardTone, CSSProperties> = {
   },
   warning: {
     background:
-      'color-mix(in srgb, var(--color-warning) 8%, var(--ad-surface, var(--color-background-surface)))',
+      'color-mix(in srgb, var(--color-warning) 8%, var(--color-background-surface))',
     border:
-      '0.0625rem solid color-mix(in srgb, var(--color-warning) 30%, var(--ad-border, var(--color-border)))',
+      '0.0625rem solid color-mix(in srgb, var(--color-warning) 30%, var(--color-border))',
   },
 };
 

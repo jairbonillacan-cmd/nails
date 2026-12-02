@@ -111,8 +111,8 @@ function MetricTile({
       data-tone={tone}
       style={{
         minWidth: 0,
-        background: 'var(--ad-surface, var(--color-background-surface))',
-        border: '0.0625rem solid var(--ad-border, var(--color-border))',
+        background: 'var(--color-background-surface)',
+        border: '0.0625rem solid var(--color-border)',
         borderRadius: 'var(--ad-card-radius, var(--radius-container))',
       }}
     >

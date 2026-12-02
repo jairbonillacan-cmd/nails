@@ -1084,7 +1084,7 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
       color-mix(in srgb, var(--color-accent) 26%, transparent),
       color-mix(in srgb, var(--color-on-light) 70%, transparent)
     );
-    border-color: var(--ad-border-strong, var(--color-border-emphasized));
+    border-color: var(--color-border-emphasized);
   }
 }
 
@@ -1355,8 +1355,8 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
   box-sizing: border-box;
   border-radius: 0.875rem;
   padding: 1rem 1.125rem;
-  background: var(--ad-surface, var(--color-background-surface));
-  border: 1px solid var(--ad-border, var(--lk-tinte, var(--color-border)));
+  background: var(--color-background-surface);
+  border: 1px solid var(--lk-tinte, var(--color-border));
 }
 
 @media (max-width: 47.5rem) {
