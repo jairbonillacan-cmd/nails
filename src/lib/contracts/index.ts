@@ -68,7 +68,7 @@ export {
   BookingActivityQuerySchema,
 } from './bookings';
 
-export { RecordFunnelEventSchema } from './analytics';
+export { RecordFunnelEventSchema, RecordWebVitalSchema } from './analytics';
 
 export {
   PostOverrideRangeSchema,
