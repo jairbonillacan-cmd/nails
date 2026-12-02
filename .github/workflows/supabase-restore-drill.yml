@@ -1,0 +1,163 @@
+name: Supabase Restore Drill
+
+on:
+  schedule:
+    - cron: '0 10 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore the latest R2 backup into a throwaway Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DRILL_DB_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
+    steps:
+      - name: Validate required secrets
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          set -euo pipefail
+          for var_name in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "::error::Missing required repository secret: ${var_name}"
+              exit 1
+            fi
+          done
+
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          psql --version
+
+      - name: Download the newest backup from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          set -euo pipefail
+          ENDPOINT_URL="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          LATEST_KEY="$(aws s3api list-objects-v2 \
+            --endpoint-url "$ENDPOINT_URL" \
+            --bucket "$R2_BUCKET_NAME" \
+            --prefix "backups/db/" \
+            --query 'sort_by(Contents, &Key)[-1].Key' \
+            --output text)"
+          if [ -z "$LATEST_KEY" ] || [ "$LATEST_KEY" = "None" ]; then
+            echo "::error::No backups found under backups/db/ — the daily backup has never succeeded"
+            exit 1
+          fi
+          if [[ ! "$LATEST_KEY" =~ ^backups/db/([0-9]{4}-[0-9]{2}-[0-9]{2})\.sql\.gz$ ]]; then
+            echo "::error::Unexpected backup key: ${LATEST_KEY}"
+            exit 1
+          fi
+          BACKUP_DATE="${BASH_REMATCH[1]}"
+          AGE_DAYS=$(( ( $(date -u +%s) - $(date -u -d "$BACKUP_DATE" +%s) ) / 86400 ))
+          echo "Latest backup: ${LATEST_KEY} (${AGE_DAYS} days old)"
+          if [ "$AGE_DAYS" -gt 2 ]; then
+            echo "::error::The newest backup is ${AGE_DAYS} days old; the daily backup is not running"
+            exit 1
+          fi
+          aws s3 cp "s3://${R2_BUCKET_NAME}/${LATEST_KEY}" backup.sql.gz \
+            --endpoint-url "$ENDPOINT_URL" \
+            --no-progress
+          gzip -t backup.sql.gz
+
+      - name: Prepare the Supabase roles the dump expects
+        run: |
+          set -euo pipefail
+          psql "$DRILL_DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          DECLARE
+            r text;
+          BEGIN
+            FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'supabase_admin', 'authenticator', 'supabase_auth_admin', 'supabase_storage_admin']
+            LOOP
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+                EXECUTE format('CREATE ROLE %I NOLOGIN', r);
+              END IF;
+            END LOOP;
+          END $$;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE SCHEMA IF NOT EXISTS extensions;
+          CREATE SCHEMA IF NOT EXISTS storage;
+          SQL
+
+      - name: Restore the dump
+        run: |
+          set -euo pipefail
+          gunzip -c backup.sql.gz | psql "$DRILL_DB_URL" -q -o /dev/null 2> restore-errors.log || true
+          ERRORS="$(grep -c 'ERROR' restore-errors.log || true)"
+          echo "Restore finished with ${ERRORS} statement error(s) (platform schemas Supabase manages are expected to fail here)."
+          grep 'ERROR' restore-errors.log | grep -v -E 'schema "(auth|storage|realtime|vault|graphql|pgsodium|supabase_functions|net|cron|extensions)"|extension|already exists|role "' | head -n 20 > unexpected-errors.log || true
+          if [ -s unexpected-errors.log ]; then
+            echo "::warning::Unexpected restore errors:"
+            cat unexpected-errors.log
+          fi
+
+      - name: Check the restored business data
+        run: |
+          set -euo pipefail
+          psql "$DRILL_DB_URL" -v ON_ERROR_STOP=1 -At <<'SQL' | tee drill-report.txt
+          SELECT 'salon_settings ' || count(*) FROM public.salon_settings;
+          SELECT 'services ' || count(*) FROM public.services;
+          SELECT 'staff_members ' || count(*) FROM public.staff_members;
+          SELECT 'clients ' || count(*) FROM public.clients;
+          SELECT 'bookings ' || count(*) FROM public.bookings;
+          SELECT 'consents ' || count(*) FROM public.consents;
+          SELECT 'latest_booking ' || coalesce(max(created_at)::text, 'none') FROM public.bookings;
+          SQL
+          SETTINGS="$(psql "$DRILL_DB_URL" -At -c 'SELECT count(*) FROM public.salon_settings')"
+          SERVICES="$(psql "$DRILL_DB_URL" -At -c 'SELECT count(*) FROM public.services')"
+          if [ "$SETTINGS" -lt 1 ] || [ "$SERVICES" -lt 1 ]; then
+            echo "::error::The restored database has no salon settings or services; the backup cannot bring the salon back"
+            exit 1
+          fi
+          {
+            echo "## Restore drill"
+            echo '```'
+            cat drill-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the downloaded backup
+        if: always()
+        run: rm -f backup.sql.gz restore-errors.log unexpected-errors.log

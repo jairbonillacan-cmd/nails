@@ -548,8 +548,10 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
   - Siete variables `--ad-*` que copiaban un token (fondo, superficie, borde, borde fuerte, tinte, texto de acento) se reemplazaron por el token en el CSS y en 4 componentes de `ui/`.
   - Se queda en CSS la sombra del segmento elegido, porque cambia entre claro y oscuro y el tema acepta una sola sombra. También se quedan las fuentes del admin, que esperan la decisión de tipografía.
   - `admin.css` pasó de 5,269 a 5,174 líneas. Lo que queda es el diseño propio de cada pantalla (calendario, WhatsApp, agenda, caja, acceso), que no corresponde al tema. Bajar de 1,500 líneas requiere rehacer esas pantallas con componentes y props de Astryx, pantalla por pantalla.
+- **7.3 baselines:** las 10 capturas de referencia que generó el flujo `Visual regression` en CI ya están en `e2e/__visual__/baseline/`. El flujo sigue siendo manual, porque los datos demo cambian con la fecha y en cada PR darían falsos positivos.
+- **1.1 simulacro de restauración:** el flujo `Supabase Restore Drill` corre el día 1 de cada mes y a mano. Baja el respaldo más reciente de R2 y falla si tiene más de 2 días. Lo restaura en un Postgres desechable y comprueba que haya ajustes del salón y servicios. Depende de que el respaldo diario funcione, y hoy falla porque el repositorio no tiene los secretos `SUPABASE_DB_URL` y `R2_*`.
 - **Pendiente:**
-  - 7.3: generar y subir las primeras baselines desde CI y, después, correr el flujo en cada PR.
+  - Producción: aplicar las migraciones `0024` y `0025` (Supabase de producción va en `0023`), sincronizar las plantillas de Resend y desplegar, en ese orden.
   - Refactors grandes, cada uno en su propio PR con E2E antes y después:
     - 7.1 `admin.css` hacia el tema.
     - Seguir dividiendo `supabase-repo.ts` y `db.ts` por agregado.
