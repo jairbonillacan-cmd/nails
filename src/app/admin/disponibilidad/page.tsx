@@ -261,7 +261,7 @@ export default function AdminAvailabilityPage() {
     <VStack className="ad-page" gap={5}>
       <PageHeader
         title="Horarios"
-        subtitle="Cuándo atiende cada profesional."
+        subtitle="Cuándo atiende cada profesional. Tu página pública muestra estos mismos días y turnos."
         meta={
           savingWeekly ? (
             <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">

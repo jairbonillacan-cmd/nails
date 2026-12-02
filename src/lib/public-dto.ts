@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { weeklyHoursForStaff } from './availability/weekly-hours';
 import {
   BookingLayoutViewSchema,
   BookingStatusSchema,
@@ -14,6 +15,7 @@ import {
   ThemeModePreferenceSchema,
 } from '@/lib/contracts';
 import type {
+  AvailabilitySchedule,
   BookingReview,
   BookingWithRelations,
   CalendarConnection,
@@ -85,6 +87,15 @@ export const PublicStaffDTOSchema = z.object({
   bookingSlug: z.string(),
   displayOrder: z.number(),
   serviceIds: z.array(z.string()),
+  weeklyHours: z
+    .object({
+      days: z.array(z.number().int().min(0).max(6)),
+      startTimes: z.array(z.string()),
+      firstStart: z.string(),
+      lastStart: z.string(),
+    })
+    .nullable()
+    .default(null),
 });
 
 export type PublicStaffDTO = z.infer<typeof PublicStaffDTOSchema>;
@@ -281,7 +292,10 @@ export function toPublicClientPackageDTO(
   });
 }
 
-export function toPublicStaffDTO(staff: StaffMember): PublicStaffDTO {
+export function toPublicStaffDTO(
+  staff: StaffMember,
+  schedules: readonly AvailabilitySchedule[] = [],
+): PublicStaffDTO {
   return PublicStaffDTOSchema.parse({
     id: staff.id,
     name: staff.name,
@@ -291,6 +305,7 @@ export function toPublicStaffDTO(staff: StaffMember): PublicStaffDTO {
     bookingSlug: staff.bookingSlug,
     displayOrder: staff.displayOrder,
     serviceIds: [...staff.serviceIds],
+    weeklyHours: weeklyHoursForStaff(staff.id, schedules),
   });
 }
 

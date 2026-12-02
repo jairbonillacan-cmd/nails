@@ -31,7 +31,9 @@ import {
 import {
   DEFAULT_HERO_DESKTOP_IMAGE,
   resolveLandingContent,
+  type DerivedVisitHours,
 } from '@/lib/landing-config';
+import { horariosHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import type {
   LandingContent,
@@ -41,6 +43,7 @@ import type {
 
 interface LandingContentEditorSectionProps {
   draft: SalonSettings;
+  derivedHours: DerivedVisitHours | null;
   defaultLogo: string;
   onUpdateDraft: (patch: Partial<SalonSettings>) => void;
 }
@@ -94,10 +97,11 @@ const SECTION_SWITCHES: ReadonlyArray<{
 
 export function LandingContentEditorSection({
   draft,
+  derivedHours,
   defaultLogo,
   onUpdateDraft,
 }: LandingContentEditorSectionProps) {
-  const resolved = resolveLandingContent(draft);
+  const resolved = resolveLandingContent(draft, derivedHours);
   const [desktopUploadError, setDesktopUploadError] = useState<string | null>(null);
   const [desktopFileMeta, setDesktopFileMeta] = useState<{ name: string; size: string } | null>(
     null,
@@ -515,20 +519,32 @@ export function LandingContentEditorSection({
         id="landing-hours-copy-heading"
         icon={<Clock size={16} aria-hidden="true" />}
         title="Horarios visibles y aviso del menú"
-        subtitle="Lo que ven tus clientas en la tarjeta de ubicación y arriba de tu lista de precios."
+        subtitle={
+          derivedHours
+            ? 'Tus días y horario salen solos de Horarios. Escribe aquí solo si quieres mostrar otro texto.'
+            : 'Lo que ven tus clientas en la tarjeta de ubicación y arriba de tu lista de precios.'
+        }
+        actions={
+          <Button
+            label="Editar horarios"
+            variant="secondary"
+            size="sm"
+            href={horariosHref()}
+          />
+        }
       >
         <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
           <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
             <TextInput
               label="Días de atención"
-              placeholder="Lunes a sábado"
+              placeholder={derivedHours?.days ?? 'Lunes a sábado'}
               value={draft.landingContent.visitHoursDays ?? ''}
               onChange={(v) => patchLanding({ visitHoursDays: v })}
               isOptional
             />
             <TextInput
               label="Horario y nota"
-              placeholder="De 10:00 a.m. a 6:00 p.m. · Solo con cita"
+              placeholder={derivedHours?.text ?? 'De 10:00 a.m. a 6:00 p.m. · Solo con cita'}
               value={draft.landingContent.visitHoursText ?? ''}
               onChange={(v) => patchLanding({ visitHoursText: v })}
               isOptional

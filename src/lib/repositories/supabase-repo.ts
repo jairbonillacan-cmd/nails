@@ -2062,6 +2062,7 @@ async function loadPublicBootstrapViaTables(
     staffServicesRes,
     galleryRes,
     reviewsRes,
+    scheduleRes,
   ] = await Promise.all([
     supabase.from('salon_settings').select('*').eq('id', 'default').maybeSingle(),
     supabase.from('service_categories').select('*'),
@@ -2071,6 +2072,7 @@ async function loadPublicBootstrapViaTables(
     supabase.from('staff_services').select('*'),
     supabase.from('gallery_items').select('*'),
     supabase.from('booking_reviews').select('rating'),
+    supabase.from('availability_schedules').select('*').eq('is_default', true),
   ]);
 
   if (!settingsRes.data) {
@@ -2078,6 +2080,14 @@ async function loadPublicBootstrapViaTables(
   }
 
   const staffLinks = staffServicesRes.data ?? [];
+  const scheduleRows = scheduleRes.data ?? [];
+  const scheduleIds = scheduleRows.map((row) => row.id);
+  const ruleRows =
+    scheduleIds.length > 0
+      ? ((await supabase.from('availability_rules').select('*').in('schedule_id', scheduleIds))
+          .data ?? [])
+      : [];
+  const publicSchedules = scheduleRows.map((row) => mapScheduleRow(row, ruleRows));
   const ratings = reviewsRes.data ?? [];
   const count = ratings.length;
   const average =
@@ -2103,7 +2113,7 @@ async function loadPublicBootstrapViaTables(
     staff: (staffRes.data ?? [])
       .map((row) => mapStaffRow(row, staffLinks))
       .toSorted((a, b) => a.displayOrder - b.displayOrder)
-      .map(toPublicStaffDTO),
+      .map((member) => toPublicStaffDTO(member, publicSchedules)),
     gallery: (galleryRes.data ?? [])
       .map(mapGalleryRow)
       .toSorted((a, b) => a.displayOrder - b.displayOrder),
@@ -2183,6 +2193,10 @@ async function loadPublicBundleViaRpcOrFallback(
     const staffLinks = asBundleRows<Tables['staff_services']['Row']>(
       rpcData.staff_services,
     );
+    const bundleRuleRows = asBundleRows<Tables['availability_rules']['Row']>(rpcData.rules);
+    const bundleSchedules = asBundleRows<Tables['availability_schedules']['Row']>(
+      rpcData.schedules,
+    ).map((row) => mapScheduleRow(row, bundleRuleRows));
     const rawSummary = isRecord(rpcData.reviews_summary) ? rpcData.reviews_summary : null;
     const count =
       rawSummary && typeof rawSummary.count === 'number' ? rawSummary.count : 0;
@@ -2209,7 +2223,7 @@ async function loadPublicBundleViaRpcOrFallback(
         .map((row) => mapStaffRow(row, staffLinks))
         .filter((st) => st.isActive)
         .toSorted((a, b) => a.displayOrder - b.displayOrder)
-        .map(toPublicStaffDTO),
+        .map((member) => toPublicStaffDTO(member, bundleSchedules)),
       gallery: asBundleRows<Tables['gallery_items']['Row']>(rpcData.gallery)
         .map(mapGalleryRow)
         .toSorted((a, b) => a.displayOrder - b.displayOrder),

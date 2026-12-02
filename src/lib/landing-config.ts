@@ -111,11 +111,17 @@ function cleanText(value: string | null | undefined, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+export interface DerivedVisitHours {
+  days: string;
+  text: string;
+}
+
 export function resolveLandingContent(
   settings: Pick<
     SalonSettings | PublicSettingsDTO,
     'city' | 'logoUrl' | 'coverImageUrl' | 'landingContent'
   >,
+  derivedHours: DerivedVisitHours | null = null,
 ): ResolvedLandingConfig {
   const content = settings.landingContent;
   const cityLabel = settings.city?.trim() || 'Puebla';
@@ -189,8 +195,11 @@ export function resolveLandingContent(
     ),
     customFaqs,
     visitTitle: cleanText(content.visitTitle, 'Visítanos'),
-    visitHoursDays: cleanText(content.visitHoursDays, 'Lunes a sábado'),
-    visitHoursText: cleanText(content.visitHoursText, 'De 10:00 a.m. a 6:00 p.m. · Solo con cita'),
+    visitHoursDays: cleanText(content.visitHoursDays, derivedHours?.days || 'Lunes a sábado'),
+    visitHoursText: cleanText(
+      content.visitHoursText,
+      derivedHours?.text || 'De 10:00 a.m. a 6:00 p.m. · Solo con cita',
+    ),
     showBookingQr: content.showBookingQr !== false,
     touchUpDays: normalizeTouchUpDays(content.touchUpDays),
     sections: resolveLandingSections(content.sections),

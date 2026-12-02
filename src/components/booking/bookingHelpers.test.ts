@@ -248,7 +248,7 @@ describe('buildAvailabilityCacheKey and media/date helpers', () => {
     const db = createInitialDemoDatabase();
     const settings = toPublicSettingsDTO(db.settings);
     const services = db.services.map(toPublicServiceDTO);
-    const staff = db.staff.map(toPublicStaffDTO);
+    const staff = db.staff.map((member) => toPublicStaffDTO(member));
 
     const bare = resolveInitialBookingSelections({
       settings,

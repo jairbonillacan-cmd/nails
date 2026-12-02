@@ -9,7 +9,7 @@ import { ExternalLink, Sparkles } from 'lucide-react';
 import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
 import { LANDING_ASSETS } from '@/components/landing/landingContent';
 import { formatCurrency } from '@/lib/format';
-import { resolveLandingContent } from '@/lib/landing-config';
+import { resolveLandingContent, type DerivedVisitHours } from '@/lib/landing-config';
 import { countVisibleLandingSections } from './brandFormUtils';
 import type { SalonSettings } from '@/lib/types';
 
@@ -17,6 +17,7 @@ type ActiveServiceMode = NonNullable<SalonSettings['serviceMode']>;
 
 interface BrandGallerySectionProps {
   draft: SalonSettings;
+  derivedHours: DerivedVisitHours | null;
   activeServiceMode: ActiveServiceMode;
   isDepositEnabled: boolean;
   depositAmountCents: number;
@@ -31,12 +32,13 @@ function serviceModeLabel(mode: ActiveServiceMode): string {
 
 export function BrandGallerySection({
   draft,
+  derivedHours,
   activeServiceMode,
   isDepositEnabled,
   depositAmountCents,
   depositBeneficiary,
 }: BrandGallerySectionProps) {
-  const resolved = resolveLandingContent(draft);
+  const resolved = resolveLandingContent(draft, derivedHours);
   const visibleSections = countVisibleLandingSections(draft);
   const heroLogoSrc = resolved.customLogoUrl ?? LANDING_ASSETS.logoWhite;
   const marqueePreview =

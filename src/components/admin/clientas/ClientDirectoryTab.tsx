@@ -56,7 +56,7 @@ const DIRECTORY_FILTER_OPTIONS: readonly FilterPillOption<ClientDirectoryFilter>
   { value: 'package', label: 'Con paquete' },
   { value: 'near_reward', label: 'Cerca de premio' },
   { value: 'birthday', label: 'Cumpleaños del mes' },
-  { value: 'alerts', label: 'Con faltas' },
+  { value: 'alerts', label: 'Con alertas' },
 ];
 
 const DIRECTORY_SORT_OPTIONS: Array<{ value: ClientDirectorySort; label: string }> = [

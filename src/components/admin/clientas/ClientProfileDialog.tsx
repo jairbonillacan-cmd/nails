@@ -29,9 +29,10 @@ import {
   Package,
   Shield,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { extractMxPhoneDigits } from '@/components/booking/bookingHelpers';
-import { whatsappHref } from '@/lib/admin-links';
+import { cajaHref, whatsappHref } from '@/lib/admin-links';
 import {
   buildWhatsAppLink,
   formatCurrency,
@@ -366,7 +367,7 @@ export function ClientProfileDialog({
                           <StatusTag
                             tone="neutral"
                             hasTabularNumbers
-                            label={`${resolvedMetrics.nonCanceledVisits} ${resolvedMetrics.nonCanceledVisits === 1 ? 'visita' : 'visitas'}`}
+                            label={`${resolvedMetrics.nonCanceledVisits} ${resolvedMetrics.nonCanceledVisits === 1 ? 'cita' : 'citas'}`}
                           />
                           {resolvedMetrics.effectiveNoShows > 0 ? (
                             <StatusTag
@@ -406,6 +407,15 @@ export function ClientProfileDialog({
                         target="_blank"
                         rel="noopener noreferrer"
                       />
+                      {canManageClients ? (
+                        <Button
+                          label="Ver cobros"
+                          variant="ghost"
+                          size="md"
+                          icon={<Wallet size={13} aria-hidden="true" />}
+                          href={cajaHref({ period: 'all', q: client.fullName })}
+                        />
+                      ) : null}
                     </HStack>
                   </HStack>
 

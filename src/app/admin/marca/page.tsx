@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
@@ -18,6 +18,10 @@ import {
   Save,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
+import {
+  formatSalonWeeklyHours,
+  salonWeeklyHours,
+} from '@/lib/availability/weekly-hours';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
   FilterPillBar,
@@ -156,6 +160,14 @@ export default function AdminBrandPage() {
   const legacyRedirectHref = resolveLegacyMarcaRedirect(parsedParams);
   const { data, loading, refresh } = useAdminData();
   const { mode, setSettingsOverride } = useSalonAppearance();
+  const derivedVisitHours = useMemo(() => {
+    if (!data) return null;
+    const hours = salonWeeklyHours(
+      data.staff.filter((member) => member.isActive).map((member) => member.id),
+      data.schedules,
+    );
+    return hours ? formatSalonWeeklyHours(hours) : null;
+  }, [data]);
 
   const urlTab = parsedParams.tab ?? '';
   const [prevUrlTab, setPrevUrlTab] = useState(urlTab);
@@ -358,6 +370,7 @@ export default function AdminBrandPage() {
                         <>
                           <LandingContentEditorSection
                             draft={draft}
+                            derivedHours={derivedVisitHours}
                             defaultLogo={brandLogo}
                             onUpdateDraft={updateDraft}
                           />
@@ -395,6 +408,7 @@ export default function AdminBrandPage() {
               <VStack gap={4} className="ad-live-sticky">
                 <BrandGallerySection
                   draft={draft}
+                  derivedHours={derivedVisitHours}
                   activeServiceMode={activeServiceMode}
                   isDepositEnabled={isDepositEnabled}
                   depositAmountCents={depositAmountCents}
