@@ -37,7 +37,7 @@ interface LandingReviewsProps {
 
 export function LandingReviews({
   title = 'Lo que dicen nuestras clientas',
-  subtitle = 'Lo que dicen en Google quienes ya salieron con su set.',
+  subtitle = 'Reseñas reales en Google de quienes ya salieron con su set.',
   reviews,
   summary,
   reviewUrl,

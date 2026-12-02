@@ -23,7 +23,7 @@ export function buildVisitCountByClient(
   const map = new Map<string, number>();
   if (!data) return map;
   for (const b of data.bookings) {
-    if (b.status === 'canceled') continue;
+    if (b.status !== 'completed') continue;
     map.set(b.clientId, (map.get(b.clientId) ?? 0) + 1);
   }
   return map;

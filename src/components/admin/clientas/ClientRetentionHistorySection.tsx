@@ -85,7 +85,7 @@ export function ClientRetentionHistorySection({
           trigger={
             <HStack justify="between" align="center" gap={2} width="100%">
               <Text weight="semibold" size="sm">
-                Clientas frecuentes (2+ visitas)
+                Clientas que regresan (2+ visitas)
               </Text>
               <StatusTag
                 tone="success"

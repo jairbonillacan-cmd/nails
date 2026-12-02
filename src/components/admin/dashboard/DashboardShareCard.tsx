@@ -7,7 +7,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
-import { ExternalLink, QrCode, Share2 } from 'lucide-react';
+import { ExternalLink, Link2, QrCode, Share2 } from 'lucide-react';
 import { useClientOrigin } from '@/lib/hooks/useClientOrigin';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
@@ -127,7 +127,8 @@ export function DashboardShareCard({
             rel="noopener noreferrer"
             className="ad-cherry-chip fx-press"
           >
-            Enlace para Instagram
+            <Link2 size={13} aria-hidden="true" />
+            Link en bio
           </NextLink>
           <button
             type="button"

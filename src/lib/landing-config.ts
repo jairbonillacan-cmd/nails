@@ -170,7 +170,7 @@ export function resolveLandingContent(
     reviewsTitle: cleanText(content.reviewsTitle, 'Lo que dicen nuestras clientas'),
     reviewsSubtitle: cleanText(
       content.reviewsSubtitle,
-      'Lo que dicen en Google quienes ya salieron con su set.',
+      'Reseñas reales en Google de quienes ya salieron con su set.',
     ),
     teamTitle: cleanText(content.teamTitle, 'Elige a tu profesional'),
     teamSubtitle: cleanText(
