@@ -339,11 +339,21 @@ export function BookingWidget(props: BookingWidgetProps) {
     return member ? (member.bookingSlug || member.id) : null;
   }, [flow.selectedSlot?.staffId, selection.isPinned, selection.pinnedStaffId, staff]);
 
+  const chosenStaffSlug = useMemo(() => {
+    const id = selection.pinnedStaffId;
+    if (!id || id === 'any') return null;
+    const member = staff.find((item) => item.id === id);
+    return member ? (member.bookingSlug || member.id) : null;
+  }, [selection.pinnedStaffId, staff]);
+
   const funnel = useBookingFunnelTracker({
     step: flow.step,
     hasHeldSlot: Boolean(flow.selectedSlot),
     serviceSlug: selection.selectedService?.slug ?? null,
     staffSlug: selectedSlotStaffSlug,
+    chosenStaffSlug,
+    conflictKind: flow.conflict?.kind ?? null,
+    holdExpired: flow.holdExpired,
   });
 
   const actions = useBookingFlowActions({

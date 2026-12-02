@@ -49,7 +49,11 @@ import {
   useIsNarrowScreen,
 } from '@/lib/hooks/useIsNarrowScreen';
 import { roleCanAccess } from '@/lib/rbac';
-import type { ExecutiveReport, ReportPeriod } from '@/lib/analytics/reports';
+import {
+  formatFunnelFrictionLine,
+  type ExecutiveReport,
+  type ReportPeriod,
+} from '@/lib/analytics/reports';
 
 interface AdminReportsResponse extends ExecutiveReport {
   scope: 'studio' | 'specialist';
@@ -350,9 +354,14 @@ export default function AdminReportsPage() {
                       gap={1.5}
                     >
                       <HStack justify="between" align="center" gap={2} wrap="wrap">
-                        <Text weight="semibold" size="sm">
-                          {stage.label}
-                        </Text>
+                        <HStack gap={2} align="center" wrap="wrap">
+                          <Text weight="semibold" size="sm">
+                            {stage.label}
+                          </Text>
+                          {stage.eventType === report.funnel.biggestDropEventType ? (
+                            <StatusTag tone="warning" label="Aquí se van más" />
+                          ) : null}
+                        </HStack>
                         <Text
                           type="supporting"
                           color="secondary"
@@ -373,6 +382,11 @@ export default function AdminReportsPage() {
                       </VStack>
                     </VStack>
                   ))}
+                  <VStack as="li" className="ad-rank-row" gap={1}>
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {formatFunnelFrictionLine(report.funnel)}
+                    </Text>
+                  </VStack>
                 </VStack>
               )}
             </SurfaceCard>

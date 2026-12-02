@@ -228,6 +228,15 @@ Tareas originales:
 - JS inicial de `/reservar` < 120 KB gzip
 - 0 subrequests a Supabase por visita a la landing con la caché caliente
 
+### Avance de la Fase 2 — 2 dic 2026
+
+- **N4 resuelto restando:** la intro ya no se mostraba (`LandingIntro` siempre salía con `data-phase="done"`). Se borraron `LandingIntro`, `useIntroCurtain`, `lib/intro.ts`, la lectura de `cookies()` en `page.tsx` y ~90 líneas de CSS de la cortina. La landing ya no depende de cookies.
+- **H3 verificado:** la parte pública solo descarga las 4 fuentes de `next/font` (DM Sans 400/500/700 y Source Serif 500). Los `@fontsource` del tema solo entran por `astryx-themes.ts`, que carga el admin. La duplicación queda en el admin (Inter + Jakarta + `@fontsource`) y depende de la decisión de tipografía de la Dueña.
+- **Pendiente:**
+  - 2.1/2.2 (caché en Workers e ISR): requiere crear un bucket R2 de caché y una base D1 en la cuenta de Cloudflare.
+  - 2.4 (`ResponsiveImage` y variantes en R2).
+  - 2.6 (Web Vitals y Lighthouse CI).
+
 ### 2.1 Prueba de concepto de caché en Workers (N5; hacer primero)
 - Configurar en `open-next.config.ts` un *incremental cache* (R2) y un *tag cache* (D1 o el recomendado por la versión instalada de `@opennextjs/cloudflare`; **verificar** en su documentación).
 - Probar en `cf:preview` con una página que se revalida por tag. Si falla, plan B: caché de datos con TTL de 60 s más purga manual al guardar.
@@ -275,6 +284,18 @@ Tareas originales:
 **Objetivo:** que más visitas terminen en una cita confirmada, con menos dudas y menos "¿sí quedó?".
 
 **Duración:** 1.5 semanas.
+
+### Avance de la Fase 3 — 2 dic 2026
+
+- **Bug corregido:** `deposit_submitted` nunca se enviaba, así que "Mandaron su comprobante" siempre salía en 0. Ahora se registra al subir el comprobante en `/cita/[token]`, con la misma sesión del embudo (`lib/funnel-client.ts`).
+- **3.1 hecho:**
+  - Etapas `service_selected`, `staff_selected`, `slot_conflict` y `hold_expired`, con migración `0025` (CHECK ampliado) y prueba en `db-tests`.
+  - El embudo es monótono: quien llegó a una etapa posterior cuenta en las anteriores, así las sesiones viejas sin `service_selected` no distorsionan.
+  - Reportes marca "Aquí se van más" y muestra una línea de fricción.
+  - El orden refleja el flujo real: confirmar la cita → mandar comprobante.
+- **3.5:** "Copiar monto" junto a "Copiar CLABE". El enlace de Google Calendar ya existía (Google, Outlook, Office 365 e ICS).
+- **3.4 verificado:** `autocomplete` (`name`, `tel-national`, `email`, `bday`) ya estaba.
+- **Aplicar en producción:** `supabase db push` con `0025` antes de desplegar este código. Si no, Supabase rechaza los eventos nuevos (best-effort; no rompe la reserva).
 
 ### 3.1 Ampliar el embudo que ya existe
 - Agregar etapas a `FunnelEventTypeSchema`:

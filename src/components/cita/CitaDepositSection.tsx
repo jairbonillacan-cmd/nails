@@ -277,6 +277,18 @@ export function CitaDepositSection({
               monospace
             />
 
+            {effectiveDepositCents > 0 ? (
+              <CopyableField
+                label="Monto"
+                value={displayAmount}
+                copyValue={(effectiveDepositCents / 100).toFixed(2)}
+                copyLabel="Copiar monto"
+                copiedLabel="Monto copiado"
+                feedbackMessage="Monto copiado al portapapeles"
+                monospace
+              />
+            ) : null}
+
             <CopyableField
               label="Concepto sugerido"
               value={booking.bookingCode}
