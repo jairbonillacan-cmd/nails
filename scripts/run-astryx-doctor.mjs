@@ -22,15 +22,19 @@ if (fs.existsSync(nextDevDir)) {
   fs.rmSync(nextDevDir, { recursive: true, force: true });
 }
 
-const openNextDir = resolve(rootDir, '.open-next');
 const cacheDir = resolve(rootDir, 'node_modules', '.cache');
-const openNextStashDir = resolve(cacheDir, `open-next-doctor-stash-${process.pid}`);
-let stashedOpenNext = false;
+const generatedDirs = ['.open-next', '.wrangler'].map((name) => ({
+  dir: resolve(rootDir, name),
+  stash: resolve(cacheDir, `${name.slice(1)}-doctor-stash-${process.pid}`),
+  stashed: false,
+}));
 
-if (fs.existsSync(openNextDir)) {
-  fs.mkdirSync(cacheDir, { recursive: true });
-  fs.renameSync(openNextDir, openNextStashDir);
-  stashedOpenNext = true;
+for (const entry of generatedDirs) {
+  if (fs.existsSync(entry.dir)) {
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.renameSync(entry.dir, entry.stash);
+    entry.stashed = true;
+  }
 }
 
 try {
@@ -43,7 +47,9 @@ try {
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
 } finally {
-  if (stashedOpenNext && fs.existsSync(openNextStashDir) && !fs.existsSync(openNextDir)) {
-    fs.renameSync(openNextStashDir, openNextDir);
+  for (const entry of generatedDirs) {
+    if (entry.stashed && fs.existsSync(entry.stash) && !fs.existsSync(entry.dir)) {
+      fs.renameSync(entry.stash, entry.dir);
+    }
   }
 }
