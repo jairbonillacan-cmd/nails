@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_THEME_SLUG = 'nails';
 
 const publicSans = DM_Sans({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-public-sans',
   display: 'swap',
@@ -27,7 +27,7 @@ const publicSans = DM_Sans({
 });
 
 const publicSerif = Source_Serif_4({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin'],
   weight: ['500', '600'],
   variable: '--font-public-serif',
   display: 'swap',
