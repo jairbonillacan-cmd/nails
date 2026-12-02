@@ -67,8 +67,12 @@ export const BookingAttendanceStatusSchema = z.enum([
 
 export const FunnelEventTypeSchema = z.enum([
   'page_view',
+  'service_selected',
+  'staff_selected',
   'booking_started',
   'slot_held',
+  'slot_conflict',
+  'hold_expired',
   'details_completed',
   'deposit_submitted',
   'booking_confirmed',

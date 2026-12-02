@@ -131,6 +131,10 @@ export interface BookingFunnelSummary {
   confirmedSessions: number;
   overallConversionPercent: number;
   stages: FunnelStageRow[];
+  biggestDropEventType: FunnelEventType | null;
+  staffChosenSessions: number;
+  slotConflictSessions: number;
+  holdExpiredSessions: number;
 }
 
 export interface AcquisitionChannelRow {
@@ -159,12 +163,52 @@ export interface ExecutiveReport {
 
 const FUNNEL_STAGE_DEFS: ReadonlyArray<{ eventType: FunnelEventType; label: string }> = [
   { eventType: 'page_view', label: 'Abrieron tu página' },
-  { eventType: 'booking_started', label: 'Eligieron servicio' },
+  { eventType: 'service_selected', label: 'Eligieron servicio' },
+  { eventType: 'booking_started', label: 'Pasaron a elegir horario' },
   { eventType: 'slot_held', label: 'Apartaron horario' },
-  { eventType: 'details_completed', label: 'Completaron datos' },
-  { eventType: 'deposit_submitted', label: 'Mandaron su comprobante' },
   { eventType: 'booking_confirmed', label: 'Confirmaron cita' },
+  { eventType: 'deposit_submitted', label: 'Mandaron su comprobante' },
 ];
+
+const FUNNEL_SIDE_EVENTS: readonly FunnelEventType[] = [
+  'staff_selected',
+  'slot_conflict',
+  'hold_expired',
+];
+
+function pluralPeople(count: number): string {
+  return `${count} ${count === 1 ? 'persona' : 'personas'}`;
+}
+
+export function formatFunnelFrictionLine(
+  funnel: Pick<
+    BookingFunnelSummary,
+    'staffChosenSessions' | 'slotConflictSessions' | 'holdExpiredSessions'
+  >,
+): string {
+  const one = (count: number, singular: string, plural: string) =>
+    count === 1 ? singular : plural;
+  const parts = [
+    `${pluralPeople(funnel.staffChosenSessions)} ${one(funnel.staffChosenSessions, 'eligió', 'eligieron')} especialista`,
+    `${pluralPeople(funnel.slotConflictSessions)} ${one(funnel.slotConflictSessions, 'encontró su horario ocupado', 'encontraron su horario ocupado')}`,
+    `a ${pluralPeople(funnel.holdExpiredSessions)} se ${one(funnel.holdExpiredSessions, 'le', 'les')} venció el apartado`,
+  ];
+  return `${parts.join(' · ')}.`;
+}
+
+function findBiggestFunnelDrop(stages: readonly FunnelStageRow[]): FunnelEventType | null {
+  let worst: { eventType: FunnelEventType; lost: number } | null = null;
+  for (let idx = 1; idx < stages.length; idx += 1) {
+    const previous = stages[idx - 1];
+    const current = stages[idx];
+    if (!previous || !current || current.eventType === 'deposit_submitted') continue;
+    const lost = previous.sessionsCount - current.sessionsCount;
+    if (lost > 0 && (!worst || lost > worst.lost)) {
+      worst = { eventType: current.eventType, lost };
+    }
+  }
+  return worst?.eventType ?? null;
+}
 
 export function buildFunnelSummary(
   events: readonly FunnelEventRecord[],
@@ -182,6 +226,9 @@ export function buildFunnelSummary(
   for (const def of FUNNEL_STAGE_DEFS) {
     sessionsByStage.set(def.eventType, new Set<string>());
   }
+  for (const eventType of FUNNEL_SIDE_EVENTS) {
+    sessionsByStage.set(eventType, new Set<string>());
+  }
   const allSessions = new Set<string>();
 
   for (const event of events) {
@@ -190,6 +237,16 @@ export function buildFunnelSummary(
     if (!sid) continue;
     allSessions.add(sid);
     sessionsByStage.get(event.eventType)?.add(sid);
+  }
+
+  const progressionStages = FUNNEL_STAGE_DEFS.map((def) => def.eventType).filter(
+    (eventType) => eventType !== 'page_view' && eventType !== 'deposit_submitted',
+  );
+  for (let idx = progressionStages.length - 2; idx >= 0; idx -= 1) {
+    const current = sessionsByStage.get(progressionStages[idx] ?? 'page_view');
+    const later = sessionsByStage.get(progressionStages[idx + 1] ?? 'page_view');
+    if (!current || !later) continue;
+    for (const sid of later) current.add(sid);
   }
 
   const topCount = Math.max(
@@ -232,6 +289,10 @@ export function buildFunnelSummary(
     confirmedSessions,
     overallConversionPercent,
     stages,
+    biggestDropEventType: findBiggestFunnelDrop(stages),
+    staffChosenSessions: sessionsByStage.get('staff_selected')?.size ?? 0,
+    slotConflictSessions: sessionsByStage.get('slot_conflict')?.size ?? 0,
+    holdExpiredSessions: sessionsByStage.get('hold_expired')?.size ?? 0,
   };
 }
 

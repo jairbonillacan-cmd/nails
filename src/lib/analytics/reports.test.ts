@@ -13,6 +13,7 @@ import type {
 import {
   buildExecutiveReport,
   buildFunnelSummary,
+  formatFunnelFrictionLine,
   type ExecutiveReportInput,
 } from './reports';
 
@@ -660,6 +661,66 @@ describe('buildExecutiveReport', () => {
     const summaryAll = buildFunnelSummary(events, 'all', NOW_MS, TZ);
     expect(summaryAll.totalSessions).toBe(3);
     expect(summaryAll.overallConversionPercent).toBe(33);
+  });
+
+  it('counts friction side events apart from the main stages and flags the biggest drop', () => {
+    const at = '2026-05-14T16:00:00.000Z';
+    const event = (id: string, sessionId: string, eventType: FunnelEventRecord['eventType']) => ({
+      id,
+      sessionId,
+      eventType,
+      serviceSlug: null,
+      staffSlug: null,
+      createdAt: at,
+    });
+    const events: FunnelEventRecord[] = [
+      ...['a', 'b', 'c', 'd'].map((sid, i) => event(`pv-${i}`, sid, 'page_view')),
+      ...['a', 'b', 'c'].map((sid, i) => event(`ss-${i}`, sid, 'service_selected')),
+      ...['a', 'b', 'c'].map((sid, i) => event(`bs-${i}`, sid, 'booking_started')),
+      event('sh-a', 'a', 'slot_held'),
+      event('st-a', 'a', 'staff_selected'),
+      event('sc-b', 'b', 'slot_conflict'),
+      event('he-c', 'c', 'hold_expired'),
+      event('bc-a', 'a', 'booking_confirmed'),
+    ];
+
+    const summary = buildFunnelSummary(events, 'all', NOW_MS, TZ);
+
+    expect(summary.stages.map((s) => s.eventType)).toEqual([
+      'page_view',
+      'service_selected',
+      'booking_started',
+      'slot_held',
+      'booking_confirmed',
+      'deposit_submitted',
+    ]);
+    expect(summary.staffChosenSessions).toBe(1);
+    expect(summary.slotConflictSessions).toBe(1);
+    expect(summary.holdExpiredSessions).toBe(1);
+    expect(summary.biggestDropEventType).toBe('slot_held');
+    expect(formatFunnelFrictionLine(summary)).toBe(
+      '1 persona eligió especialista · 1 persona encontró su horario ocupado · a 1 persona se le venció el apartado.',
+    );
+  });
+
+  it('reports no biggest drop when nobody leaves', () => {
+    const summary = buildFunnelSummary([], 'all', NOW_MS, TZ);
+    expect(summary.biggestDropEventType).toBeNull();
+    expect(summary.slotConflictSessions).toBe(0);
+    expect(formatFunnelFrictionLine(summary)).toBe(
+      '0 personas eligieron especialista · 0 personas encontraron su horario ocupado · a 0 personas se les venció el apartado.',
+    );
+  });
+
+  it('counts sessions that skipped a newer stage event as having passed it', () => {
+    const at = '2026-05-14T16:00:00.000Z';
+    const legacy: FunnelEventRecord[] = [
+      { id: 'pv', sessionId: 'old', eventType: 'page_view', serviceSlug: null, staffSlug: null, createdAt: at },
+      { id: 'bs', sessionId: 'old', eventType: 'booking_started', serviceSlug: 'rubber', staffSlug: null, createdAt: at },
+    ];
+    const summary = buildFunnelSummary(legacy, 'all', NOW_MS, TZ);
+    expect(summary.stages.find((s) => s.eventType === 'service_selected')?.sessionsCount).toBe(1);
+    expect(summary.biggestDropEventType).toBe('slot_held');
   });
 
   it('supports unified periods (today, month, last_month, custom) and reconciles cashEntries via computeBookingBalance + computeCashPeriodSummary', () => {

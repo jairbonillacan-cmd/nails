@@ -22,8 +22,12 @@ type BookingAttendanceStatus = 'pending' | 'confirmed' | 'rescheduled';
 
 export type FunnelEventType =
   | 'page_view'
+  | 'service_selected'
+  | 'staff_selected'
   | 'booking_started'
   | 'slot_held'
+  | 'slot_conflict'
+  | 'hold_expired'
   | 'details_completed'
   | 'deposit_submitted'
   | 'booking_confirmed';

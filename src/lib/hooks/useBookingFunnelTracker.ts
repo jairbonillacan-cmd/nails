@@ -3,31 +3,16 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { FunnelEventType } from '../types';
 import type { BookingStep } from '@/components/booking/bookingMachine';
-import { sendBestEffortRequest } from '@/lib/http/client-fetch';
-
-const SESSION_KEY = 'laikona_funnel_sid';
-
-function getOrCreateFunnelSessionId(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const existing = window.sessionStorage.getItem(SESSION_KEY)?.trim();
-    if (existing && existing.length >= 8) return existing;
-    const generated =
-      typeof window.crypto?.randomUUID === 'function'
-        ? `fnl-${window.crypto.randomUUID()}`
-        : `fnl-${Date.now().toString(36)}-${Math.floor(performance.now() * 1000).toString(36)}`;
-    window.sessionStorage.setItem(SESSION_KEY, generated);
-    return generated;
-  } catch {
-    return `fnl-${Date.now().toString(36)}`;
-  }
-}
+import { sendFunnelEvent } from '@/lib/funnel-client';
 
 interface UseBookingFunnelTrackerInput {
   step: BookingStep;
   hasHeldSlot: boolean;
   serviceSlug?: string | null;
   staffSlug?: string | null;
+  chosenStaffSlug?: string | null;
+  conflictKind?: 'taken' | 'expired' | null;
+  holdExpired?: boolean;
 }
 
 export function useBookingFunnelTracker({
@@ -35,6 +20,9 @@ export function useBookingFunnelTracker({
   hasHeldSlot,
   serviceSlug = null,
   staffSlug = null,
+  chosenStaffSlug = null,
+  conflictKind = null,
+  holdExpired = false,
 }: UseBookingFunnelTrackerInput) {
   const sentEventsRef = useRef<Set<FunnelEventType>>(new Set());
 
@@ -45,22 +33,10 @@ export function useBookingFunnelTracker({
     ) => {
       if (typeof window === 'undefined') return;
       if (sentEventsRef.current.has(eventType)) return;
-      const sessionId = getOrCreateFunnelSessionId();
-      if (!sessionId) return;
       sentEventsRef.current.add(eventType);
-
-      const payload = JSON.stringify({
-        sessionId,
-        eventType,
+      sendFunnelEvent(eventType, {
         serviceSlug: overrides?.serviceSlug ?? serviceSlug ?? null,
         staffSlug: overrides?.staffSlug ?? staffSlug ?? null,
-      });
-
-      sendBestEffortRequest('/api/analytics/events', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
       });
     },
     [serviceSlug, staffSlug],
@@ -69,6 +45,18 @@ export function useBookingFunnelTracker({
   useEffect(() => {
     track('page_view');
   }, [track]);
+
+  useEffect(() => {
+    if (serviceSlug) {
+      track('service_selected');
+    }
+  }, [serviceSlug, track]);
+
+  useEffect(() => {
+    if (chosenStaffSlug) {
+      track('staff_selected', { staffSlug: chosenStaffSlug });
+    }
+  }, [chosenStaffSlug, track]);
 
   useEffect(() => {
     if (step !== 'service') {
@@ -81,6 +69,15 @@ export function useBookingFunnelTracker({
       track('slot_held');
     }
   }, [hasHeldSlot, track]);
+
+  useEffect(() => {
+    if (conflictKind === 'taken') {
+      track('slot_conflict');
+    }
+    if (conflictKind === 'expired' || holdExpired) {
+      track('hold_expired');
+    }
+  }, [conflictKind, holdExpired, track]);
 
   return { track };
 }

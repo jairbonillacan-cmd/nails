@@ -105,4 +105,21 @@ BEGIN
   END IF;
 END $$;
 
+DO $$
+BEGIN
+  INSERT INTO public.funnel_events (session_id, event_type)
+  VALUES
+    ('fnl-db-test', 'service_selected'),
+    ('fnl-db-test', 'staff_selected'),
+    ('fnl-db-test', 'slot_conflict'),
+    ('fnl-db-test', 'hold_expired');
+  BEGIN
+    INSERT INTO public.funnel_events (session_id, event_type)
+    VALUES ('fnl-db-test', 'not_a_stage');
+    RAISE EXCEPTION 'funnel_events aceptó una etapa desconocida';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END $$;
+
 ROLLBACK;

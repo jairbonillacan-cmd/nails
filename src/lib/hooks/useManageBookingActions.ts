@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
 import { checkManagePolicyWindow } from '@/lib/availability/policy';
 import { getDateKeyInTimezone } from '@/lib/format';
+import { sendFunnelEvent } from '@/lib/funnel-client';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
@@ -296,6 +297,7 @@ export function useManageBookingActions({
       }
       setUploadError(null);
       applyPayload(res.data);
+      sendFunnelEvent('deposit_submitted');
       proofSavedFeedback.show('Comprobante guardado');
       return true;
     } catch {
