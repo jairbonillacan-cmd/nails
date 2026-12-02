@@ -198,7 +198,7 @@ export function resolveLandingContent(
     visitHoursDays: cleanText(content.visitHoursDays, derivedHours?.days || 'Lunes a sábado'),
     visitHoursText: cleanText(
       content.visitHoursText,
-      derivedHours?.text || 'De 10:00 a.m. a 6:00 p.m. · Solo con cita',
+      derivedHours?.text || 'Citas de 10:00 a.m. a 6:00 p.m.',
     ),
     showBookingQr: content.showBookingQr !== false,
     touchUpDays: normalizeTouchUpDays(content.touchUpDays),

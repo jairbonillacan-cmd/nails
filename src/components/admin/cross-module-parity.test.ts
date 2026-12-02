@@ -9,9 +9,14 @@ import {
 import type { MetricPeriod } from '@/lib/metrics/periods';
 import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { AdminUser, LoyaltyProgram } from '@/lib/types';
-import { computeCajaPeriodSummary, filterCashEntries } from './caja/cajaMetrics';
+import {
+  computeCajaPeriodSummary,
+  filterCashEntries,
+  filterUncollectedBookings,
+} from './caja/cajaMetrics';
 import {
   buildLoyaltyByClientId,
+  buildPendingCollectionByClient,
   buildReturningClients,
   buildVisitCountByClient,
 } from './clientas/clientasActions';
@@ -101,6 +106,26 @@ describe('cross-module numeric parity on the demo salon', () => {
     expect(caja.uncollectedTotalCents).toBe(resumen.uncollectedTotalCents);
     expect(agenda.pendingDepositsCount).toBe(overview.kpis.pendingConfirmationsCount);
     expect(agenda.pendingDepositsTotalCents).toBe(resumen.pendingDepositsTotalCents);
+  });
+
+  it('a client profile "Por cobrar" equals her rows in the Caja queue when searching her name', async () => {
+    const overview = await loadOwnerOverview();
+    const pendingByClient = buildPendingCollectionByClient(overview.uncollectedBookings);
+    const resumen = buildDashboardMetrics(overview);
+
+    expect(pendingByClient.size).toBeGreaterThan(0);
+    expect([...pendingByClient.values()].reduce((sum, cents) => sum + cents, 0)).toBe(
+      resumen.uncollectedTotalCents,
+    );
+    for (const [clientId, cents] of pendingByClient) {
+      const client = overview.clients.find((candidate) => candidate.id === clientId);
+      expect(client).toBeDefined();
+      if (!client) continue;
+      const queue = filterUncollectedBookings(overview.uncollectedBookings, client.fullName).filter(
+        (row) => row.clientId === clientId,
+      );
+      expect(queue.reduce((sum, row) => sum + row.remainingCents, 0)).toBe(cents);
+    }
   });
 
   it('Resumen and Fidelización "Cerca de su premio" list the same clients as the Clientas near_reward filter', async () => {

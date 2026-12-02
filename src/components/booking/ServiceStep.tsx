@@ -74,7 +74,7 @@ export function ServiceStep({
       </VStack>
 
       {tabs.length > 1 ? (
-        <VStack style={{ maxWidth: '100%', minWidth: 0 }}>
+        <VStack className="rb-srv-tabs" style={{ maxWidth: '100%', minWidth: 0 }}>
           <TabList value={activeTab} onChange={setActiveTab} size="md" role="tablist">
             {tabs.map((tab) => (
               <Tab

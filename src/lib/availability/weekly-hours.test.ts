@@ -41,7 +41,7 @@ describe('weekly hours from Horarios', () => {
     );
     expect(salon && formatSalonWeeklyHours(salon)).toEqual({
       days: 'Lunes a sábado',
-      text: 'De 10:00 a.m. a 6:00 p.m. · Solo con cita',
+      text: 'Citas de 10:00 a.m. a 6:00 p.m.',
     });
   });
 

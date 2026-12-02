@@ -88,9 +88,9 @@ La segunda pasada leyó el código de cada punto que la primera versión daba po
 | H9 | Mantenibilidad | Archivos gigantes. | `supabase-repo.ts` 12,794 · `db.ts` 10,336 · `notifications.ts` 2,122 · `engine.ts` 1,287 · `fidelizacion/page.tsx` 1,055 · `port.ts` 1,037 | P2 · L |
 | H10 | Diseño | `admin.css` tiene 5,419 líneas y 387 clases `ad-*`, 16 sin uso. `landing.css` 1,602 y `globals.css` 1,834. | Conteo contra `src/**` | P2 · L |
 | H11 | Calidad | E2E en un solo archivo, sin pruebas automáticas de accesibilidad (axe), sin regresión visual y sin Lighthouse CI. | `e2e/nails.e2e.mjs` | P1 · M |
-| H12 | UX reservas (375 px) | Pestañas de categoría cortadas ("Pies…") sin indicar que hay más. Dos `h2` "Tu cita" en el DOM (**verificar** si ambos son visibles a lectores de pantalla). La barra fija inferior se sobrepone al final de la lista. | Navegador, `/reservar` a 375×812 | P1 · S |
+| H12 | UX reservas (375 px) | Pestañas de categoría cortadas ("Pies…") sin indicar que hay más. **Hecho en 1.0.** Descartado al verificar: los dos `h2` "Tu cita" están ocultos a lectores de pantalla en móvil, y la barra fija no tapa la última tarjeta. | Navegador, `/reservar` a 375×812 | ~~P1~~ Hecho |
 | H13 | Coherencia admin | La cola "Citas sin cobrar" de Caja no respeta la búsqueda. "Total gastado" ($350) en el perfil vs "Cobrado" ($200) en Caja parecen contradecirse. | Navegador, cuenta demo | P1 · S |
-| H14 | Seguridad / producto | `whatsapp-simulate` y `whatsapp/simulate` siguen activos en producción (con sesión). | `src/app/api/admin/**/simulate` | P1 · S |
+| H14 | Seguridad / producto | ~~Simuladores activos en producción.~~ **Descartado:** ambas rutas devuelven 403 en producción salvo `WHATSAPP_SIMULATOR_ENABLED=true`, la UI se oculta con `simulatorAllowed`, y está cubierto en `whatsapp-api.test.ts` y `security.test.ts`. | `src/app/api/admin/**/simulate` | — |
 
 > Las mediciones de tiempo en `next dev` no representan producción. La **línea base oficial** se toma con `npm run cf:preview` + Lighthouse móvil y, ya en producción, con Web Vitals reales (Fase 2).
 
@@ -121,7 +121,19 @@ La segunda pasada leyó el código de cada punto que la primera versión daba po
 
 **Duración:** 1 semana (incluye 1.0).
 
-### 1.0 Victorias rápidas (2 días; cada una es un commit pequeño)
+### 1.0 Victorias rápidas — **completada el 2 dic 2026**
+
+Resultado:
+- **JSON-LD:** publicaba "cierra 19:00" con un horario fijo. Ahora sale de Horarios: lunes a sábado, 10:00–20:30.
+  - `WeeklyHours.dailyHours` es la única fuente; se borró `DEFAULT_OPENING_HOURS`.
+  - Sin horarios configurados, el JSON-LD se omite en vez de inventarse.
+- **Visítanos:** dice "Citas de 10:00 a.m. a 6:00 p.m." (rango de inicio de cita), para no contradecir el horario de apertura que ve Google.
+- **Caja:** la cola "Citas sin cobrar" respeta la búsqueda ("N de M coinciden").
+- **Perfil:** dice "Valor de sus visitas" y "Por cobrar", calculado desde la misma cola, con test de paridad.
+- **Reservas:** las pestañas de categoría se desvanecen en el borde mientras hay más (scroll-driven, con `@supports` y `prefers-reduced-motion`).
+- **CSS:** se borraron 16 clases `ad-*` sin uso (−150 líneas); el guardrail `css-unused-admin-class` evita que vuelvan.
+
+Tareas originales:
 
 | Tarea | Prioridad | Esfuerzo | Detalle |
 |---|---|---|---|

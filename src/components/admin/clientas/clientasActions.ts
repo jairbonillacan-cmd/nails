@@ -29,6 +29,21 @@ export function buildVisitCountByClient(
   return map;
 }
 
+export function buildPendingCollectionByClient(
+  uncollected: readonly Pick<
+    AdminOverviewPayload['uncollectedBookings'][number],
+    'clientId' | 'remainingCents'
+  >[],
+): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const row of uncollected) {
+    const remaining = Math.max(0, Math.round(row.remainingCents || 0));
+    if (remaining === 0) continue;
+    totals.set(row.clientId, (totals.get(row.clientId) ?? 0) + remaining);
+  }
+  return totals;
+}
+
 export function buildNoShowStatsByClient(
   data: AdminOverviewPayload | null,
 ): Map<string, ClientNoShowStats> {

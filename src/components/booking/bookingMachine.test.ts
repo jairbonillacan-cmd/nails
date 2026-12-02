@@ -646,6 +646,7 @@ describe('bookingHelpers', () => {
       startTimes: ['10:00', '13:30', '16:30'],
       firstStart: '10:00',
       lastStart: '16:30',
+      dailyHours: [],
     };
     expect(getStaffScheduleLabel({ weeklyHours: karlaHours })).toBe(
       'Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.',

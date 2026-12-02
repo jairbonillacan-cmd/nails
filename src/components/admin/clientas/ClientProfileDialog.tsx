@@ -84,6 +84,7 @@ interface ClientProfileDialogProps {
   packagesSupported?: boolean;
   loyalty: LoyaltySummary | null;
   metrics?: EnrichedClientMetrics | null;
+  pendingCollectionCents?: number;
   clientPackages: readonly ClientPackageRow[];
   activeCatalogPackages: readonly ServicePackage[];
   bookings: readonly BookingWithRelations[];
@@ -126,6 +127,7 @@ export function ClientProfileDialog({
   packagesSupported = true,
   loyalty,
   metrics = null,
+  pendingCollectionCents = 0,
   clientPackages,
   activeCatalogPackages,
   bookings,
@@ -456,11 +458,16 @@ export function ClientProfileDialog({
                   >
                     <VStack gap={0.5} className="ad-client-kpi-cell">
                       <Text type="supporting" color="secondary">
-                        Total gastado
+                        Valor de sus visitas
                       </Text>
                       <Text weight="semibold" size="sm" hasTabularNumbers>
                         {formatCurrency(resolvedMetrics.totalSpentCents, currency)}
                       </Text>
+                      {pendingCollectionCents > 0 ? (
+                        <Text type="supporting" color="accent" hasTabularNumbers>
+                          Por cobrar {formatCurrency(pendingCollectionCents, currency)}
+                        </Text>
+                      ) : null}
                     </VStack>
                     <VStack gap={0.5} className="ad-client-kpi-cell">
                       <Text type="supporting" color="secondary">

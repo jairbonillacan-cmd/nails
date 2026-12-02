@@ -11,6 +11,7 @@ import {
   type SplitDetailRow,
 } from './cajaTypes';
 import {
+  filterUncollectedBookings,
   buildCommissionPayoutDraft,
   cajaPeriodLabel,
   classifyCouponStatus,
@@ -954,5 +955,27 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
       expect(validGift.data.discountValue).toBe(50000);
       expect(validGift.data.remainingBalanceCents).toBe(50000);
     }
+  });
+});
+
+describe('filterUncollectedBookings', () => {
+  const rows = [
+    { clientName: 'Sofía Ramírez', clientPhone: '+52 222 123 4567', bookingCode: 'LK-101', serviceName: 'Rubber', staffName: 'Karla' },
+    { clientName: 'Ana López', clientPhone: '+52 222 765 4321', bookingCode: 'LK-102', serviceName: 'Acrílico', staffName: 'Tere' },
+  ];
+
+  it('keeps the whole queue without a search', () => {
+    expect(filterUncollectedBookings(rows, '  ')).toHaveLength(2);
+  });
+
+  it('matches the same search as the movements list, ignoring accents and case', () => {
+    expect(filterUncollectedBookings(rows, 'sofia').map((r) => r.bookingCode)).toEqual(['LK-101']);
+    expect(filterUncollectedBookings(rows, 'TERE').map((r) => r.bookingCode)).toEqual(['LK-102']);
+    expect(filterUncollectedBookings(rows, 'lk-102').map((r) => r.bookingCode)).toEqual(['LK-102']);
+  });
+
+  it('matches phone digits typed with any format', () => {
+    expect(filterUncollectedBookings(rows, '765-4321').map((r) => r.bookingCode)).toEqual(['LK-102']);
+    expect(filterUncollectedBookings(rows, 'nadie')).toEqual([]);
   });
 });

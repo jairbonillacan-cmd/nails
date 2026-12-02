@@ -28,6 +28,7 @@ import type { CashRegisterEntry } from '@/lib/types';
 import { ActionRow, FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
 import {
   CAJA_PERIOD_OPTIONS,
+  filterUncollectedBookings,
   toIsoDateValue,
   type CajaBookingSearchMeta,
   type CajaCustomRange,
@@ -115,13 +116,20 @@ export function CajaSummaryTab({
   onEditCashEntry,
   onRequestDeleteCashEntry,
 }: CajaSummaryTabProps) {
+  const visibleUncollected = filterUncollectedBookings(uncollectedBookings, searchQuery);
+  const isUncollectedFiltered = visibleUncollected.length !== uncollectedBookings.length;
   return (
     <VStack gap={4}>
       {uncollectedBookings.length > 0 ? (
         <SurfaceCard
           id="citas-sin-cobrar"
           title="Citas sin cobrar"
-          count={uncollectedBookings.length}
+          count={visibleUncollected.length}
+          subtitle={
+            isUncollectedFiltered
+              ? `${visibleUncollected.length} de ${uncollectedBookings.length} coinciden con tu búsqueda`
+              : undefined
+          }
           tone={highlightUncollected ? 'accent' : 'warning'}
           icon={
             <VStack
@@ -136,7 +144,12 @@ export function CajaSummaryTab({
           }
         >
           <VStack className="ad-row-list" gap={0}>
-            {uncollectedBookings.map((row) => (
+            {visibleUncollected.length === 0 ? (
+              <Text type="supporting" color="secondary" className="ad-card-body">
+                Ninguna cita sin cobrar coincide con tu búsqueda.
+              </Text>
+            ) : null}
+            {visibleUncollected.map((row) => (
               <ActionRow
                 key={row.bookingId}
                 title={

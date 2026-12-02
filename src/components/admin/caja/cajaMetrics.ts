@@ -164,6 +164,27 @@ export function filterSplitDetails(
   });
 }
 
+export function filterUncollectedBookings<
+  T extends {
+    clientName: string;
+    clientPhone: string;
+    bookingCode: string;
+    serviceName: string;
+    staffName: string;
+  },
+>(rows: readonly T[], query: string): T[] {
+  const cleanQuery = normalizeSearchToken(query);
+  if (!cleanQuery) return [...rows];
+  const digits = query.replace(/\D/g, '');
+  return rows.filter((row) => {
+    const haystack = normalizeSearchToken(
+      [row.clientName, row.bookingCode, row.serviceName, row.staffName].join(' '),
+    );
+    if (haystack.includes(cleanQuery)) return true;
+    return digits.length >= 4 && row.clientPhone.replace(/\D/g, '').includes(digits);
+  });
+}
+
 export interface CashMovementDraft {
   entryType: 'expense' | 'product_sale' | 'service_income';
   description: string;

@@ -29,7 +29,7 @@ function buildMapEmbedUrl(address: string): string {
 export function LandingVisit({
   title = 'Visítanos',
   hoursDays = 'Lunes a sábado',
-  hoursText = 'De 10:00 a.m. a 6:00 p.m. · Solo con cita',
+  hoursText = 'Citas de 10:00 a.m. a 6:00 p.m.',
   showMapEmbed = true,
   address,
   mapsUrl,

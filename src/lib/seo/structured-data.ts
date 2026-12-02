@@ -1,7 +1,7 @@
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { formatCurrency } from '@/lib/format';
 import type { PublicServiceDTO, PublicSettingsDTO } from '@/lib/public-dto';
-import type { AvailabilitySchedule } from '@/lib/types';
+import type { WeeklyHours } from '@/lib/availability/weekly-hours';
 
 type JsonLdPrimitive = string | number | boolean | null;
 type JsonLdValue = JsonLdPrimitive | JsonLdObject | readonly JsonLdValue[];
@@ -52,7 +52,7 @@ interface HomeStructuredDataInput {
   readonly settings: PublicSettingsDTO;
   readonly services: readonly PublicServiceDTO[];
   readonly reviewsSummary: { readonly count: number; readonly average: number };
-  readonly schedules?: ReadonlyArray<Pick<AvailabilitySchedule, 'rules'>>;
+  readonly weeklyHours?: WeeklyHours | null;
 }
 
 interface ServiceStructuredDataInput {
@@ -86,22 +86,6 @@ const SCHEMA_WEEKDAYS: Readonly<Record<number, string>> = {
   5: 'Friday',
   6: 'Saturday',
 };
-
-const DEFAULT_OPENING_HOURS: readonly JsonLdObject[] = [
-  {
-    '@type': 'OpeningHoursSpecification',
-    dayOfWeek: [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-    ],
-    opens: '10:00',
-    closes: '19:00',
-  },
-];
 
 function normalizeOrigin(siteOrigin?: string): string {
   const trimmed = siteOrigin?.trim() ?? '';
@@ -181,50 +165,20 @@ function formatDepositLabel(cents: number, currency: 'MXN' | 'USD'): string {
 }
 
 function deriveOpeningHoursSpecification(
-  schedules?: ReadonlyArray<Pick<AvailabilitySchedule, 'rules'>>,
-): readonly JsonLdObject[] {
-  if (!schedules || schedules.length === 0) {
-    return DEFAULT_OPENING_HOURS;
-  }
-
-  const dayBounds = new Map<number, { opens: string; closes: string }>();
-  for (const schedule of schedules) {
-    for (const rule of schedule.rules) {
-      if (!rule.startTime || !rule.endTime) continue;
-      const existing = dayBounds.get(rule.dayOfWeek);
-      if (!existing) {
-        dayBounds.set(rule.dayOfWeek, {
-          opens: rule.startTime,
-          closes: rule.endTime,
-        });
-      } else {
-        dayBounds.set(rule.dayOfWeek, {
-          opens: rule.startTime < existing.opens ? rule.startTime : existing.opens,
-          closes: rule.endTime > existing.closes ? rule.endTime : existing.closes,
-        });
-      }
-    }
-  }
-
-  if (dayBounds.size === 0) {
-    return DEFAULT_OPENING_HOURS;
-  }
+  hours: WeeklyHours | null | undefined,
+): readonly JsonLdObject[] | null {
+  if (!hours || hours.dailyHours.length === 0) return null;
 
   const grouped = new Map<string, { opens: string; closes: string; days: string[] }>();
-  for (const dayIndex of [1, 2, 3, 4, 5, 6, 0]) {
-    const bounds = dayBounds.get(dayIndex);
-    const dayName = SCHEMA_WEEKDAYS[dayIndex];
-    if (!bounds || !dayName) continue;
-    const key = `${bounds.opens}|${bounds.closes}`;
+  for (const daily of hours.dailyHours) {
+    const dayName = SCHEMA_WEEKDAYS[daily.day];
+    if (!dayName) continue;
+    const key = `${daily.opens}|${daily.closes}`;
     const entry = grouped.get(key);
     if (entry) {
       entry.days.push(dayName);
     } else {
-      grouped.set(key, {
-        opens: bounds.opens,
-        closes: bounds.closes,
-        days: [dayName],
-      });
+      grouped.set(key, { opens: daily.opens, closes: daily.closes, days: [dayName] });
     }
   }
 
@@ -338,6 +292,7 @@ export function buildHomeStructuredData(
   );
   const publicServices = input.services.filter((service) => !service.isPrivate);
   const faqs = buildSalonFaqs(settings);
+  const openingHours = deriveOpeningHoursSpecification(input.weeklyHours);
 
   const salonNode: JsonLdObject = {
     '@type': ['NailSalon', 'BeautySalon'],
@@ -367,7 +322,7 @@ export function buildHomeStructuredData(
       longitude: PUEBLA_GEO.longitude,
     },
     areaServed: 'Puebla, Puebla, México',
-    openingHoursSpecification: deriveOpeningHoursSpecification(input.schedules),
+    ...(openingHours ? { openingHoursSpecification: openingHours } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
