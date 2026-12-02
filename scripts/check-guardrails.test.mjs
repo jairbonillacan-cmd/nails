@@ -4,8 +4,18 @@ import test from 'node:test';
 import { checkSourceText, checkUnusedAdminClasses } from './check-guardrails.mjs';
 import { checkSeedParity } from './check-seed-parity.mjs';
 
+const ISOLATED_RULES = new Set(['api-route-protected']);
+
 function rulesOf(rel, text) {
-  return checkSourceText(rel, text).map((v) => v.rule);
+  return checkSourceText(rel, text)
+    .map((v) => v.rule)
+    .filter((rule) => !ISOLATED_RULES.has(rule));
+}
+
+function isolatedRulesOf(rel, text) {
+  return checkSourceText(rel, text)
+    .map((v) => v.rule)
+    .filter((rule) => ISOLATED_RULES.has(rule));
 }
 
 test('H1 no-comments: catches dangling comment inside empty catch block', () => {
@@ -19,7 +29,9 @@ test('H1 no-comments: catches dangling comment inside empty catch block', () => 
     '}',
   ].join('\n');
 
-  const violations = checkSourceText('src/app/api/realtime/route.ts', code);
+  const violations = checkSourceText('src/app/api/realtime/route.ts', code).filter(
+    (v) => !ISOLATED_RULES.has(v.rule),
+  );
   assert.deepEqual(
     violations.map((v) => v.rule),
     ['no-comments'],
@@ -298,7 +310,33 @@ test('H2 admin-auth-required: requires requireAdmin in every exported admin rout
     ),
     [],
   );
-  assert.deepEqual(rulesOf('src/app/api/public/bootstrap/route.ts', missingAuth), []);
+  assert.deepEqual(
+    rulesOf('src/app/api/public/bootstrap/route.ts', missingAuth).filter(
+      (r) => r === 'admin-auth-required',
+    ),
+    [],
+  );
+});
+
+test('api-route-protected: public API routes need a rate limit or requireAdmin', () => {
+  const unguarded = ['export async function POST() {', '  return Response.json({ ok: true });', '}'].join('\n');
+  const limited = [
+    'import { checkRateLimit } from "@/lib/rate-limit";',
+    'export async function POST(request: Request) {',
+    '  const limit = checkRateLimit(request, "x", 5, 60_000);',
+    '  return Response.json({ ok: limit.allowed });',
+    '}',
+  ].join('\n');
+
+  assert.deepEqual(isolatedRulesOf('src/app/api/waitlist/route.ts', unguarded), ['api-route-protected']);
+  assert.deepEqual(isolatedRulesOf('src/app/api/waitlist/route.ts', limited), []);
+  assert.deepEqual(isolatedRulesOf('src/app/api/cron/reminders/route.ts', unguarded), []);
+  assert.deepEqual(isolatedRulesOf('src/app/api/webhooks/whatsapp/route.ts', unguarded), []);
+  assert.deepEqual(
+    isolatedRulesOf('src/app/api/integrations/google/callback/route.ts', unguarded),
+    [],
+  );
+  assert.deepEqual(isolatedRulesOf('src/app/api/admin/bookings/route.ts', unguarded), []);
 });
 
 test('H2 no-demo-bypass-headers: blocks x-*-demo-* headers in src/** except *.test.ts', () => {

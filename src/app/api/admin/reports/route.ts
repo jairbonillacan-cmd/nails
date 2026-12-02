@@ -5,6 +5,7 @@ import { ReportPeriodSchema } from '@/lib/contracts';
 import { getDateKeyInTimezone } from '@/lib/format';
 import { ADMIN_ERROR_MESSAGES } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
+import { limitAdminExpensiveRequest } from '@/lib/http/admin-rate-limit';
 import { isMetricDateKey, resolveMetricPeriodRange } from '@/lib/metrics';
 import { roleCanAccess } from '@/lib/rbac';
 import { getRepository } from '@/lib/repositories/db';
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },
     );
   }
+
+  const limited = limitAdminExpensiveRequest('reports', session.user.id);
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const rawPeriod = url.searchParams.get('period')?.trim() || '30d';

@@ -25,6 +25,20 @@ import { normalizeInstagramHandle } from '@/components/booking/bookingHelpers';
 
 export const dynamic = 'force-dynamic';
 
+const PROCESSORS: ReadonlyArray<{ name: string; purpose: string }> = [
+  { name: 'Supabase', purpose: 'Base de datos y autenticación donde se guardan tus citas.' },
+  { name: 'Cloudflare', purpose: 'Alojamiento del sitio y resguardo de fotos y comprobantes.' },
+  { name: 'Resend', purpose: 'Envío de correos de confirmación y recordatorio.' },
+  { name: 'Meta (WhatsApp)', purpose: 'Mensajes de confirmación, recordatorio y atención.' },
+  {
+    name: 'Google',
+    purpose:
+      'Calendario del equipo y, solo si lo aceptas, Google Analytics para medir visitas.',
+  },
+  { name: 'Meta Pixel', purpose: 'Medición de anuncios, solo si lo aceptas.' },
+  { name: 'Mercado Pago', purpose: 'Cobro de anticipos con tarjeta cuando está activo.' },
+];
+
 const getPrivacySettings = cache(async () =>
   toPublicSettingsDTO(await getRepository().getSalonSettings()),
 );
@@ -153,6 +167,9 @@ export default async function AvisoDePrivacidadPage() {
             <a className="ck-anchor-pill" href="#transferencias">
               4. Transferencias
             </a>
+            <a className="ck-anchor-pill" href="#cookies">
+              Cookies
+            </a>
             <a className="ck-anchor-pill" href="#arco">
               5. Derechos ARCO
             </a>
@@ -264,6 +281,33 @@ export default async function AvisoDePrivacidadPage() {
               confirmar tu cita, bajo deberes de confidencialidad, así como los casos
               previstos en el artículo 37 de la LFPDPPP ante requerimiento legal de
               autoridad competente.
+            </Text>
+            <List listStyle="disc" density="compact">
+              {PROCESSORS.map((processor) => (
+                <ListItem
+                  key={processor.name}
+                  label={processor.name}
+                  description={
+                    <Text type="supporting" color="secondary">
+                      {processor.purpose}
+                    </Text>
+                  }
+                />
+              ))}
+            </List>
+          </VStack>
+
+          <VStack gap={2}>
+            <Heading level={2} id="cookies" className="lk-serif ck-h3">
+              Cookies y medición
+            </Heading>
+            <Text as="p" type="body" textWrap="pretty">
+              Usamos almacenamiento técnico indispensable para mantener tu sesión,
+              recordar tu avance al reservar y tus preferencias. Las herramientas de
+              medición (Google Analytics y Meta Pixel) solo se cargan si eliges
+              &quot;Aceptar&quot; en el aviso de cookies; con &quot;Solo
+              necesarias&quot; no se envía nada a Google ni a Meta. Puedes cambiar tu
+              elección borrando los datos de este sitio en tu navegador.
             </Text>
           </VStack>
 

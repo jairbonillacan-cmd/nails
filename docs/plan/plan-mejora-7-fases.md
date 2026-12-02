@@ -145,6 +145,22 @@ Tareas originales:
 | Encabezado duplicado y barra fija (H12) | P1 | S | Un solo `h2` accesible por paso. `padding-block-end` igual a la altura de la barra. |
 | CSS muerto (H10) | P2 | S | Borrar las 16 clases `ad-*` sin uso y agregar un guardrail que las detecte. |
 
+### Avance del código de la Fase 1 — 2 dic 2026
+
+- **1.2 hecho en código:**
+  - GA4 y Meta Pixel cargan solo tras "Aceptar". Ya no son scripts inline: `public/analytics/ga4.js` (Consent Mode v2) y `public/analytics/meta-pixel.js`, con `strategy="lazyOnload"`.
+  - Aviso de cookies con "Solo necesarias" y "Aceptar" del mismo peso (`AnalyticsConsentBanner`). La elección se guarda en `localStorage`, así no rompe la caché de la Fase 2.
+  - El admin ya no carga píxeles.
+  - El aviso de privacidad lista los encargados reales y tiene una sección `#cookies`.
+  - Verificado en navegador: sin elegir o con "Solo necesarias" no hay peticiones a Google ni a Meta.
+- **1.4 hecho en código:**
+  - Guardrail `api-route-protected`.
+  - Límite por sesión en reportes (30/min) y exportación CSV (10/5 min).
+  - Dependabot semanal con versiones mayores ignoradas.
+  - `npm audit --omit=dev --audit-level=high` en CI.
+- **Pendiente, fuera del código:** 1.1 (secretos, Supabase prod, restauración), 1.3 (cuenta de Sentry o Logpush, alertas, monitor externo) y las decisiones de la Dueña sobre el texto legal.
+- **CSP sin `unsafe-inline` (1.4), pospuesta a propósito:** Next inyecta scripts inline (payload RSC). Quitarlo exige nonces por petición, y eso obliga a render dinámico, lo que choca con la caché pública de la Fase 2. Se retoma con nonces solo en `/admin`, `/cita` y `/mis-citas` cuando la Fase 2 deje lo público en caché.
+
 ### 1.1 Puesta en producción (P0)
 - Supabase prod: aplicar `0001`–`0024` y `seed.sql`; crear la Dueña en Auth y vincularla como `owner`.
 - R2, DNS, Resend (SPF/DKIM/DMARC), Meta WhatsApp Coexistence y secretos de Wrangler y GitHub, según el §8 de [deploy-cloudflare-supabase.md](../deploy-cloudflare-supabase.md).

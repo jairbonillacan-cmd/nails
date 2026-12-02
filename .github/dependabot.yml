@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Mexico_City
+    open-pull-requests-limit: 5
+    groups:
+      astryx:
+        patterns:
+          - '@astryxdesign/*'
+      supabase:
+        patterns:
+          - '@supabase/*'
+      next:
+        patterns:
+          - next
+          - '@next/*'
+          - eslint-config-next
+      cloudflare:
+        patterns:
+          - '@opennextjs/cloudflare'
+          - wrangler
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Mexico_City

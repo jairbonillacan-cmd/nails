@@ -358,6 +358,57 @@ function isAdminRouteRequiringAuth(rel) {
   );
 }
 
+const API_ROUTE_PROTECTION_EXEMPT = new Set([
+  'src/app/api/integrations/google/callback/route.ts',
+]);
+
+const API_ROUTE_GUARD_CALLEES = new Set([
+  'requireAdmin',
+  'checkRateLimit',
+  'checkEdgeAwareRateLimit',
+]);
+
+function isPublicApiRouteRequiringGuard(rel) {
+  return (
+    rel.startsWith('src/app/api/') &&
+    rel.endsWith('/route.ts') &&
+    !rel.startsWith('src/app/api/admin/') &&
+    !rel.startsWith('src/app/api/cron/') &&
+    !rel.startsWith('src/app/api/webhooks/') &&
+    !API_ROUTE_PROTECTION_EXEMPT.has(rel)
+  );
+}
+
+function checkPublicApiRouteGuard(rel, sf, addViolation) {
+  let guarded = false;
+  function scan(node) {
+    if (guarded) return;
+    if (ts.isCallExpression(node)) {
+      const expr = node.expression;
+      const name = ts.isIdentifier(expr)
+        ? expr.text
+        : ts.isPropertyAccessExpression(expr)
+          ? expr.name.text
+          : null;
+      if (name && API_ROUTE_GUARD_CALLEES.has(name)) {
+        guarded = true;
+        return;
+      }
+    }
+    ts.forEachChild(node, scan);
+  }
+  scan(sf);
+  if (!guarded) {
+    addViolation(
+      rel,
+      1,
+      1,
+      'api-route-protected',
+      `La ruta pública ${rel} debe llamar a checkRateLimit/checkEdgeAwareRateLimit o requireAdmin (o agregarse con motivo a API_ROUTE_PROTECTION_EXEMPT).`,
+    );
+  }
+}
+
 function walkSourceFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -2105,6 +2156,10 @@ export function checkSourceText(rawRel, text) {
 
   if (isAdminRouteRequiringAuth(rel)) {
     checkAdminAuthRequired(rel, sf, addViolation);
+  }
+
+  if (isPublicApiRouteRequiringGuard(rel)) {
+    checkPublicApiRouteGuard(rel, sf, addViolation);
   }
 
   if (isAdminApiRouteFile(rel)) {

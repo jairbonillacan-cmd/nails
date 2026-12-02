@@ -976,6 +976,15 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
   box-sizing: border-box;
 }
 
+.lk-consent {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 70;
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
 .pt-offline-pill[data-inline='true'] {
   position: static;
   transform: none;
