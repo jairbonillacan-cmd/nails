@@ -22,7 +22,7 @@ const publicSans = DM_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-public-sans',
-  display: 'swap',
+  display: 'optional',
   adjustFontFallback: true,
 });
 
