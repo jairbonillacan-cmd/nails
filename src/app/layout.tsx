@@ -30,7 +30,7 @@ const publicSerif = Source_Serif_4({
   subsets: ['latin'],
   weight: ['500', '600'],
   variable: '--font-public-serif',
-  display: 'swap',
+  display: 'optional',
   adjustFontFallback: true,
 });
 
