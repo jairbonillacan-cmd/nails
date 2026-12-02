@@ -22,6 +22,9 @@ import {
   DEFAULT_BRAND_ACCENT_LIGHT,
 } from '@/lib/theme-presets';
 import { usePersistedThemeMode } from '@/lib/hooks/usePersistedThemeMode';
+import { useAnalyticsConsent } from '@/lib/hooks/useAnalyticsConsent';
+import { shouldAskAnalyticsConsent, shouldLoadTrackers } from '@/lib/analytics-consent';
+import { AnalyticsConsentBanner } from './AnalyticsConsentBanner';
 import type { SalonSettings, ThemeModePreference } from '@/lib/types';
 import type { PublicSettingsDTO } from '@/lib/public-dto';
 
@@ -176,6 +179,7 @@ export function SalonThemeProvider({
   const pathname = usePathname();
   const [settings, setSettingsOverride] = useState<AppearanceSettings>(initialSettings);
   const [mode, setMode] = usePersistedThemeMode('light');
+  const [consent, setConsent] = useAnalyticsConsent();
 
   const safePathname = pathname ?? '';
   const isAdminRoute = safePathname === '/admin' || safePathname.startsWith('/admin/');
@@ -195,36 +199,40 @@ export function SalonThemeProvider({
     setSettingsOverride,
   };
 
+  const hasTrackers = !isAdminRoute && Boolean(safeGa4Id || safeMetaPixelId);
+  const loadTrackers = hasTrackers && shouldLoadTrackers(consent);
+
   const analyticsAndChildren = (
     <>
-      {safeGa4Id ? (
+      {loadTrackers && safeGa4Id ? (
         <>
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(safeGa4Id)}`}
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
-          <Script id="nails-ga4" strategy="afterInteractive">
-            {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', ${JSON.stringify(safeGa4Id)});`}
-          </Script>
+          <Script
+            id="nails-ga4"
+            src="/analytics/ga4.js"
+            strategy="lazyOnload"
+            data-measurement-id={safeGa4Id}
+          />
         </>
       ) : null}
 
-      {safeMetaPixelId ? (
-        <Script id="nails-meta-pixel" strategy="afterInteractive">
-          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', ${JSON.stringify(safeMetaPixelId)});
-fbq('track', 'PageView');`}
-        </Script>
+      {loadTrackers && safeMetaPixelId ? (
+        <Script
+          id="nails-meta-pixel"
+          src="/analytics/meta-pixel.js"
+          strategy="lazyOnload"
+          data-pixel-id={safeMetaPixelId}
+        />
       ) : null}
 
       {children}
+
+      {shouldAskAnalyticsConsent(consent, hasTrackers) ? (
+        <AnalyticsConsentBanner onChoose={setConsent} />
+      ) : null}
     </>
   );
 

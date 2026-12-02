@@ -19,6 +19,7 @@ import {
   ADMIN_PRIVATE_HEADERS,
   withAdminPrivateHeaders,
 } from '@/lib/http/admin-headers';
+import { limitAdminExpensiveRequest } from '@/lib/http/admin-rate-limit';
 import { logError, logInfo } from '@/lib/logger';
 import { toAdminCalendarConnectionDTO } from '@/lib/public-dto';
 import {
@@ -107,6 +108,9 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   if (searchParams.get('export') === 'csv') {
+    const limited = limitAdminExpensiveRequest('csvExport', session.user.id);
+    if (limited) return limited;
+
     const pinBlock = await enforceOwnerPinGate(
       request,
       session.user.id,
