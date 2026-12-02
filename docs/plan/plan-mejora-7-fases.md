@@ -244,7 +244,8 @@ Tareas originales:
 - **Pendiente de Fase 2:**
   - 2.2 ISR (ver arriba).
   - 2.4 variantes al subir (requiere activar Cloudflare Images).
-  - 2.6 Web Vitals reales: requiere una columna o tabla nueva en Supabase para guardar la métrica, más el panel en Reportes.
+  - 2.6 panel "Velocidad del sitio" en Reportes: requiere guardar las métricas en Supabase (migración) o un token de lectura de Workers Logs / Analytics Engine.
+- **2.6 Web Vitals reales (2 dic, versión `7da9168e`):** las páginas públicas mandan LCP, INP, CLS, FCP y TTFB con `sendBeacon` a `/api/analytics/vitals`. La ruta valida con Zod (`RecordWebVitalSchema`), limita por IP y escribe un log estructurado `web_vital` que se consulta en Workers Logs (Cloudflare → Workers → laikona-nails → Logs, filtrando `web_vital`). No guarda IP, sesión ni query string; `/cita/<token>` queda como `/cita/[token]` (property test con fast-check) y `/admin` no se reporta. Comprobado en producción con `wrangler tail`.
 - **2.6 Lighthouse CI hecho (2 dic):** flujo `Lighthouse` (push a `main` y manual), móvil, mediana de 3 corridas, con reportes en el artefacto `lighthouse-reports`.
   - Línea base de laboratorio: `/` LCP 6.1 s, rendimiento 54–56, JS 420 KB; `/reservar` LCP 3.3–3.9 s, rendimiento 76–81, JS 545 KB. Accesibilidad ≥ 95 y CLS ≤ 0.05 pasan.
   - Trinquete: el flujo falla si LCP pasa de 7 s (`/`) o 4.5 s (`/reservar`), o si el JS crece. Bajar los límites conforme mejore.
