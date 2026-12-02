@@ -251,7 +251,7 @@ Tareas originales:
   - Causa medida en `/`: no es la red (TTFB < 60 ms; la imagen LCP tiene `fetchpriority=high` y es descubrible). Es el hilo principal con CPU 4× más lenta: ~2.4 s de hidratación de React (`react-dom`), 1.5 s de estilo y layout, y 65 KB de un parser ICU de `@formatjs` que viaja a la landing.
   - **Landing como componente de servidor (2 dic, versión `a859ab68`):** `LandingView` ya no viaja al navegador. `LandingConnect`, `LandingReviews`, `LandingFooter` y `LandingParts` se arman en el servidor; el *reveal* al hacer scroll es la isla `LandingRevealOnScroll`. En `/`: bloqueo del hilo principal de ~840 a ~350 ms, rendimiento de ~55 a ~70, JS de 410 a 393 KB. El trinquete ahora incluye TBT ≤ 600 ms y JS ≤ 415 KB en `/`.
   - El parser ICU viene de `@astryxdesign/core` (su i18n), no del código del salón; quitarlo requiere cambiar Astryx.
-  - Pendiente: el LCP de laboratorio de `/` sigue en ~6 s y el de `/reservar` es bimodal (3.5 s o 7.0 s según la corrida). Falta identificar qué elemento pinta tarde en las corridas de 7 s. Mientras, el límite de `/reservar` es 7.5 s.
+  - **`/reservar` bimodal resuelto en parte:** en las corridas lentas el LCP era el título serif del encabezado, que se repintaba al llegar la fuente. `next/font` precargaba 6 archivos (`latin` y `latin-ext`) por el header `Link`, compitiendo con imágenes y JS. Ahora solo se precarga `latin` (las caras `latin-ext` siguen en el CSS por `unicode-range`). Mediana de LCP de `/reservar`: de 7.0 a 4.6 s; `/`: de 6.1 a 5.8 s. Límite de `/reservar` en 6 s.
   - `npm run doctor` también aparta `.wrangler`: el estado local de R2/D1 de `cf:preview` hacía que `astryx doctor` se quedara sin memoria.
 
 ### 2.1 Prueba de concepto de caché en Workers (N5; hacer primero)
