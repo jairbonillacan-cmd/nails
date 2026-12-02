@@ -8946,7 +8946,7 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         staff: db.staff
           .filter((s) => s.isActive)
           .toSorted((a, b) => a.displayOrder - b.displayOrder)
-          .map(toPublicStaffDTO),
+          .map((member) => toPublicStaffDTO(member, db.schedules)),
         gallery: db.gallery.toSorted((a, b) => a.displayOrder - b.displayOrder),
         reviewsSummary: { count: reviewsCount, average },
       };

@@ -1,5 +1,11 @@
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
 import {
+  formatSalonWeeklyHours,
+  formatStaffWeeklyHours,
+  mergeWeeklyHours,
+} from '@/lib/availability/weekly-hours';
+import type { DerivedVisitHours } from '@/lib/landing-config';
+import {
   formatCurrency,
   formatDateLongInTimezone,
   formatDuration,
@@ -196,26 +202,18 @@ export function formatServicePrice(
 }
 
 export function getStaffScheduleLabel(
-  staff: Pick<PublicStaffDTO, 'id' | 'bookingSlug' | 'name'>,
+  staff: Pick<PublicStaffDTO, 'weeklyHours'>,
   timeFormat: '12h' | '24h' = '12h',
 ): string | null {
-  const key = (staff.bookingSlug || staff.name).trim().toLowerCase();
-  if (key === 'karla' || staff.id === 'staff-karla') {
-    return timeFormat === '24h'
-      ? 'Lun–Sáb · 10:00 · 13:30 · 16:30'
-      : 'Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.';
-  }
-  if (key === 'paty' || staff.id === 'staff-paty') {
-    return timeFormat === '24h'
-      ? 'Lun–Sáb · 10:00 · 13:30 · 16:30'
-      : 'Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.';
-  }
-  if (key === 'tere' || staff.id === 'staff-tere') {
-    return timeFormat === '24h'
-      ? 'Lun–Sáb · 14:00 · 16:00 · 18:00'
-      : 'Lun–Sáb · 2:00 p.m. · 4:00 p.m. · 6:00 p.m.';
-  }
-  return null;
+  return staff.weeklyHours ? formatStaffWeeklyHours(staff.weeklyHours, timeFormat) : null;
+}
+
+export function deriveSalonVisitHours(
+  staff: readonly Pick<PublicStaffDTO, 'weeklyHours'>[],
+  timeFormat: '12h' | '24h' = '12h',
+): DerivedVisitHours | null {
+  const merged = mergeWeeklyHours(staff.map((member) => member.weeklyHours));
+  return merged ? formatSalonWeeklyHours(merged, timeFormat) : null;
 }
 
 export function normalizeInstagramHandle(

@@ -10,8 +10,10 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
+import { Button } from '@astryxdesign/core/Button';
 import { Wallet } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
+import { cajaHref } from '@/lib/admin-links';
 import type { PaymentMode, SalonSettings } from '@/lib/types';
 import { validateDepositClabe } from './brandFormUtils';
 
@@ -212,6 +214,14 @@ export function DepositSettingsSection({
             Sin anticipo: tus clientas agendan directo sin subir comprobante.
           </Text>
         )}
+        {isDepositEnabled ? (
+          <Button
+            label="Ver anticipos por revisar en Caja"
+            variant="ghost"
+            size="sm"
+            href={cajaHref({ tab: 'anticipos' })}
+          />
+        ) : null}
       </VStack>
     </SurfaceCard>
   );

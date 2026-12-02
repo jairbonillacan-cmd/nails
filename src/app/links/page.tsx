@@ -22,6 +22,7 @@ import {
 import { appendUtmParams } from '@/lib/attribution';
 import { buildWhatsAppLink, formatCurrency, formatDuration } from '@/lib/format';
 import { resolveLandingContent } from '@/lib/landing-config';
+import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
 import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
 import { PublicShell } from '@/components/PublicShell';
 import { LANDING_ASSETS, servicePhoto } from '@/components/landing/landingContent';
@@ -95,7 +96,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LinksPage() {
   const bootstrap = await getCachedPublicBootstrap();
   const { settings, staff: activeStaff } = bootstrap;
-  const landing = resolveLandingContent(settings);
+  const landing = resolveLandingContent(settings, deriveSalonVisitHours(activeStaff));
   const featuredServices = bootstrap.services
     .filter((service) => service.isFeatured)
     .slice(0, 4);

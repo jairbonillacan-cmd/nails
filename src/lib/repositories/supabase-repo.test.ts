@@ -3837,7 +3837,12 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
     );
 
     const bootstrap = await repo.getPublicBootstrap();
-    expect(mock.requests.length).toBeLessThanOrEqual(8);
+    expect(mock.requests.length).toBeLessThanOrEqual(10);
+    expect(
+      mock.requests.some(
+        (r) => r.path === '/rest/v1/availability_rules' && !r.search.includes('schedule_id'),
+      ),
+    ).toBe(false);
     expect(bootstrap.staff).toHaveLength(1);
     expect('commissionPercent' in (bootstrap.staff[0] ?? {})).toBe(false);
     expect(bootstrap.services.some((s) => s.slug === 'set-novia-vip')).toBe(false);

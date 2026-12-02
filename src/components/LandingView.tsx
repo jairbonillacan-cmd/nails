@@ -16,6 +16,7 @@ import type {
 } from '@/lib/public-dto';
 import { buildWhatsAppLink, formatCurrency } from '@/lib/format';
 import { resolveLandingContent } from '@/lib/landing-config';
+import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
 import {
   buildHomeStructuredData,
   buildSalonFaqs,
@@ -83,7 +84,7 @@ export function LandingView({
   useRevealOnScroll('#lk-landing');
   const { settings: liveSettings } = useSalonAppearance();
   const settings = liveSettings ?? initialSettings;
-  const landing = resolveLandingContent(settings);
+  const landing = resolveLandingContent(settings, deriveSalonVisitHours(staff));
   const { sections } = landing;
 
   const whatsappUrl = buildWhatsAppLink(

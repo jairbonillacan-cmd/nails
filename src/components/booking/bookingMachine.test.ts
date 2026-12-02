@@ -641,21 +641,19 @@ describe('bookingHelpers', () => {
     expect(formatServicePrice(35000, true, 'MXN')).toMatch(/^Desde \$350/);
     expect(formatServicePrice(15000, false, 'MXN')).toMatch(/^\$150/);
 
-    expect(
-      getStaffScheduleLabel({ id: 'staff-karla', bookingSlug: 'karla', name: 'Karla' }),
-    ).toBe('Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.');
-    expect(
-      getStaffScheduleLabel({ id: 'staff-karla', bookingSlug: 'karla', name: 'Karla' }, '24h'),
-    ).toBe('Lun–Sáb · 10:00 · 13:30 · 16:30');
-    expect(
-      getStaffScheduleLabel({ id: 'staff-paty', bookingSlug: 'paty', name: 'Paty' }),
-    ).toBe('Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.');
-    expect(
-      getStaffScheduleLabel({ id: 'staff-tere', bookingSlug: 'tere', name: 'Tere' }),
-    ).toBe('Lun–Sáb · 2:00 p.m. · 4:00 p.m. · 6:00 p.m.');
-    expect(
-      getStaffScheduleLabel({ id: 'staff-tere', bookingSlug: 'tere', name: 'Tere' }, '24h'),
-    ).toBe('Lun–Sáb · 14:00 · 16:00 · 18:00');
+    const karlaHours = {
+      days: [1, 2, 3, 4, 5, 6],
+      startTimes: ['10:00', '13:30', '16:30'],
+      firstStart: '10:00',
+      lastStart: '16:30',
+    };
+    expect(getStaffScheduleLabel({ weeklyHours: karlaHours })).toBe(
+      'Lun–Sáb · 10:00 a.m. · 1:30 p.m. · 4:30 p.m.',
+    );
+    expect(getStaffScheduleLabel({ weeklyHours: karlaHours }, '24h')).toBe(
+      'Lun–Sáb · 10:00 · 13:30 · 16:30',
+    );
+    expect(getStaffScheduleLabel({ weeklyHours: null })).toBeNull();
 
     const db = createInitialDemoDatabase();
     const settings = toPublicSettingsDTO(db.settings);

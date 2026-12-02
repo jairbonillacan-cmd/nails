@@ -125,6 +125,10 @@ BEGIN
   IF (v_pub->'settings' ? 'owner_pin_hash') THEN
     RAISE EXCEPTION 'get_public_bootstrap_bundle no debe exponer owner_pin_hash';
   END IF;
+  IF jsonb_typeof(v_pub->'schedules') IS DISTINCT FROM 'array'
+     OR jsonb_typeof(v_pub->'rules') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'get_public_bootstrap_bundle debe incluir schedules y rules para el horario público';
+  END IF;
 
   v_avail := public.get_availability_context_bundle(
     '10000000-0000-4000-8000-000000000301',
