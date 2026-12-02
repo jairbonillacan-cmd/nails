@@ -350,6 +350,14 @@ Tareas originales:
 
 **Duración:** 1 semana.
 
+### Avance de la Fase 4 — 2 dic 2026
+
+- **4.1 token:** el enlace de la cita caduca 90 días después de que termina (`lib/cita/manage-link.ts`, con prueba de propiedad). Aplica a la lectura (`GET /api/bookings/manage/[token]`, el `.ics` y la página `/cita`). El equipo con sesión sigue viendo citas viejas desde la barra del estudio. **No se rota** al reprogramar: los recordatorios ya enviados apuntan al mismo enlace, y rotarlo los rompería.
+- **4.1 acción principal:** ya existía. La pantalla pone primero lo que toca hacer (`data-action-first`): anticipo cuando está pendiente, asistencia cuando está confirmada, reseña cuando está completada y "Reservar de nuevo" cuando está cancelada o no llegó. "Cómo llegar" ya estaba (`CitaLocationCard`).
+- **4.4:** ya existía como flujo "Encuesta post-cita y reseña Google (2 horas después)" en el seed, más la tarjeta de reseña con desvío a Google.
+- **4.5:** la versión del service worker se genera en el build (`NEXT_PUBLIC_SW_VERSION`: el SHA de Git en CI o un sello de tiempo). Se registra como `/sw.js?v=…`, y cada deploy instala cachés nuevos y borra los viejos. *Network-first* para `/cita/*` ya existía.
+- **Pendiente:** 4.2 (preferencias y baja de marketing en `/mis-citas`) y 4.3 (catálogo único de plantillas con snapshots). Ambos son trabajo de varios días sobre `notifications.ts`, y la baja de marketing depende del texto legal de la Dueña.
+
 ### 4.1 `/cita/[token]` (ya permite reprogramar y cancelar con política)
 - Estado en una línea grande y **una** acción principal según el estado:
   - Pendiente de anticipo → "Subir comprobante".
@@ -502,6 +510,18 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
 **Objetivo:** todo se ve de un mismo estudio, el código se cambia sin miedo y la calidad no retrocede.
 
 **Duración:** 2 semanas, intercalada con las fases 2, 5 y 6.
+
+### Avance de las fases 5–7 — 2 dic 2026
+
+- **7.4 hecho:** regla `file-size` en `check-guardrails.mjs`. Ningún archivo nuevo de `src/app/**` o `src/components/**` puede pasar de 800 líneas. Los cuatro que ya pasaban quedan congelados en su tamaño actual y no pueden crecer: `fidelizacion/page.tsx` 1,056, `BookingWidget.tsx` 862, `ClientProfileDialog.tsx` 846 y `cajaActions.ts` 817. Es un error, no un aviso, porque `verify` exige 0 advertencias.
+- **Ya existía (verificado en el código):**
+  - 5.4: rechazo de anticipo con motivo (`DepositProofReviewDialog`).
+  - 6.2: checklist de arranque con estado real en Resumen (`overview-loader.ts`).
+  - 6.5: exportación con límite (de la Fase 1).
+- **Pendiente:**
+  - Requiere instalar Playwright y un navegador en CI: 7.2 axe en el E2E y 7.3 regresión visual.
+  - Refactors grandes que conviene hacer en PRs separados con E2E antes y después: 5.1 RSC en las páginas del admin, 7.1 `admin.css` hacia el tema y 7.4 dividir `supabase-repo.ts`.
+  - Esperan decisiones de la Dueña: tipografía del admin, textos legales, política de cancelación y fotos reales.
 
 ### 7.1 Sistema de diseño (H10)
 - Mover estilos de `admin.css` al tema Astryx `nails-admin`: densidad, radios, estados y estilos por parte (`editor set … --on <part>`), revisando con `theme editor show --png`.

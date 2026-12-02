@@ -1,5 +1,6 @@
-const PAGE_CACHE = 'laikona-v2';
-const STATIC_CACHE = 'laikona-static-v2';
+const SW_VERSION = new URL(self.location.href).searchParams.get('v') || 'v2';
+const PAGE_CACHE = `laikona-pages-${SW_VERSION}`;
+const STATIC_CACHE = `laikona-static-${SW_VERSION}`;
 const ALLOWED_CACHES = [PAGE_CACHE, STATIC_CACHE];
 
 const PRECACHE_ASSETS = [

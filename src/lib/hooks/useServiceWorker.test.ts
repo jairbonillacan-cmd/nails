@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   registerAppServiceWorker,
+  serviceWorkerScriptUrl,
   subscribeOnlineStatus,
   type OnlineEventTargetLike,
 } from './useServiceWorker';
@@ -11,6 +12,13 @@ describe('useServiceWorker helpers', () => {
     const ok = await registerAppServiceWorker({ register });
     expect(ok).toBe(true);
     expect(register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
+  });
+
+  it('versions the worker URL per build so each deploy installs fresh caches', () => {
+    expect(serviceWorkerScriptUrl('abc123')).toBe('/sw.js?v=abc123');
+    expect(serviceWorkerScriptUrl('  ')).toBe('/sw.js');
+    expect(serviceWorkerScriptUrl(undefined)).toBe('/sw.js');
+    expect(serviceWorkerScriptUrl('a b')).toBe('/sw.js?v=a%20b');
   });
 
   it('returns false gracefully when serviceWorker is absent or rejects', async () => {

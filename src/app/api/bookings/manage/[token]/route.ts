@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ManageBookingPatchSchema, SubmitReviewSchema } from '@/lib/contracts';
+import { isManageLinkExpired } from '@/lib/cita/manage-link';
 import { humanizeZodError } from '@/lib/errors/humanize';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { buildCalendarAddLinks } from '@/lib/ics';
@@ -73,7 +74,7 @@ export async function GET(
     return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
   }
   const bundle = await getRepository().getManageBookingReadBundle(token);
-  if (!bundle) {
+  if (!bundle || isManageLinkExpired(bundle.booking.endAt, Date.now())) {
     return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
   }
   const { booking, settings, extraServices, loyaltySummary } = bundle;

@@ -2103,6 +2103,33 @@ function checkSensitiveAdminSecretsInApi(rel, sf, addViolation) {
   walk(sf);
 }
 
+export const FILE_SIZE_LIMIT = 800;
+
+export const FILE_SIZE_BASELINE = Object.freeze({
+  'src/app/admin/fidelizacion/page.tsx': 1056,
+  'src/components/admin/caja/cajaActions.ts': 817,
+  'src/components/admin/clientas/ClientProfileDialog.tsx': 846,
+  'src/components/BookingWidget.tsx': 862,
+});
+
+function checkFileSize(rel, text, testFile, addViolation) {
+  if (testFile) return;
+  if (!rel.startsWith('src/app/') && !rel.startsWith('src/components/')) return;
+  const lineCount = text.split('\n').length;
+  const baseline = FILE_SIZE_BASELINE[rel];
+  const limit = baseline ?? FILE_SIZE_LIMIT;
+  if (lineCount <= limit) return;
+  addViolation(
+    rel,
+    lineCount,
+    1,
+    'file-size',
+    baseline
+      ? `Este archivo ya era grande (${baseline} líneas) y creció a ${lineCount}. Extrae una sección a su propio componente o hook en vez de agregar más aquí.`
+      : `Archivo con ${lineCount} líneas (máximo ${FILE_SIZE_LIMIT}). Divide por sección siguiendo el patrón de components/admin/*.`,
+  );
+}
+
 export function checkSourceText(rawRel, text) {
   const rel = toPosix(rawRel);
   const full = path.resolve(ROOT, rel);
@@ -2129,6 +2156,7 @@ export function checkSourceText(rawRel, text) {
   }
 
   const testFile = isTestFile(rel);
+  checkFileSize(rel, text, testFile, addViolation);
   const usesFormDialogInFile = /<FormDialog(?:Launcher)?[\s>]/.test(text);
   const productUi = isProductUiFile(rel);
   const checkAstryx = productUi && !isAstryxBoundaryExempt(rel);

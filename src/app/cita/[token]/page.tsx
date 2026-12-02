@@ -4,6 +4,7 @@ import '../../cita.css';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth/admin-session';
 import { resolveStudioBarContext } from '@/lib/cita/studio-bar';
+import { isManageLinkExpired } from '@/lib/cita/manage-link';
 import {
   getBookingPaymentSummaryAsync,
   getRepository,
@@ -74,6 +75,9 @@ export default async function ManageBookingPage({
       (adminSession.user.role === 'specialist' &&
         Boolean(adminSession.user.staffMemberId) &&
         adminSession.user.staffMemberId === booking.staffId));
+  if (!isAuthorizedStudioSession && isManageLinkExpired(booking.endAt, Date.now())) {
+    notFound();
+  }
   const studioContext = isAuthorizedStudioSession
     ? resolveStudioBarContext({
         session: {
