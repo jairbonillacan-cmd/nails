@@ -214,8 +214,14 @@ describe('route loading, error, 404, theme, and performance invariants', () => {
 
     expect(homeSource).toContain('preload(resolvedLanding.heroImageDesktopUrl');
     expect(homeSource).toContain('preload(resolvedLanding.heroImageMobileUrl');
-    expect(landingView).toContain("import('./landing/LandingConnect')");
-    expect(landingView).toContain("import('./landing/LandingFaq')");
+    expect(landingView).not.toContain("'use client'");
+    expect(landingView).toContain('<LandingRevealOnScroll');
+    for (const serverSection of ['LandingConnect', 'LandingReviews', 'LandingFooter', 'LandingParts']) {
+      expect(
+        readText(`src/components/landing/${serverSection}.tsx`),
+        `${serverSection} must stay a server component`,
+      ).not.toContain("'use client'");
+    }
     expect(landingCss).toContain('content-visibility: auto;');
     expect(citaCss).toContain('scroll-margin-top:');
     expect(serviceStep).toContain("loading={isAboveFold ? 'eager' : 'lazy'}");

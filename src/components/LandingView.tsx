@@ -1,6 +1,3 @@
-'use client';
-
-import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -22,9 +19,7 @@ import {
   buildHomeStructuredData,
   buildSalonFaqs,
 } from '@/lib/seo/structured-data';
-import { useRevealOnScroll } from '@/lib/hooks/useRevealOnScroll';
 import { JsonLdScript } from './seo/JsonLdScript';
-import { useSalonAppearance } from './SalonThemeProvider';
 import {
   hasConfiguredDeposit,
   normalizeInstagramHandle,
@@ -34,31 +29,14 @@ import { LandingNav } from './landing/LandingNav';
 import { LandingMenu } from './landing/LandingMenu';
 import { LandingFooter } from './landing/LandingFooter';
 import { LandingHeroSlides } from './landing/LandingHeroSlides';
+import { LandingRevealOnScroll } from './landing/LandingRevealOnScroll';
 
-const LandingCreations = dynamic(() =>
-  import('./landing/LandingCreations').then((mod) => mod.LandingCreations),
-);
-
-const LandingReviews = dynamic(() =>
-  import('./landing/LandingReviews').then((mod) => mod.LandingReviews),
-);
-
-const LandingTeam = dynamic(() =>
-  import('./landing/LandingTeam').then((mod) => mod.LandingTeam),
-);
-
-const LandingConnect = dynamic(() =>
-  import('./landing/LandingConnect').then((mod) => mod.LandingConnect),
-);
-
-const LandingFaq = dynamic(() =>
-  import('./landing/LandingFaq').then((mod) => mod.LandingFaq),
-);
-
-const LandingVisit = dynamic(() =>
-  import('./landing/LandingVisit').then((mod) => mod.LandingVisit),
-);
-
+import { LandingCreations } from './landing/LandingCreations';
+import { LandingReviews } from './landing/LandingReviews';
+import { LandingTeam } from './landing/LandingTeam';
+import { LandingConnect } from './landing/LandingConnect';
+import { LandingFaq } from './landing/LandingFaq';
+import { LandingVisit } from './landing/LandingVisit';
 interface LandingViewProps {
   initialSettings: PublicSettingsDTO;
   categories: ServiceCategory[];
@@ -82,9 +60,7 @@ export function LandingView({
   gallery = [],
   siteOrigin,
 }: LandingViewProps) {
-  useRevealOnScroll('#lk-landing');
-  const { settings: liveSettings } = useSalonAppearance();
-  const settings = liveSettings ?? initialSettings;
+  const settings = initialSettings;
   const salonHours = mergeWeeklyHours(staff.map((member) => member.weeklyHours));
   const landing = resolveLandingContent(settings, deriveSalonVisitHours(staff));
   const { sections } = landing;
@@ -125,6 +101,7 @@ export function LandingView({
 
   return (
     <VStack gap={0} className="lk-root" id="lk-landing">
+      <LandingRevealOnScroll rootSelector="#lk-landing" />
       <a href="#main-content" className="lk-skip-link">
         Saltar al contenido principal
       </a>
