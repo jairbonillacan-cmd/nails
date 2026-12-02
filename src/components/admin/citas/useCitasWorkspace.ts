@@ -93,7 +93,7 @@ export function useCitasWorkspace() {
     revalidate: revalidateRange,
     retry: retryRange,
   } = useAgendaRangeBookings({
-    enabled: Boolean(data),
+    enabled: Boolean(data) && urlState.resolvedView !== null,
     view: urlState.resolvedView,
     dateKey: urlState.dateKey,
     staffFilter: urlState.staffFilter,
