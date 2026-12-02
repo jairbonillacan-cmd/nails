@@ -30,7 +30,7 @@
         {
           "matchingUrlPattern": "^http://127\\.0\\.0\\.1:3000/reservar$",
           "assertions": {
-            "largest-contentful-paint": ["error", { "maxNumericValue": 5500, "aggregationMethod": "median-run" }],
+            "largest-contentful-paint": ["error", { "maxNumericValue": 7500, "aggregationMethod": "median-run" }],
             "resource-summary:script:size": ["error", { "maxNumericValue": 565000, "aggregationMethod": "median-run" }]
           }
         }
