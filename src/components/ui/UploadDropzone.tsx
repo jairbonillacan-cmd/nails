@@ -45,7 +45,7 @@ const PREVIEW_BOX_STYLE: CSSProperties = {
   position: 'relative',
   borderRadius: 'var(--radius-container)',
   background: 'var(--ad-surface-alt, var(--color-background-surface))',
-  border: '0.0625rem solid var(--ad-border, var(--color-border))',
+  border: '0.0625rem solid var(--color-border)',
   minWidth: 0,
 };
 
@@ -55,7 +55,7 @@ const PREVIEW_IMG_STYLE: CSSProperties = {
   objectFit: 'cover',
   borderRadius: 'var(--radius-element)',
   flex: '0 0 auto',
-  border: '0.0625rem solid var(--ad-border, var(--color-border))',
+  border: '0.0625rem solid var(--color-border)',
 };
 
 export function UploadDropzone({

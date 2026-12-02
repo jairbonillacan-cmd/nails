@@ -542,6 +542,12 @@ Anotar en `feature-map.md` y revisar que ningún ajuste se edite en dos módulos
 - **5.1 revisado en navegador (2 dic):** el layout del admin ya arma en el servidor los datos de Resumen (`buildAdminOverviewPayload`), y Resumen, Caja y Clientas pintan con ellos sin llamar a la API de datos. Agenda pintaba con esos datos, pero luego pedía tres rangos de citas: uno de 14 días antes de saber el ancho de pantalla, otro repetido y el de la vista Día. Ahora espera a conocer la vista y hace una sola petición.
 - **7.4 en `db.ts`:** el almacén demo (archivo, caché, candado de escritura, `getSnapshot`) pasó a `demo-store.ts`, y la bandeja de WhatsApp demo a `db-whatsapp.ts`. `db.ts` reexporta las funciones públicas y baja de 10,350 a 8,940 líneas.
 - **7.1 primer paso:** 35 radios de `admin.css` que equivalían a `--radius-container`, `--radius-element` y `--radius-inner` ahora usan esos tokens del tema `nails-admin`, sin cambio visual (10, 8 y 5 px medidos en el navegador).
+- **7.1 paleta y partes:**
+  - `admin.css` ya no redefine la paleta. Sus 57 tokens de color, foco y sombra (109 valores en claro y oscuro) viven en el tema `nails-admin` y se pusieron con `theme editor set`. Medí cada token resuelto en el navegador antes y después: 0 diferencias en claro y en oscuro.
+  - Botones, control segmentado y tablas toman su estilo del tema (`--on segmented-control`, `segmented-control-item`, `table-header-cell`, `table-cell`). Los estilos calculados no cambiaron en ningún modo.
+  - Siete variables `--ad-*` que copiaban un token (fondo, superficie, borde, borde fuerte, tinte, texto de acento) se reemplazaron por el token en el CSS y en 4 componentes de `ui/`.
+  - Se queda en CSS la sombra del segmento elegido, porque cambia entre claro y oscuro y el tema acepta una sola sombra. También se quedan las fuentes del admin, que esperan la decisión de tipografía.
+  - `admin.css` pasó de 5,269 a 5,174 líneas. Lo que queda es el diseño propio de cada pantalla (calendario, WhatsApp, agenda, caja, acceso), que no corresponde al tema. Bajar de 1,500 líneas requiere rehacer esas pantallas con componentes y props de Astryx, pantalla por pantalla.
 - **Pendiente:**
   - 7.3: generar y subir las primeras baselines desde CI y, después, correr el flujo en cada PR.
   - Refactors grandes, cada uno en su propio PR con E2E antes y después:
