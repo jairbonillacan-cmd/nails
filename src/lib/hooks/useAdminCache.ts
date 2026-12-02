@@ -16,6 +16,7 @@ export const ADMIN_CACHE_KEYS = {
   packages: '/api/admin/packages',
   campaigns: '/api/admin/campaigns?birthdayWindowDays=7&inactiveDays=45',
   reports: (period: string) => `/api/admin/reports?period=${encodeURIComponent(period)}`,
+  reportsVitals: '/api/admin/reports/vitals',
   whatsappThreadsBase: '/api/admin/whatsapp/threads',
   whatsappThreads: (filter = 'all', q = '') => {
     const params = new URLSearchParams();

@@ -1024,6 +1024,23 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['funnel_events']['Row']>;
         Relationships: TableRelationship[];
       };
+      web_vital_samples: {
+        Row: {
+          id: string;
+          metric: 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB';
+          value: number;
+          rating: 'good' | 'needs-improvement' | 'poor';
+          path: string;
+          created_at: string;
+        };
+        Insert: Pick<
+          Database['public']['Tables']['web_vital_samples']['Row'],
+          'metric' | 'value' | 'rating' | 'path'
+        > &
+          Partial<Database['public']['Tables']['web_vital_samples']['Row']>;
+        Update: Partial<Database['public']['Tables']['web_vital_samples']['Row']>;
+        Relationships: TableRelationship[];
+      };
       service_packages: {
         Row: {
           id: string;

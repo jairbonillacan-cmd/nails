@@ -13,6 +13,8 @@ import {
   markMediaRetentionWarned,
   pruneOldFunnelEvents,
 } from '@/lib/repositories/db';
+import { pruneOldWebVitalSamples } from '@/lib/repositories/web-vitals';
+import { WEB_VITALS_RETENTION_DAYS } from '@/lib/analytics/web-vitals';
 import { deleteStoredMedia } from '@/lib/storage/media';
 import { classifyMediaRetention } from '@/lib/storage/retention';
 
@@ -59,11 +61,16 @@ export async function POST(request: NextRequest) {
       nowMs - FUNNEL_EVENTS_RETENTION_DAYS * 86_400_000,
     ).toISOString();
     const env = getRuntimeIntegrationStatus();
-    const [settings, assets, prunedFunnelEventsCount] = await Promise.all([
-      getRepository().getSalonSettings(),
-      listMediaAssetsForRetention(),
-      pruneOldFunnelEvents(funnelCutoffIso),
-    ]);
+    const webVitalsCutoffIso = new Date(
+      nowMs - WEB_VITALS_RETENTION_DAYS * 86_400_000,
+    ).toISOString();
+    const [settings, assets, prunedFunnelEventsCount, prunedWebVitalSamplesCount] =
+      await Promise.all([
+        getRepository().getSalonSettings(),
+        listMediaAssetsForRetention(),
+        pruneOldFunnelEvents(funnelCutoffIso),
+        pruneOldWebVitalSamples(webVitalsCutoffIso),
+      ]);
 
     const recipientEmail =
       settings.retentionNoticeEmail?.trim() ||
@@ -180,6 +187,7 @@ export async function POST(request: NextRequest) {
       purgeFailedCount,
       deferredCount,
       prunedFunnelEventsCount,
+      prunedWebVitalSamplesCount,
       recipientEmail: recipientEmail || null,
       executedAt: nowIso,
     };
