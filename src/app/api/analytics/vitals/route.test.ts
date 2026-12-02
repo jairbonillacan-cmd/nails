@@ -5,6 +5,10 @@ import { POST } from './route';
 import { normalizeVitalPath } from '@/lib/contracts/analytics';
 import { setLoggerSinkForTests, type StructuredLogEntry } from '@/lib/logger';
 import { resetRateLimiterForTests } from '@/lib/security/rate-limit';
+import {
+  listWebVitalSamplesSince,
+  seedWebVitalSamplesForTests,
+} from '@/lib/repositories/web-vitals';
 
 function vitalRequest(body: unknown): NextRequest {
   return new NextRequest('http://localhost:3000/api/analytics/vitals', {
@@ -42,6 +46,13 @@ describe('POST /api/analytics/vitals', () => {
       path: '/reservar',
       navigationType: 'navigate',
     });
+  });
+
+  it('stores the normalized sample so Reportes can summarize it', async () => {
+    seedWebVitalSamplesForTests([]);
+    await POST(vitalRequest({ name: 'INP', value: 180.6, rating: 'good', path: '/cita/abc123?x=1' }));
+    const stored = await listWebVitalSamplesSince(new Date(Date.now() - 60_000).toISOString());
+    expect(stored).toEqual([{ metric: 'INP', value: 181, rating: 'good', path: '/cita/[token]' }]);
   });
 
   it('scales CLS so it survives integer rounding', async () => {

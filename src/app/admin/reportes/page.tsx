@@ -26,6 +26,10 @@ import { DemandHeatmapCard } from '@/components/admin/reportes/DemandHeatmapCard
 import { ServiceProfitabilityCard } from '@/components/admin/reportes/ServiceProfitabilityCard';
 import { SpecialistOccupancyCard } from '@/components/admin/reportes/SpecialistOccupancyCard';
 import {
+  SiteSpeedCard,
+  type SiteSpeedResponse,
+} from '@/components/admin/reportes/SiteSpeedCard';
+import {
   cajaHref,
   fidelizacionHref,
   parseReportesParams,
@@ -112,6 +116,18 @@ export default function AdminReportsPage() {
       staleTimeMs: 10_000,
       revalidateKey: `${bookingEventSeq}:${reloadTick}`,
     },
+  );
+
+  const canViewSiteSpeed = Boolean(data) && data?.session.user.role !== 'specialist';
+  const fetchSiteSpeed = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<SiteSpeedResponse>(ADMIN_CACHE_KEYS.reportsVitals, signal),
+    [],
+  );
+  const siteSpeedQuery = useAdminCachedQuery<SiteSpeedResponse>(
+    canViewSiteSpeed ? ADMIN_CACHE_KEYS.reportsVitals : null,
+    fetchSiteSpeed,
+    { enabled: canViewSiteSpeed, staleTimeMs: 60_000, revalidateKey: String(reloadTick) },
   );
 
   const report = reportQuery.data ?? null;
@@ -396,6 +412,13 @@ export default function AdminReportsPage() {
             <AcquisitionChannelsCard
               rows={report.acquisitionChannels}
               currency={currency}
+            />
+          ) : null}
+
+          {!isSpecialistScope ? (
+            <SiteSpeedCard
+              summary={siteSpeedQuery.data ?? null}
+              isLoading={siteSpeedQuery.isLoading}
             />
           ) : null}
 

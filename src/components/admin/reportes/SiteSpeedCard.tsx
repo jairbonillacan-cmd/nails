@@ -1,0 +1,116 @@
+'use client';
+
+import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
+import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
+import type { StatusTagTone } from '@/components/ui/StatusTag';
+import type { WebVitalRating, WebVitalsSummary } from '@/lib/analytics/web-vitals';
+
+export interface SiteSpeedResponse extends WebVitalsSummary {
+  isAvailable: boolean;
+}
+
+interface SiteSpeedCardProps {
+  summary: SiteSpeedResponse | null;
+  isLoading: boolean;
+}
+
+const RATING_TONE: Record<WebVitalRating, StatusTagTone> = {
+  good: 'success',
+  'needs-improvement': 'warning',
+  poor: 'danger',
+};
+
+const RATING_LABEL: Record<WebVitalRating, string> = {
+  good: 'Rápido',
+  'needs-improvement': 'Puede mejorar',
+  poor: 'Lento',
+};
+
+export function SiteSpeedCard({ summary, isLoading }: SiteSpeedCardProps) {
+  const lcp = summary?.metrics.find((metric) => metric.metric === 'LCP') ?? null;
+  const hasSamples = Boolean(summary && summary.totalSamples > 0);
+
+  return (
+    <SurfaceCard
+      id="reports-speed-heading"
+      title="Velocidad de tu página"
+      subtitle={`Lo que vivieron tus clientas al abrir tu página en los últimos ${summary?.windowDays ?? 28} días (el 75% tuvo esta experiencia o mejor).`}
+      badge={
+        lcp?.rating ? (
+          <StatusTag tone={RATING_TONE[lcp.rating]} label={RATING_LABEL[lcp.rating]} />
+        ) : undefined
+      }
+    >
+      {!summary || !hasSamples ? (
+        <VStack className="ad-empty" gap={2}>
+          <EmptyStateCard
+            framed={false}
+            isCompact
+            title={
+              isLoading
+                ? 'Cargando la velocidad de tu página…'
+                : summary && !summary.isAvailable
+                  ? 'La medición de velocidad aún no está activa'
+                  : 'Aún no hay visitas medidas'
+            }
+            description="Cada visita a tu página pública registra qué tan rápido cargó, sin guardar datos de tus clientas."
+          />
+        </VStack>
+      ) : (
+        <VStack gap={4}>
+          <VStack as="ul" className="ad-row-list" gap={0} aria-label="Indicadores de velocidad">
+            {summary.metrics
+              .filter((metric) => metric.samplesCount > 0)
+              .map((metric) => (
+                <VStack as="li" key={metric.metric} className="ad-rank-row" gap={0}>
+                  <HStack justify="between" align="center" gap={2} wrap="wrap">
+                    <VStack gap={0.5}>
+                      <Text weight="semibold" size="sm">
+                        {metric.label}
+                      </Text>
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {metric.goodSharePercent}% de {metric.samplesCount}{' '}
+                        {metric.samplesCount === 1 ? 'visita' : 'visitas'} fue rápida
+                      </Text>
+                    </VStack>
+                    <HStack gap={2} align="center">
+                      <Text weight="semibold" hasTabularNumbers>
+                        {metric.p75Display}
+                      </Text>
+                      {metric.rating ? (
+                        <StatusTag
+                          tone={RATING_TONE[metric.rating]}
+                          label={RATING_LABEL[metric.rating]}
+                        />
+                      ) : null}
+                    </HStack>
+                  </HStack>
+                </VStack>
+              ))}
+          </VStack>
+          {summary.slowestPaths.length > 0 ? (
+            <VStack gap={2}>
+              <Text weight="semibold" size="sm">
+                Páginas que más tardan en cargar
+              </Text>
+              <VStack as="ul" className="ad-row-list" gap={0}>
+                {summary.slowestPaths.map((row) => (
+                  <VStack as="li" key={row.path} className="ad-rank-row" gap={0}>
+                    <HStack justify="between" align="center" gap={2} wrap="wrap">
+                      <Text size="sm">{row.path}</Text>
+                      <Text type="supporting" color="secondary" weight="semibold" hasTabularNumbers>
+                        {row.lcpDisplay} · {row.samplesCount} visitas
+                      </Text>
+                    </HStack>
+                  </VStack>
+                ))}
+              </VStack>
+            </VStack>
+          ) : null}
+        </VStack>
+      )}
+    </SurfaceCard>
+  );
+}

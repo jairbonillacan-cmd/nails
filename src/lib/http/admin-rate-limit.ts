@@ -4,6 +4,7 @@ import { withAdminPrivateHeaders } from './admin-headers';
 
 export const ADMIN_EXPENSIVE_LIMITS = {
   reports: { limit: 30, windowMs: 60_000 },
+  reportsVitals: { limit: 30, windowMs: 60_000 },
   csvExport: { limit: 10, windowMs: 5 * 60_000 },
 } as const;
 
