@@ -599,7 +599,7 @@ export function LandingContentEditorSection({
               <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
                 <TextInput
                   label="Título de reseñas"
-                  placeholder="De tu idea a tus uñas"
+                  placeholder="Lo que dicen nuestras clientas"
                   value={draft.landingContent.reviewsTitle ?? ''}
                   onChange={(v) => patchLanding({ reviewsTitle: v })}
                   isOptional

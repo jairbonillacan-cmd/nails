@@ -97,10 +97,10 @@ export function LandingView({
   const depositLabel = hasDeposit ? formatCurrency(depositCents, settings.currency) : null;
   const rescheduleHours = settings.minRescheduleHours || 12;
   const autoMarquee = [
-    ...(depositLabel ? [`Anticipo de ${depositLabel}`] : []),
-    `Reagenda hasta ${rescheduleHours} h antes`,
-    'Solo con cita',
     'Trae tu foto de inspiración',
+    'Solo con cita',
+    `Reagenda hasta ${rescheduleHours} h antes`,
+    ...(depositLabel ? [`Anticipo de ${depositLabel}`] : []),
   ];
   const marquee = landing.marqueeItems.length > 0 ? landing.marqueeItems : autoMarquee;
   const ratingLabel = reviewsSummary.average.toFixed(1);

@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import { getStaffScheduleLabel } from '../booking/bookingHelpers';
 import { SectionHeading, WaveBottom, WaveTop } from './LandingParts';
-import { LANDING_ASSETS, staffAvatar } from './landingContent';
+import { LANDING_ASSETS, staffAvatar, staffPortraitAlt } from './landingContent';
 
 const SpecialistProfileDialog = dynamic(
   () => import('./SpecialistProfileDialog').then((mod) => mod.SpecialistProfileDialog),
@@ -110,7 +110,10 @@ export function LandingTeam({
                   <img
                     className="lk-artist-photo"
                     src={avatarSrc}
-                    alt={`Retrato de ${person.name}, ${roleLabel} en ${salonName}`}
+                    alt={staffPortraitAlt(
+                      person.avatarUrl,
+                      `${person.name}, ${roleLabel} en ${salonName}`,
+                    )}
                     width={220}
                     height={220}
                     loading="lazy"
