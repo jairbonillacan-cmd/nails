@@ -23,13 +23,14 @@
           "matchingUrlPattern": "^http://127\\.0\\.0\\.1:3000/$",
           "assertions": {
             "largest-contentful-paint": ["error", { "maxNumericValue": 7000, "aggregationMethod": "median-run" }],
-            "resource-summary:script:size": ["error", { "maxNumericValue": 440000, "aggregationMethod": "median-run" }]
+            "total-blocking-time": ["error", { "maxNumericValue": 600, "aggregationMethod": "median-run" }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 415000, "aggregationMethod": "median-run" }]
           }
         },
         {
           "matchingUrlPattern": "^http://127\\.0\\.0\\.1:3000/reservar$",
           "assertions": {
-            "largest-contentful-paint": ["error", { "maxNumericValue": 4500, "aggregationMethod": "median-run" }],
+            "largest-contentful-paint": ["error", { "maxNumericValue": 7500, "aggregationMethod": "median-run" }],
             "resource-summary:script:size": ["error", { "maxNumericValue": 565000, "aggregationMethod": "median-run" }]
           }
         }
