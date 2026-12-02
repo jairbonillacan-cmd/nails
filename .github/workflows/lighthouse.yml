@@ -1,0 +1,70 @@
+name: Lighthouse
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Lab budgets for / and /reservar (mobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run Lighthouse CI against the built server
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/public/bootstrap > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ > /dev/null
+          curl -fsS http://127.0.0.1:3000/reservar > /dev/null
+          npx --yes @lhci/cli@0.15.x autorun --config=.github/lighthouse/lighthouserc.json
+
+      - name: Summarize results
+        if: always()
+        run: |
+          if [ -f .lighthouseci/manifest.json ]; then
+            {
+              echo "## Lighthouse (mobile, median of 3)"
+              echo '| URL | Perf | A11y | Best practices | SEO |'
+              echo '|---|---|---|---|---|'
+              node -e "const m=require('./.lighthouseci/manifest.json');for(const r of m.filter(x=>x.isRepresentativeRun)){const s=r.summary;const p=k=>Math.round((s[k]??0)*100);console.log('| '+r.url+' | '+p('performance')+' | '+p('accessibility')+' | '+p('best-practices')+' | '+p('seo')+' |')}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          retention-days: 14
