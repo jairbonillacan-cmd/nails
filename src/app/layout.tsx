@@ -13,6 +13,7 @@ import {
 import { SalonThemeProvider } from '@/components/SalonThemeProvider';
 import { PwaOfflineBootstrap } from '@/components/PwaOfflineBootstrap';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
+import { WebVitalsReporter } from '@/components/WebVitalsReporter';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,6 +206,7 @@ export default async function RootLayout({
           </Suspense>
           {children}
           <PwaOfflineBootstrap />
+          <WebVitalsReporter />
         </SalonThemeProvider>
       </body>
     </html>
