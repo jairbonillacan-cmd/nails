@@ -22,7 +22,7 @@ const publicSans = DM_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-public-sans',
-  display: 'optional',
+  display: 'swap',
   adjustFontFallback: true,
 });
 
@@ -30,7 +30,7 @@ const publicSerif = Source_Serif_4({
   subsets: ['latin'],
   weight: ['500', '600'],
   variable: '--font-public-serif',
-  display: 'optional',
+  display: 'swap',
   adjustFontFallback: true,
 });
 
