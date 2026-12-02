@@ -308,6 +308,10 @@ export function staffAvatar(avatarUrl: string | null, index: number): string {
   return STAFF_AVATARS[index % STAFF_AVATARS.length] ?? STAFF_AVATARS[0];
 }
 
+export function staffPortraitAlt(avatarUrl: string | null, description: string): string {
+  return avatarUrl?.trim() ? `Retrato de ${description}` : '';
+}
+
 export function staffPortfolio(index: number): LandingCreation[] {
   const start = (index * 6) % LANDING_CREATIONS.length;
   const items: LandingCreation[] = [];

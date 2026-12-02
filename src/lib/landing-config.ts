@@ -167,7 +167,7 @@ export function resolveLandingContent(
       'Del french minimal al 3D con charms. Toca cualquier set para apartarlo.',
     ),
     galleryMode: content.galleryMode === 'custom_only' ? 'custom_only' : 'mix',
-    reviewsTitle: cleanText(content.reviewsTitle, 'De tu idea a tus uñas'),
+    reviewsTitle: cleanText(content.reviewsTitle, 'Lo que dicen nuestras clientas'),
     reviewsSubtitle: cleanText(
       content.reviewsSubtitle,
       'Lo que dicen en Google quienes ya salieron con su set.',

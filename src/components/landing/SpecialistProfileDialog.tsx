@@ -20,6 +20,7 @@ import {
   landingPhoto,
   staffAvatar,
   staffPortfolio,
+  staffPortraitAlt,
 } from './landingContent';
 
 type ProfileTab = 'perfil' | 'servicios' | 'portafolio';
@@ -67,6 +68,7 @@ export function SpecialistProfileDialog({
   const firstName = member.name.split(' ')[0] ?? member.name;
   const schedule = getStaffScheduleLabel(member, timeFormat);
   const avatarSrc = staffAvatar(member.avatarUrl, memberIndex);
+  const avatarAlt = staffPortraitAlt(member.avatarUrl, member.name);
   const roleLabel = member.roleTitle.trim() || 'Nail Artist';
   const memberBio = member.bio.trim();
   const portfolioItems = staffPortfolio(memberIndex);
@@ -88,7 +90,7 @@ export function SpecialistProfileDialog({
             {isOptimizableLocalRasterImage(avatarSrc) ? (
               <Image
                 src={avatarSrc}
-                alt={`Retrato de ${member.name}`}
+                alt={avatarAlt}
                 width={56}
                 height={56}
                 sizes="3.5rem"
@@ -99,7 +101,7 @@ export function SpecialistProfileDialog({
             ) : (
               <img
                 src={avatarSrc}
-                alt={`Retrato de ${member.name}`}
+                alt={avatarAlt}
                 width={56}
                 height={56}
                 loading="eager"

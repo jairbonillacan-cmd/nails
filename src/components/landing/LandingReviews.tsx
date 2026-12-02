@@ -36,7 +36,7 @@ interface LandingReviewsProps {
 }
 
 export function LandingReviews({
-  title = 'De tu idea a tus uñas',
+  title = 'Lo que dicen nuestras clientas',
   subtitle = 'Lo que dicen en Google quienes ya salieron con su set.',
   reviews,
   summary,
