@@ -3,6 +3,7 @@
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Sparkles } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui';
 import {
@@ -26,6 +27,44 @@ function toggleAlertChoice(current: readonly NailAlert[], alert: NailAlert): Nai
     return current.filter((item) => item !== alert);
   }
   return [...current, alert];
+}
+
+interface TechChipGroupProps<T extends string> {
+  title: string;
+  options: readonly T[];
+  isSelected: (option: T) => boolean;
+  isDisabled: boolean;
+  onToggle: (option: T) => void;
+}
+
+function TechChipGroup<T extends string>({
+  title,
+  options,
+  isSelected,
+  isDisabled,
+  onToggle,
+}: TechChipGroupProps<T>) {
+  return (
+    <VStack gap={1.5}>
+      <Text type="supporting" weight="semibold">
+        {title}
+      </Text>
+      <HStack gap={1.5} wrap="wrap" role="group" aria-label={title}>
+        {options.map((option) => (
+          <ToggleButton
+            key={option}
+            size="sm"
+            label={option}
+            isPressed={isSelected(option)}
+            isDisabled={isDisabled}
+            onPressedChange={() => onToggle(option)}
+          >
+            {option}
+          </ToggleButton>
+        ))}
+      </HStack>
+    </VStack>
+  );
 }
 
 interface ClientNailTechEditorProps {
@@ -76,102 +115,34 @@ export function ClientNailTechEditor({
       padded
     >
       <VStack gap={3}>
-        <VStack gap={1.5}>
-          <Text type="supporting" weight="semibold">
-            Forma
-          </Text>
-          <HStack gap={1.5} wrap="wrap">
-            {NAIL_SHAPES.map((shape) => {
-              const selected = value.shape === shape;
-              return (
-                <button
-                  key={shape}
-                  type="button"
-                  className="ad-tech-chip"
-                  aria-pressed={selected}
-                  data-selected={selected ? 'true' : 'false'}
-                  disabled={!canEdit}
-                  onClick={() => handleShapeToggle(shape)}
-                >
-                  {shape}
-                </button>
-              );
-            })}
-          </HStack>
-        </VStack>
-
-        <VStack gap={1.5}>
-          <Text type="supporting" weight="semibold">
-            Largo
-          </Text>
-          <HStack gap={1.5} wrap="wrap">
-            {NAIL_LENGTHS.map((length) => {
-              const selected = value.length === length;
-              return (
-                <button
-                  key={length}
-                  type="button"
-                  className="ad-tech-chip"
-                  aria-pressed={selected}
-                  data-selected={selected ? 'true' : 'false'}
-                  disabled={!canEdit}
-                  onClick={() => handleLengthToggle(length)}
-                >
-                  {length}
-                </button>
-              );
-            })}
-          </HStack>
-        </VStack>
-
-        <VStack gap={1.5}>
-          <Text type="supporting" weight="semibold">
-            Base favorita
-          </Text>
-          <HStack gap={1.5} wrap="wrap">
-            {NAIL_BASES.map((base) => {
-              const selected = value.base === base;
-              return (
-                <button
-                  key={base}
-                  type="button"
-                  className="ad-tech-chip"
-                  aria-pressed={selected}
-                  data-selected={selected ? 'true' : 'false'}
-                  disabled={!canEdit}
-                  onClick={() => handleBaseToggle(base)}
-                >
-                  {base}
-                </button>
-              );
-            })}
-          </HStack>
-        </VStack>
-
-        <VStack gap={1.5}>
-          <Text type="supporting" weight="semibold">
-            Alertas y sensibilidad
-          </Text>
-          <HStack gap={1.5} wrap="wrap">
-            {NAIL_ALERTS.map((alert) => {
-              const selected = value.alerts.includes(alert);
-              return (
-                <button
-                  key={alert}
-                  type="button"
-                  className="ad-tech-chip"
-                  aria-pressed={selected}
-                  data-selected={selected ? 'true' : 'false'}
-                  data-tone="warning"
-                  disabled={!canEdit}
-                  onClick={() => handleAlertToggle(alert)}
-                >
-                  {alert}
-                </button>
-              );
-            })}
-          </HStack>
-        </VStack>
+        <TechChipGroup
+          title="Forma"
+          options={NAIL_SHAPES}
+          isSelected={(shape) => value.shape === shape}
+          isDisabled={!canEdit}
+          onToggle={handleShapeToggle}
+        />
+        <TechChipGroup
+          title="Largo"
+          options={NAIL_LENGTHS}
+          isSelected={(length) => value.length === length}
+          isDisabled={!canEdit}
+          onToggle={handleLengthToggle}
+        />
+        <TechChipGroup
+          title="Base favorita"
+          options={NAIL_BASES}
+          isSelected={(base) => value.base === base}
+          isDisabled={!canEdit}
+          onToggle={handleBaseToggle}
+        />
+        <TechChipGroup
+          title="Alertas y sensibilidad"
+          options={NAIL_ALERTS}
+          isSelected={(alert) => value.alerts.includes(alert)}
+          isDisabled={!canEdit}
+          onToggle={handleAlertToggle}
+        />
       </VStack>
     </SurfaceCard>
   );

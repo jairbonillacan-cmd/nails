@@ -810,6 +810,12 @@
       "value": "tabular-nums",
       "source": "property",
       "on": "table-cell"
+    },
+    {
+      "thing": "border",
+      "value": "1px solid var(--color-border-emphasized)",
+      "source": "property",
+      "on": "toggle-button"
     }
   ],
   "lifted": [],
