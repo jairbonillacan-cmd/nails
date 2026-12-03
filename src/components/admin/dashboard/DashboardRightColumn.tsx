@@ -4,6 +4,7 @@ import NextLink from 'next/link';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { clientasHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
@@ -104,50 +105,38 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
                   ? 'Ingresos por día (últimos 7 días)'
                   : 'Ritmo diario (últimos 7 días)'}
               </Text>
-              <HStack
-                className="ad-mini-bars"
-                align="end"
-                gap={2}
-                role="img"
-                aria-label={`Ingresos diarios de los últimos 7 días: ${metrics.dailySeries
-                  .map((day) => `${day.shortLabel} ${formatCurrency(day.revenueCents, currency)}`)
-                  .join(', ')}`}
-              >
+              <VStack gap={1.5}>
                 {metrics.dailySeries.map((day) => {
-                  const heightPct =
-                    day.revenueCents > 0
-                      ? Math.max(16, Math.round((day.revenueCents / maxDailyRevenue) * 100))
-                      : 4;
+                  const amount = formatCurrency(day.revenueCents, currency);
+                  const tone = day.isToday ? 'primary' : 'secondary';
+                  const weight = day.isToday ? 'semibold' : 'normal';
                   return (
-                    <VStack
-                      key={day.dateKey}
-                      gap={1.5}
-                      align="center"
-                      className="ad-mini-bar-col"
-                    >
-                      <VStack className="ad-mini-bar-track" justify="end">
-                        <Text
-                          className="ad-mini-bar-fill"
-                          data-current={day.isToday ? 'true' : 'false'}
-                          data-empty={day.revenueCents > 0 ? 'false' : 'true'}
-                          style={{ height: `${heightPct}%` }}
-                          aria-hidden="true"
-                        >
-                          {'\u200B'}
-                        </Text>
+                    <HStack key={day.dateKey} gap={2} align="center">
+                      <Text type="supporting" color={tone} weight={weight} style={{ width: '2.75rem' }}>
+                        {day.shortLabel}
+                      </Text>
+                      <VStack style={{ flex: '1 1 0%', minWidth: 0 }}>
+                        <ProgressBar
+                          label={`${day.shortLabel}: ${amount}`}
+                          isLabelHidden
+                          value={day.revenueCents}
+                          max={maxDailyRevenue}
+                          variant={day.isToday ? 'accent' : 'neutral'}
+                        />
                       </VStack>
                       <Text
                         type="supporting"
-                        color={day.isToday ? 'primary' : 'secondary'}
-                        weight={day.isToday ? 'semibold' : 'normal'}
-                        className="ad-mini-bar-label"
+                        color={tone}
+                        weight={weight}
+                        hasTabularNumbers
+                        style={{ width: '4.5rem', textAlign: 'end' }}
                       >
-                        {day.shortLabel}
+                        {amount}
                       </Text>
-                    </VStack>
+                    </HStack>
                   );
                 })}
-              </HStack>
+              </VStack>
             </VStack>
 
             <VStack gap={0} className="ad-kv-list">
