@@ -12,6 +12,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Avatar } from '@astryxdesign/core/Avatar';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, MapPin, Moon, Sun } from 'lucide-react';
 import { sanitizeAdminReturnPath } from '@/lib/admin-return-path';
 import type { AdminRole, AdminUser } from '@/lib/types';
@@ -202,18 +204,15 @@ export default function AdminLoginPage() {
                 />
               </NextLink>
               <HStack gap={2} align="center" className="ad-login-topbar-end">
-                <button
-                  type="button"
-                  className="ad-pill fx-press"
-                  aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                  aria-pressed={isDark}
-                  onClick={() => setMode(isDark ? 'light' : 'dark')}
+                <ToggleButton
+                  size="sm"
+                  label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                  isPressed={isDark}
+                  onPressedChange={(next) => setMode(next ? 'dark' : 'light')}
+                  icon={isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
                 >
-                  {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
-                  <Text color="inherit" size="sm" weight="semibold">
-                    {isDark ? 'Claro' : 'Oscuro'}
-                  </Text>
-                </button>
+                  {isDark ? 'Claro' : 'Oscuro'}
+                </ToggleButton>
               </HStack>
             </HStack>
 
@@ -370,21 +369,20 @@ export default function AdminLoginPage() {
             ) : demoUsers.length > 0 ? (
               <VStack gap={3}>
                 <Divider label="Cuentas de prueba" />
-                <VStack className="ad-surface" gap={0}>
-                  <VStack className="ad-row-list" gap={0}>
+                <VStack gap={2}>
                     {demoUsers.map((u) => {
                       const meta = ROLE_META[u.role];
                       const displayName = cleanDemoDisplayName(u.fullName);
                       const isSigning = loadingEmail === u.email;
                       return (
-                        <button
+                        <ClickableCard
                           key={u.id}
-                          type="button"
-                          className="ad-row-item ad-login-demo-btn fx-press"
-                          disabled={Boolean(loadingEmail)}
-                          aria-label={`${displayName} ${meta.label} ${isSigning ? 'Entrando…' : meta.hint}: entrar`}
+                          label={`${displayName} ${meta.label} ${isSigning ? 'Entrando…' : meta.hint}: entrar`}
+                          isDisabled={Boolean(loadingEmail)}
+                          padding={3}
                           onClick={() => void signIn(u.email)}
                         >
+                          <HStack gap={3} align="center" justify="between" style={{ flexWrap: 'nowrap' }}>
                           <HStack gap={3} align="center" className="rb-grow" style={{ flexWrap: 'nowrap' }}>
                             <Avatar
                               name={displayName}
@@ -405,11 +403,11 @@ export default function AdminLoginPage() {
                               </Text>
                             </VStack>
                           </HStack>
-                          <ArrowRight size={15} aria-hidden="true" className="ad-login-demo-arrow" />
-                        </button>
+                          <ArrowRight size={15} aria-hidden="true" />
+                          </HStack>
+                        </ClickableCard>
                       );
                     })}
-                  </VStack>
                 </VStack>
               </VStack>
             ) : null}

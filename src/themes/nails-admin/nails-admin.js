@@ -536,6 +536,11 @@ export const nailsAdminTheme = {
         "fontVariantNumeric": "tabular-nums"
       }
     },
+    "toggle-button": {
+      "base": {
+        "border": "1px solid var(--color-border-emphasized)"
+      }
+    },
     "selectable-card": {
       "variant:muted": {
         "border": "1px solid var(--color-border)"
