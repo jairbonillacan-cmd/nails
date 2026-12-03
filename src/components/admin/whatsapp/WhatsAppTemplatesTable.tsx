@@ -14,7 +14,15 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { CheckCircle2, CloudCog, Eye, Pencil, Save } from 'lucide-react';
-import { StatusTag, SurfaceCard, type StatusTagTone } from '@/components/ui';
+import {
+  NarrowCards,
+  RowCard,
+  RowCardFooter,
+  StatusTag,
+  SurfaceCard,
+  WideRows,
+  type StatusTagTone,
+} from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import type {
   WhatsAppSettingsActionSchema,
@@ -203,7 +211,7 @@ export function WhatsAppTemplatesTable({
           </VStack>
         ) : null}
         <>
-          <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+          <WideRows>
             <Table
               idKey="triggerKey"
               hasHover
@@ -306,9 +314,9 @@ export function WhatsAppTemplatesTable({
                 },
               ]}
             />
-          </VStack>
+          </WideRows>
 
-          <VStack className="ad-caja-mobile-cards" gap={3}>
+          <NarrowCards>
             {rows.map((row) => {
               const cat = categoryMeta(row.category);
               const badge = metaStatusBadge(row.remoteStatus, cloudReady);
@@ -320,7 +328,7 @@ export function WhatsAppTemplatesTable({
                   )
                 : null;
               return (
-                <VStack key={row.triggerKey} className="ad-caja-mcard" gap={2}>
+                <RowCard key={row.triggerKey} gap={2}>
                   <HStack justify="between" align="start" gap={2}>
                     <VStack gap={1} style={{ minWidth: 0, flex: '1 1 0%' }}>
                       <Text weight="semibold" size="sm">
@@ -361,7 +369,7 @@ export function WhatsAppTemplatesTable({
                     </Text>
                   ) : null}
 
-                  <HStack className="ad-caja-mcard-foot">
+                  <RowCardFooter>
                     <Button
                       type="button"
                       label="Vista previa"
@@ -372,11 +380,11 @@ export function WhatsAppTemplatesTable({
                       icon={<Eye size={14} aria-hidden="true" />}
                       onClick={() => setPreviewRow(row)}
                     />
-                  </HStack>
-                </VStack>
+                  </RowCardFooter>
+                </RowCard>
               );
             })}
-          </VStack>
+          </NarrowCards>
         </>
       </SurfaceCard>
 

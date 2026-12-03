@@ -14,7 +14,16 @@ import { formatCurrency, formatDateShortInTimezone } from '@/lib/format';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import type { Coupon } from '@/lib/types';
 import type { FormSubmitResult } from '@/lib/forms/form-submit';
-import { EmptyStateCard, FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
+import {
+  EmptyStateCard,
+  FilterPillBar,
+  NarrowCards,
+  RowCard,
+  RowCardFooter,
+  StatusTag,
+  SurfaceCard,
+  WideRows,
+} from '@/components/ui';
 import {
   COUPON_LIST_FILTER_OPTIONS,
   classifyCouponStatus,
@@ -168,11 +177,8 @@ export function CouponsSubSection({
                   />
                 </VStack>
               ) : null}
-              <VStack
-                className="ad-table-scroll ad-caja-desktop-table"
-                gap={0}
-                hidden={visibleCoupons.length === 0}
-              >
+              {visibleCoupons.length > 0 ? (
+              <WideRows>
                 <Table
                   idKey="id"
                   hasHover
@@ -383,9 +389,10 @@ export function CouponsSubSection({
                       : []),
                   ]}
                 />
-              </VStack>
+              </WideRows>
+              ) : null}
 
-              <VStack className="ad-caja-mobile-cards" gap={3}>
+              <NarrowCards>
                 {visibleCoupons.map((c) => {
                   const meta = classifyCouponStatus(c, nowMs);
                   const isCopied = clipboard.copied && copiedId === c.id;
@@ -401,7 +408,7 @@ export function CouponsSubSection({
                     : 0;
 
                   return (
-                    <VStack key={c.id} className="ad-caja-mcard" gap={3}>
+                    <RowCard key={c.id} gap={3}>
                       <HStack justify="between" align="center" gap={2} wrap="wrap">
                         <HStack gap={1.5} align="center">
                           <Gift size={15} aria-hidden="true" className="ad-coupon-icon" />
@@ -490,12 +497,12 @@ export function CouponsSubSection({
                       </VStack>
 
                       {canManageCoupons ? (
+                        <RowCardFooter>
                         <HStack
                           justify="between"
                           align="center"
                           gap={2}
                           wrap="wrap"
-                          className="ad-caja-mcard-foot"
                         >
                           <Switch
                             label={c.isActive ? 'Activo' : 'Pausado'}
@@ -528,11 +535,12 @@ export function CouponsSubSection({
                             />
                           </HStack>
                         </HStack>
+                        </RowCardFooter>
                       ) : null}
-                    </VStack>
+                    </RowCard>
                   );
                 })}
-              </VStack>
+              </NarrowCards>
             </>
           )}
         </SurfaceCard>
