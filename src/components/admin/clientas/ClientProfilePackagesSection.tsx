@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -89,7 +90,7 @@ export function ClientProfilePackagesSection({
           const canRedeem = canManageClients && isActivePkg && pkg.remainingSessions > 0;
           const isBusy = redeemingPkgId === pkg.id || cancelingPkgId === pkg.id;
           return (
-            <VStack key={pkg.id} className="ad-pkg-card" gap={1.5}>
+            <Card key={pkg.id} padding={3} width="100%"><VStack gap={1.5}>
               <HStack justify="between" align="center" wrap="wrap" gap={2}>
                 <HStack gap={2} align="center" wrap="wrap">
                   <Text weight="semibold" size="sm">
@@ -152,7 +153,7 @@ export function ClientProfilePackagesSection({
                   ) : null}
                 </HStack>
               ) : null}
-            </VStack>
+            </VStack></Card>
           );
         })}
 

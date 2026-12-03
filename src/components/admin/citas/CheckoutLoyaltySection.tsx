@@ -1,5 +1,6 @@
 'use client';
 
+import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -55,7 +56,7 @@ export function CheckoutPackagesSection({
         const totalPips = Math.min(12, Math.max(1, pkg.totalSessions));
         const usedPips = Math.min(totalPips, pkg.usedSessions + (isSelected ? 1 : 0));
         return (
-          <VStack key={pkg.id} className="ad-pkg-card" gap={2}>
+          <Card key={pkg.id} padding={3} width="100%"><VStack gap={2}>
             <HStack justify="between" align="center" wrap="wrap" gap={2}>
               <VStack gap={0.5} className="rb-grow">
                 <Text weight="semibold" size="sm">
@@ -102,7 +103,7 @@ export function CheckoutPackagesSection({
                 onClick={() => onTogglePackageRedeem(pkg)}
               />
             </HStack>
-          </VStack>
+          </VStack></Card>
         );
       })}
     </VStack>
