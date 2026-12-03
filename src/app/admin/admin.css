@@ -15,7 +15,6 @@ html[data-astryx-theme='nails-admin'],
 .ad-subpanel,
 .ad-qr-stage,
 .ad-embed-preview,
-.ad-pkg-card,
 .ad-alerts-popover,
 .ad-user-popover {
   --font-family-body: var(--font-admin-sans), 'Inter', system-ui, -apple-system, sans-serif;
@@ -2269,20 +2268,6 @@ input.ad-pin-input,
   overflow: hidden;
 }
 
-.ad-pkg-card {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 0.875rem 1rem;
-  border-radius: 0.875rem;
-  background: var(--ad-surface-alt);
-  border: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  transition: border-color 160ms ease;
-}
-
 .ad-pkg-pips {
   list-style: none;
   margin: 0;
@@ -3014,7 +2999,6 @@ input.ad-pin-input,
   .ad-bar-fill,
   .ad-proof-thumb,
   .ad-proof-thumb img,
-  .ad-pkg-card,
   .ad-pkg-pip,
   .ad-sticky-bar,
   .ad-cal-week-day-btn,

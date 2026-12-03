@@ -2,6 +2,7 @@
 
 import type React from 'react';
 import { useRef, useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
@@ -318,7 +319,7 @@ export function PackagesSubSection({
                   servicePriceCents: srv?.priceCents ?? null,
                 });
                 return (
-                  <VStack key={pkg.id} className="ad-pkg-card" gap={3}>
+                  <Card key={pkg.id} padding={3} width="100%"><VStack gap={3}>
                     <HStack justify="between" align="start" wrap="wrap" gap={2}>
                       <VStack gap={0.5} className="rb-grow">
                         <HStack gap={2} align="center" wrap="wrap">
@@ -406,7 +407,7 @@ export function PackagesSubSection({
                         <li key={idx} className="ad-pkg-pip" data-used="false" />
                       ))}
                     </ul>
-                  </VStack>
+                  </VStack></Card>
                 );
               })}
             </VStack>

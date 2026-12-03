@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -187,7 +188,7 @@ export function ClientLoyaltyTab({
                   !pkg.isExpired &&
                   pkg.remainingSessions > 0;
                 return (
-                  <VStack key={pkg.id} className="ad-pkg-card" gap={2}>
+                  <Card key={pkg.id} padding={3} width="100%"><VStack gap={2}>
                     <HStack justify="between" align="start" wrap="wrap" gap={2}>
                       <VStack gap={0.5} className="rb-grow">
                         <HStack gap={2} align="center" wrap="wrap">
@@ -254,7 +255,7 @@ export function ClientLoyaltyTab({
                         />
                       ))}
                     </ul>
-                  </VStack>
+                  </VStack></Card>
                 );
               })}
             </VStack>
