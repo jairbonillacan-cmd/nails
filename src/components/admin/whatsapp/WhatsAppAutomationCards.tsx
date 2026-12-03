@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -343,7 +344,12 @@ export function WhatsAppAutomationCards({
           </VStack>
         ) : (
           <VStack className="ad-card-body" gap={0} paddingBlockStart={4}>
-            <section aria-label="Automatizaciones de WhatsApp" className="ad-wa-auto-grid">
+            <Grid
+              columns={{ minWidth: 320, max: 2 }}
+              gap={4}
+              role="group"
+              aria-label="Automatizaciones de WhatsApp"
+            >
             {sortedWorkflows.map((wf) => {
               const meta = getWorkflowPresentation(wf);
               const isBusy = busyWorkflowId === wf.id;
@@ -475,7 +481,7 @@ export function WhatsAppAutomationCards({
                 </SurfaceCard>
               );
             })}
-            </section>
+            </Grid>
           </VStack>
         )}
       </SurfaceCard>
