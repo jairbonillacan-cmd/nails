@@ -7,6 +7,8 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Grid } from '@astryxdesign/core/Grid';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
@@ -207,87 +209,66 @@ export default function AdminWhatsAppPage() {
           }
         />
 
-        <HStack
-          className="ad-cal-kpi-strip"
-          gap={3}
-          align="center"
-          wrap="wrap"
-          aria-label="Resumen de WhatsApp"
-        >
-          <button
-            type="button"
-            className="ad-cal-strip-btn"
-            onClick={() => {
-              workspace.setActiveTab('mensajes');
-              workspace.setFilter(
-                workspace.filter === 'unread' ? 'all' : 'unread',
-              );
-            }}
-          >
-            <Text
-              className="lk-serif ad-cal-strip-num"
-              color={summary.unreadCount > 0 ? 'accent' : 'primary'}
-              hasTabularNumbers
+        <Grid columns={{ minWidth: 150, max: 4 }} gap={2} aria-label="Resumen de WhatsApp">
+          {[
+            {
+              key: 'unread',
+              value: String(summary.unreadCount),
+              label: 'Sin leer',
+              isAlert: summary.unreadCount > 0,
+              onClick: () => {
+                workspace.setActiveTab('mensajes');
+                workspace.setFilter(workspace.filter === 'unread' ? 'all' : 'unread');
+              },
+            },
+            {
+              key: 'window',
+              value: String(summary.windowOpenCount),
+              label: 'Listos para responder',
+              isAlert: false,
+              onClick: () => {
+                workspace.setActiveTab('mensajes');
+                workspace.setFilter(workspace.filter === 'window_open' ? 'all' : 'window_open');
+              },
+            },
+            {
+              key: 'reminders',
+              value: `${pendingRemindersCount} / ${failedItemsCount}`,
+              label: 'Programados / sin enviar',
+              isAlert: failedItemsCount > 0,
+              onClick: () => workspace.setActiveTab('recordatorios'),
+            },
+            {
+              key: 'quota',
+              value: `${quota.sentCount}/${quota.quotaLimit}`,
+              label: 'Usados este mes',
+              isAlert: quota.alertLevel !== 'ok',
+              onClick: () => workspace.setActiveTab('conexion'),
+            },
+          ].map((stat) => (
+            <ClickableCard
+              key={stat.key}
+              label={`${stat.label}: ${stat.value}`}
+              variant="transparent"
+              padding={2}
+              onClick={stat.onClick}
             >
-              {summary.unreadCount}
-            </Text>
-            <Text type="supporting" color="secondary">
-              Sin leer
-            </Text>
-          </button>
-
-          <button
-            type="button"
-            className="ad-cal-strip-btn"
-            onClick={() => {
-              workspace.setActiveTab('mensajes');
-              workspace.setFilter(
-                workspace.filter === 'window_open' ? 'all' : 'window_open',
-              );
-            }}
-          >
-            <Text className="lk-serif ad-cal-strip-num" hasTabularNumbers>
-              {summary.windowOpenCount}
-            </Text>
-            <Text type="supporting" color="secondary">
-              Listos para responder
-            </Text>
-          </button>
-
-          <button
-            type="button"
-            className="ad-cal-strip-btn"
-            onClick={() => workspace.setActiveTab('recordatorios')}
-          >
-            <Text
-              className="lk-serif ad-cal-strip-num"
-              color={failedItemsCount > 0 ? 'accent' : 'primary'}
-              hasTabularNumbers
-            >
-              {pendingRemindersCount} / {failedItemsCount}
-            </Text>
-            <Text type="supporting" color="secondary">
-              Programados / sin enviar
-            </Text>
-          </button>
-
-          <button
-            type="button"
-            className="ad-cal-strip-btn"
-            onClick={() => workspace.setActiveTab('conexion')}
-          >
-            <Text
-              className="lk-serif ad-cal-strip-num"
-              color={quota.alertLevel !== 'ok' ? 'accent' : 'primary'}
-              hasTabularNumbers
-            >
-              {quota.sentCount}/{quota.quotaLimit}
-            </Text>
-            <Text type="supporting" color="secondary">
-              Usados este mes
-            </Text>
-          </button>
-        </HStack>
+              <HStack gap={1.5} align="center" wrap="wrap">
+                <Text
+                  size="lg"
+                  weight="bold"
+                  color={stat.isAlert ? 'accent' : 'primary'}
+                  hasTabularNumbers
+                >
+                  {stat.value}
+                </Text>
+                <Text type="supporting" color="secondary">
+                  {stat.label}
+                </Text>
+              </HStack>
+            </ClickableCard>
+          ))}
+        </Grid>
 
         {workspace.banner ? (
           <Banner
