@@ -33,7 +33,7 @@ export default function AdminLoading() {
           <VStack className="sk-bar" data-size="sm" data-w="60" aria-hidden="true" />
         </VStack>
         <HStack gap={2} align="center" aria-hidden="true">
-          <VStack className="ad-skeleton" data-size="button" />
+          <VStack className="sk-bar" data-size="tab" />
         </HStack>
       </HStack>
 
