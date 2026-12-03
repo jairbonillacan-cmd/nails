@@ -12,6 +12,7 @@ import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { List, ListItem } from '@astryxdesign/core/List';
 import {
   AlertCircle,
   Check,
@@ -320,7 +321,7 @@ export function WhatsAppThreadList({
                 </Banner>
               </VStack>
             ) : null}
-            <VStack as="ul" gap={0} role="list" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            <List density="compact" edge="flush">
             {threads.map((thread) => {
               const isSelected = thread.id === selectedThreadId;
               const isUnread = thread.unreadCount > 0;
@@ -338,87 +339,69 @@ export function WhatsAppThreadList({
                 thread.lastMessageDirection === 'echo';
 
               return (
-                <li key={thread.id}>
-                  <button
-                    type="button"
-                    className="ad-wa-thread-row fx-press"
-                    data-active={isSelected ? 'true' : 'false'}
-                    data-unread={isUnread ? 'true' : 'false'}
-                    aria-current={isSelected ? 'true' : undefined}
-                    onClick={() => onSelectThread(thread.id)}
-                  >
-                    <Avatar name={thread.contactName} size={36} tooltip={false} />
-                    <VStack gap={0.5} style={{ flex: '1 1 0%', minWidth: 0 }}>
-                      <HStack justify="between" align="center" gap={2} style={{ minWidth: 0 }}>
+                <ListItem
+                  key={thread.id}
+                  itemKey={thread.id}
+                  align="start"
+                  isSelected={isSelected}
+                  onClick={() => onSelectThread(thread.id)}
+                  startContent={<Avatar name={thread.contactName} size={36} tooltip={false} />}
+                  label={
+                    <Text weight={isUnread ? 'bold' : 'semibold'} size="sm">
+                      {thread.contactName}
+                    </Text>
+                  }
+                  description={
+                    <HStack gap={1} align="start">
+                      {showTick ? <ThreadDeliveryTick status={thread.lastDeliveryStatus} /> : null}
+                      <Text
+                        type="supporting"
+                        color={isUnread ? 'primary' : 'secondary'}
+                        weight={isUnread ? 'medium' : 'normal'}
+                        maxLines={2}
+                        wordBreak="break-word"
+                      >
+                        {snippetPrefix}
+                        {snippetText}
+                      </Text>
+                    </HStack>
+                  }
+                  endContent={
+                    <VStack gap={1} align="end">
+                      {relativeTime ? (
                         <Text
-                          weight={isUnread ? 'bold' : 'semibold'}
-                          size="sm"
-                          style={{ flex: '1 1 0%', minWidth: 0 }}
+                          type="supporting"
+                          color={isUnread ? 'accent' : 'secondary'}
+                          weight={isUnread ? 'semibold' : 'normal'}
+                          hasTabularNumbers
                         >
-                          {thread.contactName}
+                          {relativeTime}
                         </Text>
-                        {relativeTime ? (
-                          <Text
-                            type="supporting"
-                            color={isUnread ? 'accent' : 'secondary'}
-                            weight={isUnread ? 'semibold' : 'normal'}
-                            className="ad-wa-thread-meta"
-                            hasTabularNumbers
-                          >
-                            {relativeTime}
-                          </Text>
+                      ) : null}
+                      <HStack gap={1.5} align="center">
+                        {thread.hasFailedMessages ? (
+                          <StatusDot
+                            variant="error"
+                            label="Mensaje sin enviar en esta conversación"
+                            tooltip="Tiene mensajes sin enviar"
+                          />
+                        ) : windowMeta.isOpen ? (
+                          <StatusDot
+                            variant="success"
+                            label={windowMeta.label}
+                            tooltip={windowMeta.label}
+                          />
+                        ) : null}
+                        {isUnread ? (
+                          <Badge variant="red" label={String(thread.unreadCount)} />
                         ) : null}
                       </HStack>
-
-                      <HStack justify="between" align="start" gap={2} style={{ minWidth: 0 }}>
-                        <HStack
-                          gap={1}
-                          align="start"
-                          className="ad-wa-thread-snippet"
-                          style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden' }}
-                        >
-                          {showTick ? (
-                            <HStack gap={0} style={{ flexShrink: 0, paddingTop: '0.1875rem' }}>
-                              <ThreadDeliveryTick status={thread.lastDeliveryStatus} />
-                            </HStack>
-                          ) : null}
-                          <Text
-                            type="supporting"
-                            color={isUnread ? 'primary' : 'secondary'}
-                            weight={isUnread ? 'medium' : 'normal'}
-                            maxLines={2}
-                            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                          >
-                            {snippetPrefix}
-                            {snippetText}
-                          </Text>
-                        </HStack>
-
-                        <HStack gap={1.5} align="center" style={{ flexShrink: 0 }}>
-                          {thread.hasFailedMessages ? (
-                            <StatusDot
-                              variant="error"
-                              label="Mensaje sin enviar en esta conversación"
-                              tooltip="Tiene mensajes sin enviar"
-                            />
-                          ) : windowMeta.isOpen ? (
-                            <StatusDot
-                              variant="success"
-                              label={windowMeta.label}
-                              tooltip={windowMeta.label}
-                            />
-                          ) : null}
-                          {isUnread ? (
-                            <Badge variant="red" label={String(thread.unreadCount)} />
-                          ) : null}
-                        </HStack>
-                      </HStack>
                     </VStack>
-                  </button>
-                </li>
+                  }
+                />
               );
             })}
-          </VStack>
+          </List>
           </>
         )}
       </VStack>

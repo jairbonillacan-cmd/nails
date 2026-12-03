@@ -4460,76 +4460,6 @@ input.ad-pin-input,
   overscroll-behavior: contain;
 }
 
-.ad-wa-thread-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6875rem;
-  width: 100%;
-  min-width: 0;
-  padding: 0.6875rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-container);
-  background: transparent;
-  color: var(--color-text-primary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
-}
-
-@media (hover: hover) {
-  .ad-wa-thread-row:hover {
-    background: var(--ad-surface-alt);
-  }
-}
-
-.ad-wa-thread-row:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-
-.ad-wa-thread-row[data-active='true'],
-.ad-wa-thread-row[data-selected='true'] {
-  background: var(--ad-cherry-soft);
-  border-color: color-mix(in srgb, var(--color-accent) 26%, transparent);
-}
-
-.ad-wa-thread-row[data-unread='true'] {
-  background: light-dark(
-    color-mix(in srgb, var(--color-accent) 4%, var(--color-background-surface)),
-    color-mix(in srgb, var(--color-accent) 9%, var(--color-background-surface))
-  );
-}
-
-.ad-wa-thread-row[data-unread='true'][data-active='true'],
-.ad-wa-thread-row[data-unread='true'][data-selected='true'] {
-  background: var(--ad-cherry-soft);
-}
-
-.ad-wa-thread-meta {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.ad-wa-thread-snippet {
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.ad-wa-thread-row[data-unread='true'] .ad-wa-thread-snippet {
-  color: var(--color-text-primary);
-  font-weight: 500;
-}
-
 .ad-wa-chat {
   display: flex;
   flex-direction: column;
@@ -4821,10 +4751,6 @@ input.ad-pin-input,
     padding: 0.875rem;
   }
 
-  .ad-wa-thread-row {
-    min-block-size: 3.5rem;
-  }
-
   .ad-wa-bubble-row {
     max-width: 90%;
   }
@@ -4835,7 +4761,6 @@ input.ad-pin-input,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad-wa-thread-row,
   .ad-agenda-chip,
   .ad-agenda-waitlist-chip {
     transition: none !important;
