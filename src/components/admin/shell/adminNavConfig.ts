@@ -7,8 +7,9 @@ import {
   prefetchAdminData,
   prefetchAdminWhatsAppData,
 } from '@/lib/hooks/useAdminCache';
-import type { SidebarSectionId } from '@/lib/hooks/useSidebarSections';
 import type { AdminOverviewPayload } from '../AdminProvider';
+
+type SidebarSectionId = 'operacion' | 'salon';
 
 export const ROLE_LABELS = {
   owner: 'Dueña',

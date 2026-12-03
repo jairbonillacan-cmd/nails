@@ -1,10 +1,7 @@
 'use client';
 
 import NextLink from 'next/link';
-import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { SideNav } from '@astryxdesign/core/SideNav';
 import type { AdminOverviewPayload } from '../AdminProvider';
 import type { NavGroupConfig, NavItemConfig, SidebarStaffRow } from './adminNavConfig';
 import { AdminNavGroups } from './AdminNavGroups';
@@ -15,6 +12,7 @@ interface AdminSidebarProps {
   pathname: string;
   brandLogo: string;
   sidebarCollapsed: boolean;
+  isDrawer?: boolean;
   primaryNavGroups: NavGroupConfig[];
   footerNavItems: NavItemConfig[];
   staffRows: SidebarStaffRow[];
@@ -23,6 +21,7 @@ interface AdminSidebarProps {
   isDark: boolean;
   onToggleSidebar: () => void;
   onPrefetchRoute: (routeId: string, href: string) => void;
+  onItemClick?: () => void;
   onToggleMute: () => void;
   onTestSound: () => void;
   onToggleTheme: () => void;
@@ -35,6 +34,7 @@ export function AdminSidebar({
   pathname,
   brandLogo,
   sidebarCollapsed,
+  isDrawer = false,
   primaryNavGroups,
   footerNavItems,
   staffRows,
@@ -43,52 +43,20 @@ export function AdminSidebar({
   isDark,
   onToggleSidebar,
   onPrefetchRoute,
+  onItemClick,
   onToggleMute,
   onTestSound,
   onToggleTheme,
   onSwitchDemoUser,
   onLogout,
 }: AdminSidebarProps) {
+  const isCompactRail = !isDrawer && sidebarCollapsed;
+
   return (
-    <VStack
-      as="aside"
-      className="ad-side"
-      data-collapsed={sidebarCollapsed ? 'true' : 'false'}
-      gap={4}
-      aria-label="Menú lateral"
-    >
-      {sidebarCollapsed ? (
-        <VStack align="center" gap={2} className="ad-side-top-compact">
-          <Tooltip content={data.settings.name} placement="end" hasHoverIndication={false}>
-            <NextLink
-              href="/admin"
-              aria-label={`${data.settings.name}, inicio del panel`}
-              className="ad-logo-link ad-logo-compact fx-press"
-            >
-              <img
-                src={brandLogo}
-                alt=""
-                width={40}
-                height={11}
-                aria-hidden="true"
-                className="ad-logo"
-              />
-            </NextLink>
-          </Tooltip>
-          <Tooltip content="Expandir barra (Ctrl B)" placement="end" hasHoverIndication={false}>
-            <button
-              type="button"
-              className="ad-side-toggle ad-side-toggle-compact fx-press"
-              aria-label="Expandir barra lateral"
-              aria-expanded={false}
-              onClick={onToggleSidebar}
-            >
-              <PanelLeftOpen size={16} strokeWidth={1.85} aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </VStack>
-      ) : (
-        <HStack justify="between" align="center" gap={2} className="ad-side-top">
+    <SideNav
+      aria-label={isDrawer ? 'Menú móvil' : 'Principal'}
+      header={
+        isDrawer ? undefined : (
           <NextLink
             href="/admin"
             aria-label={`${data.settings.name}, inicio del panel`}
@@ -96,48 +64,51 @@ export function AdminSidebar({
           >
             <img
               src={brandLogo}
-              alt={data.settings.name}
-              width={118}
-              height={32}
+              alt=""
+              aria-hidden="true"
+              width={isCompactRail ? 40 : 118}
+              height={isCompactRail ? 11 : 32}
               className="ad-logo"
             />
           </NextLink>
-          <Tooltip content="Retraer barra (Ctrl B)" placement="end" hasHoverIndication={false}>
-            <button
-              type="button"
-              className="ad-side-toggle fx-press"
-              aria-label="Retraer barra lateral"
-              aria-expanded={true}
-              onClick={onToggleSidebar}
-            >
-              <PanelLeftClose size={16} strokeWidth={1.85} aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </HStack>
-      )}
-
+        )
+      }
+      collapsible={
+        isDrawer
+          ? false
+          : {
+              isCollapsed: sidebarCollapsed,
+              onCollapsedChange: (next: boolean) => {
+                if (next !== sidebarCollapsed) onToggleSidebar();
+              },
+              hasButton: true,
+            }
+      }
+      footer={
+        <AdminFooterControls
+          data={data}
+          isCompactRail={isCompactRail}
+          soundActive={soundActive}
+          soundFeedbackMessage={soundFeedbackMessage}
+          isDark={isDark}
+          onToggleMute={onToggleMute}
+          onTestSound={onTestSound}
+          onToggleTheme={onToggleTheme}
+          onSwitchDemoUser={onSwitchDemoUser}
+          onLogout={onLogout}
+          closeDrawer={isDrawer ? onItemClick : undefined}
+        />
+      }
+    >
       <AdminNavGroups
         pathname={pathname}
         primaryNavGroups={primaryNavGroups}
         footerNavItems={footerNavItems}
         staffRows={staffRows}
-        isCompactRail={sidebarCollapsed}
-        idPrefix="side"
+        isCompactRail={isCompactRail}
         onPrefetchRoute={onPrefetchRoute}
+        onItemClick={onItemClick}
       />
-
-      <AdminFooterControls
-        data={data}
-        isCompactRail={sidebarCollapsed}
-        soundActive={soundActive}
-        soundFeedbackMessage={soundFeedbackMessage}
-        isDark={isDark}
-        onToggleMute={onToggleMute}
-        onTestSound={onTestSound}
-        onToggleTheme={onToggleTheme}
-        onSwitchDemoUser={onSwitchDemoUser}
-        onLogout={onLogout}
-      />
-    </VStack>
+    </SideNav>
   );
 }
