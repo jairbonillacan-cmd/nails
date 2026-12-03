@@ -59,7 +59,7 @@ export function CheckoutBalanceCard({
   return (
     <SurfaceCard tone={heroRemainingCents > 0 ? 'accent' : 'subtle'} padded>
       <VStack gap={1.5}>
-        <Text className="lk-serif ad-kpi-val fx-tabular" hasTabularNumbers>
+        <Text className="lk-serif" size="2xl" weight="bold" hasTabularNumbers>
           Falta cobrar: {formatCurrency(heroRemainingCents, currency)}
         </Text>
         <Text type="supporting" color="secondary" hasTabularNumbers>
