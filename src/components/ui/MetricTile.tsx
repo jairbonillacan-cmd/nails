@@ -5,6 +5,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
+import { Card } from '@astryxdesign/core/Card';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 
 type MetricTileTone = 'default' | 'warning' | 'success' | 'accent';
 
@@ -68,15 +70,22 @@ function MetricSparkline({ points }: { points: readonly number[] }) {
 
   return (
     <svg
-      className="ad-kpi-spark"
       viewBox={`0 0 ${width} ${height}`}
       width={width}
       height={height}
       fill="none"
       aria-hidden="true"
+      style={{ flex: '0 0 auto', overflow: 'visible' }}
     >
-      <path d={pathData} className="ad-kpi-spark-line" />
-      {last ? <circle cx={last.x} cy={last.y} r="2.6" className="ad-kpi-spark-dot" /> : null}
+      <path
+        d={pathData}
+        stroke="var(--color-text-secondary)"
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.6}
+      />
+      {last ? <circle cx={last.x} cy={last.y} r="2.6" fill="var(--color-accent)" /> : null}
     </svg>
   );
 }
@@ -94,92 +103,81 @@ function MetricTile({
   interactive = false,
   className,
 }: MetricTileProps) {
-  const baseClass = interactive
-    ? 'ad-card ad-kpi-card fx-card-lift'
-    : 'ad-card ad-kpi-card';
-  const tileClass = className ? `${baseClass} ${className}` : baseClass;
   const isCompact = !description && !(sparkline && sparkline.length >= 2);
+  const cardClass = [interactive ? 'fx-card-lift' : '', className ?? ''].filter(Boolean).join(' ');
+  const hasDot = tone === 'warning' || tone === 'accent';
 
   return (
-    <VStack
-      as="article"
-      gap={isCompact ? 2 : 3}
-      justify="between"
-      padding={isCompact ? 4 : 5}
-      className={tileClass}
-      data-compact={isCompact ? 'true' : undefined}
-      data-tone={tone}
-      style={{
-        minWidth: 0,
-        background: 'var(--color-background-surface)',
-        border: '0.0625rem solid var(--color-border)',
-        borderRadius: 'var(--ad-card-radius, var(--radius-container))',
-      }}
+    <Card
+      padding={4}
+      minHeight={isCompact ? '6.75rem' : '9rem'}
+      height="100%"
+      className={cardClass || undefined}
     >
-      <VStack gap={0.5} style={{ minWidth: 0 }}>
-        <Text
-          color="primary"
-          weight="semibold"
-          className="ad-kpi-label"
-        >
-          {label}
-        </Text>
-        {description ? (
-          <Text type="supporting" color="secondary" className="ad-kpi-desc">
-            {description}
+      <VStack as="article" gap={isCompact ? 2 : 3} justify="between" height="100%" style={{ minWidth: 0 }}>
+        <VStack gap={0.5} style={{ minWidth: 0 }}>
+          <HStack gap={1.5} align="center" style={{ minWidth: 0 }}>
+            <Text color="primary" weight="semibold" size="sm">
+              {label}
+            </Text>
+            {hasDot ? (
+              <StatusDot variant={tone === 'accent' ? 'accent' : 'warning'} label={label} aria-hidden="true" />
+            ) : null}
+          </HStack>
+          {description ? (
+            <Text type="supporting" color="secondary">
+              {description}
+            </Text>
+          ) : null}
+        </VStack>
+
+        <HStack justify="between" align="end" gap={2} style={{ minWidth: 0 }}>
+          <HStack align="end" gap={1.5} wrap="wrap" style={{ minWidth: 0 }}>
+            {unitPrefix ? (
+              <Text type="supporting" color="secondary" weight="medium">
+                {unitPrefix}
+              </Text>
+            ) : null}
+            <Text
+              size="2xl"
+              weight="bold"
+              color={tone === 'accent' ? 'accent' : 'primary'}
+              hasTabularNumbers
+            >
+              {value}
+            </Text>
+            {unitSuffix ? (
+              <Text type="supporting" color="secondary" weight="medium" hasTabularNumbers>
+                {unitSuffix}
+              </Text>
+            ) : null}
+          </HStack>
+          {sparkline && sparkline.length >= 2 ? <MetricSparkline points={sparkline} /> : null}
+        </HStack>
+
+        {delta ? (
+          <HStack gap={1.5} align="center" wrap="wrap">
+            <Text
+              type="supporting"
+              weight="semibold"
+              hasTabularNumbers
+              style={{ color: TONE_VALUE_COLOR[delta.tone ?? 'accent'] }}
+            >
+              {delta.text}
+            </Text>
+            {delta.detail ? (
+              <Text type="supporting" color="secondary">
+                {delta.detail}
+              </Text>
+            ) : null}
+          </HStack>
+        ) : sub ? (
+          <Text type="supporting" color="secondary">
+            {sub}
           </Text>
         ) : null}
       </VStack>
-
-      <HStack justify="between" align="end" gap={2} style={{ minWidth: 0 }}>
-        <HStack align="end" gap={1.5} wrap="wrap" style={{ minWidth: 0 }}>
-          {unitPrefix ? (
-            <Text type="supporting" color="secondary" weight="medium" className="ad-kpi-unit">
-              {unitPrefix}
-            </Text>
-          ) : null}
-          <Text
-            className="ad-kpi-val fx-tabular"
-            data-tone={tone}
-            hasTabularNumbers
-            style={{
-              color: tone === 'accent' ? TONE_VALUE_COLOR.accent : TONE_VALUE_COLOR.default,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {value}
-          </Text>
-          {unitSuffix ? (
-            <Text type="supporting" color="secondary" weight="medium" className="ad-kpi-unit" hasTabularNumbers>
-              {unitSuffix}
-            </Text>
-          ) : null}
-        </HStack>
-        {sparkline && sparkline.length >= 2 ? <MetricSparkline points={sparkline} /> : null}
-      </HStack>
-
-      {delta ? (
-        <HStack gap={1.5} align="center" wrap="wrap" className="ad-kpi-foot">
-          <Text
-            type="supporting"
-            weight="semibold"
-            hasTabularNumbers
-            style={{ color: TONE_VALUE_COLOR[delta.tone ?? 'accent'] }}
-          >
-            {delta.text}
-          </Text>
-          {delta.detail ? (
-            <Text type="supporting" color="secondary">
-              {delta.detail}
-            </Text>
-          ) : null}
-        </HStack>
-      ) : sub ? (
-        <Text type="supporting" color="secondary" className="ad-kpi-sub">
-          {sub}
-        </Text>
-      ) : null}
-    </VStack>
+    </Card>
   );
 }
 
