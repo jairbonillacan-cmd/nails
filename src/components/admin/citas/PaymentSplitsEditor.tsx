@@ -10,8 +10,10 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { ArrowLeftRight, Banknote, CreditCard, Plus, Trash2 } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
+import type { FilterPillOption } from '@/components/ui';
 import type { InventoryItem, PaymentSplitMethod, StaffMember } from '@/lib/types';
 import { formatCurrency, formatPaymentSplitMethodLabel } from '@/lib/format';
 
@@ -40,11 +42,11 @@ const QUICK_METHODS: ReadonlyArray<{
   { value: 'card', label: formatPaymentSplitMethodLabel('card') },
 ];
 
-const TIP_PILLS: ReadonlyArray<{ id: TipPreset; label: string }> = [
-  { id: '0', label: '$0' },
-  { id: '50', label: '$50' },
-  { id: '100', label: '$100' },
-  { id: 'other', label: 'Otra' },
+const TIP_PILLS: ReadonlyArray<FilterPillOption<TipPreset>> = [
+  { value: '0', label: '$0' },
+  { value: '50', label: '$50' },
+  { value: '100', label: '$100' },
+  { value: 'other', label: 'Otra' },
 ];
 
 interface PaymentSplitsEditorProps {
@@ -107,33 +109,39 @@ export function PaymentSplitsEditor({
       {!isSplitMode ? (
         <VStack gap={2}>
           <Text weight="semibold">¿Cómo paga?</Text>
-          <section aria-label="Método de pago" className="ad-pay-grid">
+          <Grid columns={3} gap={2} role="group" aria-label="Método de pago">
             {QUICK_METHODS.map((option) => {
               const isSelected = singleMethod === option.value;
               return (
-                <button
+                <SelectableCard
                   key={option.value}
-                  type="button"
-                  className="ad-pay-tile"
-                  data-selected={isSelected ? 'true' : 'false'}
-                  aria-pressed={isSelected}
-                  disabled={submitting}
-                  onClick={() => onChangeSingleMethod(option.value)}
+                  label={option.label}
+                  isSelected={isSelected}
+                  isDisabled={submitting}
+                  onChange={() => onChangeSingleMethod(option.value)}
+                  padding={2}
+                  height="100%"
                 >
-                  {option.value === 'cash' ? (
-                    <Banknote size={22} aria-hidden="true" />
-                  ) : option.value === 'transfer' ? (
-                    <ArrowLeftRight size={22} aria-hidden="true" />
-                  ) : (
-                    <CreditCard size={22} aria-hidden="true" />
-                  )}
-                  <Text size="sm" weight="semibold" color="inherit">
-                    {option.label}
-                  </Text>
-                </button>
+                  <VStack gap={1.5} align="center" justify="center">
+                    {option.value === 'cash' ? (
+                      <Banknote size={22} aria-hidden="true" />
+                    ) : option.value === 'transfer' ? (
+                      <ArrowLeftRight size={22} aria-hidden="true" />
+                    ) : (
+                      <CreditCard size={22} aria-hidden="true" />
+                    )}
+                    <Text
+                      size="xsm"
+                      weight="semibold"
+                      color={isSelected ? 'accent' : 'primary'}
+                    >
+                      {option.label}
+                    </Text>
+                  </VStack>
+                </SelectableCard>
               );
             })}
-          </section>
+          </Grid>
         </VStack>
       ) : (
         <VStack gap={3}>
@@ -201,20 +209,14 @@ export function PaymentSplitsEditor({
 
       <VStack gap={2}>
         <Text weight="semibold">Propina (opcional)</Text>
-        <section aria-label="Propina rápida" className="ad-tip-pills">
-          {TIP_PILLS.map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              className="ad-pill fx-press"
-              data-on={tipPreset === pill.id ? 'true' : 'false'}
-              aria-pressed={tipPreset === pill.id}
-              onClick={() => onSelectTipPreset(pill.id)}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </section>
+        <FilterPillBar
+          ariaLabel="Propina rápida"
+          mode="segmented"
+          layout="fill"
+          value={tipPreset}
+          options={TIP_PILLS}
+          onChange={onSelectTipPreset}
+        />
 
         {tipPreset === 'other' ? (
           <NumberInput

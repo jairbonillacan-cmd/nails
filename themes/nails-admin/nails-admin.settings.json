@@ -817,6 +817,12 @@
       "source": "property",
       "on": "selectable-card",
       "when": "variant:muted"
+    },
+    {
+      "thing": "border",
+      "value": "1px solid var(--color-border-emphasized)",
+      "source": "property",
+      "on": "toggle-button"
     }
   ],
   "lifted": [],
