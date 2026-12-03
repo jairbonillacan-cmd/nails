@@ -82,9 +82,6 @@ export function AdminSidebar({
                 if (next !== sidebarCollapsed) onToggleSidebar();
               },
               hasButton: true,
-              buttonLabel: sidebarCollapsed
-                ? 'Expandir barra lateral (Ctrl B)'
-                : 'Retraer barra lateral (Ctrl B)',
             }
       }
       footer={
