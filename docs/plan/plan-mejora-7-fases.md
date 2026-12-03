@@ -83,7 +83,7 @@ La segunda pasada leyó el código de cada punto que la primera versión daba po
 | H4 | Rendimiento | Solo 4 de 14 componentes de la landing con `<img>` usan `srcSet`/`sizes`. `public/` pesa 5.6 MB. | `src/components/landing/*.tsx` | P1 · M |
 | H5 | Rendimiento admin | 16/16 páginas de `/admin` son `'use client'`, con cascada HTML → JS → `fetch`. | `src/app/admin/**/page.tsx` | P2 · L |
 | H6 | Seguridad | La CSP permite `script-src 'unsafe-inline'`. Lo provocan sobre todo los píxeles inline (N3) y el JSON-LD. | `next.config.ts` | P1 · M |
-| H7 | Seguridad | Las rutas sin limitador propio son todas de admin con `requireAdmin`, crons con secreto o webhooks firmados. Riesgo bajo. Falta un límite por sesión en endpoints costosos (reportes, exportaciones). | Barrido de `src/app/api/**/route.ts` | P2 · S |
+| H7 | Seguridad | Las rutas sin limitador propio son todas de admin con `requireAdmin`, crons con secreto o webhooks firmados. Riesgo bajo. **Hecho:** límite por sesión en endpoints costosos con `limitAdminExpensiveRequest` (reportes, velocidad del sitio y exportación CSV en `operations`). | Barrido de `src/app/api/**/route.ts` | P2 · S |
 | H8 | Operación | El respaldo diario falla porque faltan secretos de GitHub. No hay rastreo de errores externo ni alertas. | Workflow de respaldo; sin Sentry ni alertas | **P0 · M** |
 | H9 | Mantenibilidad | Archivos gigantes. | `supabase-repo.ts` 12,794 · `db.ts` 10,336 · `notifications.ts` 2,122 · `engine.ts` 1,287 · `fidelizacion/page.tsx` 1,055 · `port.ts` 1,037 | P2 · L |
 | H10 | Diseño | `admin.css` tiene 5,419 líneas y 387 clases `ad-*`, 16 sin uso. `landing.css` 1,602 y `globals.css` 1,834. | Conteo contra `src/**` | P2 · L |
