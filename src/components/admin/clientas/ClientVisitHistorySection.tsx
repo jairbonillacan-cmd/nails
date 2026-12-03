@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Avatar } from '@astryxdesign/core/Avatar';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
@@ -79,10 +80,11 @@ export function ClientVisitHistorySection({
                   inspoUrl || resultUrl ? (
                     <HStack gap={1} align="center">
                       {inspoUrl ? (
-                        <button
-                          type="button"
-                          className="ad-inspo-thumb"
-                          aria-label={`Ver foto de referencia de ${visit.service.name}`}
+                        <Avatar
+                          src={inspoUrl}
+                          name={`Ver foto de referencia de ${visit.service.name}`}
+                          shape="rounded"
+                          size={40}
                           onClick={() =>
                             setPreviewInspo({
                               url: inspoUrl,
@@ -90,19 +92,14 @@ export function ClientVisitHistorySection({
                               subtitle,
                             })
                           }
-                        >
-                          <img
-                            src={inspoUrl}
-                            alt={`Referencia de ${visit.service.name}`}
-                            loading="lazy"
-                          />
-                        </button>
+                        />
                       ) : null}
                       {resultUrl ? (
-                        <button
-                          type="button"
-                          className="ad-inspo-thumb"
-                          aria-label={`Ver foto de resultado de ${visit.service.name}`}
+                        <Avatar
+                          src={resultUrl}
+                          name={`Ver foto de resultado de ${visit.service.name}`}
+                          shape="rounded"
+                          size={40}
                           onClick={() =>
                             setPreviewInspo({
                               url: resultUrl,
@@ -110,13 +107,7 @@ export function ClientVisitHistorySection({
                               subtitle,
                             })
                           }
-                        >
-                          <img
-                            src={resultUrl}
-                            alt={`Resultado de ${visit.service.name}`}
-                            loading="lazy"
-                          />
-                        </button>
+                        />
                       ) : null}
                     </HStack>
                   ) : undefined
