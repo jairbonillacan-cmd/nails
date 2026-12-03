@@ -2601,38 +2601,6 @@ section:first-child > .ad-letter-divider {
   margin-inline-start: auto;
 }
 
-.ad-login-demo-btn {
-  border: 0;
-  background: transparent;
-  width: 100%;
-  min-height: 4.25rem;
-  flex-wrap: nowrap;
-  text-align: start;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-  transition: background-color var(--duration-fast) ease;
-}
-
-.ad-login-demo-arrow {
-  flex-shrink: 0;
-  color: var(--color-text-secondary);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color var(--duration-fast) ease;
-}
-
-@media (hover: hover) {
-  .ad-login-demo-btn:hover .ad-login-demo-arrow {
-    transform: translateX(0.2rem);
-    color: var(--color-text-accent);
-  }
-}
-
-.ad-login-demo-btn:disabled {
-  cursor: wait;
-  opacity: 0.7;
-}
-
-.ad-login-demo-btn:focus-visible,
 .ad-login-panel button:focus-visible,
 .ad-login-foot a:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -3759,8 +3727,6 @@ input.ad-pin-input,
   .ad-pkg-card,
   .ad-pkg-pip,
   .ad-sticky-bar,
-  .ad-login-demo-btn,
-  .ad-login-demo-arrow,
   .ad-cal-strip-btn,
   .ad-cal-week-day-btn,
   .ad-cal-col-body,
