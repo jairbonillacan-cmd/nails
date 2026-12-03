@@ -7,6 +7,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
+import { AppShell } from '@astryxdesign/core/AppShell';
 import { agendaHref, parseAgendaParams } from '@/lib/admin-links';
 import {
   ADMIN_CACHE_KEYS,
@@ -36,7 +37,7 @@ import {
 } from './shell/adminNavConfig';
 import { AdminSidebar } from './shell/AdminSidebar';
 import { AdminTopBar } from './shell/AdminTopBar';
-import { AdminMobileNav } from './shell/AdminMobileNav';
+import { AdminBottomNav, AdminMobileDrawer } from './shell/AdminMobileNav';
 
 const AdminQuickSearchDialog = dynamic(
   () => import('./AdminQuickSearchDialog').then((mod) => mod.AdminQuickSearchDialog),
@@ -278,97 +279,97 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const soundActive = !isMuted;
   const brandLogo = isDark ? LANDING_ASSETS.logoWhite : LANDING_ASSETS.logoBlack;
 
+  const navProps = {
+    data,
+    pathname,
+    brandLogo,
+    primaryNavGroups,
+    footerNavItems,
+    staffRows,
+    soundActive,
+    soundFeedbackMessage: soundFeedback.message,
+    isDark,
+    onPrefetchRoute: handlePrefetchRoute,
+    onToggleMute: toggleMute,
+    onTestSound: handleTestSound,
+    onToggleTheme: handleToggleTheme,
+    onSwitchDemoUser: (email: string) => void handleSwitchDemoUser(email),
+    onLogout: () => void handleLogout(),
+  };
+
   return (
     <VStack className="ad-shell" gap={0}>
-      <a href="#main-content" className="lk-skip-link">
-        Saltar al contenido principal
-      </a>
-      <HStack
-        className="ad-frame"
-        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
-        gap={0}
-        align="stretch"
+      <AppShell
+        variant="section"
+        height="auto"
+        contentPadding={0}
+        sideNav={
+          <AdminSidebar
+            {...navProps}
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={toggleSidebarCollapsed}
+          />
+        }
+        mobileNav={{
+          hasToggle: false,
+          breakpoint: 'lg',
+          isOpen: mobileMenuOpen,
+          onOpenChange: setMobileMenuOpen,
+          content: (
+            <AdminMobileDrawer
+              {...navProps}
+              mobileMenuOpen={mobileMenuOpen}
+              onMobileMenuOpenChange={setMobileMenuOpen}
+            />
+          ),
+        }}
       >
-        <AdminSidebar
+        <AdminTopBar
           data={data}
-          pathname={pathname}
           brandLogo={brandLogo}
-          sidebarCollapsed={sidebarCollapsed}
-          primaryNavGroups={primaryNavGroups}
-          footerNavItems={footerNavItems}
-          staffRows={staffRows}
+          mobileMenuOpen={mobileMenuOpen}
           soundActive={soundActive}
-          soundFeedbackMessage={soundFeedback.message}
-          isDark={isDark}
-          onToggleSidebar={toggleSidebarCollapsed}
-          onPrefetchRoute={handlePrefetchRoute}
+          hideQuickNewBooking={pathname === '/admin/citas'}
+          onOpenMobileMenu={handleOpenMobileMenu}
+          onOpenQuickSearch={handleOpenQuickSearch}
           onToggleMute={toggleMute}
-          onTestSound={handleTestSound}
-          onToggleTheme={handleToggleTheme}
-          onSwitchDemoUser={(email) => void handleSwitchDemoUser(email)}
-          onLogout={() => void handleLogout()}
         />
 
-        <VStack className="ad-main-wrap" gap={0}>
-          <AdminTopBar
-            data={data}
-            brandLogo={brandLogo}
-            mobileMenuOpen={mobileMenuOpen}
-            soundActive={soundActive}
-            hideQuickNewBooking={pathname === '/admin/citas'}
-            onOpenMobileMenu={handleOpenMobileMenu}
-            onOpenQuickSearch={handleOpenQuickSearch}
-            onToggleMute={toggleMute}
-          />
-
-          <VStack as="main" id="main-content" tabIndex={-1} className="ad-sheet" gap={5}>
-            <VStack gap={5} width="100%" className="ad-content-inner">
-              {overviewError ? (
-                <Banner
-                  collapsible={false}
-                  status="error"
-                  role="alert"
-                  title="No pudimos actualizar los datos del panel"
-                  description={overviewError}
-                  isDismissable
-                  dismissLabel="Cerrar aviso"
-                  onDismiss={handleDismissOverviewError}
-                >
-                  <HStack justify="start" paddingBlockStart={2}>
-                    <Button
-                      type="button"
-                      label="Reintentar"
-                      variant="primary"
-                      size="md"
-                      onClick={handleRetryOverview}
-                    />
-                  </HStack>
-                </Banner>
-              ) : null}
-              {children}
-            </VStack>
+        <VStack className="ad-sheet" gap={5}>
+          <VStack gap={5} width="100%" className="ad-content-inner">
+            {overviewError ? (
+              <Banner
+                collapsible={false}
+                status="error"
+                role="alert"
+                title="No pudimos actualizar los datos del panel"
+                description={overviewError}
+                isDismissable
+                dismissLabel="Cerrar aviso"
+                onDismiss={handleDismissOverviewError}
+              >
+                <HStack justify="start" paddingBlockStart={2}>
+                  <Button
+                    type="button"
+                    label="Reintentar"
+                    variant="primary"
+                    size="md"
+                    onClick={handleRetryOverview}
+                  />
+                </HStack>
+              </Banner>
+            ) : null}
+            {children}
           </VStack>
         </VStack>
-      </HStack>
+      </AppShell>
 
-      <AdminMobileNav
+      <AdminBottomNav
         data={data}
         pathname={pathname}
-        brandLogo={brandLogo}
         mobileMenuOpen={mobileMenuOpen}
-        primaryNavGroups={primaryNavGroups}
-        footerNavItems={footerNavItems}
-        staffRows={staffRows}
-        soundActive={soundActive}
-        soundFeedbackMessage={soundFeedback.message}
-        isDark={isDark}
         onMobileMenuOpenChange={setMobileMenuOpen}
         onPrefetchRoute={handlePrefetchRoute}
-        onToggleMute={toggleMute}
-        onTestSound={handleTestSound}
-        onToggleTheme={handleToggleTheme}
-        onSwitchDemoUser={(email) => void handleSwitchDemoUser(email)}
-        onLogout={() => void handleLogout()}
       />
 
       {quickSearchOpen ? (
