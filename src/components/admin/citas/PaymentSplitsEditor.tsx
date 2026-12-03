@@ -12,7 +12,8 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { ArrowLeftRight, Banknote, CreditCard, Plus, Trash2 } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
+import type { FilterPillOption } from '@/components/ui';
 import type { InventoryItem, PaymentSplitMethod, StaffMember } from '@/lib/types';
 import { formatCurrency, formatPaymentSplitMethodLabel } from '@/lib/format';
 
@@ -41,11 +42,11 @@ const QUICK_METHODS: ReadonlyArray<{
   { value: 'card', label: formatPaymentSplitMethodLabel('card') },
 ];
 
-const TIP_PILLS: ReadonlyArray<{ id: TipPreset; label: string }> = [
-  { id: '0', label: '$0' },
-  { id: '50', label: '$50' },
-  { id: '100', label: '$100' },
-  { id: 'other', label: 'Otra' },
+const TIP_PILLS: ReadonlyArray<FilterPillOption<TipPreset>> = [
+  { value: '0', label: '$0' },
+  { value: '50', label: '$50' },
+  { value: '100', label: '$100' },
+  { value: 'other', label: 'Otra' },
 ];
 
 interface PaymentSplitsEditorProps {
@@ -208,20 +209,14 @@ export function PaymentSplitsEditor({
 
       <VStack gap={2}>
         <Text weight="semibold">Propina (opcional)</Text>
-        <section aria-label="Propina rápida" className="ad-tip-pills">
-          {TIP_PILLS.map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              className="ad-pill fx-press"
-              data-on={tipPreset === pill.id ? 'true' : 'false'}
-              aria-pressed={tipPreset === pill.id}
-              onClick={() => onSelectTipPreset(pill.id)}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </section>
+        <FilterPillBar
+          ariaLabel="Propina rápida"
+          mode="segmented"
+          layout="fill"
+          value={tipPreset}
+          options={TIP_PILLS}
+          onChange={onSelectTipPreset}
+        />
 
         {tipPreset === 'other' ? (
           <NumberInput

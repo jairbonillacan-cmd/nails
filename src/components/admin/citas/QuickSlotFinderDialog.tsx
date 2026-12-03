@@ -18,6 +18,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Clock } from 'lucide-react';
 import type { Service, StaffMember } from '@/lib/types';
+import { StatusTag } from '@/components/ui';
 import {
   formatCurrency,
   formatDateShortInTimezone,
@@ -197,9 +198,7 @@ export function QuickSlotFinderDialog({
                       Agregar otro servicio en la misma visita (opcional)
                     </Text>
                     {cleanExtras.length > 0 ? (
-                      <Text color="inherit" className="ad-chip" data-tone="accent" hasTabularNumbers>
-                        +{cleanExtras.length}
-                      </Text>
+                      <StatusTag label={`+${cleanExtras.length}`} tone="accent" hasTabularNumbers />
                     ) : null}
                   </HStack>
                 }
@@ -319,14 +318,11 @@ export function QuickSlotFinderDialog({
                           <Heading level={4} className="lk-serif ad-h3">
                             {formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone)}
                           </Heading>
-                          <Text
-                            color="inherit"
-                            className="ad-chip"
-                            data-tone="accent"
+                          <StatusTag
+                            label={`${totalInDay} ${totalInDay === 1 ? 'horario' : 'horarios'}`}
+                            tone="accent"
                             hasTabularNumbers
-                          >
-                            {totalInDay} {totalInDay === 1 ? 'horario' : 'horarios'}
-                          </Text>
+                          />
                         </HStack>
 
                         <VStack padding={4} gap={3}>

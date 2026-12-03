@@ -12,6 +12,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Avatar } from '@astryxdesign/core/Avatar';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, MapPin, Moon, Sun } from 'lucide-react';
 import { sanitizeAdminReturnPath } from '@/lib/admin-return-path';
 import type { AdminRole, AdminUser } from '@/lib/types';
@@ -202,18 +203,15 @@ export default function AdminLoginPage() {
                 />
               </NextLink>
               <HStack gap={2} align="center" className="ad-login-topbar-end">
-                <button
-                  type="button"
-                  className="ad-pill fx-press"
-                  aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                  aria-pressed={isDark}
-                  onClick={() => setMode(isDark ? 'light' : 'dark')}
+                <ToggleButton
+                  size="sm"
+                  label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                  isPressed={isDark}
+                  onPressedChange={(next) => setMode(next ? 'dark' : 'light')}
+                  icon={isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
                 >
-                  {isDark ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
-                  <Text color="inherit" size="sm" weight="semibold">
-                    {isDark ? 'Claro' : 'Oscuro'}
-                  </Text>
-                </button>
+                  {isDark ? 'Claro' : 'Oscuro'}
+                </ToggleButton>
               </HStack>
             </HStack>
 

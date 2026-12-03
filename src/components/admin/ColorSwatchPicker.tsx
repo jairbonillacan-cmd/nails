@@ -3,6 +3,7 @@
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Check } from 'lucide-react';
 import type { AccentPreset } from '@/lib/theme-presets';
 
@@ -33,33 +34,34 @@ export function ColorSwatchPicker({
             normalizedLight === preset.light.toLowerCase() &&
             normalizedDark === preset.dark.toLowerCase();
           return (
-            <button
+            <ToggleButton
               key={preset.label}
-              type="button"
-              className="ad-pill fx-press"
-              data-on={isSelected ? 'true' : 'false'}
-              aria-pressed={isSelected}
-              onClick={() => onSelect(preset)}
+              size="sm"
+              label={preset.label}
+              isPressed={isSelected}
+              onPressedChange={() => onSelect(preset)}
+              icon={isSelected ? <Check size={13} aria-hidden="true" /> : undefined}
             >
-              <HStack gap={0.5} align="center" aria-hidden="true">
-                <Text
-                  className="ad-swatch"
-                  style={{ backgroundColor: preset.light }}
-                >
-                  {'\u200B'}
-                </Text>
-                <Text
-                  className="ad-swatch"
-                  style={{ backgroundColor: preset.dark, marginInlineStart: '-0.45rem' }}
-                >
-                  {'\u200B'}
+              <HStack gap={1.5} align="center">
+                <HStack gap={0.5} align="center" aria-hidden="true">
+                  <Text
+                    className="ad-swatch"
+                    style={{ backgroundColor: preset.light }}
+                  >
+                    {'\u200B'}
+                  </Text>
+                  <Text
+                    className="ad-swatch"
+                    style={{ backgroundColor: preset.dark, marginInlineStart: '-0.45rem' }}
+                  >
+                    {'\u200B'}
+                  </Text>
+                </HStack>
+                <Text color="inherit" size="sm" weight="semibold">
+                  {preset.label}
                 </Text>
               </HStack>
-              <Text color="inherit" size="sm" weight="semibold">
-                {preset.label}
-              </Text>
-              {isSelected ? <Check size={13} aria-hidden="true" className="fx-pop" /> : null}
-            </button>
+            </ToggleButton>
           );
         })}
       </HStack>
