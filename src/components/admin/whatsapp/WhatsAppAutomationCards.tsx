@@ -26,12 +26,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
-import {
-  EmptyStateCard,
-  StatusTag,
-  SurfaceCard,
-  type StatusTagTone,
-} from '@/components/ui';
+import { EmptyStateCard, StatusTag, SurfaceCard, type StatusTagTone, TaskIcon } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import type { WhatsAppRemindersActionSchema } from '@/lib/contracts';
 import { FORM_SUBMIT_OK, formSubmitError } from '@/lib/forms/form-submit';
@@ -372,15 +367,9 @@ export function WhatsAppAutomationCards({
                   <VStack gap={3} style={{ height: '100%', minWidth: 0 }}>
                     <HStack justify="between" align="start" gap={2}>
                       <HStack gap={2} align="start" style={{ minWidth: 0, flex: '1 1 0%' }}>
-                        <VStack
-                          className="ad-task-icon"
-                          data-tone={wf.isEnabled ? 'accent' : undefined}
-                          align="center"
-                          justify="center"
-                          aria-hidden="true"
-                        >
+                        <TaskIcon tone={wf.isEnabled ? 'accent' : undefined}>
                           {meta.icon}
-                        </VStack>
+                        </TaskIcon>
                         <VStack gap={0.5} style={{ minWidth: 0, flex: '1 1 0%' }}>
                           <Text weight="semibold" size="base">
                             {meta.title}

@@ -27,7 +27,7 @@ import {
   getDateKeyInTimezone,
 } from '@/lib/format';
 import type { CashRegisterEntry } from '@/lib/types';
-import { ActionRow, FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
+import { ActionRow, FilterPillBar, StatusTag, SurfaceCard, TaskIcon } from '@/components/ui';
 import {
   CAJA_PERIOD_OPTIONS,
   filterUncollectedBookings,
@@ -134,15 +134,9 @@ export function CajaSummaryTab({
           }
           tone={highlightUncollected ? 'accent' : 'warning'}
           icon={
-            <VStack
-              className="ad-task-icon"
-              data-tone={highlightUncollected ? 'accent' : 'warning'}
-              align="center"
-              justify="center"
-              aria-hidden="true"
-            >
+            <TaskIcon tone={highlightUncollected ? 'accent' : 'warning'}>
               <AlertTriangle size={17} />
-            </VStack>
+            </TaskIcon>
           }
         >
           <VStack className="ad-row-list" gap={0}>

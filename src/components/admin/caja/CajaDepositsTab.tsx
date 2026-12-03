@@ -16,14 +16,7 @@ import {
   formatTimeInTimezone,
   getDateKeyInTimezone,
 } from '@/lib/format';
-import {
-  ActionRow,
-  DepositProofReviewDialog,
-  EmptyStateCard,
-  FilterPillBar,
-  SurfaceCard,
-  type FilterPillOption,
-} from '@/components/ui';
+import { ActionRow, DepositProofReviewDialog, EmptyStateCard, FilterPillBar, SurfaceCard, type FilterPillOption, TaskIcon } from '@/components/ui';
 import {
   formatCajaDepositsBreakdown,
   formatInstagramDisplay,
@@ -170,15 +163,9 @@ export function CajaDepositsTab({
                           />
                         </button>
                       ) : (
-                        <VStack
-                          className="ad-task-icon"
-                          data-tone="warning"
-                          align="center"
-                          justify="center"
-                          aria-hidden="true"
-                        >
+                        <TaskIcon tone="warning">
                           <Wallet size={17} />
-                        </VStack>
+                        </TaskIcon>
                       )
                     }
                     title={
