@@ -7,6 +7,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { Badge } from '@astryxdesign/core/Badge';
 import {
   ChevronLeft,
   ChevronRight,
@@ -277,6 +279,8 @@ export function AgendaStatusChips({
   onChangeStatus,
   onToggleWaitlist,
 }: AgendaStatusChipsProps) {
+  const isNarrow = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
+  const chipSize = isNarrow ? 'md' : 'sm';
   const uncollectedSummary =
     uncollectedCount > 0
       ? uncollectedTotalCents > 0
@@ -310,49 +314,44 @@ export function AgendaStatusChips({
       : 'Abrir panel de lista de espera';
 
   return (
-    <nav aria-label="Filtros de estado de agenda" className="ad-agenda-chips">
+    <HStack as="nav" aria-label="Filtros de estado de agenda" className="ad-agenda-chips" gap={1.5} align="center" wrap="wrap">
       {chips.map((chip) => {
         const isActive =
           status === chip.value ||
           (chip.value === 'past' && status === 'completed');
+        const chipLabel = chip.countText ? `${chip.label} (${chip.countText})` : chip.label;
         return (
-          <button
+          <ToggleButton
             key={chip.value}
-            type="button"
-            className="ad-agenda-chip"
-            data-active={isActive ? 'true' : undefined}
-            data-tone={chip.tone}
-            aria-pressed={isActive}
-            onClick={() => onChangeStatus(chip.value)}
+            size={chipSize}
+            label={chipLabel}
+            isPressed={isActive}
+            onPressedChange={() => onChangeStatus(chip.value)}
           >
-            {chip.label}
-            {chip.countText ? (
-              <Text
-                type="inherit"
-                color="inherit"
-                className="ad-agenda-chip-count"
-                hasTabularNumbers
-              >
-                {chip.countText}
-              </Text>
-            ) : null}
-          </button>
+            <HStack as="span" gap={1.5} align="center">
+              {chip.label}
+              {chip.countText ? (
+                <Badge variant={chip.tone === 'warning' ? 'warning' : 'pink'} label={chip.countText} />
+              ) : null}
+            </HStack>
+          </ToggleButton>
         );
       })}
 
       {canViewWaitlist ? (
-        <button
-          type="button"
-          className="ad-agenda-waitlist-chip"
-          data-active={waitlistOpen ? 'true' : undefined}
-          aria-pressed={waitlistOpen}
-          title={waitlistTitle}
-          onClick={onToggleWaitlist}
-        >
-          <Clock size={13} aria-hidden="true" />
-          {waitlistLabel}
-        </button>
+        <HStack className="ad-agenda-waitlist-slot" gap={0}>
+          <ToggleButton
+            size={chipSize}
+            label={waitlistLabel}
+            tooltip={waitlistTitle}
+            isPressed={waitlistOpen}
+            onPressedChange={onToggleWaitlist}
+            icon={<Clock size={13} aria-hidden="true" />}
+          >
+            {waitlistLabel}
+          </ToggleButton>
+        </HStack>
       ) : null}
-    </nav>
+    </HStack>
   );
 }
