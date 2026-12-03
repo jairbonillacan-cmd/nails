@@ -11,6 +11,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
+import { Card } from '@astryxdesign/core/Card';
 import {
   AlertTriangle,
   ArrowRight,
@@ -400,7 +401,9 @@ export function WhatsAppSimulatorCard({
             </HStack>
 
             {simulationResult ? (
-              <VStack gap={3} className="ad-wa-sim-result" role="status" aria-live="polite">
+              <VStack role="status" aria-live="polite">
+              <Card variant="blue" padding={4}>
+              <VStack gap={3}>
                 <HStack justify="between" align="center" wrap="wrap" gap={2}>
                   <HStack gap={1.5} align="center" wrap="wrap">
                     <StatusTag
@@ -470,6 +473,8 @@ export function WhatsAppSimulatorCard({
                     />
                   ) : null}
                 </HStack>
+              </VStack>
+              </Card>
               </VStack>
             ) : null}
           </>

@@ -141,10 +141,8 @@ export function WhatsAppMessageTimeline({
       ) : (
         dayGroups.map((group) => (
           <VStack key={group.dateKey} gap={2} style={{ minWidth: 0 }}>
-            <HStack className="ad-wa-date-divider" justify="center" align="center">
-              <Text type="supporting" color="secondary" weight="semibold">
-                {group.label}
-              </Text>
+            <HStack justify="center" align="center">
+              <Token size="sm" label={group.label} />
             </HStack>
 
             {group.messages.map((msg) => {
