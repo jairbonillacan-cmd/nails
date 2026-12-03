@@ -91,7 +91,6 @@ import {
 import type {
   AdminRole,
   AdminUser,
-  AuditLogEntry,
   AvailabilityRule,
   Booking,
   BookingReview,
@@ -100,14 +99,11 @@ import type {
   CashRegisterEntry,
   ClientPackage,
   ClientProfile,
-  ConsentRecord,
   Coupon,
   DateOverride,
   DemoDatabase,
   GalleryItem,
   InventoryItem,
-  LoyaltyProgram,
-  LoyaltyStamp,
   MediaAssetRecord,
   NotificationWorkflow,
   PaymentSplit,
@@ -143,7 +139,6 @@ import {
   type AdminBookingsRangeData,
   type AdminOverviewData,
   type AdminOverviewDataParams,
-  type AwardLoyaltyStampInput,
   type BookingsRangeFilter,
   type CampaignAudienceData,
   type CleanupExpiredSlotHoldsResult,
@@ -166,7 +161,6 @@ import {
   type QueryAvailabilityOutput,
   type QuickSearchAvailabilityInput,
   type QuickSearchAvailabilityOutput,
-  type RecordConsentInput,
   type RecordPaymentSplitsInput,
   type RegisterMediaAssetInput,
   type ResetClientDataResult,
@@ -179,7 +173,6 @@ import {
   type ValidateCouponResult,
   type WhatsAppRemindersSnapshotData,
   type WhatsAppContactContextData,
-  type WriteAuditLogInput,
 } from './port';
 import { countOutboxEventsByStatus, createSupabaseOutboxMethods } from './supabase-outbox';
 import {
@@ -259,6 +252,8 @@ import {
 } from './supabase-whatsapp-messaging';
 import { createSupabaseScheduledNotificationMethods } from './supabase-scheduled-notifications';
 import { createSupabaseCashEntryMethods } from './supabase-cash-entries';
+import { createSupabaseLoyaltyMethods } from './supabase-loyalty';
+import { createSupabaseAuditMethods } from './supabase-audit';
 
 function isSupabaseScheduledNotificationDue(
   notification: ScheduledNotification,
@@ -2015,6 +2010,8 @@ export function createSupabaseRepository(
     ...createSupabasePackageMethods(getClient, clock),
     ...createSupabaseScheduledNotificationMethods(getClient, clock),
     ...createSupabaseCashEntryMethods(getClient, clock),
+    ...createSupabaseLoyaltyMethods(getClient),
+    ...createSupabaseAuditMethods(getClient, clock),
     getSalonSettings,
     getSnapshot,
 
@@ -7796,142 +7793,6 @@ export function createSupabaseRepository(
       const supabase = getClient();
       await supabase.from('recurring_blocks').delete().eq('id', id);
       await dispatchOutboxEvent({ type: 'Realtime', eventType: 'schedule_changed' });
-    },
-
-    async upsertLoyaltyProgram(
-      patch: Partial<LoyaltyProgram>,
-    ): Promise<LoyaltyProgram> {
-      const supabase = getClient();
-      const existingQuery = patch.id
-        ? supabase.from('loyalty_programs').select('*').eq('id', patch.id).maybeSingle()
-        : supabase
-            .from('loyalty_programs')
-            .select('*')
-            .order('is_active', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-      const existingRes = await existingQuery;
-      const existing = existingRes.data ? mapLoyaltyProgramRow(existingRes.data) : null;
-
-      const payload = {
-        is_active: patch.isActive ?? existing?.isActive ?? true,
-        name: patch.name ?? existing?.name ?? 'Tarjeta de Sellos',
-        stamps_required: patch.stampsRequired ?? existing?.stampsRequired ?? 8,
-        reward_type: patch.rewardType ?? existing?.rewardType ?? 'percent_discount',
-        reward_service_id:
-          patch.rewardServiceId !== undefined
-            ? patch.rewardServiceId
-            : (existing?.rewardServiceId ?? null),
-        discount_percent: patch.discountPercent ?? existing?.discountPercent ?? 50,
-        max_discount_cents: patch.maxDiscountCents ?? existing?.maxDiscountCents ?? 25000,
-        valid_days: patch.validDays ?? existing?.validDays ?? 90,
-      };
-      const targetId = patch.id ?? existing?.id;
-      const query = targetId
-        ? supabase
-            .from('loyalty_programs')
-            .update(payload)
-            .eq('id', targetId)
-            .select('*')
-            .single()
-        : supabase.from('loyalty_programs').insert(payload).select('*').single();
-
-      const { data, error } = await query;
-      if (error || !data) {
-        throw new PolicyError(
-          'LOYALTY_PROGRAM_FAILED',
-          humanizeError(error?.message, 'No se pudo guardar el programa de lealtad.'),
-        );
-      }
-      return mapLoyaltyProgramRow(data);
-    },
-
-    async awardLoyaltyStamp(params: AwardLoyaltyStampInput): Promise<LoyaltyStamp> {
-      const supabase = getClient();
-      const { data, error } = await supabase
-        .from('loyalty_stamps')
-        .insert({
-          client_id: params.clientId,
-          booking_id: params.bookingId,
-          program_id: params.programId,
-          stamped_date: params.stampedDate,
-        })
-        .select('*')
-        .single();
-      if (error || !data) {
-        throw new PolicyError(
-          error?.code === '23505' ? 'STAMP_ALREADY_AWARDED' : 'LOYALTY_STAMP_FAILED',
-          error?.code === '23505'
-            ? 'La clienta ya recibió su sello del día.'
-            : humanizeError(error?.message, 'No se pudo registrar el sello de lealtad.'),
-        );
-      }
-      return mapLoyaltyStampRow(data);
-    },
-
-    async recordConsent(params: RecordConsentInput): Promise<ConsentRecord> {
-      const supabase = getClient();
-      const { data, error } = await supabase
-        .from('consents')
-        .insert({
-          client_id: params.clientId,
-          booking_id: params.bookingId ?? null,
-          policy_version: params.policyVersion,
-          accepted_at: clock.now().toISOString(),
-          marketing_opt_in: Boolean(params.marketingOptIn),
-        })
-        .select('*')
-        .single();
-      if (error || !data) {
-        throw new PolicyError(
-          'CONSENT_RECORD_FAILED',
-          humanizeError(error?.message, 'No se pudo registrar el consentimiento de privacidad.'),
-        );
-      }
-      return mapConsentRow(data);
-    },
-
-    async writeAuditLog(params: WriteAuditLogInput): Promise<AuditLogEntry> {
-      const supabase = getClient();
-      const { data, error } = await supabase
-        .from('audit_logs')
-        .insert({
-          actor_id: params.actorId,
-          actor_email: params.actorEmail,
-          actor_role: params.actorRole,
-          action: params.action,
-          entity_type: params.entityType,
-          entity_id: params.entityId,
-          metadata: params.metadata ?? {},
-        })
-        .select('*')
-        .single();
-      if (error || !data) {
-        throw new PolicyError(
-          'AUDIT_LOG_FAILED',
-          humanizeError(error?.message, 'No se pudo guardar el historial del cambio.'),
-        );
-      }
-      return mapAuditLogRow(data);
-    },
-
-    async listAuditLogsForEntity(params): Promise<AuditLogEntry[]> {
-      const supabase = getClient();
-      const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
-      const { data, error } = await supabase
-        .from('audit_logs')
-        .select('*')
-        .eq('entity_type', params.entityType)
-        .eq('entity_id', params.entityId)
-        .order('created_at', { ascending: false })
-        .limit(limit);
-      if (error) {
-        throw new PolicyError(
-          'AUDIT_LOG_READ_FAILED',
-          humanizeError(error.message, 'No se pudo leer el historial de la cita.'),
-        );
-      }
-      return (data ?? []).map(mapAuditLogRow);
     },
 
     registerMediaAsset: registerMediaAssetInternal,
