@@ -535,6 +535,11 @@ export const nailsAdminTheme = {
         "borderTop": "1px solid light-dark(#EFEFF1, rgba(255, 255, 255, 0.06))",
         "fontVariantNumeric": "tabular-nums"
       }
+    },
+    "selectable-card": {
+      "variant:muted": {
+        "border": "1px solid var(--color-border)"
+      }
     }
   },
   __onDark: {
