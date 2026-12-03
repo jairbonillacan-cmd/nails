@@ -7,6 +7,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import { Link } from '@astryxdesign/core/Link';
+import { Grid } from '@astryxdesign/core/Grid';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -314,49 +316,59 @@ export function CajaSummaryTab({
           </HStack>
         }
       >
-        <HStack className="ad-caja-methods" gap={0} role="group" aria-label="Filtrar por forma de pago">
-          {METHOD_TILES.map((method) => {
-            const totals = methodTotals(periodSummary, method.id);
-            const sharePct =
-              periodSummary.collectedCents > 0
-                ? Math.round((totals.cents / periodSummary.collectedCents) * 100)
-                : 0;
-            const isSelected = methodFilter === method.id;
-            return (
-              <button
-                key={method.id}
-                type="button"
-                className="ad-caja-method-tile"
-                data-active={isSelected ? 'true' : undefined}
-                data-dimmed={methodFilter !== 'all' && !isSelected ? 'true' : undefined}
-                aria-pressed={isSelected}
-                onClick={() => onToggleMethodFilter(method.id)}
-              >
-                <HStack justify="between" align="center" gap={2}>
-                  <HStack gap={1.5} align="center" className="ad-caja-method-label">
-                    {method.icon}
-                    <Text type="supporting" color="secondary" weight="medium">
-                      {method.label}
+        <VStack role="group" aria-label="Filtrar por forma de pago" gap={0}>
+          <Grid columns={{ minWidth: 220, max: 3 }} gap={3}>
+            {METHOD_TILES.map((method) => {
+              const totals = methodTotals(periodSummary, method.id);
+              const sharePct =
+                periodSummary.collectedCents > 0
+                  ? Math.round((totals.cents / periodSummary.collectedCents) * 100)
+                  : 0;
+              const isSelected = methodFilter === method.id;
+              const isDimmed = methodFilter !== 'all' && !isSelected;
+              return (
+                <SelectableCard
+                  key={method.id}
+                  label={`Filtrar por ${method.label}`}
+                  isSelected={isSelected}
+                  onChange={() => onToggleMethodFilter(method.id)}
+                  padding={4}
+                  variant="muted"
+                  height="100%"
+                >
+                  <VStack gap={2}>
+                    <HStack justify="between" align="center" gap={2}>
+                      <HStack gap={1.5} align="center">
+                        {method.icon}
+                        <Text type="supporting" color="secondary" weight="medium">
+                          {method.label}
+                        </Text>
+                      </HStack>
+                      {periodSummary.collectedCents > 0 ? (
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {sharePct}%
+                        </Text>
+                      ) : null}
+                    </HStack>
+                    <Text
+                      size="xl"
+                      weight="bold"
+                      color={isDimmed ? 'secondary' : 'primary'}
+                      hasTabularNumbers
+                    >
+                      {formatCurrency(totals.cents, currency)}
                     </Text>
-                  </HStack>
-                  {periodSummary.collectedCents > 0 ? (
                     <Text type="supporting" color="secondary" hasTabularNumbers>
-                      {sharePct}%
+                      {totals.count === 0
+                        ? 'Sin cobros'
+                        : `${totals.count} ${totals.count === 1 ? 'cobro' : 'cobros'}`}
                     </Text>
-                  ) : null}
-                </HStack>
-                <Text className="ad-caja-method-val" hasTabularNumbers>
-                  {formatCurrency(totals.cents, currency)}
-                </Text>
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {totals.count === 0
-                    ? 'Sin cobros'
-                    : `${totals.count} ${totals.count === 1 ? 'cobro' : 'cobros'}`}
-                </Text>
-              </button>
-            );
-          })}
-        </HStack>
+                  </VStack>
+                </SelectableCard>
+              );
+            })}
+          </Grid>
+        </VStack>
       </SurfaceCard>
 
       <CajaMovementsSection
