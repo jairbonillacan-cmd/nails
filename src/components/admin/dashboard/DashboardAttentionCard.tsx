@@ -16,12 +16,7 @@ import {
   ReceiptText,
   Wallet,
 } from 'lucide-react';
-import {
-  ActionRow,
-  EmptyStateCard,
-  SurfaceCard,
-  type DepositProofReviewItem,
-} from '@/components/ui';
+import { ActionRow, EmptyStateCard, SurfaceCard, type DepositProofReviewItem, TaskIcon } from '@/components/ui';
 import { cajaHref } from '@/lib/admin-links';
 import { buildActionQueueItems, type ActionQueueItem } from '@/lib/metrics';
 import { roleCanAccess } from '@/lib/rbac';
@@ -209,15 +204,9 @@ export function DashboardAttentionCard({
                         />
                       </button>
                     ) : (
-                      <VStack
-                        className="ad-task-icon"
-                        data-tone={item.tone}
-                        align="center"
-                        justify="center"
-                        aria-hidden="true"
-                      >
+                      <TaskIcon tone={item.tone}>
                         {renderQueueIcon(item.kind)}
-                      </VStack>
+                      </TaskIcon>
                     )
                   }
                   title={item.title}

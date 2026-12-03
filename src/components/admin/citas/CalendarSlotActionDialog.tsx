@@ -10,6 +10,7 @@ import { Ban, CalendarPlus, ChevronRight, Clock } from 'lucide-react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { formatDateShortInTimezone, formatTimeHHMM12h } from '@/lib/format';
 import type { CalendarEmptySlotSelection } from './VisualScheduleGrid';
+import { TaskIcon } from '@/components/ui';
 
 interface CalendarSlotActionDialogProps {
   slot: CalendarEmptySlotSelection | null;
@@ -88,15 +89,9 @@ export function CalendarSlotActionDialog({
                 >
                   <HStack justify="between" align="center" gap={3}>
                     <HStack gap={3} align="center" style={{ minWidth: 0, flex: '1 1 auto' }}>
-                      <VStack
-                        className="ad-task-icon"
-                        data-tone="accent"
-                        align="center"
-                        justify="center"
-                        aria-hidden="true"
-                      >
+                      <TaskIcon tone="accent">
                         <CalendarPlus size={18} />
-                      </VStack>
+                      </TaskIcon>
                       <VStack gap={0.5} style={{ minWidth: 0 }}>
                         <Text weight="semibold">Nueva cita</Text>
                         <Text type="supporting" color="secondary">
@@ -124,15 +119,9 @@ export function CalendarSlotActionDialog({
                 >
                   <HStack justify="between" align="center" gap={3}>
                     <HStack gap={3} align="center" style={{ minWidth: 0, flex: '1 1 auto' }}>
-                      <VStack
-                        className="ad-task-icon"
-                        data-tone="warning"
-                        align="center"
-                        justify="center"
-                        aria-hidden="true"
-                      >
+                      <TaskIcon tone="warning">
                         <Ban size={18} />
-                      </VStack>
+                      </TaskIcon>
                       <VStack gap={0.5} style={{ minWidth: 0 }}>
                         <Text weight="semibold">Bloquear horario</Text>
                         <Text type="supporting" color="secondary">
