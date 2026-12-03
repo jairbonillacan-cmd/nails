@@ -10,9 +10,8 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { ExternalLink, ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { SurfaceCard } from '@/components/ui';
+import { SurfaceCard, DisclosureCard } from '@/components/ui';
 import type { SalonSettings } from '@/lib/types';
 
 interface BookingPoliciesCardProps {
@@ -116,8 +115,7 @@ export function BookingPoliciesCard({
             rel="noopener noreferrer"
           />
         </HStack>
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           defaultIsOpen={false}
           trigger={
             <HStack gap={2} align="center">
@@ -137,7 +135,7 @@ export function BookingPoliciesCard({
               placeholder="2026-11"
             />
           </VStack>
-        </Collapsible>
+        </DisclosureCard>
       </VStack>
     </SurfaceCard>
   );

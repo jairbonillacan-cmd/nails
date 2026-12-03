@@ -13,12 +13,12 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { SlidersHorizontal } from 'lucide-react';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
 import { prepareClientImageFile, readFileAsDataUrl } from '@/components/booking/bookingHelpers';
 import { formatCurrency } from '@/lib/format';
 import type { Service } from '@/lib/types';
+import { DisclosureCard } from '@/components/ui';
 
 interface CategoryOption {
   value: string;
@@ -165,8 +165,7 @@ export function ServiceEditorPanel({
 
           <Divider />
 
-          <Collapsible
-            className="ad-disclosure"
+          <DisclosureCard
             defaultIsOpen={false}
             trigger={
               <HStack justify="between" align="center" gap={2} width="100%">
@@ -308,7 +307,7 @@ export function ServiceEditorPanel({
                 }
               />
             </VStack>
-          </Collapsible>
+          </DisclosureCard>
         </VStack>
       </form>
   );

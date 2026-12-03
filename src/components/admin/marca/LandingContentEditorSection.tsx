@@ -10,7 +10,6 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import {
   Clock,
   Image as ImageIcon,
@@ -21,7 +20,7 @@ import {
   Trash2,
   Type,
 } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { StatusTag, SurfaceCard, DisclosureCard } from '@/components/ui';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
 import {
   formatFileSize,
@@ -319,8 +318,7 @@ export function LandingContentEditorSection({
               }}
             />
 
-            <Collapsible
-              className="ad-disclosure"
+            <DisclosureCard
               defaultIsOpen={Boolean(customMobileHero || customLogo)}
               trigger={
                 <HStack justify="between" align="center" gap={2} width="100%" wrap="wrap">
@@ -402,7 +400,7 @@ export function LandingContentEditorSection({
                   />
                 </VStack>
               </VStack>
-            </Collapsible>
+            </DisclosureCard>
           </VStack>
         </VStack>
       </SurfaceCard>
@@ -559,8 +557,7 @@ export function LandingContentEditorSection({
             isOptional
           />
 
-          <Collapsible
-            className="ad-disclosure"
+          <DisclosureCard
             defaultIsOpen={false}
             trigger={
               <HStack justify="between" align="center" gap={2} width="100%" wrap="wrap">
@@ -661,7 +658,7 @@ export function LandingContentEditorSection({
                 />
               </Grid>
             </VStack>
-          </Collapsible>
+          </DisclosureCard>
         </VStack>
       </SurfaceCard>
     </VStack>

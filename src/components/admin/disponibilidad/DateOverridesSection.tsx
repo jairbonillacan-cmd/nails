@@ -6,13 +6,13 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Archive, CalendarOff, CalendarPlus, Trash2 } from 'lucide-react';
 import {
   ConfirmActionDialog,
   EmptyStateCard,
   StatusTag,
   SurfaceCard,
+  DisclosureCard,
 } from '@/components/ui';
 import { formatTimeHHMM12h } from '@/lib/format';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
@@ -260,8 +260,7 @@ export function DateOverridesSection({
           </SurfaceCard>
 
           {archivedOverrides.length > 0 ? (
-            <Collapsible
-              className="ad-disclosure"
+            <DisclosureCard
               defaultIsOpen={false}
               trigger={
                 <HStack gap={2} align="center">
@@ -280,7 +279,7 @@ export function DateOverridesSection({
               <VStack as="ul" className="ad-row-list" gap={0} paddingBlockStart={3}>
                 {archivedOverrides.map(renderClosedDateRow)}
               </VStack>
-            </Collapsible>
+            </DisclosureCard>
           ) : null}
         </VStack>
 
