@@ -417,7 +417,7 @@ function runCachedFetch<T>(
 
   const promise = rawPromise
     .then((data) => {
-      if (!controller.signal.aborted && (activeScope ?? '') === requestScope) {
+      if (!controller.signal.aborted && (activeScope ?? '') === entry.scope) {
         const current = cacheStore.get(key);
         cacheStore.set(key, {
           data,
@@ -425,7 +425,7 @@ function runCachedFetch<T>(
           error: null,
           isValidating: false,
           updatedAt: Date.now(),
-          scope: requestScope,
+          scope: entry.scope,
           invalidatedSeq: current?.invalidatedSeq ?? 0,
         });
         notifyKey(key);
@@ -433,7 +433,7 @@ function runCachedFetch<T>(
       return data;
     })
     .catch((err: unknown) => {
-      if (!controller.signal.aborted && (activeScope ?? '') === requestScope) {
+      if (!controller.signal.aborted && (activeScope ?? '') === entry.scope) {
         const latest = cacheStore.get(key);
         const nextError =
           !options.isPrefetch && !isAbortError(err)
@@ -452,7 +452,7 @@ function runCachedFetch<T>(
           error: nextError,
           isValidating: false,
           updatedAt: latest?.updatedAt ?? 0,
-          scope: requestScope,
+          scope: entry.scope,
           invalidatedSeq: latest?.invalidatedSeq ?? 0,
         });
         notifyKey(key);
