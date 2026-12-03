@@ -9,6 +9,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Card } from '@astryxdesign/core/Card';
 import { Check, ExternalLink, MessageCircle, Phone, XCircle } from 'lucide-react';
 import { CopyableField } from './CopyableField';
 import { hasBookingProofSubmitted } from '@/lib/booking/balance';
@@ -226,7 +227,7 @@ export function DepositProofReviewDialog({
                   />
                 ) : null}
 
-                <VStack gap={2} className="ad-proof-meta">
+                <Card padding={3} width="100%"><VStack gap={2}>
                   {deposit.serviceName || deposit.staffName ? (
                     <HStack justify="between" align="center" gap={2} wrap="wrap">
                       <Text type="supporting" color="secondary">
@@ -314,10 +315,10 @@ export function DepositProofReviewDialog({
                       </HStack>
                     </HStack>
                   ) : null}
-                </VStack>
+                </VStack></Card>
 
                 {isRejectMode ? (
-                  <VStack gap={3} className="ad-proof-note">
+                  <Card variant="blue" padding={3} width="100%"><VStack gap={3}>
                     <VStack gap={0.5}>
                       <Text weight="semibold" size="sm">
                         ¿Rechazar este comprobante?
@@ -357,7 +358,7 @@ export function DepositProofReviewDialog({
                       }
                       isOptional
                     />
-                  </VStack>
+                  </VStack></Card>
                 ) : null}
 
                 {hasImageProof && proofUrl ? (
@@ -391,7 +392,7 @@ export function DepositProofReviewDialog({
                     </HStack>
                   </VStack>
                 ) : proofUrl ? (
-                  <VStack gap={2} className="ad-proof-note">
+                  <Card variant="blue" padding={3} width="100%"><VStack gap={2}>
                     <Text weight="semibold" size="sm">
                       Enlace de comprobante externo
                     </Text>
@@ -407,9 +408,9 @@ export function DepositProofReviewDialog({
                       target="_blank"
                       rel="noopener noreferrer"
                     />
-                  </VStack>
+                  </VStack></Card>
                 ) : deposit.proofDeliveryMethod === 'instagram_dm' ? (
-                  <VStack gap={1.5} className="ad-proof-note">
+                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
                     <Text weight="semibold" size="sm">
                       Enviado por mensaje de Instagram
                     </Text>
@@ -420,25 +421,25 @@ export function DepositProofReviewDialog({
                         : deposit.clientName}{' '}
                       para confirmar la transferencia.
                     </Text>
-                  </VStack>
+                  </VStack></Card>
                 ) : hasProof ? (
-                  <VStack gap={1.5} className="ad-proof-note">
+                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
                     <Text weight="semibold" size="sm">
                       Comprobante registrado
                     </Text>
                     <Text type="supporting" color="secondary">
                       La clienta registró su comprobante, pero este archivo no tiene vista previa directa. Verifica el movimiento en tu banca o escríbele por WhatsApp antes de confirmar.
                     </Text>
-                  </VStack>
+                  </VStack></Card>
                 ) : (
-                  <VStack gap={1.5} className="ad-proof-note">
+                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
                     <Text weight="semibold" size="sm">
                       Sin comprobante todavía
                     </Text>
                     <Text type="supporting" color="secondary">
                       La clienta aún no sube foto ni enlace de su transferencia.
                     </Text>
-                  </VStack>
+                  </VStack></Card>
                 )}
               </VStack>
             </LayoutContent>
