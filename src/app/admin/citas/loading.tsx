@@ -28,7 +28,7 @@ export default function AdminCitasLoading() {
         </HStack>
       </HStack>
 
-      <HStack gap={4} className="ad-cal-kpi-strip" aria-hidden="true">
+      <HStack gap={4} aria-hidden="true">
         <SkeletonBlock width="5rem" height="1.25rem" radius={1} index={0} />
         <SkeletonBlock width="6.5rem" height="1.25rem" radius={1} index={1} />
         <SkeletonBlock width="5.5rem" height="1.25rem" radius={1} index={2} />
