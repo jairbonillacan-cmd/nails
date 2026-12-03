@@ -5,7 +5,17 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Table, proportional } from '@astryxdesign/core/Table';
-import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
+import {
+  EmptyStateCard,
+  NarrowCards,
+  RowCard,
+  RowCardCell,
+  RowCardFooter,
+  RowCardGrid,
+  StatusTag,
+  SurfaceCard,
+  WideRows,
+} from '@/components/ui';
 import {
   agendaHref,
   equipoHref,
@@ -84,7 +94,7 @@ export function SpecialistOccupancyCard({
         </VStack>
       ) : (
         <>
-          <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+          <WideRows>
             <Table
               idKey="staffId"
               hasHover
@@ -243,9 +253,9 @@ export function SpecialistOccupancyCard({
                 },
               ]}
             />
-          </VStack>
+          </WideRows>
 
-          <VStack className="ad-caja-mobile-cards" gap={3}>
+          <NarrowCards>
             {visibleRows.map((row) => {
               const tone =
                 row.occupancyPercent >= 70
@@ -258,7 +268,7 @@ export function SpecialistOccupancyCard({
                   ? Math.max(4, Math.min(100, row.occupancyPercent))
                   : 0;
               return (
-                <VStack key={row.staffId} className="ad-caja-mcard" gap={3}>
+                <RowCard key={row.staffId} gap={3}>
                   <HStack justify="between" align="center" gap={2} wrap="wrap">
                     <VStack gap={0.5}>
                       <Text weight="semibold" size="sm">
@@ -292,8 +302,8 @@ export function SpecialistOccupancyCard({
                     </VStack>
                   </VStack>
 
-                  <VStack className="ad-caja-mcard-grid" gap={0}>
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                  <RowCardGrid>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Citas
                       </Text>
@@ -316,9 +326,9 @@ export function SpecialistOccupancyCard({
                           0 inasistencias
                         </Text>
                       )}
-                    </VStack>
+                    </RowCardCell>
 
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Retorno
                       </Text>
@@ -329,10 +339,11 @@ export function SpecialistOccupancyCard({
                         {row.newClientsCount} nueva{row.newClientsCount === 1 ? '' : 's'} ·{' '}
                         {row.returningClientsCount} repite{row.returningClientsCount === 1 ? '' : 'n'}
                       </Text>
-                    </VStack>
-                  </VStack>
+                    </RowCardCell>
+                  </RowCardGrid>
 
-                  <HStack gap={2} wrap="wrap" className="ad-caja-mcard-foot">
+                  <RowCardFooter>
+                  <HStack gap={2} wrap="wrap">
                     <Button
                       label="Agenda"
                       variant="secondary"
@@ -350,10 +361,11 @@ export function SpecialistOccupancyCard({
                       />
                     ) : null}
                   </HStack>
-                </VStack>
+                  </RowCardFooter>
+                </RowCard>
               );
             })}
-          </VStack>
+          </NarrowCards>
         </>
       )}
     </SurfaceCard>

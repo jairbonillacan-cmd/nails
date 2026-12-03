@@ -23,8 +23,12 @@ import {
   ConfirmActionDialog,
   EmptyStateCard,
   FilterPillBar,
+  NarrowCards,
+  RowCard,
+  RowCardFooter,
   StatusTag,
   SurfaceCard,
+  WideRows,
   type FilterPillOption,
   type StatusTagTone,
 } from '@/components/ui';
@@ -229,7 +233,7 @@ export function WhatsAppReminderQueue({
         justify={isMobile ? 'start' : 'end'}
         align="center"
         wrap="wrap"
-        className={isMobile ? 'ad-caja-mcard-foot' : 'ad-caja-row-actions'}
+        className={isMobile ? undefined : 'ad-caja-row-actions'}
       >
         {row.status === 'failed' ? (
           <Button
@@ -370,7 +374,7 @@ export function WhatsAppReminderQueue({
           </VStack>
         ) : (
           <>
-            <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+            <WideRows>
               <Table
                 idKey="id"
                 hasHover
@@ -487,9 +491,9 @@ export function WhatsAppReminderQueue({
                   },
                 ]}
               />
-            </VStack>
+            </WideRows>
 
-            <VStack className="ad-caja-mobile-cards" gap={3}>
+            <NarrowCards>
               {filteredRows.map((row) => {
                 const ch = channelMeta(row.channel);
                 const statusBadge = deliveryStatusMeta(row);
@@ -497,7 +501,7 @@ export function WhatsAppReminderQueue({
                   ? humanizeError(row.errorMessage, 'No se pudo enviar este aviso.')
                   : null;
                 return (
-                  <VStack key={row.id} className="ad-caja-mcard" gap={2}>
+                  <RowCard key={row.id} gap={2}>
                     <HStack justify="between" align="start" gap={2} wrap="wrap">
                       <VStack gap={0.5} style={{ minWidth: 0, flex: '1 1 0%' }}>
                         <HStack gap={1.5} align="center" wrap="wrap">
@@ -560,11 +564,11 @@ export function WhatsAppReminderQueue({
                       </Text>
                     ) : null}
 
-                    {renderReminderActions(row, true)}
-                  </VStack>
+                    <RowCardFooter>{renderReminderActions(row, true)}</RowCardFooter>
+                  </RowCard>
                 );
               })}
-            </VStack>
+            </NarrowCards>
           </>
         )}
       </SurfaceCard>

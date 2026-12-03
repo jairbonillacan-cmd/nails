@@ -3190,64 +3190,12 @@ input.ad-pin-input,
   font-size: 0.78125rem;
 }
 
-.ad-caja-desktop-table {
-  display: block !important;
-  width: 100%;
-  min-width: 0;
-}
-
-.ad-caja-mobile-cards {
-  display: none !important;
-  width: 100%;
-  min-width: 0;
-  padding: 0.875rem 1rem 1rem;
-  box-sizing: border-box;
-}
-
 .ad-caja-row-actions {
   flex-wrap: wrap;
 }
 
 .ad-caja-row-btn {
   flex: 0 1 auto;
-}
-
-.ad-caja-mobile-cards-flush {
-  padding: 0.625rem 0 0;
-}
-
-.ad-caja-mcard {
-  padding: 0.875rem;
-  border-radius: var(--radius-container);
-  background: var(--ad-surface-alt);
-  border: 1px solid var(--ad-border-soft);
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.ad-caja-mcard-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  width: 100%;
-  min-width: 0;
-}
-
-.ad-caja-mcard-cell {
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--radius-element);
-  background: var(--color-background-surface);
-  border: 1px solid var(--ad-border-soft);
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.ad-caja-mcard-foot {
-  padding-top: 0.625rem;
-  border-top: 1px solid var(--ad-border-soft);
-  width: 100%;
-  min-width: 0;
 }
 
 .ad-pkg-price-col {
@@ -3368,14 +3316,6 @@ input.ad-pin-input,
   .ad-caja-search {
     flex: 1 1 100%;
     max-width: 100%;
-  }
-
-  .ad-caja-desktop-table {
-    display: none !important;
-  }
-
-  .ad-caja-mobile-cards {
-    display: flex !important;
   }
 
   .ad-caja-touch-btn {
