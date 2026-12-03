@@ -6,8 +6,7 @@ import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Selector } from '@astryxdesign/core/Selector';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { StatusTag, SurfaceCard, DisclosureCard } from '@/components/ui';
 import type { Service, ServiceAddon } from '@/lib/types';
 import { formatCurrency, formatDuration } from '@/lib/format';
 
@@ -103,8 +102,7 @@ export function NewBookingServiceStep({
         />
 
         {applicableAddons.length > 0 || activeServices.length > 1 ? (
-          <Collapsible
-            className="ad-disclosure"
+          <DisclosureCard
             defaultIsOpen={extrasTotalCount > 0}
             trigger={
               <HStack gap={2} align="center">
@@ -158,7 +156,7 @@ export function NewBookingServiceStep({
                 </VStack>
               ) : null}
             </VStack>
-          </Collapsible>
+          </DisclosureCard>
         ) : null}
       </VStack>
     </SurfaceCard>

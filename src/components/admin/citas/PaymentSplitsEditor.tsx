@@ -9,10 +9,9 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { ArrowLeftRight, Banknote, CreditCard, Plus, Trash2 } from 'lucide-react';
-import { FilterPillBar, StatusTag, SurfaceCard } from '@/components/ui';
+import { FilterPillBar, StatusTag, SurfaceCard, DisclosureCard } from '@/components/ui';
 import type { FilterPillOption } from '@/components/ui';
 import type { InventoryItem, PaymentSplitMethod, StaffMember } from '@/lib/types';
 import { formatCurrency, formatPaymentSplitMethodLabel } from '@/lib/format';
@@ -249,8 +248,7 @@ export function PaymentSplitsEditor({
       </SurfaceCard>
 
       {retailItems.length > 0 ? (
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           defaultIsOpen={false}
           trigger={
             <HStack gap={2} align="center">
@@ -295,7 +293,7 @@ export function PaymentSplitsEditor({
               ) : null}
             </Grid>
           </VStack>
-        </Collapsible>
+        </DisclosureCard>
       ) : null}
     </VStack>
   );

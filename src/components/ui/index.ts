@@ -9,6 +9,7 @@ export {
   type StatusTagTone,
 } from './StatusTag';
 export { EmptyStateCard } from './EmptyStateCard';
+export { DisclosureCard } from './DisclosureCard';
 export { CopyableField } from './CopyableField';
 export { ActionRow } from './ActionRow';
 export { ConfirmActionDialog } from './ConfirmActionDialog';
