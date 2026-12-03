@@ -1,8 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
+import { Token, type TokenProps } from '@astryxdesign/core/Token';
 import { StatusDot, type StatusDotVariant } from '@astryxdesign/core/StatusDot';
 import { getBookingStatusLabel } from '@/lib/format';
 import type { BookingStatus, ClientPackage, WaitlistEntry } from '@/lib/types';
@@ -48,13 +47,13 @@ const TONE_TO_DOT_VARIANT: Record<StatusTagTone, StatusDotVariant> = {
   accent: 'accent',
 };
 
-const TONE_TEXT_COLOR: Record<StatusTagTone, string> = {
-  neutral: 'var(--color-text-secondary)',
-  success: 'var(--color-text-success)',
-  warning: 'var(--color-text-warning)',
-  danger: 'var(--color-text-error)',
-  info: 'var(--color-text-info)',
-  accent: 'var(--color-text-accent)',
+const TONE_TO_TOKEN_COLOR: Record<StatusTagTone, NonNullable<TokenProps['color']>> = {
+  neutral: 'default',
+  success: 'green',
+  warning: 'orange',
+  danger: 'red',
+  info: 'blue',
+  accent: 'pink',
 };
 
 const WAITLIST_STATUS_META: Record<
@@ -105,37 +104,24 @@ export function StatusTag({
   hasTabularNumbers = false,
   className,
 }: StatusTagProps) {
-  const rootClass = className ? `ad-status-tag ${className}` : 'ad-status-tag';
   const leading =
     icon ??
     (showDot ? (
       <StatusDot variant={TONE_TO_DOT_VARIANT[tone]} label={label} aria-hidden="true" />
-    ) : null);
+    ) : undefined);
 
   return (
-    <HStack
-      align="center"
-      gap={1.5}
-      className={rootClass}
-      data-tone={tone}
-      data-size={size}
+    <Token
+      label={label}
+      size={size}
+      color={TONE_TO_TOKEN_COLOR[tone]}
+      icon={leading}
+      className={className}
       style={{
-        display: 'inline-flex',
         flexShrink: 0,
-        color: `var(--ad-tag-fg, ${TONE_TEXT_COLOR[tone]})`,
         fontVariantNumeric: hasTabularNumbers ? 'tabular-nums' : undefined,
       }}
-    >
-      {leading}
-      <Text
-        color="inherit"
-        weight="semibold"
-        size={size === 'md' ? 'base' : 'sm'}
-        hasTabularNumbers={hasTabularNumbers}
-      >
-        {label}
-      </Text>
-    </HStack>
+    />
   );
 }
 
