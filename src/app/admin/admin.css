@@ -3180,31 +3180,6 @@ input.ad-pin-input,
   box-sizing: border-box;
 }
 
-.ad-inspo-thumb {
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 2.75rem;
-  border-radius: var(--radius-element);
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  background: var(--ad-surface-alt);
-  padding: 0;
-  cursor: pointer;
-  display: block;
-}
-
-.ad-inspo-thumb:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.ad-inspo-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .ad-inspo-preview-img {
   display: block;
   max-width: 100%;
