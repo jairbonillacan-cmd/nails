@@ -9,7 +9,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { ExternalLink, Eye, Globe, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
@@ -17,6 +16,7 @@ import {
   FilterPillBar,
   StatusTag,
   SurfaceCard,
+  DisclosureCard,
 } from '@/components/ui';
 import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import type { Service, StaffMember } from '@/lib/types';
@@ -194,8 +194,7 @@ export function EmbedGeneratorCard({
           }
         />
 
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           isOpen={advancedOpen}
           onOpenChange={setAdvancedOpen}
           trigger={
@@ -310,7 +309,7 @@ export function EmbedGeneratorCard({
               />
             </VStack>
           ) : null}
-        </Collapsible>
+        </DisclosureCard>
       </VStack>
 
       <Dialog

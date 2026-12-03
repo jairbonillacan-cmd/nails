@@ -12,7 +12,6 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Token } from '@astryxdesign/core/Token';
 import {
   CheckCircle2,
@@ -28,6 +27,7 @@ import {
   StatusTag,
   SurfaceCard,
   type StatusTagTone,
+  DisclosureCard,
 } from '@/components/ui';
 import type {
   WhatsAppSettingsActionSchema,
@@ -556,8 +556,7 @@ export function WhatsAppConnectionTab({
         onRunSettingsAction={onRunSettingsAction}
       />
 
-      <Collapsible
-        className="ad-disclosure"
+      <DisclosureCard
         defaultIsOpen={false}
         trigger={
           <HStack gap={2} align="center" wrap="wrap">
@@ -614,7 +613,7 @@ export function WhatsAppConnectionTab({
             onOpenChat={onOpenChat}
           />
         </VStack>
-      </Collapsible>
+      </DisclosureCard>
     </VStack>
   );
 }

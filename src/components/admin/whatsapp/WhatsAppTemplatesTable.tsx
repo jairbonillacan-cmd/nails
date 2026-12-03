@@ -12,7 +12,6 @@ import { Token } from '@astryxdesign/core/Token';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { CheckCircle2, CloudCog, Eye, Pencil, Save } from 'lucide-react';
 import {
   NarrowCards,
@@ -22,6 +21,7 @@ import {
   SurfaceCard,
   WideRows,
   type StatusTagTone,
+  DisclosureCard,
 } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import type {
@@ -458,8 +458,7 @@ export function WhatsAppTemplatesTable({
                     </HStack>
                   </VStack>
 
-                  <Collapsible
-                    className="ad-disclosure"
+                  <DisclosureCard
                     defaultIsOpen={false}
                     trigger={
                       <Text type="supporting" color="secondary" weight="semibold">
@@ -489,7 +488,7 @@ export function WhatsAppTemplatesTable({
                         </HStack>
                       ) : null}
                     </VStack>
-                  </Collapsible>
+                  </DisclosureCard>
                 </VStack>
               ) : null}
             </LayoutContent>

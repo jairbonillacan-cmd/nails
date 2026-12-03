@@ -111,7 +111,6 @@ import type {
   MediaAssetRecord,
   NotificationWorkflow,
   PaymentSplit,
-  RecurringBlock,
   SalonSettings,
   ScheduledNotification,
   Service,
@@ -259,6 +258,7 @@ import {
 } from './supabase-whatsapp-messaging';
 import { createSupabaseScheduledNotificationMethods } from './supabase-scheduled-notifications';
 import { createSupabaseCashEntryMethods } from './supabase-cash-entries';
+import { createSupabaseRecurringBlockMethods } from './supabase-recurring-blocks';
 
 function isSupabaseScheduledNotificationDue(
   notification: ScheduledNotification,
@@ -2015,6 +2015,7 @@ export function createSupabaseRepository(
     ...createSupabasePackageMethods(getClient, clock),
     ...createSupabaseScheduledNotificationMethods(getClient, clock),
     ...createSupabaseCashEntryMethods(getClient, clock),
+    ...createSupabaseRecurringBlockMethods(getClient),
     getSalonSettings,
     getSnapshot,
 
@@ -3127,32 +3128,6 @@ export function createSupabaseRepository(
       return limit !== undefined && limit > 0
         ? active.slice(0, Math.floor(limit))
         : active;
-    },
-
-    async listRecurringBlocks(staffId?: string | null): Promise<RecurringBlock[]> {
-      const supabase = getClient();
-      const cleanStaffId = staffId?.trim() || null;
-      let query = supabase.from('recurring_blocks').select('*');
-      if (cleanStaffId) {
-        query = query.eq('staff_id', cleanStaffId);
-      }
-      const { data } = await query;
-      const blocks = (data ?? []).map(mapRecurringBlockRow);
-      return cleanStaffId ? blocks.filter((b) => b.staffId === cleanStaffId) : blocks;
-    },
-
-    async toggleRecurringBlock(id: string, isActive: boolean): Promise<RecurringBlock> {
-      const supabase = getClient();
-      const { data, error } = await supabase
-        .from('recurring_blocks')
-        .update({ is_active: isActive })
-        .eq('id', id)
-        .select('*')
-        .single();
-      if (error || !data) {
-        throw new PolicyError('BLOCK_NOT_FOUND', 'Bloqueo recurrente no encontrado.');
-      }
-      return mapRecurringBlockRow(data);
     },
 
     async listStaffOverrideDates(staffId: string): Promise<string[]> {
@@ -7751,51 +7726,6 @@ export function createSupabaseRepository(
         );
       }
       return data.map(mapPaymentSplitRow);
-    },
-
-    async upsertRecurringBlock(
-      input: Omit<RecurringBlock, 'id'> & { id?: string },
-    ): Promise<RecurringBlock> {
-      const supabase = getClient();
-      const payload = {
-        staff_id: input.staffId,
-        reason: input.reason,
-        frequency: input.frequency,
-        weekdays: input.weekdays,
-        day_of_month: input.dayOfMonth,
-        start_time: input.startTime,
-        end_time: input.endTime,
-        until_date: input.untilDate,
-        is_active: input.isActive,
-      };
-      const query = input.id
-        ? supabase
-            .from('recurring_blocks')
-            .update(payload)
-            .eq('id', input.id)
-            .select('*')
-            .single()
-        : supabase.from('recurring_blocks').insert(payload).select('*').single();
-
-      const { data, error } = await query;
-      if (error || !data) {
-        throw new PolicyError(
-          'RECURRING_BLOCK_FAILED',
-          humanizeError(error?.message, 'No se pudo guardar el bloqueo recurrente.'),
-        );
-      }
-      await dispatchOutboxEvent({
-        type: 'Realtime',
-        eventType: 'schedule_changed',
-        payload: { staffId: input.staffId },
-      });
-      return mapRecurringBlockRow(data);
-    },
-
-    async deleteRecurringBlock(id: string): Promise<void> {
-      const supabase = getClient();
-      await supabase.from('recurring_blocks').delete().eq('id', id);
-      await dispatchOutboxEvent({ type: 'Realtime', eventType: 'schedule_changed' });
     },
 
     async upsertLoyaltyProgram(

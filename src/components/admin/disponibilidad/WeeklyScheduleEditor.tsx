@@ -5,9 +5,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { StatusTag, SurfaceCard, DisclosureCard } from '@/components/ui';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { AvailabilityRule } from '@/lib/types';
@@ -170,8 +169,7 @@ export function WeeklyScheduleEditor({
         </VStack>
       </SurfaceCard>
 
-      <Collapsible
-        className="ad-disclosure"
+      <DisclosureCard
         defaultIsOpen={false}
         trigger={
           <HStack gap={2} align="center">
@@ -207,7 +205,7 @@ export function WeeklyScheduleEditor({
             />
           )}
         </HStack>
-      </Collapsible>
+      </DisclosureCard>
     </VStack>
   );
 }

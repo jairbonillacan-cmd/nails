@@ -7,12 +7,11 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Switch } from '@astryxdesign/core/Switch';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Repeat } from 'lucide-react';
-import { StatusTag } from '@/components/ui';
+import { StatusTag, DisclosureCard } from '@/components/ui';
 import { formatCurrency, formatDuration, formatTimeInTimezone } from '@/lib/format';
 import type { QuickSlotOption } from './NewBookingSlotStep';
 
@@ -80,8 +79,7 @@ export function NewBookingAdvancedSection({
     : null;
 
   return (
-    <Collapsible
-      className="ad-disclosure"
+    <DisclosureCard
       defaultIsOpen={false}
       trigger={
         <HStack gap={2} align="center" wrap="wrap">
@@ -228,6 +226,6 @@ export function NewBookingAdvancedSection({
           </SegmentedControl>
         </HStack>
       </VStack>
-    </Collapsible>
+    </DisclosureCard>
   );
 }
