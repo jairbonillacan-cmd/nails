@@ -10,6 +10,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { ArrowLeftRight, Banknote, CreditCard, Plus, Trash2 } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import type { InventoryItem, PaymentSplitMethod, StaffMember } from '@/lib/types';
@@ -107,33 +108,39 @@ export function PaymentSplitsEditor({
       {!isSplitMode ? (
         <VStack gap={2}>
           <Text weight="semibold">¿Cómo paga?</Text>
-          <section aria-label="Método de pago" className="ad-pay-grid">
+          <Grid columns={3} gap={2} role="group" aria-label="Método de pago">
             {QUICK_METHODS.map((option) => {
               const isSelected = singleMethod === option.value;
               return (
-                <button
+                <SelectableCard
                   key={option.value}
-                  type="button"
-                  className="ad-pay-tile"
-                  data-selected={isSelected ? 'true' : 'false'}
-                  aria-pressed={isSelected}
-                  disabled={submitting}
-                  onClick={() => onChangeSingleMethod(option.value)}
+                  label={option.label}
+                  isSelected={isSelected}
+                  isDisabled={submitting}
+                  onChange={() => onChangeSingleMethod(option.value)}
+                  padding={2}
+                  height="100%"
                 >
-                  {option.value === 'cash' ? (
-                    <Banknote size={22} aria-hidden="true" />
-                  ) : option.value === 'transfer' ? (
-                    <ArrowLeftRight size={22} aria-hidden="true" />
-                  ) : (
-                    <CreditCard size={22} aria-hidden="true" />
-                  )}
-                  <Text size="sm" weight="semibold" color="inherit">
-                    {option.label}
-                  </Text>
-                </button>
+                  <VStack gap={1.5} align="center" justify="center">
+                    {option.value === 'cash' ? (
+                      <Banknote size={22} aria-hidden="true" />
+                    ) : option.value === 'transfer' ? (
+                      <ArrowLeftRight size={22} aria-hidden="true" />
+                    ) : (
+                      <CreditCard size={22} aria-hidden="true" />
+                    )}
+                    <Text
+                      size="xsm"
+                      weight="semibold"
+                      color={isSelected ? 'accent' : 'primary'}
+                    >
+                      {option.label}
+                    </Text>
+                  </VStack>
+                </SelectableCard>
               );
             })}
-          </section>
+          </Grid>
         </VStack>
       ) : (
         <VStack gap={3}>
