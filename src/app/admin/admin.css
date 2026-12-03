@@ -20,8 +20,7 @@ html[data-astryx-theme='nails-admin'],
 .ad-embed-preview,
 .ad-pkg-card,
 .ad-alerts-popover,
-.ad-user-popover,
-.ad-status-tag {
+.ad-user-popover {
   --font-family-body: var(--font-admin-sans), 'Inter', system-ui, -apple-system, sans-serif;
   --font-family-heading: var(--font-admin-display), var(--font-admin-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
   --ad-side-bg: light-dark(#FFFFFF, #09090B);
@@ -897,106 +896,6 @@ html:has(.ad-login-wrap) {
   line-height: 1.25;
   letter-spacing: -0.018em;
   text-wrap: balance;
-}
-
-.ad-status-tag {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-on-light) 5%, var(--color-background-surface)),
-    color-mix(in srgb, var(--color-on-dark) 9%, var(--color-background-surface))
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-on-light) 12%, transparent),
-    color-mix(in srgb, var(--color-on-dark) 14%, transparent)
-  );
-  --ad-tag-fg: var(--color-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.15625rem 0.5625rem;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--ad-tag-border);
-  background: var(--ad-tag-bg);
-  color: var(--ad-tag-fg);
-  white-space: nowrap;
-  line-height: 1.25;
-  box-sizing: border-box;
-}
-
-.ad-status-tag[data-size='md'] {
-  padding: 0.25rem 0.6875rem;
-}
-
-.ad-status-tag .astryx-text {
-  line-height: 1.25;
-}
-
-.ad-status-tag[data-tone='neutral'] {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-on-light) 5%, var(--color-background-surface)),
-    color-mix(in srgb, var(--color-on-dark) 9%, var(--color-background-surface))
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-on-light) 12%, transparent),
-    color-mix(in srgb, var(--color-on-dark) 14%, transparent)
-  );
-  --ad-tag-fg: var(--color-text-secondary);
-}
-
-.ad-status-tag[data-tone='success'] {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-success-muted) 45%, var(--color-background-surface)),
-    var(--color-success-muted)
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-border-success) 72%, transparent),
-    color-mix(in srgb, var(--color-border-success) 38%, transparent)
-  );
-  --ad-tag-fg: var(--color-on-success-muted);
-}
-
-.ad-status-tag[data-tone='warning'] {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-warning-muted) 45%, var(--color-background-surface)),
-    var(--color-warning-muted)
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-border-warning) 75%, transparent),
-    color-mix(in srgb, var(--color-border-warning) 40%, transparent)
-  );
-  --ad-tag-fg: var(--color-on-warning-muted);
-}
-
-.ad-status-tag[data-tone='danger'] {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-error-muted) 52%, var(--color-background-surface)),
-    var(--color-error-muted)
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-border-error) 75%, transparent),
-    color-mix(in srgb, var(--color-border-error) 40%, transparent)
-  );
-  --ad-tag-fg: var(--color-on-error-muted);
-}
-
-.ad-status-tag[data-tone='info'] {
-  --ad-tag-bg: light-dark(
-    color-mix(in srgb, var(--color-info-muted) 50%, var(--color-background-surface)),
-    var(--color-info-muted)
-  );
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-border-info) 72%, transparent),
-    color-mix(in srgb, var(--color-border-info) 38%, transparent)
-  );
-  --ad-tag-fg: var(--color-on-info-muted);
-}
-
-.ad-status-tag[data-tone='accent'] {
-  --ad-tag-bg: var(--ad-cherry-soft);
-  --ad-tag-border: light-dark(
-    color-mix(in srgb, var(--color-accent) 26%, transparent),
-    color-mix(in srgb, var(--color-accent) 34%, transparent)
-  );
-  --ad-tag-fg: var(--color-text-accent);
 }
 
 .ad-task {
