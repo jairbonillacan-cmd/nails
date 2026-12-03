@@ -3033,20 +3033,6 @@ input.ad-pin-input,
   border-color: var(--color-accent);
 }
 
-.ad-skeleton[data-size='line'] { height: 0.875rem; border-radius: var(--radius-full); }
-.ad-skeleton[data-size='avatar'] { width: 2.75rem; height: 2.75rem; border-radius: var(--radius-full); flex: 0 0 auto; }
-.ad-skeleton[data-size='slot'] { height: 3.5rem; border-radius: 1rem; }
-.ad-skeleton[data-width='short'] { width: 38%; }
-.ad-skeleton[data-width='mid'] { width: 64%; }
-.ad-skeleton[data-width='long'] { width: 88%; }
-
-.rb-skeleton-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.5rem;
-  min-width: 0;
-}
-
 .sk-card[data-variant='kpi'] {
   border-radius: 0.75rem;
   padding: 0.875rem 1rem;
@@ -3832,10 +3818,6 @@ input.ad-pin-input,
     bottom: calc(4.25rem + env(safe-area-inset-bottom));
     z-index: 25;
     padding-bottom: 0.75rem;
-  }
-
-  .rb-skeleton-slots {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .ad-login-frame {
