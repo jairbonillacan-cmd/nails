@@ -8,6 +8,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Token } from '@astryxdesign/core/Token';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { Banner } from '@astryxdesign/core/Banner';
+import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat';
 import {
   AlertCircle,
   Bot,
@@ -151,131 +153,99 @@ export function WhatsAppMessageTimeline({
               const isRetrying = retryingMessageId === msg.id;
               const timeIso = msg.sentAt ?? msg.createdAt;
               const timeLabel = formatTimeInTimezone(timeIso, timezone, false);
+              const sender = dir === 'inbound' ? 'assistant' : dir === 'system' ? 'system' : 'user';
+              const templateTitle =
+                msg.templateName || msg.templateTriggerKey
+                  ? resolveWhatsAppTemplateFriendlyTitle(msg.templateTriggerKey, msg.templateName)
+                  : null;
+
+              const header =
+                dir === 'echo' ? (
+                  <HStack gap={1} align="center">
+                    <Smartphone size={12} aria-hidden="true" />
+                    <Text type="supporting" color="secondary" weight="semibold">
+                      Enviado desde celular
+                    </Text>
+                  </HStack>
+                ) : dir === 'bot' ? (
+                  <HStack gap={1.5} align="center" wrap="wrap">
+                    <HStack gap={1} align="center">
+                      <Bot size={12} aria-hidden="true" />
+                      <Text type="supporting" color="secondary" weight="semibold">
+                        Automático
+                      </Text>
+                    </HStack>
+                    {templateTitle ? <Token size="sm" label={templateTitle} /> : null}
+                  </HStack>
+                ) : dir === 'outbound' && templateTitle ? (
+                  <HStack gap={1.5} align="center" wrap="wrap">
+                    <HStack gap={1} align="center">
+                      <FileText size={12} aria-hidden="true" />
+                      <Text type="supporting" color="secondary" weight="semibold">
+                        Mensaje preaprobado
+                      </Text>
+                    </HStack>
+                    <Token size="sm" label={templateTitle} />
+                  </HStack>
+                ) : dir === 'outbound' && msg.senderName ? (
+                  <Text type="supporting" color="secondary" weight="semibold">
+                    {msg.senderName}
+                  </Text>
+                ) : undefined;
+
+              const metadata = (
+                <HStack justify={sender === 'user' ? 'end' : 'start'} align="center" gap={1.5}>
+                  {msg.deliveryMode === 'demo' ? (
+                    <Text type="supporting" color="secondary">
+                      Prueba ·
+                    </Text>
+                  ) : null}
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {timeLabel}
+                  </Text>
+                  {dir !== 'inbound' && dir !== 'system' ? (
+                    <DeliveryStatusIndicator status={msg.deliveryStatus} />
+                  ) : null}
+                </HStack>
+              );
 
               return (
-                <HStack key={msg.id} className="ad-wa-bubble-row" data-dir={dir}>
-                  <VStack
-                    as="article"
-                    className="ad-wa-bubble"
-                    data-dir={dir}
-                    data-failed={isFailed ? 'true' : undefined}
-                    gap={1.5}
-                  >
-                    {dir === 'echo' ? (
-                      <HStack gap={1} align="center">
-                        <Smartphone size={12} aria-hidden="true" />
-                        <Text type="supporting" color="secondary" weight="semibold">
-                          Enviado desde celular
-                        </Text>
-                      </HStack>
-                    ) : dir === 'bot' ? (
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <HStack gap={1} align="center">
-                          <Bot size={12} aria-hidden="true" />
-                          <Text type="supporting" color="secondary" weight="semibold">
-                            Automático
-                          </Text>
-                        </HStack>
-                        {msg.templateName || msg.templateTriggerKey ? (
-                          <Token
-                            size="sm"
-                            label={resolveWhatsAppTemplateFriendlyTitle(
-                              msg.templateTriggerKey,
-                              msg.templateName,
-                            )}
-                          />
-                        ) : null}
-                      </HStack>
-                    ) : dir === 'outbound' && (msg.templateName || msg.templateTriggerKey) ? (
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <HStack gap={1} align="center">
-                          <FileText size={12} aria-hidden="true" />
-                          <Text type="supporting" color="secondary" weight="semibold">
-                            Mensaje preaprobado
-                          </Text>
-                        </HStack>
-                        <Token
-                          size="sm"
-                          label={resolveWhatsAppTemplateFriendlyTitle(
-                            msg.templateTriggerKey,
-                            msg.templateName,
-                          )}
-                        />
-                      </HStack>
-                    ) : dir === 'outbound' && msg.senderName ? (
-                      <Text type="supporting" color="secondary" weight="semibold">
-                        {msg.senderName}
-                      </Text>
-                    ) : null}
-
-                    <Text
-                      size="sm"
-                      textWrap="pretty"
-                      style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                    >
-                      {msg.bodyText}
-                    </Text>
-
-                    {isFailed ? (
-                      <HStack
-                        className="ad-wa-bubble-error"
-                        justify="between"
-                        align="center"
-                        gap={2}
-                        wrap="wrap"
+                <ChatMessage key={msg.id} sender={sender} density="compact">
+                  <ChatMessageBubble name={header} metadata={metadata}>
+                    <VStack gap={2}>
+                      <Text
+                        size="sm"
+                        textWrap="pretty"
+                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
                       >
-                        <HStack gap={1.5} align="center" style={{ minWidth: 0, flex: '1 1 10rem' }}>
-                          <Text
-                            as="span"
-                            color="inherit"
-                            aria-hidden="true"
-                            style={{ color: 'var(--color-text-error)', display: 'inline-flex' }}
-                          >
-                            <AlertCircle size={14} />
-                          </Text>
-                          <Text
-                            type="supporting"
-                            color="inherit"
-                            weight="medium"
-                            textWrap="pretty"
-                            style={{ color: 'var(--color-text-error)' }}
-                          >
-                            {msg.errorMessage
-                              ? humanizeError(
-                                  msg.errorMessage,
-                                  'No se pudo entregar este mensaje.',
-                                )
-                              : 'No se pudo entregar este mensaje.'}
-                          </Text>
-                        </HStack>
-                        <Button
-                          type="button"
-                          label={isRetrying ? 'Reintentando…' : 'Reintentar'}
-                          variant="secondary"
-                          size="sm"
-                          icon={<RotateCcw size={13} aria-hidden="true" />}
-                          isLoading={isRetrying}
-                          isDisabled={Boolean(retryingMessageId)}
-                          onClick={() => void onRetryMessage(msg.id)}
-                        />
-                      </HStack>
-                    ) : null}
-
-                    <HStack className="ad-wa-bubble-meta" justify="end" align="center" gap={1.5}>
-                      {msg.deliveryMode === 'demo' ? (
-                        <Text type="supporting" color="secondary">
-                          Prueba ·
-                        </Text>
-                      ) : null}
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {timeLabel}
+                        {msg.bodyText}
                       </Text>
-                      {dir !== 'inbound' && dir !== 'system' ? (
-                        <DeliveryStatusIndicator status={msg.deliveryStatus} />
+                      {isFailed ? (
+                        <Banner
+                          collapsible={false}
+                          status="error"
+                          title={
+                            msg.errorMessage
+                              ? humanizeError(msg.errorMessage, 'No se pudo entregar este mensaje.')
+                              : 'No se pudo entregar este mensaje.'
+                          }
+                          endContent={
+                            <Button
+                              type="button"
+                              label={isRetrying ? 'Reintentando…' : 'Reintentar'}
+                              variant="secondary"
+                              size="sm"
+                              icon={<RotateCcw size={13} aria-hidden="true" />}
+                              isLoading={isRetrying}
+                              isDisabled={Boolean(retryingMessageId)}
+                              onClick={() => void onRetryMessage(msg.id)}
+                            />
+                          }
+                        />
                       ) : null}
-                    </HStack>
-                  </VStack>
-                </HStack>
+                    </VStack>
+                  </ChatMessageBubble>
+                </ChatMessage>
               );
             })}
           </VStack>
