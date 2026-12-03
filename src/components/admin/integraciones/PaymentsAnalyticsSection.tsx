@@ -7,7 +7,6 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { ArrowRight, CreditCard, SlidersHorizontal } from 'lucide-react';
 import {
   CopyableField,
@@ -15,6 +14,7 @@ import {
   StatusTag,
   SurfaceCard,
   type StatusTagTone,
+  DisclosureCard,
 } from '@/components/ui';
 import { ajustesHref } from '@/lib/admin-links';
 import type {
@@ -165,8 +165,7 @@ export function PaymentsAnalyticsSection({
         </VStack>
       </SurfaceCard>
 
-      <Collapsible
-        className="ad-disclosure"
+      <DisclosureCard
         isOpen={isMoreOpen}
         onOpenChange={(next) => {
           setIsMoreOpen(next);
@@ -203,7 +202,7 @@ export function PaymentsAnalyticsSection({
             onToggleSmsChannel={onToggleSmsChannel}
           />
         ) : null}
-      </Collapsible>
+      </DisclosureCard>
     </VStack>
   );
 }

@@ -18,7 +18,6 @@ import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import {
   AlertTriangle,
   Award,
@@ -41,7 +40,7 @@ import {
 } from '@/lib/format';
 import type { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { BookingWithRelations, ClientProfile, ServicePackage } from '@/lib/types';
-import { InlineConfirm, StatusTag, SurfaceCard } from '@/components/ui';
+import { InlineConfirm, StatusTag, SurfaceCard, DisclosureCard } from '@/components/ui';
 import type { ClientNoShowStats } from './clientasActions';
 import {
   buildClientNewBookingUrl,
@@ -722,8 +721,7 @@ export function ClientProfileDialog({
                   </form>
 
                   {canManageClients ? (
-                    <Collapsible
-                      className="ad-disclosure"
+                    <DisclosureCard
                       defaultIsOpen={false}
                       trigger={
                         <HStack gap={2} align="center">
@@ -796,7 +794,7 @@ export function ClientProfileDialog({
                           </VStack>
                         ) : null}
                       </VStack>
-                    </Collapsible>
+                    </DisclosureCard>
                   ) : null}
                 </VStack>
               ) : null}

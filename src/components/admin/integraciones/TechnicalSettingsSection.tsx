@@ -8,7 +8,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { ArrowRight, BarChart3, Bell, Save, SlidersHorizontal } from 'lucide-react';
 import {
   ActionRow,
@@ -17,6 +16,7 @@ import {
   StatusTag,
   SurfaceCard,
   type StatusTagTone,
+  DisclosureCard,
 } from '@/components/ui';
 import { whatsappHref } from '@/lib/admin-links';
 import type {
@@ -264,8 +264,7 @@ export function TechnicalSettingsSection({
           }
         >
           <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
-            <Collapsible
-              className="ad-disclosure"
+            <DisclosureCard
               defaultIsOpen={false}
               trigger={
                 <HStack gap={2} align="center">
@@ -292,7 +291,7 @@ export function TechnicalSettingsSection({
                   monospace
                 />
               </VStack>
-            </Collapsible>
+            </DisclosureCard>
           </VStack>
         </SurfaceCard>
       </VStack>

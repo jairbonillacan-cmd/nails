@@ -8,7 +8,6 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Table, proportional } from '@astryxdesign/core/Table';
 import { Token } from '@astryxdesign/core/Token';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Lock, Pencil, Trash2 } from 'lucide-react';
 import { agendaHref, clientasHref } from '@/lib/admin-links';
 import {
@@ -30,6 +29,7 @@ import {
   SurfaceCard,
   WideRows,
   type FilterPillOption,
+  DisclosureCard,
 } from '@/components/ui';
 import {
   isCashEntryEditable,
@@ -413,8 +413,7 @@ export function CajaMovementsSection({
       </SurfaceCard>
 
       {splitDetails.length > 0 ? (
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           defaultIsOpen={false}
           trigger={
             <HStack justify="between" align="center" gap={2} width="100%">
@@ -517,7 +516,7 @@ export function CajaMovementsSection({
               </RowCard>
             ))}
           </NarrowCards>
-        </Collapsible>
+        </DisclosureCard>
       ) : null}
     </VStack>
   );

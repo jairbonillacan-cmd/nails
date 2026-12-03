@@ -5,10 +5,9 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Link } from '@astryxdesign/core/Link';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { formatDateShortInTimezone, formatPhoneDisplay } from '@/lib/format';
 import type { CampaignDispatchLog, ClientProfile } from '@/lib/types';
-import { ActionRow, StatusTag } from '@/components/ui';
+import { ActionRow, StatusTag, DisclosureCard } from '@/components/ui';
 import {
   formatCampaignPreviewDisplay,
   formatInstagramDisplay,
@@ -31,8 +30,7 @@ export function ClientRetentionHistorySection({
   return (
     <>
       {canManageClients && recentDispatches.length > 0 ? (
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           defaultIsOpen={false}
           trigger={
             <HStack justify="between" align="center" gap={2} width="100%">
@@ -75,12 +73,11 @@ export function ClientRetentionHistorySection({
               />
             ))}
           </VStack>
-        </Collapsible>
+        </DisclosureCard>
       ) : null}
 
       {returningClients.length > 0 ? (
-        <Collapsible
-          className="ad-disclosure"
+        <DisclosureCard
           defaultIsOpen={false}
           trigger={
             <HStack justify="between" align="center" gap={2} width="100%">
@@ -123,7 +120,7 @@ export function ClientRetentionHistorySection({
               />
             ))}
           </VStack>
-        </Collapsible>
+        </DisclosureCard>
       ) : null}
     </>
   );

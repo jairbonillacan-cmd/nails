@@ -13,7 +13,6 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
@@ -32,6 +31,7 @@ import {
   type BlockTimePrefill,
 } from './blockTimePayload';
 import { DAYS } from './scheduleConstants';
+import { DisclosureCard } from '@/components/ui';
 
 export type { BlockTimePrefill } from './blockTimePayload';
 
@@ -487,8 +487,7 @@ function BlockTimeFormBody({
         ) : (
           <>
             <Divider />
-            <Collapsible
-              className="ad-disclosure"
+            <DisclosureCard
               defaultIsOpen={false}
               trigger={
                 <Text weight="semibold" size="sm">
@@ -514,7 +513,7 @@ function BlockTimeFormBody({
                   />
                 ) : null}
               </VStack>
-            </Collapsible>
+            </DisclosureCard>
           </>
         )}
       </VStack>

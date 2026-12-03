@@ -12,14 +12,13 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { Selector } from '@astryxdesign/core/Selector';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Clock } from 'lucide-react';
 import type { Service, StaffMember } from '@/lib/types';
-import { StatusTag } from '@/components/ui';
+import { StatusTag, DisclosureCard } from '@/components/ui';
 import {
   formatCurrency,
   formatDateShortInTimezone,
@@ -192,8 +191,7 @@ export function QuickSlotFinderDialog({
                 />
               </Grid>
 
-              <Collapsible
-                className="ad-disclosure"
+              <DisclosureCard
                 defaultIsOpen={cleanExtras.length > 0}
                 trigger={
                   <HStack gap={2} align="center">
@@ -221,7 +219,7 @@ export function QuickSlotFinderDialog({
                       ))}
                   </Grid>
                 </VStack>
-              </Collapsible>
+              </DisclosureCard>
 
               <HStack justify="between" align="center" wrap="wrap" gap={2}>
                 <SegmentedControl
