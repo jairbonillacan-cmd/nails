@@ -23,8 +23,12 @@ import type { CashRegisterEntry } from '@/lib/types';
 import {
   EmptyStateCard,
   FilterPillBar,
+  NarrowCards,
+  RowCard,
+  RowCardFooter,
   StatusTag,
   SurfaceCard,
+  WideRows,
   type FilterPillOption,
 } from '@/components/ui';
 import {
@@ -136,7 +140,7 @@ export function CajaMovementsSection({
           </VStack>
         ) : (
           <>
-            <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+            <WideRows>
               <Table
                 idKey="id"
                 hasHover
@@ -281,9 +285,9 @@ export function CajaMovementsSection({
                     : []),
                 ]}
               />
-            </VStack>
+            </WideRows>
 
-            <VStack className="ad-caja-mobile-cards" gap={3}>
+            <NarrowCards>
               {filteredEntries.map((entry) => {
                 const editable = isCashEntryEditable(entry);
                 const bookingMeta = entry.bookingId
@@ -293,7 +297,7 @@ export function CajaMovementsSection({
                   ? getDateKeyInTimezone(new Date(bookingMeta.startAt), tz)
                   : undefined;
                 return (
-                  <VStack key={entry.id} className="ad-caja-mcard" gap={2}>
+                  <RowCard key={entry.id} gap={2}>
                     <HStack justify="between" align="start" gap={2}>
                       <VStack gap={0.5} className="rb-grow">
                         <Text weight="semibold">{entry.description}</Text>
@@ -322,12 +326,12 @@ export function CajaMovementsSection({
                       </VStack>
                     </HStack>
 
+                    <RowCardFooter>
                     <HStack
                       justify="between"
                       align="center"
                       gap={2}
                       wrap="wrap"
-                      className="ad-caja-mcard-foot"
                     >
                       <Text type="supporting" color="secondary">
                         Registró: {entry.recordedBy}
@@ -399,10 +403,11 @@ export function CajaMovementsSection({
                         ) : null}
                       </HStack>
                     </HStack>
-                  </VStack>
+                    </RowCardFooter>
+                  </RowCard>
                 );
               })}
-            </VStack>
+            </NarrowCards>
           </>
         )}
       </SurfaceCard>
@@ -420,7 +425,7 @@ export function CajaMovementsSection({
             </HStack>
           }
         >
-          <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0} paddingBlockStart={2}>
+          <WideRows paddingBlockStart={2}>
             <Table
               idKey="id"
               hasHover
@@ -479,11 +484,11 @@ export function CajaMovementsSection({
                 },
               ]}
             />
-          </VStack>
+          </WideRows>
 
-          <VStack className="ad-caja-mobile-cards ad-caja-mobile-cards-flush" gap={3}>
+          <NarrowCards isFlush>
             {splitDetails.map((row) => (
-              <VStack key={row.id} className="ad-caja-mcard" gap={1.5}>
+              <RowCard key={row.id} gap={1.5}>
                 <HStack justify="between" align="start" gap={2}>
                   <VStack gap={0} className="rb-grow">
                     <Text weight="semibold">{row.clientName}</Text>
@@ -509,9 +514,9 @@ export function CajaMovementsSection({
                     </Text>
                   ) : null}
                 </HStack>
-              </VStack>
+              </RowCard>
             ))}
-          </VStack>
+          </NarrowCards>
         </Collapsible>
       ) : null}
     </VStack>

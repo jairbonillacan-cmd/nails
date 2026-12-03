@@ -13,8 +13,14 @@ import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNa
 import {
   EmptyStateCard,
   FilterPillBar,
+  NarrowCards,
+  RowCard,
+  RowCardCell,
+  RowCardFooter,
+  RowCardGrid,
   StatusTag,
   SurfaceCard,
+  WideRows,
 } from '@/components/ui';
 import { CAJA_PERIOD_OPTIONS, type CajaPeriod } from './cajaMetrics';
 import {
@@ -128,7 +134,7 @@ export function CajaCommissionsTab({
           </VStack>
         ) : (
           <>
-            <VStack className="ad-table-scroll ad-caja-desktop-table" gap={0}>
+            <WideRows>
               <Table
                 idKey="id"
                 hasHover
@@ -241,11 +247,11 @@ export function CajaCommissionsTab({
                     : []),
                 ]}
               />
-            </VStack>
+            </WideRows>
 
-            <VStack className="ad-caja-mobile-cards" gap={3}>
+            <NarrowCards>
               {displayedCommissions.map((row) => (
-                <VStack key={row.id} className="ad-caja-mcard" gap={3}>
+                <RowCard key={row.id} gap={3}>
                   <HStack justify="between" align="center" gap={2} wrap="wrap">
                     <VStack gap={0}>
                       <Text weight="semibold">{row.name}</Text>
@@ -256,24 +262,24 @@ export function CajaCommissionsTab({
                     <StatusTag tone="neutral" hasTabularNumbers label={`${row.percent}%`} />
                   </HStack>
 
-                  <VStack className="ad-caja-mcard-grid" gap={0}>
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                  <RowCardGrid>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Ventas
                       </Text>
                       <Text weight="semibold" hasTabularNumbers>
                         {formatCurrency(row.sales, currency)}
                       </Text>
-                    </VStack>
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                    </RowCardCell>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Comisión
                       </Text>
                       <Text weight="semibold" hasTabularNumbers>
                         {formatCurrency(row.commission, currency)}
                       </Text>
-                    </VStack>
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                    </RowCardCell>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Propinas
                       </Text>
@@ -287,19 +293,20 @@ export function CajaCommissionsTab({
                           {formatCurrency(row.splitTipsCents, currency)}
                         </Text>
                       ) : null}
-                    </VStack>
-                    <VStack className="ad-caja-mcard-cell" gap={0.5}>
+                    </RowCardCell>
+                    <RowCardCell>
                       <Text type="supporting" color="secondary">
                         Total a entregar
                       </Text>
                       <Text weight="bold" hasTabularNumbers>
                         {formatCurrency(row.totalPayout, currency)}
                       </Text>
-                    </VStack>
-                  </VStack>
+                    </RowCardCell>
+                  </RowCardGrid>
 
                   {showAdminActions ? (
-                    <HStack gap={2} wrap="wrap" className="ad-caja-mcard-foot">
+                    <RowCardFooter>
+                    <HStack gap={2} wrap="wrap">
                       <Button
                         type="button"
                         label="Editar %"
@@ -321,10 +328,11 @@ export function CajaCommissionsTab({
                         />
                       ) : null}
                     </HStack>
+                    </RowCardFooter>
                   ) : null}
-                </VStack>
+                </RowCard>
               ))}
-            </VStack>
+            </NarrowCards>
           </>
         )}
       </SurfaceCard>
