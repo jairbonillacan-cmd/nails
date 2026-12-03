@@ -540,6 +540,11 @@ export const nailsAdminTheme = {
       "base": {
         "border": "1px solid var(--color-border-emphasized)"
       }
+    },
+    "selectable-card": {
+      "variant:muted": {
+        "border": "1px solid var(--color-border)"
+      }
     }
   },
   __onDark: {

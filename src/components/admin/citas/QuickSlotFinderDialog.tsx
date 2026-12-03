@@ -16,6 +16,7 @@ import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Clock } from 'lucide-react';
 import type { Service, StaffMember } from '@/lib/types';
 import { StatusTag } from '@/components/ui';
@@ -27,6 +28,8 @@ import {
 import { computeCatalogSelectionTotals } from './NewBookingServiceStep';
 import type { QuickSlotOption } from './NewBookingSlotStep';
 import { useNewBookingSlots } from './useNewBookingSlots';
+
+const SLOT_SKELETONS = [0, 1, 2, 3, 4, 5] as const;
 
 interface QuickSlotSelection {
   serviceId: string;
@@ -260,19 +263,13 @@ export function QuickSlotFinderDialog({
                   aria-busy="true"
                 >
                   <Text className="rb-sr-only">Buscando horarios libres...</Text>
-                  <VStack
-                    className="ad-skeleton"
-                    data-size="line"
-                    data-width="short"
-                    aria-hidden="true"
-                  />
-                  <VStack className="rb-skeleton-slots" gap={0} aria-hidden="true">
-                    <VStack className="ad-skeleton" data-size="slot" />
-                    <VStack className="ad-skeleton" data-size="slot" />
-                    <VStack className="ad-skeleton" data-size="slot" />
-                    <VStack className="ad-skeleton" data-size="slot" />
-                    <VStack className="ad-skeleton" data-size="slot" />
-                    <VStack className="ad-skeleton" data-size="slot" />
+                  <VStack gap={3} aria-hidden="true">
+                    <Skeleton width="38%" height={14} radius="rounded" />
+                    <Grid columns={{ minWidth: 104 }} gap={2}>
+                      {SLOT_SKELETONS.map((index) => (
+                        <Skeleton key={index} height={56} radius={4} index={index} />
+                      ))}
+                    </Grid>
                   </VStack>
                 </VStack>
               ) : groupedSlots.length === 0 ? (
