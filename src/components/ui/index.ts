@@ -10,6 +10,7 @@ export {
 } from './StatusTag';
 export { EmptyStateCard } from './EmptyStateCard';
 export { DisclosureCard } from './DisclosureCard';
+export { TaskIcon } from './TaskIcon';
 export { CopyableField } from './CopyableField';
 export { ActionRow } from './ActionRow';
 export { ConfirmActionDialog } from './ConfirmActionDialog';

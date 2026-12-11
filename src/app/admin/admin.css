@@ -592,22 +592,6 @@ html:has(.ad-login-wrap) {
   border-top: 0;
 }
 
-.ad-task-icon {
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: 0 0 2.25rem;
-  border-radius: var(--radius-container);
-  border: 1px solid var(--ad-border-soft);
-  background: var(--color-background-surface);
-  color: var(--color-text-secondary);
-}
-
-.ad-task-icon:is([data-tone='warning'], [data-tone='accent']) {
-  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--ad-border-soft));
-  background: var(--ad-cherry-soft);
-  color: var(--color-text-accent);
-}
-
 .ad-done-circle {
   width: 2.25rem;
   height: 2.25rem;
