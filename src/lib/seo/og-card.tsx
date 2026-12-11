@@ -14,10 +14,10 @@ const OG_PALETTES: Record<PublicPalette, { paper: string; ink: string; muted: st
     rule: 'rgba(249, 243, 242, 0.22)',
   },
   monochrome: {
-    paper: '#131010',
-    ink: '#f7f5f3',
-    muted: 'rgba(247, 245, 243, 0.66)',
-    rule: 'rgba(247, 245, 243, 0.2)',
+    paper: '#0E0D0C',
+    ink: '#FAF9F7',
+    muted: 'rgba(250, 249, 247, 0.68)',
+    rule: 'rgba(250, 249, 247, 0.2)',
   },
 };
 

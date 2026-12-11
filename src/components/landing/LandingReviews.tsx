@@ -59,16 +59,15 @@ export function LandingReviews({
           <VStack gap={1} align="center" style={{ flex: '1 1 13rem', minWidth: 0, textAlign: 'center' }}>
             {summary.count > 0 ? (
               <>
-                <Text weight="bold" size="xl">EXCELENTE</Text>
-                <VStack className="lk-cereza-text" role="img" aria-label={`${average} de 5 estrellas`}>
-                  <Text size="3xl" color="inherit" aria-hidden="true">★★★★★</Text>
+                <Text className="lk-serif lk-rating-num" color="inherit" hasTabularNumbers>
+                  {average}
+                </Text>
+                <VStack className="lk-cereza-text lk-review-stars" role="img" aria-label={`${average} de 5 estrellas`}>
+                  <Text size="2xl" color="inherit" aria-hidden="true">★★★★★</Text>
                 </VStack>
-                <Text hasTabularNumbers>
-                  {average} ·{' '}
-                  <Text weight="bold" hasTabularNumbers>
-                    {summary.count} {summary.count === 1 ? 'reseña' : 'reseñas'}
-                  </Text>{' '}
-                  en Google
+                <Text weight="semibold" size="base">Excelente</Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {summary.count} {summary.count === 1 ? 'reseña' : 'reseñas'} en Google
                 </Text>
               </>
             ) : (
@@ -104,7 +103,7 @@ export function LandingReviews({
                         </Text>
                       </VStack>
                     </HStack>
-                    <VStack className="lk-cereza-text" role="img" aria-label={`${review.rating} de 5 estrellas`}>
+                    <VStack className="lk-cereza-text lk-review-stars" role="img" aria-label={`${review.rating} de 5 estrellas`}>
                       <Text color="inherit" aria-hidden="true">
                         {'★'.repeat(review.rating)}
                       </Text>

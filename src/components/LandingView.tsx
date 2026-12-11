@@ -84,6 +84,7 @@ export function LandingView({
   ];
   const marquee = landing.marqueeItems.length > 0 ? landing.marqueeItems : autoMarquee;
   const ratingLabel = reviewsSummary.average.toFixed(1);
+  const cityShort = (settings.city || 'Puebla').split(',')[0]?.trim() || 'Puebla';
   const safeMapsUrl =
     resolveSafeHttpsHref(settings.mapsUrl) ??
     `https://maps.google.com/?q=${encodeURIComponent(settings.address || settings.city || 'Puebla Mexico')}`;
@@ -115,9 +116,10 @@ export function LandingView({
         <VStack className="lk-marquee" role="note" aria-label={marquee.join('. ')}>
           <HStack className="lk-marquee-track" aria-hidden="true">
             {[...marquee, ...marquee, ...marquee, ...marquee].map((item, index) => (
-              <Text key={`${item}-${index}`} color="inherit">
-                {item}  ✿
-              </Text>
+              <HStack key={`${item}-${index}`} gap={3} align="center">
+                <Text color="inherit">{item}</Text>
+                <Text color="inherit" className="lk-cherry-dot" aria-hidden="true">·</Text>
+              </HStack>
             ))}
           </HStack>
         </VStack>
@@ -141,6 +143,11 @@ export function LandingView({
             />
             <VStack className="lk-hero-scrim" aria-hidden="true" />
             <VStack gap={5} className="lk-hero-content">
+              <HStack gap={2} align="center" className="lk-hero-kicker">
+                <Text color="inherit">{cityShort}</Text>
+                <Text color="inherit" className="lk-cherry-dot" aria-hidden="true">·</Text>
+                <Text color="inherit">Studio privado de uñas</Text>
+              </HStack>
               <Heading level={1} id="hero-t" color="inherit" className="lk-serif lk-h1">
                 {landing.heroTitle}
               </Heading>
@@ -154,7 +161,7 @@ export function LandingView({
                   label={landing.heroPrimaryCta}
                   variant="primary"
                   size="lg"
-                  className="fx-press"
+                  className="lk-hero-primary fx-press"
                   href="/reservar"
                 />
                 {secondaryCtaHref ? (

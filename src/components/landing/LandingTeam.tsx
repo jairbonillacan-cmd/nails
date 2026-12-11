@@ -46,7 +46,7 @@ export function LandingTeam({
   const desktopMiddleIndex = Math.floor(orderedStaff.length / 2);
 
   return (
-    <VStack as="section" id="equipo" aria-labelledby="equipo-t" className="lk-cereza">
+    <VStack as="section" id="equipo" aria-labelledby="equipo-t" className="lk-cereza lk-team-section">
       <WaveTop />
       <img
         className="lk-watermark"
@@ -119,7 +119,8 @@ export function LandingTeam({
                     decoding="async"
                   />
                   <Text className="lk-artist-chip" color="inherit">
-                    ✿ {roleLabel}
+                    <Text color="inherit" className="lk-cherry-dot" aria-hidden="true">•</Text>
+                    {roleLabel}
                   </Text>
                   <Text
                     color="inherit"

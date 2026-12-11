@@ -24,7 +24,7 @@ export function LandingFaq({
   whatsappUrl,
 }: LandingFaqProps) {
   return (
-    <VStack as="section" id="preguntas" aria-labelledby="preguntas-t" className="lk-cereza">
+    <VStack as="section" id="preguntas" aria-labelledby="preguntas-t" className="lk-cereza lk-faq-section">
       <WaveTop />
       <img
         className="lk-watermark"

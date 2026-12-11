@@ -196,7 +196,7 @@ export function createInitialDemoDatabase(): DemoDatabase {
       defaultPublicMode: 'light',
       defaultAdminMode: 'system',
       cornerStyle: 'soft',
-      publicPalette: 'laikona',
+      publicPalette: 'monochrome',
       defaultBookingLayout: 'month',
       enabledBookingLayouts: ['month', 'week', 'column'],
       lockTimezone: true,

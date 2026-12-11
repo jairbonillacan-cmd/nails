@@ -89,7 +89,7 @@ export function LandingNav({
           </li>
         </HStack>
         <HStack gap={1.5} align="center">
-          <Button label="Agendar" variant="primary" className="fx-press" href="/reservar" />
+          <Button label="Agendar" variant="primary" className="lk-nav-cta fx-press" href="/reservar" />
           <Button
             label="Abrir menú"
             variant="secondary"

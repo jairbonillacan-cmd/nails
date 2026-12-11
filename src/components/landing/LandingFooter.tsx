@@ -3,6 +3,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { BrandIcon } from '@/components/brand/BrandIcon';
 import { resolveSafeHttpsHref } from '@/lib/contracts';
 import type { ResolvedLandingSections } from '@/lib/landing-config';
 import { WaveTop } from './LandingParts';
@@ -76,6 +77,7 @@ export function LandingFooter({
               style={{ width: 'min(27.5rem, 80vw)', maxHeight: '7.5rem', objectFit: 'contain', height: 'auto' }}
             />
             <img
+              className="lk-footer-curve"
               src={LANDING_ASSETS.curvePorcelain}
               alt=""
               aria-hidden="true"
@@ -124,18 +126,11 @@ export function LandingFooter({
           <VStack gap={0}>
             <Text color="inherit" className="lk-eyebrow lk-soft">Síguenos</Text>
             <a className="lk-footer-link" href={safeInstagramUrl} target="_blank" rel="noopener noreferrer">
-              <img
-                src={LANDING_ASSETS.iconInstagramLight}
-                alt=""
-                aria-hidden="true"
-                width={18}
-                height={18}
-                loading="lazy"
-                decoding="async"
-              />
+              <BrandIcon name="instagram" size={1.15} />
               Instagram
             </a>
             <a className="lk-footer-link" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+              <BrandIcon name="whatsapp" size={1.15} />
               WhatsApp
             </a>
           </VStack>

@@ -1,7 +1,6 @@
 const SET = '/landing/sets';
 const ICON = '/landing/icons';
 const BRAND_ICON = '/landing/iconos/cereza';
-const BRAND_ICON_LIGHT = '/landing/iconos/blanco';
 
 export const LANDING_ASSETS = {
   logoWhite: '/landing/logo-simple-blanco.svg',
@@ -16,8 +15,6 @@ export const LANDING_ASSETS = {
   iconClock: `${BRAND_ICON}/horario.svg`,
   iconPin: `${BRAND_ICON}/ubicacion.svg`,
   iconMessage: `${BRAND_ICON}/contacto.svg`,
-  iconInstagram: `${BRAND_ICON}/instagram.svg`,
-  iconInstagramLight: `${BRAND_ICON_LIGHT}/instagram.svg`,
 } as const;
 
 export interface LandingCreation {
@@ -297,9 +294,9 @@ export const NAIL_SHAPES: ReadonlyArray<{ name: string; icon: string }> = [
 ];
 
 const STAFF_AVATARS = [
-  '/landing/avatar-cereza.webp',
-  '/landing/avatar-obsidiana.webp',
-  '/landing/avatar-marfil.webp',
+  '/landing/avatar-mono-1.webp',
+  '/landing/avatar-mono-2.webp',
+  '/landing/avatar-mono-3.webp',
 ] as const;
 
 export function staffAvatar(avatarUrl: string | null, index: number): string {

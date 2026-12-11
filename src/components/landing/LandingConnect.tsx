@@ -2,6 +2,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
+import { BrandIcon } from '@/components/brand/BrandIcon';
 import { INSTAGRAM_PHOTOS, LANDING_ASSETS, landingPhoto } from './landingContent';
 
 const INSTAGRAM_PHOTO_SIZES = '(max-width: 47.5rem) 46vw, 24vw';
@@ -28,7 +29,7 @@ export function LandingConnect({
       <VStack gap={6} align="center" className="lk-wrap">
         <VStack gap={2} align="center">
           <img
-            className="lk-pop"
+            className="lk-pop lk-connect-mark"
             src={LANDING_ASSETS.cherriesCereza}
             alt=""
             aria-hidden="true"
@@ -129,6 +130,7 @@ export function LandingConnect({
                 {instagramHandle}
               </Heading>
               <img
+                className="lk-connect-stroke"
                 src={LANDING_ASSETS.strokePorcelain}
                 alt=""
                 aria-hidden="true"
@@ -155,15 +157,7 @@ export function LandingConnect({
                   paddingInline: '1.75rem',
                 }}
               >
-                <img
-                  src={LANDING_ASSETS.iconInstagram}
-                  alt=""
-                  aria-hidden="true"
-                  width={20}
-                  height={20}
-                  loading="lazy"
-                  decoding="async"
-                />
+                <BrandIcon name="instagram" size={1.25} />
                 <Text weight="bold" color="inherit">
                   Seguir en Instagram
                 </Text>

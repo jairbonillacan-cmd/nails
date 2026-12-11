@@ -6,6 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { BrandIcon } from '@/components/brand/BrandIcon';
 import type { PublicGalleryItemDTO, PublicServiceDTO } from '@/lib/public-dto';
 import { SectionHeading, WaveBottom, WaveTop } from './LandingParts';
 import {
@@ -179,17 +180,7 @@ export function LandingCreations({
             variant="secondary"
             size="lg"
             className="lk-btn-outline fx-press"
-            icon={
-              <img
-                src={LANDING_ASSETS.iconInstagramLight}
-                alt=""
-                aria-hidden="true"
-                width={20}
-                height={20}
-                loading="lazy"
-                decoding="async"
-              />
-            }
+            icon={<BrandIcon name="instagram" size={1.25} />}
             href={instagramUrl}
             target="_blank"
             rel="noopener noreferrer"

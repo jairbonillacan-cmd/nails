@@ -67,7 +67,7 @@ export function LandingMenu({
       <VStack gap={6} className="lk-wrap">
         <HStack justify="between" align="end" wrap="wrap" gap={4}>
           <SectionHeading id="menu-t" title={title} align="start" />
-          <VStack className="lk-reveal-2" style={{ maxWidth: '100%', minWidth: 0 }}>
+          <VStack className="lk-menu-tabs lk-reveal-2" style={{ maxWidth: '100%', minWidth: 0 }}>
             <TabList value={selected} onChange={setSelected} size="lg">
               {visibleCategories.map((category) => (
                 <Tab key={category.id} value={category.id} label={category.name} />

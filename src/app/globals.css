@@ -117,23 +117,41 @@ html[data-astryx-theme]:not([data-astryx-theme='nails-admin']),
   --lk-ancho: 82.5rem;
 }
 
-html[data-palette='monochrome'] :is(.lk-root, .lk-portal) {
-  --color-accent: var(--color-on-light);
-  --color-accent-muted: color-mix(in srgb, var(--color-on-light) 12%, var(--color-on-dark));
-  --color-text-accent: var(--color-on-light);
-  --color-icon-accent: var(--color-on-light);
-  --color-on-accent: var(--color-on-dark);
-  --focus-outline-color: var(--color-on-light);
-  --color-background-body: var(--color-on-dark);
-  --color-background-muted: color-mix(in srgb, var(--color-on-light) 5%, var(--color-on-dark));
-  --lk-rosa: var(--color-on-dark);
-  --lk-tinte: color-mix(in srgb, var(--color-on-light) 8%, var(--color-on-dark));
-  --lk-suave: color-mix(in srgb, var(--color-on-light) 22%, var(--color-on-dark));
-  --lk-sombra: color-mix(in srgb, var(--color-on-light) 30%, transparent);
+html[data-palette='monochrome']:not([data-astryx-theme='nails-admin']) {
+  --lk-cereza: #0e0d0c;
+  --lk-scroll-thumb: color-mix(in oklab, #0e0d0c 22%, transparent);
+  --lk-scroll-thumb-hover: color-mix(in oklab, #0e0d0c 38%, transparent);
 }
 
-html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.svg'], [src*='trazo-cereza'], [src*='/iconos/cereza/']) {
-  filter: grayscale(1) brightness(0.15);
+html[data-palette='monochrome'] :is(.lk-root, .lk-portal) {
+  --color-accent: #0e0d0c;
+  --color-accent-muted: color-mix(in oklab, #0e0d0c 10%, #faf9f7);
+  --color-text-accent: #0e0d0c;
+  --color-icon-accent: #0e0d0c;
+  --color-on-accent: #faf9f7;
+  --color-on-light: #0e0d0c;
+  --color-on-dark: #faf9f7;
+  --focus-outline-color: #0e0d0c;
+  --color-background-body: #faf9f7;
+  --color-background-surface: #ffffff;
+  --color-background-muted: #f2f0eb;
+  --color-border: color-mix(in oklab, #0e0d0c 12%, transparent);
+  --lk-cereza: #0e0d0c;
+  --lk-tinta: #0e0d0c;
+  --lk-blanco: #faf9f7;
+  --lk-rosa: #faf9f7;
+  --lk-stone: #f2f0eb;
+  --lk-charcoal: #161514;
+  --lk-cherry: #8b1e2b;
+  --lk-cherry-bright: #d94c5d;
+  --lk-tinte: color-mix(in oklab, #0e0d0c 6%, #faf9f7);
+  --lk-suave: color-mix(in oklab, #0e0d0c 18%, #faf9f7);
+  --lk-linea: color-mix(in oklab, #0e0d0c 11%, transparent);
+  --lk-sombra: color-mix(in oklab, #0e0d0c 22%, transparent);
+}
+
+html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img[src*='/iconos/cereza/'] {
+  filter: grayscale(1) brightness(0.14);
 }
 
 .lk-root {

@@ -51,12 +51,11 @@ export function LandingVisit({
         <VStack
           gap={5}
           padding={6}
-          className="lk-card lk-reveal"
+          className="lk-card lk-visit-card lk-reveal"
           style={{
             flex: '1 1 20rem',
             minWidth: 0,
             maxWidth: '100%',
-            borderRadius: '2rem',
             boxSizing: 'border-box',
           }}
         >
@@ -128,7 +127,7 @@ export function LandingVisit({
               label="WhatsApp"
               variant="secondary"
               size="lg"
-              className="fx-press"
+              className="lk-btn-surface fx-press"
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -157,7 +156,7 @@ export function LandingVisit({
                   <MapPin size={26} />
                 </VStack>
                 <VStack gap={1.5} align="center" style={{ maxWidth: '28rem' }}>
-                  <Text color="accent" className="lk-eyebrow">
+                  <Text color="accent" className="lk-eyebrow lk-map-eyebrow">
                     Mapa interactivo
                   </Text>
                   <Text size="lg" weight="semibold" textWrap="balance">
@@ -181,7 +180,7 @@ export function LandingVisit({
                     label="Abrir en Google Maps"
                     variant="secondary"
                     size="lg"
-                    className="fx-press"
+                    className="lk-btn-surface fx-press"
                     href={safeMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
