@@ -279,16 +279,16 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
       noValidate
     >
       <VStack
-        gap={5}
-        className="fx-step-in fx-busy"
+        gap={4}
+        className="fx-step-in fx-busy rb-step-section rb-details-step"
         data-busy={props.isSubmitting ? 'true' : 'false'}
         aria-busy={props.isSubmitting ? 'true' : 'false'}
       >
-        <VStack gap={0.5}>
+        <VStack gap={0.5} className="rb-step-head">
           <Heading level={2} className="lk-serif rb-h2">
             Tus datos y apartar
           </Heading>
-          <Text color="secondary">
+          <Text color="secondary" className="rb-step-sub">
             Confirma tus datos y acepta el aviso de privacidad.
           </Text>
         </VStack>
@@ -482,24 +482,24 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
         ) : null}
 
         {!showCompactSummary ? (
-          <>
-            <VStack as="fieldset" gap={4} className="rb-fieldset rb-details-card fx-fade-up">
-              <legend className="rb-sr-only">Tus datos</legend>
-              {!profile && props.account.isEnabled ? (
-                <HStack align="center" className="rb-returning-row">
-                  <button
-                    type="button"
-                    className="rb-returning-trigger fx-press"
-                    disabled={props.isSubmitting}
-                    onClick={() => props.account.onOpenSignIn('signin', props.clientPhone)}
-                  >
-                    <BrandIcon name="whatsapp" size={1.125} />
-                    <Text color="inherit" weight="semibold" size="sm">
-                      ¿Ya viniste? Llena tus datos con WhatsApp
-                    </Text>
-                  </button>
-                </HStack>
-              ) : null}
+          <VStack as="fieldset" gap={3} className="rb-fieldset rb-details-card fx-fade-up">
+            <legend className="rb-sr-only">Tus datos</legend>
+            {!profile && props.account.isEnabled ? (
+              <HStack align="center" className="rb-returning-row">
+                <button
+                  type="button"
+                  className="rb-returning-trigger fx-press"
+                  disabled={props.isSubmitting}
+                  onClick={() => props.account.onOpenSignIn('signin', props.clientPhone)}
+                >
+                  <BrandIcon name="whatsapp" size={1.125} />
+                  <Text color="inherit" weight="semibold" size="sm">
+                    ¿Ya viniste? Llena tus datos con WhatsApp
+                  </Text>
+                </button>
+              </HStack>
+            ) : null}
+            <VStack className="rb-details-fields">
               <TextInput
                 ref={nameInputRef}
                 htmlName="clientName"
@@ -554,7 +554,11 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 statusVariant="detached"
               />
             </VStack>
+          </VStack>
+        ) : null}
 
+        <VStack className="rb-details-optionals" data-single={showCompactSummary ? 'true' : undefined}>
+          {!showCompactSummary ? (
             <ClientExtraDetailsBox
               clientInstagram={props.clientInstagram}
               clientEmail={props.clientEmail}
@@ -572,119 +576,122 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 props.onChangeClientBirthday(value);
               }}
             />
-          </>
-        ) : null}
+          ) : null}
 
-        <DesignDetailsSection
-          artistName={props.artistName}
-          clientNotes={props.clientNotes}
-          allowInspo={props.allowInspo}
-          inspoFile={props.inspoFile}
-          inspoDataUrl={props.inspoDataUrl}
-          isDisabled={props.isSubmitting}
-          onChangeClientNotes={props.onChangeClientNotes}
-          onChangeInspoFile={props.onChangeInspoFile}
-        />
-
-        <VStack gap={2} id="rb-privacy-consent">
-          <CheckboxInput
-            ref={privacyCheckboxRef}
-            htmlName="privacyConsentAccepted"
-            label="Acepto el Aviso de Privacidad"
-            description="Usamos tus datos solo para tu cita, tus recordatorios y tu anticipo."
-            value={props.privacyConsentAccepted}
-            onChange={props.onChangePrivacyConsent}
+          <DesignDetailsSection
+            artistName={props.artistName}
+            clientNotes={props.clientNotes}
+            allowInspo={props.allowInspo}
+            inspoFile={props.inspoFile}
+            inspoDataUrl={props.inspoDataUrl}
             isDisabled={props.isSubmitting}
-            isRequired
-            status={
-              props.privacyConsentError
-                ? { type: 'error', message: props.privacyConsentError }
-                : undefined
-            }
-          />
-          <Link
-            href="/aviso-de-privacidad"
-            target="_blank"
-            rel="noopener noreferrer"
-            isExternalLink
-            type="supporting"
-          >
-            Leer el Aviso de Privacidad
-          </Link>
-          <CheckboxInput
-            htmlName="marketingOptIn"
-            label="Avísame de mi retoque y en mi cumpleaños"
-            value={props.marketingOptIn}
-            onChange={props.onChangeMarketingOptIn}
-            isDisabled={props.isSubmitting}
-            isOptional
+            onChangeClientNotes={props.onChangeClientNotes}
+            onChangeInspoFile={props.onChangeInspoFile}
           />
         </VStack>
 
-        {props.eligiblePackages.length > 0 ? (
-          <SurfaceCard
-            tone="accent"
-            padded
-            headingLevel={3}
-            title="Tu paquete prepagado"
-            subtitle="Úsalo para cubrir tu servicio base y apartar sin anticipo"
-            icon={<PackageCheck size={16} aria-hidden="true" />}
-          >
-            <VStack gap={2}>
-              {props.eligiblePackages.map((pkg) => {
-                const isSelected = props.redeemClientPackageId === pkg.id;
-                const expiryText = pkg.expiresAt
-                  ? ` · Vence ${formatDateShortInTimezone(pkg.expiresAt, timezone)}`
-                  : '';
-                const sessionsLabel =
-                  pkg.remainingSessions === 1
-                    ? '1 sesión disponible'
-                    : `${pkg.remainingSessions} sesiones disponibles`;
-                return (
-                  <Switch
-                    key={pkg.id}
-                    label={`Usar 1 sesión de ${pkg.packageName}`}
-                    description={`Tienes ${sessionsLabel}${expiryText}.`}
-                    value={isSelected}
-                    isDisabled={props.isSubmitting}
-                    onChange={(checked) =>
-                      props.onChangeRedeemClientPackageId(checked ? pkg.id : null)
-                    }
-                  />
-                );
-              })}
-            </VStack>
-          </SurfaceCard>
-        ) : null}
+        <VStack className="rb-details-bottom">
+          <VStack gap={2} id="rb-privacy-consent" className="rb-details-consent">
+            <CheckboxInput
+              ref={privacyCheckboxRef}
+              htmlName="privacyConsentAccepted"
+              label="Acepto el Aviso de Privacidad"
+              description="Usamos tus datos solo para tu cita, tus recordatorios y tu anticipo."
+              value={props.privacyConsentAccepted}
+              onChange={props.onChangePrivacyConsent}
+              isDisabled={props.isSubmitting}
+              isRequired
+              status={
+                props.privacyConsentError
+                  ? { type: 'error', message: props.privacyConsentError }
+                  : undefined
+              }
+            />
+            <Link
+              href="/aviso-de-privacidad"
+              target="_blank"
+              rel="noopener noreferrer"
+              isExternalLink
+              type="supporting"
+            >
+              Leer el Aviso de Privacidad
+            </Link>
+            <CheckboxInput
+              htmlName="marketingOptIn"
+              label="Avísame de mi retoque y en mi cumpleaños"
+              value={props.marketingOptIn}
+              onChange={props.onChangeMarketingOptIn}
+              isDisabled={props.isSubmitting}
+              isOptional
+            />
+            <Text type="supporting" color="secondary" className="rb-details-policy">
+              {props.settings.cancellationPolicyText}
+            </Text>
+          </VStack>
 
-        {showDepositCard ? (
-          <DepositCard
-            settings={props.settings}
-            depositAmountCents={props.depositAmountCents}
-          />
-        ) : null}
+          <VStack gap={3} className="rb-details-payment">
+            {props.eligiblePackages.length > 0 ? (
+              <SurfaceCard
+                tone="accent"
+                padded
+                headingLevel={3}
+                title="Tu paquete prepagado"
+                subtitle="Úsalo para cubrir tu servicio base y apartar sin anticipo"
+                icon={<PackageCheck size={16} aria-hidden="true" />}
+              >
+                <VStack gap={2}>
+                  {props.eligiblePackages.map((pkg) => {
+                    const isSelected = props.redeemClientPackageId === pkg.id;
+                    const expiryText = pkg.expiresAt
+                      ? ` · Vence ${formatDateShortInTimezone(pkg.expiresAt, timezone)}`
+                      : '';
+                    const sessionsLabel =
+                      pkg.remainingSessions === 1
+                        ? '1 sesión disponible'
+                        : `${pkg.remainingSessions} sesiones disponibles`;
+                    return (
+                      <Switch
+                        key={pkg.id}
+                        label={`Usar 1 sesión de ${pkg.packageName}`}
+                        description={`Tienes ${sessionsLabel}${expiryText}.`}
+                        value={isSelected}
+                        isDisabled={props.isSubmitting}
+                        onChange={(checked) =>
+                          props.onChangeRedeemClientPackageId(checked ? pkg.id : null)
+                        }
+                      />
+                    );
+                  })}
+                </VStack>
+              </SurfaceCard>
+            ) : null}
 
-        {!props.redeemClientPackageId ? (
-          <CouponRedeemBox
-            currency={props.settings.currency}
-            couponInput={props.couponInput}
-            appliedCoupon={props.appliedCoupon}
-            couponError={props.couponError}
-            couponLoading={props.couponLoading}
-            isDisabled={props.isSubmitting}
-            onChangeCouponInput={props.onChangeCouponInput}
-            onApplyCoupon={props.onApplyCoupon}
-            onRemoveCoupon={props.onRemoveCoupon}
-          />
-        ) : null}
+            {showDepositCard ? (
+              <DepositCard
+                settings={props.settings}
+                depositAmountCents={props.depositAmountCents}
+              />
+            ) : null}
 
-        {props.showTurnstile && props.turnstileContainerRef ? (
-          <VStack ref={props.turnstileContainerRef} align="center" />
-        ) : null}
+            {!props.redeemClientPackageId ? (
+              <CouponRedeemBox
+                currency={props.settings.currency}
+                couponInput={props.couponInput}
+                appliedCoupon={props.appliedCoupon}
+                couponError={props.couponError}
+                couponLoading={props.couponLoading}
+                isDisabled={props.isSubmitting}
+                onChangeCouponInput={props.onChangeCouponInput}
+                onApplyCoupon={props.onApplyCoupon}
+                onRemoveCoupon={props.onRemoveCoupon}
+              />
+            ) : null}
 
-        <Text type="supporting" color="secondary">
-          {props.settings.cancellationPolicyText}
-        </Text>
+            {props.showTurnstile && props.turnstileContainerRef ? (
+              <VStack ref={props.turnstileContainerRef} align="center" />
+            ) : null}
+          </VStack>
+        </VStack>
       </VStack>
     </form>
   );

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  ALL_WHATSAPP_TEMPLATE_TRIGGERS,
   buildMetaTemplateCreationPayload,
   buildWhatsAppTemplatePayload,
   DEFAULT_WHATSAPP_MONTHLY_QUOTA,
@@ -9,14 +8,15 @@ import {
   getOfficialWhatsAppTemplateSpec,
   getWhatsAppMonthKey,
   OFFICIAL_WHATSAPP_TEMPLATES,
-  parseInboundAttendanceIntent,
   sanitizeWhatsAppTemplateParameter,
   selectWhatsAppDeliveryMode,
   type WhatsAppQuotaAlertLevel,
   type WhatsAppTemplateTriggerKey,
 } from './whatsapp-templates';
 
-const ALL_TRIGGERS: WhatsAppTemplateTriggerKey[] = [...ALL_WHATSAPP_TEMPLATE_TRIGGERS];
+const ALL_TRIGGERS: WhatsAppTemplateTriggerKey[] = OFFICIAL_WHATSAPP_TEMPLATES.map(
+  (spec) => spec.triggerKey,
+);
 
 const triggerArb = fc.constantFrom(...ALL_TRIGGERS);
 const alertLevelArb = fc.constantFrom<WhatsAppQuotaAlertLevel>(
@@ -71,16 +71,6 @@ describe('WhatsApp Official (es_MX) Templates Engine', () => {
       index: '0',
       parameters: [{ type: 'payload', payload: 'confirm_booking:bk-1' }],
     });
-  });
-
-  it('parses only short unambiguous attendance replies without hijacking Coexistence chats', () => {
-    expect(parseInboundAttendanceIntent('Confirmo')).toBe('confirm');
-    expect(parseInboundAttendanceIntent('¡Sí, confirmo!')).toBe('confirm');
-    expect(parseInboundAttendanceIntent('asisto')).toBe('confirm');
-    expect(parseInboundAttendanceIntent('Necesito reagendar')).toBe('reschedule');
-    expect(parseInboundAttendanceIntent('cambiar cita')).toBe('reschedule');
-    expect(parseInboundAttendanceIntent('Hola, cuánto cuesta el rubber con diseño?')).toBeNull();
-    expect(parseInboundAttendanceIntent('Sí quiero agendar uñas acrílicas para el sábado')).toBeNull();
   });
 
   it('property (a): template parameters never contain raw newlines, tabs, or >4 consecutive spaces', () => {

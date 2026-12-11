@@ -1,3 +1,5 @@
+import { normalizeSearchText } from '@/lib/format';
+
 export const NAIL_SHAPES = ['Almendra', 'Coffin', 'Cuadrada', 'Stiletto'] as const;
 export type NailShape = (typeof NAIL_SHAPES)[number];
 
@@ -33,13 +35,7 @@ export interface NailTechBadge {
 
 const TECH_HEADER_RE = /^\s*\[Ficha t[eé]cnica\]\s*(.*)$/i;
 
-function normalizeMatchKey(value: string): string {
-  return value
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+const normalizeMatchKey = normalizeSearchText;
 
 function matchOption<T extends string>(raw: string, options: readonly T[]): T | null {
   const target = normalizeMatchKey(raw);

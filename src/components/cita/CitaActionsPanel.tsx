@@ -225,7 +225,7 @@ export function CitaActionsPanel({
   }
 
   return (
-    <VStack gap={4}>
+    <VStack gap={3} className="ck-actions-grid">
       {isActive ? (
         <SurfaceCard
           id="ck-calendar-title"
@@ -273,10 +273,6 @@ export function CitaActionsPanel({
         </SurfaceCard>
       ) : null}
 
-      {locationCard}
-      {qrCard}
-      {loyaltySlot}
-
       {canModify ? (
         <CitaModifyCard
           bookingCode={booking.bookingCode}
@@ -290,6 +286,10 @@ export function CitaActionsPanel({
           onOpenCancel={onOpenCancel}
         />
       ) : null}
+
+      {locationCard}
+      {qrCard}
+      {loyaltySlot}
     </VStack>
   );
 }

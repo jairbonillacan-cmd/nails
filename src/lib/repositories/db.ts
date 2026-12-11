@@ -166,8 +166,14 @@ import {
   PolicyError,
   SlotConflictError,
   type AdminBookingsRangeData,
+  type AdminBrandDomainData,
+  type AdminCashDomainData,
+  type AdminIntegrationsDomainData,
+  type AdminInventoryDomainData,
+  type AdminLoyaltyDomainData,
   type AdminOverviewData,
   type AdminOverviewDataParams,
+  type AdminSettingsDomainData,
   type BookingsRangeFilter,
   type CampaignAudienceData,
   type CleanupExpiredSlotHoldsResult,
@@ -256,7 +262,6 @@ import {
 } from './db-whatsapp-messaging';
 export {
   getWhatsAppTemplates,
-  updateWhatsAppTemplate,
   updateNotificationDeliveryByProviderId,
   getWhatsAppMonthlyUsage,
   incrementWhatsAppMonthlyUsage,
@@ -5528,6 +5533,12 @@ function computeNearRewardClientsFromDb(db: Readonly<DemoDatabase>): Array<{
     ? db.services.find((s) => s.id === activeProgram.rewardServiceId)?.name ?? null
     : null;
   const stamps = db.loyaltyStamps ?? [];
+  const stampsByClientId = new Map<string, LoyaltyStamp[]>();
+  for (const stamp of stamps) {
+    const list = stampsByClientId.get(stamp.clientId);
+    if (list) list.push(stamp);
+    else stampsByClientId.set(stamp.clientId, [stamp]);
+  }
 
   const results: Array<{
     clientId: string;
@@ -5539,7 +5550,12 @@ function computeNearRewardClientsFromDb(db: Readonly<DemoDatabase>): Array<{
 
   for (const client of db.clients) {
     const summary = PublicLoyaltySummarySchema.parse(
-      computeClientLoyaltySummary(activeProgram, stamps, client.id, rewardServiceName),
+      computeClientLoyaltySummary(
+        activeProgram,
+        stampsByClientId.get(client.id) ?? [],
+        client.id,
+        rewardServiceName,
+      ),
     );
     if (summary.isNearReward || summary.isRewardReady) {
       results.push({
@@ -5585,12 +5601,18 @@ function computeInactiveClientsFromDb(
     db.services.map((srv) => [srv.id, srv.name]),
   );
 
+  const bookingsByClientId = new Map<string, Booking[]>();
+  for (const booking of db.bookings) {
+    if (booking.status === 'canceled' || booking.status === 'no_show') continue;
+    const list = bookingsByClientId.get(booking.clientId);
+    if (list) list.push(booking);
+    else bookingsByClientId.set(booking.clientId, [booking]);
+  }
+
   const inactive: InactiveClientRecord[] = [];
 
   for (const client of db.clients) {
-    const clientBookings = db.bookings.filter(
-      (b) => b.clientId === client.id && b.status !== 'canceled' && b.status !== 'no_show',
-    );
+    const clientBookings = bookingsByClientId.get(client.id) ?? [];
     const hasRecentOrUpcoming = clientBookings.some(
       (b) => new Date(b.startAt).getTime() >= cutoffMs,
     );
@@ -7224,13 +7246,16 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
               (r.staffId === null && visibleBookingIds.has(r.bookingId)),
           )
         : [...db.reviews];
-      const scopedNotifications = (
-        isSpecialist
-          ? db.notifications.filter(
-              (n) => n.bookingId !== null && visibleBookingIds.has(n.bookingId),
-            )
-          : db.notifications
-      ).slice(0, 30);
+      const isLite = params.scope === 'lite';
+      const scopedNotifications = isLite
+        ? []
+        : (
+            isSpecialist
+              ? db.notifications.filter(
+                  (n) => n.bookingId !== null && visibleBookingIds.has(n.bookingId),
+                )
+              : db.notifications
+          ).slice(0, 30);
 
       const tz = db.settings.timezone || 'America/Mexico_City';
       const monthKey =
@@ -7248,6 +7273,16 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
             }),
       ]);
 
+      const scopedCashEntries = isSpecialist
+        ? ownStaffId
+          ? db.cashEntries.filter(
+              (entry) =>
+                entry.staffId === ownStaffId ||
+                (entry.bookingId !== null && visibleBookingIds.has(entry.bookingId)),
+            )
+          : []
+        : [...db.cashEntries];
+
       return {
         settings: db.settings,
         bookings,
@@ -7260,15 +7295,15 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         dateOverrides: scopeList(db.dateOverrides),
         calendarConnections: scopeList(db.calendarConnections),
         clients: scopedClients,
-        workflows: isSpecialist ? [] : [...db.workflows],
+        workflows: isLite || isSpecialist ? [] : [...db.workflows],
         notifications: scopedNotifications,
-        gallery: [...db.gallery],
-        coupons: isSpecialist ? [] : [...db.coupons],
+        gallery: isLite ? [] : [...db.gallery],
+        coupons: isLite || isSpecialist ? [] : [...db.coupons],
         waitlist: isSpecialist ? [] : [...db.waitlist],
         reviews: scopedReviews,
         inventory: isSpecialist ? [] : [...db.inventory],
-        inventoryMovements: isSpecialist ? [] : db.inventoryMovements.slice(0, 30),
-        cashEntries: scopeList(db.cashEntries),
+        inventoryMovements: isLite || isSpecialist ? [] : db.inventoryMovements.slice(0, 30),
+        cashEntries: scopedCashEntries,
         paymentSplits: (db.paymentSplits ?? []).filter((s) =>
           visibleBookingIds.has(s.bookingId),
         ),
@@ -7277,10 +7312,84 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         loyaltyStamps: isSpecialist
           ? (db.loyaltyStamps ?? []).filter((st) => visibleClientIds.has(st.clientId))
           : [...(db.loyaltyStamps ?? [])],
-        recentAuditLogs: isOwner ? (db.auditLogs ?? []).slice(0, 40) : [],
+        recentAuditLogs: !isLite && isOwner ? (db.auditLogs ?? []).slice(0, 40) : [],
         whatsappUsage,
         whatsappTemplates,
         ...(whatsappInboxSummary ? { whatsappInboxSummary } : {}),
+      };
+    },
+    async getAdminCashDomainData(params: {
+      role: AdminRole;
+      staffMemberId: string | null;
+    }): Promise<AdminCashDomainData> {
+      const db = getSnapshot();
+      const isSpecialist = params.role === 'specialist';
+      const ownStaffId = isSpecialist ? params.staffMemberId : null;
+      if (isSpecialist && !ownStaffId) {
+        return { cashEntries: [], paymentSplits: [] };
+      }
+      const visibleBookingIds = new Set(
+        db.bookings
+          .filter((b) => !isSpecialist || b.staffId === ownStaffId)
+          .map((b) => b.id),
+      );
+      const cashEntries = isSpecialist
+        ? db.cashEntries.filter(
+            (entry) =>
+              entry.staffId === ownStaffId ||
+              (entry.bookingId !== null && visibleBookingIds.has(entry.bookingId)),
+          )
+        : [...db.cashEntries];
+      const paymentSplits = (db.paymentSplits ?? []).filter((split) =>
+        visibleBookingIds.has(split.bookingId),
+      );
+      return { cashEntries, paymentSplits };
+    },
+    async getAdminInventoryDomainData(): Promise<AdminInventoryDomainData> {
+      const db = getSnapshot();
+      return {
+        inventory: [...db.inventory],
+        inventoryMovements: db.inventoryMovements.slice(0, 50),
+      };
+    },
+    async getAdminLoyaltyDomainData(): Promise<AdminLoyaltyDomainData> {
+      const db = getSnapshot();
+      const programs = db.loyaltyPrograms ?? [];
+      const activeProgram = programs.find((p) => p.isActive) ?? programs[0] ?? null;
+      return {
+        loyaltyProgram: activeProgram,
+        loyaltyStamps: [...(db.loyaltyStamps ?? [])],
+        coupons: [...db.coupons],
+      };
+    },
+    async getAdminBrandDomainData(): Promise<AdminBrandDomainData> {
+      const db = getSnapshot();
+      return { gallery: [...db.gallery] };
+    },
+    async getAdminSettingsDomainData(params: {
+      role: AdminRole;
+    }): Promise<AdminSettingsDomainData> {
+      const db = getSnapshot();
+      return {
+        recentAuditLogs: params.role === 'owner' ? (db.auditLogs ?? []).slice(0, 40) : [],
+        adminUsers: params.role === 'specialist' ? [] : [...db.adminUsers],
+      };
+    },
+    async getAdminIntegrationsDomainData(params: {
+      role: AdminRole;
+      staffMemberId: string | null;
+    }): Promise<AdminIntegrationsDomainData> {
+      const db = getSnapshot();
+      const isSpecialist = params.role === 'specialist';
+      const ownStaffId = isSpecialist ? params.staffMemberId : null;
+      return {
+        workflows: isSpecialist ? [] : [...db.workflows],
+        notifications: isSpecialist ? [] : db.notifications.slice(0, 30),
+        calendarConnections: isSpecialist
+          ? ownStaffId
+            ? db.calendarConnections.filter((c) => c.staffId === ownStaffId)
+            : []
+          : [...db.calendarConnections],
       };
     },
     async getCampaignAudienceData(): Promise<CampaignAudienceData> {

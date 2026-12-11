@@ -14,8 +14,6 @@ interface FormDialogLauncherProps {
   triggerVariant?: 'primary' | 'secondary';
   triggerSize?: 'sm' | 'md';
   icon?: ReactNode;
-  isTriggerFullWidth?: boolean;
-  isDisabled?: boolean;
   width?: string;
   children: (controls: FormDialogControls) => ReactNode;
 }
@@ -27,8 +25,6 @@ export function FormDialogLauncher({
   triggerVariant = 'primary',
   triggerSize = 'md',
   icon,
-  isTriggerFullWidth = false,
-  isDisabled = false,
   width,
   submitFooter,
   children,
@@ -43,8 +39,6 @@ export function FormDialogLauncher({
         variant={triggerVariant}
         size={triggerSize}
         icon={icon ?? <Plus size={16} aria-hidden="true" />}
-        width={isTriggerFullWidth ? '100%' : undefined}
-        isDisabled={isDisabled}
         className="fx-press"
         onClick={() => setIsOpen(true)}
       />

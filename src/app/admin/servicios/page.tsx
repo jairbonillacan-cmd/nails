@@ -22,7 +22,14 @@ import {
 } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ServiceCatalogSection } from '@/components/admin/servicios/ServiceCatalogSection';
-import { CategoryManagerDialog } from '@/components/admin/servicios/CategoryManagerDialog';
+
+const CategoryManagerDialog = dynamic(
+  () =>
+    import('@/components/admin/servicios/CategoryManagerDialog').then(
+      (mod) => mod.CategoryManagerDialog,
+    ),
+  { ssr: false },
+);
 import {
   buildNewServiceDraft,
   isServiceDraftDirty,
@@ -243,16 +250,20 @@ export default function AdminServicesPage() {
   const applyMenuOrder = async (saved: Service, position: number): Promise<boolean> => {
     const rest = orderedServices.filter((s) => s.id !== saved.id);
     const next = [...rest.slice(0, position - 1), saved, ...rest.slice(position - 1)];
-    for (const [index, srv] of next.entries()) {
-      if (srv.displayOrder === index) continue;
-      const result = await fetchJsonWithTimeout('/api/admin/services', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'service', data: { ...srv, displayOrder: index } }),
-      });
-      if (!result.ok) return false;
-    }
-    return true;
+    const updates = next
+      .map((srv, index) => (srv.displayOrder === index ? null : { srv, index }))
+      .filter((entry): entry is { srv: Service; index: number } => entry !== null);
+    if (updates.length === 0) return true;
+    const results = await Promise.all(
+      updates.map(({ srv, index }) =>
+        fetchJsonWithTimeout('/api/admin/services', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'service', data: { ...srv, displayOrder: index } }),
+        }),
+      ),
+    );
+    return results.every((result) => result.ok);
   };
 
   const saveService = async (): Promise<FormSubmitResult> => {
@@ -426,16 +437,18 @@ export default function AdminServicesPage() {
           </HStack>
         ) : null}
 
-        <CategoryManagerDialog
-          isOpen={categoriesOpen}
-          categories={data.categories}
-          onOpenChange={setCategoriesOpen}
-          onSaved={async () => {
-            invalidateAdminDomain('services');
-            await refresh();
-            saveNotice.show('Categorías guardadas');
-          }}
-        />
+        {categoriesOpen ? (
+          <CategoryManagerDialog
+            isOpen={categoriesOpen}
+            categories={data.categories}
+            onOpenChange={setCategoriesOpen}
+            onSaved={async () => {
+              invalidateAdminDomain('services');
+              await refresh();
+              saveNotice.show('Categorías guardadas');
+            }}
+          />
+        ) : null}
 
         {savedMsg ? (
           <Banner

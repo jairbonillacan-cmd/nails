@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -21,11 +22,15 @@ import { DashboardAttentionCard } from '@/components/admin/dashboard/DashboardAt
 import { DashboardKpiRow } from '@/components/admin/dashboard/DashboardKpiRow';
 import { DashboardAgendaCard } from '@/components/admin/dashboard/DashboardAgendaCard';
 import { DashboardRightColumn } from '@/components/admin/dashboard/DashboardRightColumn';
-import { parseResumenParams, resumenHref } from '@/lib/admin-links';
+import { SpecialistDayCard } from '@/components/admin/dashboard/SpecialistDayCard';
+import { AdminPushPromptBanner } from '@/components/admin/AdminPushPromptBanner';
+import { agendaHref, parseResumenParams, resumenHref } from '@/lib/admin-links';
+import { buildRetouchPrefill, normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { humanizeError } from '@/lib/errors/humanize';
 import {
   DASHBOARD_PERIOD_OPTIONS,
   isMetricPeriod,
+  selectWhatsAppAttentionCounts,
 } from '@/lib/metrics';
 import {
   ADMIN_CACHE_KEYS,
@@ -33,26 +38,38 @@ import {
   applyOptimisticBookingStatusToList,
   fetchAdminJson,
   getAdminCacheSnapshot,
+  getAdminOverviewCacheSnapshot,
   invalidateAdminDomain,
   mutateAdminCache,
+  mutateAdminOverviewCache,
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
-import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { roleCanAccess } from '@/lib/rbac';
 import type { BookingWithRelations } from '@/lib/types';
 
+const CheckoutDrawerDialog = dynamic(
+  () =>
+    import('@/components/admin/citas/CheckoutDrawerDialog').then(
+      (mod) => mod.CheckoutDrawerDialog,
+    ),
+  { ssr: false },
+);
+
 export default function AdminOverviewPage() {
+  const router = useRouter();
   const { data: providerData, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const urlPeriod = parseResumenParams(searchParams).period ?? '7d';
   const [lastUrlPeriod, setLastUrlPeriod] = useState<DashboardPeriod>(urlPeriod);
   const [period, setPeriod] = useState<DashboardPeriod>(urlPeriod);
   const [confirmingBookingId, setConfirmingBookingId] = useState<string | null>(null);
+  const [completingBookingId, setCompletingBookingId] = useState<string | null>(null);
   const [rejectingBookingId, setRejectingBookingId] = useState<string | null>(null);
   const [notifyingWaitlistId, setNotifyingWaitlistId] = useState<string | null>(null);
+  const [checkoutBookingId, setCheckoutBookingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const savedNotice = useEphemeralMessage(3200);
 
@@ -62,8 +79,8 @@ export default function AdminOverviewPage() {
   }
 
   const overviewQuery = useAdminCachedQuery<AdminOverviewPayload>(
-    providerData ? ADMIN_CACHE_KEYS.overview : null,
-    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    providerData ? ADMIN_CACHE_KEYS.overviewLite : null,
+    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, signal),
     {
       enabled: Boolean(providerData),
       initialData: providerData ?? undefined,
@@ -78,6 +95,28 @@ export default function AdminOverviewPage() {
     [data, period],
   );
 
+  const checkoutBooking = useMemo(
+    () =>
+      checkoutBookingId && data
+        ? (data.bookings.find((b) => b.id === checkoutBookingId) ?? null)
+        : null,
+    [checkoutBookingId, data],
+  );
+  const checkoutSplits = useMemo(
+    () =>
+      checkoutBooking && data
+        ? data.paymentSplits.filter((s) => s.bookingId === checkoutBooking.id)
+        : [],
+    [checkoutBooking, data],
+  );
+  const checkoutCashEntries = useMemo(
+    () =>
+      checkoutBooking && data
+        ? data.cashEntries.filter((e) => e.bookingId === checkoutBooking.id)
+        : [],
+    [checkoutBooking, data],
+  );
+
   if (!data || !metrics) return null;
 
   const firstName = data.session.user.fullName.trim().split(/\s+/)[0] ?? 'Equipo';
@@ -87,15 +126,16 @@ export default function AdminOverviewPage() {
     (canSeeWhatsApp || roleCanAccess(data.session.user.role, 'integrations')) &&
     (data.whatsappUsage?.alertLevel === 'warning_80' ||
       data.whatsappUsage?.alertLevel === 'limit_100');
-  const hasUnreadWhatsApp =
-    canSeeWhatsApp && (data.whatsappInboxSummary?.unreadCount ?? 0) > 0;
-  const hasFailedReminders =
-    canSeeWhatsApp && (data.whatsappInboxSummary?.failedRemindersCount ?? 0) > 0;
+  const whatsappCounts = canSeeWhatsApp
+    ? selectWhatsAppAttentionCounts(data.whatsappInboxSummary)
+    : selectWhatsAppAttentionCounts(null);
+  const hasUnreadWhatsApp = whatsappCounts.unreadCount > 0;
+  const hasFailedWhatsApp = whatsappCounts.totalFailedCount > 0;
   const pendingCount =
     metrics.totalAttentionCount +
     (hasWhatsAppQuotaAlert ? 1 : 0) +
     (hasUnreadWhatsApp ? 1 : 0) +
-    (hasFailedReminders ? 1 : 0);
+    (hasFailedWhatsApp ? 1 : 0);
 
   const headline =
     todayCount > 0 && pendingCount > 0
@@ -111,13 +151,12 @@ export default function AdminOverviewPage() {
     setConfirmingBookingId(bookingId);
     setErrorMessage(null);
 
-    const prevOverview =
-      getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
+    const prevOverview = getAdminOverviewCacheSnapshot() ?? data;
     const prevBookings = getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
       ADMIN_CACHE_KEYS.bookings,
     );
 
-    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+    mutateAdminOverviewCache((current) =>
       applyOptimisticBookingStatus(current ?? prevOverview, bookingId, 'confirmed'),
     );
     if (prevBookings) {
@@ -140,7 +179,7 @@ export default function AdminOverviewPage() {
         },
       );
       if (!res.ok) {
-        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, prevOverview);
+        mutateAdminOverviewCache(prevOverview);
         if (prevBookings) {
           mutateAdminCache<{ bookings: BookingWithRelations[] }>(
             ADMIN_CACHE_KEYS.bookings,
@@ -158,7 +197,6 @@ export default function AdminOverviewPage() {
         return false;
       }
       invalidateAdminDomain('bookings', 'cash');
-      invalidateAgendaRangeCache();
       savedNotice.show(`Cita de ${clientName} confirmada`);
       void refresh();
       return true;
@@ -191,7 +229,6 @@ export default function AdminOverviewPage() {
         return false;
       }
       invalidateAdminDomain('bookings', 'cash');
-      invalidateAgendaRangeCache();
       savedNotice.show(`Comprobante rechazado · Avisamos a ${clientName}`);
       void refresh();
       return true;
@@ -266,6 +303,57 @@ export default function AdminOverviewPage() {
     </>
   );
 
+  const touchUpDays = normalizeTouchUpDays(data.settings.landingContent?.touchUpDays);
+
+  const handleCompleteBooking = async (
+    bookingId: string,
+    clientName: string,
+  ): Promise<boolean> => {
+    if (completingBookingId === bookingId) return false;
+    setCompletingBookingId(bookingId);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/bookings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bookingId, status: 'completed' }),
+      });
+      if (!res.ok) {
+        setErrorMessage(res.error || 'No se pudo marcar la cita como terminada.');
+        return false;
+      }
+      invalidateAdminDomain('bookings', 'cash');
+      savedNotice.show(`Cita de ${clientName} marcada como terminada`);
+      await refresh();
+      return true;
+    } finally {
+      setCompletingBookingId(null);
+    }
+  };
+
+  const handleCheckoutCompleted = async () => {
+    invalidateAdminDomain('bookings', 'cash', 'inventory');
+    savedNotice.show('Cobro registrado correctamente');
+    await refresh();
+  };
+
+  const handleScheduleRetouchFromCheckout = (booking: BookingWithRelations) => {
+    const prefill = buildRetouchPrefill(booking, data.settings);
+    setCheckoutBookingId(null);
+    router.push(
+      agendaHref({
+        new: true,
+        date: prefill.startDate,
+        staffId: prefill.staffId,
+        serviceId: prefill.serviceId,
+        clientName: prefill.clientName,
+        clientPhone: prefill.clientPhone,
+        clientInstagram: prefill.clientInstagram || undefined,
+      }),
+    );
+  };
+
   return (
     <VStack gap={5} className="ad-dashboard">
       <PageHeader
@@ -304,6 +392,21 @@ export default function AdminOverviewPage() {
         />
       ) : null}
 
+      <AdminPushPromptBanner />
+
+      {data.session.user.role === 'specialist' ? (
+        <SpecialistDayCard
+          data={data}
+          busyBookingId={completingBookingId}
+          onCompleteBooking={handleCompleteBooking}
+          onRefresh={async () => {
+            invalidateAdminDomain('bookings', 'availability', 'cash');
+            await refresh();
+          }}
+          onNotify={(message) => savedNotice.show(message)}
+        />
+      ) : null}
+
       <DashboardKpiRow data={data} metrics={metrics} />
 
       <VStack className="ad-main ad-main-top" gap={4}>
@@ -312,6 +415,7 @@ export default function AdminOverviewPage() {
           metrics={metrics}
           confirmingBookingId={confirmingBookingId}
           onConfirmDeposit={handleConfirmDeposit}
+          onOpenCheckout={(bookingId) => setCheckoutBookingId(bookingId)}
         />
         <DashboardAttentionCard
           data={data}
@@ -322,10 +426,29 @@ export default function AdminOverviewPage() {
           onConfirmDeposit={handleConfirmDeposit}
           onRejectDeposit={handleRejectDeposit}
           onNotifyWaitlist={handleNotifyWaitlist}
+          onOpenCheckout={(bookingId) => setCheckoutBookingId(bookingId)}
         />
       </VStack>
 
       <DashboardRightColumn data={data} metrics={metrics} />
+
+      {checkoutBooking ? (
+        <CheckoutDrawerDialog
+          key={checkoutBooking.id}
+          booking={checkoutBooking}
+          existingSplits={checkoutSplits}
+          existingCashEntries={checkoutCashEntries}
+          inventory={data.inventory}
+          staff={data.staff}
+          loyaltyProgram={data.loyaltyProgram}
+          loyaltyStamps={data.loyaltyStamps}
+          currency={data.settings.currency}
+          touchUpDays={touchUpDays}
+          onClose={() => setCheckoutBookingId(null)}
+          onCompleted={handleCheckoutCompleted}
+          onScheduleRetouch={handleScheduleRetouchFromCheckout}
+        />
+      ) : null}
     </VStack>
   );
 }

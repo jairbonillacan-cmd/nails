@@ -262,54 +262,60 @@ export function CitaDepositSection({
         ) : null}
 
         {showSpei && cleanClabe ? (
-          <>
-            <Text type="supporting" textWrap="pretty">
-              Transferencia a {settings.depositBankName} · {beneficiary}
-            </Text>
+          <VStack className="ck-deposit-split">
+            <VStack gap={2} className="ck-deposit-spei">
+              <Text type="supporting" textWrap="pretty">
+                Transferencia a {settings.depositBankName} · {beneficiary}
+              </Text>
 
-            <CopyableField
-              label="CLABE"
-              value={settings.depositClabe}
-              copyValue={cleanClabe}
-              copyLabel="Copiar CLABE"
-              copiedLabel="CLABE copiada"
-              feedbackMessage="CLABE copiada al portapapeles"
-              monospace
-            />
-
-            {effectiveDepositCents > 0 ? (
               <CopyableField
-                label="Monto"
-                value={displayAmount}
-                copyValue={(effectiveDepositCents / 100).toFixed(2)}
-                copyLabel="Copiar monto"
-                copiedLabel="Monto copiado"
-                feedbackMessage="Monto copiado al portapapeles"
+                label="CLABE"
+                value={settings.depositClabe}
+                copyValue={cleanClabe}
+                copyLabel="Copiar CLABE"
+                copiedLabel="CLABE copiada"
+                feedbackMessage="CLABE copiada al portapapeles"
                 monospace
               />
-            ) : null}
 
-            <CopyableField
-              label="Concepto sugerido"
-              value={booking.bookingCode}
-              copyLabel="Copiar concepto"
-              copiedLabel="Concepto copiado"
-              feedbackMessage="Concepto copiado al portapapeles"
-              monospace
-            />
+              <VStack className="ck-spei-pair">
+                {effectiveDepositCents > 0 ? (
+                  <CopyableField
+                    label="Monto"
+                    value={displayAmount}
+                    copyValue={(effectiveDepositCents / 100).toFixed(2)}
+                    copyLabel="Copiar monto"
+                    copiedLabel="Monto copiado"
+                    feedbackMessage="Monto copiado al portapapeles"
+                    monospace
+                  />
+                ) : null}
 
-            <Text type="supporting" color="secondary" textWrap="pretty">
-              {depositInstructionsCopy}
-            </Text>
+                <CopyableField
+                  label="Concepto sugerido"
+                  value={booking.bookingCode}
+                  copyLabel="Copiar concepto"
+                  copiedLabel="Concepto copiado"
+                  feedbackMessage="Concepto copiado al portapapeles"
+                  monospace
+                />
+              </VStack>
 
-            <CitaDepositProofUpload
-              submitLabel="Subir comprobante"
-              isUploading={isUploading}
-              uploadError={uploadError}
-              onClearUploadError={onClearUploadError}
-              onUploadProof={onUploadProof}
-            />
-          </>
+              <Text type="supporting" color="secondary" textWrap="pretty">
+                {depositInstructionsCopy}
+              </Text>
+            </VStack>
+
+            <VStack className="ck-deposit-upload">
+              <CitaDepositProofUpload
+                submitLabel="Subir comprobante"
+                isUploading={isUploading}
+                uploadError={uploadError}
+                onClearUploadError={onClearUploadError}
+                onUploadProof={onUploadProof}
+              />
+            </VStack>
+          </VStack>
         ) : customDepositInstructions ? (
           <Text type="supporting" color="secondary" textWrap="pretty">
             {customDepositInstructions}

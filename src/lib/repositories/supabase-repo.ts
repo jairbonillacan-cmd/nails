@@ -136,8 +136,14 @@ import {
   type ActiveBookingRecoveryItem,
   type AdjustInventoryInput,
   type AdminBookingsRangeData,
+  type AdminBrandDomainData,
+  type AdminCashDomainData,
+  type AdminIntegrationsDomainData,
+  type AdminInventoryDomainData,
+  type AdminLoyaltyDomainData,
   type AdminOverviewData,
   type AdminOverviewDataParams,
+  type AdminSettingsDomainData,
   type BookingsRangeFilter,
   type CampaignAudienceData,
   type CleanupExpiredSlotHoldsResult,
@@ -2072,6 +2078,7 @@ export function createSupabaseRepository(
       const isSpecialist = params.role === 'specialist';
       const isOwner = params.role === 'owner';
       const ownStaffId = isSpecialist ? params.staffMemberId : null;
+      const isLite = params.scope === 'lite';
 
       const buildUsage = (
         settings: SalonSettings,
@@ -2145,7 +2152,9 @@ export function createSupabaseRepository(
           supabase.from('service_categories').select('*'),
           supabase.from('services').select('*'),
           supabase.from('service_addons').select('*'),
-          supabase.from('gallery_items').select('*'),
+          isLite
+            ? Promise.resolve({ data: [] as Tables['gallery_items']['Row'][] })
+            : supabase.from('gallery_items').select('*'),
           supabase.from('loyalty_programs').select('*'),
           supabase
             .from('whatsapp_monthly_usage')
@@ -2426,7 +2435,9 @@ export function createSupabaseRepository(
           supabase.from('service_categories').select('*'),
           supabase.from('services').select('*'),
           supabase.from('service_addons').select('*'),
-          supabase.from('gallery_items').select('*'),
+          isLite
+            ? Promise.resolve({ data: [] as Tables['gallery_items']['Row'][] })
+            : supabase.from('gallery_items').select('*'),
           supabase.from('availability_schedules').select('*').eq('staff_id', ownStaffId),
           supabase.from('date_overrides').select('*').eq('staff_id', ownStaffId),
           supabase.from('recurring_blocks').select('*').eq('staff_id', ownStaffId),
@@ -2499,7 +2510,7 @@ export function createSupabaseRepository(
           loyaltyPrograms.length > 0 && clientIds.length > 0
             ? supabase.from('loyalty_stamps').select('*').in('client_id', clientIds)
             : Promise.resolve({ data: [] as Tables['loyalty_stamps']['Row'][] }),
-          bookingIds.length > 0
+          !isLite && bookingIds.length > 0
             ? supabase
                 .from('scheduled_notifications')
                 .select('*')
@@ -2618,7 +2629,9 @@ export function createSupabaseRepository(
         supabase.from('service_categories').select('*'),
         supabase.from('services').select('*'),
         supabase.from('service_addons').select('*'),
-        supabase.from('gallery_items').select('*'),
+        isLite
+          ? Promise.resolve({ data: [] as Tables['gallery_items']['Row'][] })
+          : supabase.from('gallery_items').select('*'),
         supabase.from('availability_schedules').select('*'),
         supabase.from('availability_rules').select('*'),
         supabase.from('date_overrides').select('*'),
@@ -2670,8 +2683,12 @@ export function createSupabaseRepository(
           .order('created_at', { ascending: false })
           .limit(60),
         supabase.from('waitlist_entries').select('*'),
-        supabase.from('coupons').select('*'),
-        supabase.from('notification_workflows').select('*'),
+        isLite
+          ? Promise.resolve({ data: [] as Tables['coupons']['Row'][] })
+          : supabase.from('coupons').select('*'),
+        isLite
+          ? Promise.resolve({ data: [] as Tables['notification_workflows']['Row'][] })
+          : supabase.from('notification_workflows').select('*'),
         supabase.from('admin_users').select('*'),
         supabase
           .from('whatsapp_monthly_usage')
@@ -2685,7 +2702,7 @@ export function createSupabaseRepository(
             'id, client_id, phone_e164, unread_count, has_failed_messages, last_inbound_at, assigned_staff_id',
           )
           .eq('is_archived', false),
-        isOwner
+        !isLite && isOwner
           ? supabase
               .from('audit_logs')
               .select('*')
@@ -2698,7 +2715,7 @@ export function createSupabaseRepository(
         loyaltyPrograms.length > 0
           ? supabase.from('loyalty_stamps').select('*')
           : Promise.resolve({ data: [] as Tables['loyalty_stamps']['Row'][] }),
-        inventoryRows.length > 0
+        !isLite && inventoryRows.length > 0
           ? supabase
               .from('inventory_movements')
               .select('*')
@@ -2798,6 +2815,179 @@ export function createSupabaseRepository(
           windowOpenCount,
           totalThreads,
         },
+      };
+    },
+
+    async getAdminCashDomainData(params: {
+      role: AdminRole;
+      staffMemberId: string | null;
+    }): Promise<AdminCashDomainData> {
+      const supabase = getClient();
+      const isSpecialist = params.role === 'specialist';
+      const ownStaffId = isSpecialist ? params.staffMemberId : null;
+      if (isSpecialist && !ownStaffId) {
+        return { cashEntries: [], paymentSplits: [] };
+      }
+      const cashSinceIso = new Date(clock.nowMs() - 180 * 86_400_000).toISOString();
+      if (isSpecialist && ownStaffId) {
+        const [cashRes, bookingsRes] = await Promise.all([
+          supabase
+            .from('cash_register_entries')
+            .select('*')
+            .eq('staff_id', ownStaffId)
+            .gte('occurred_at', cashSinceIso)
+            .order('occurred_at', { ascending: false }),
+          supabase
+            .from('bookings')
+            .select('id')
+            .eq('staff_id', ownStaffId)
+            .gte('start_at', cashSinceIso),
+        ]);
+        const bookingIds = (bookingsRes.data ?? []).map((row) => row.id);
+        const [splitsRes, bookingCashRes] =
+          bookingIds.length > 0
+            ? await Promise.all([
+                supabase
+                  .from('payment_splits')
+                  .select('*')
+                  .in('booking_id', bookingIds)
+                  .order('created_at', { ascending: false }),
+                supabase
+                  .from('cash_register_entries')
+                  .select('*')
+                  .in('booking_id', bookingIds)
+                  .gte('occurred_at', cashSinceIso)
+                  .order('occurred_at', { ascending: false }),
+              ])
+            : [
+                { data: [] as Tables['payment_splits']['Row'][] },
+                { data: [] as Tables['cash_register_entries']['Row'][] },
+              ];
+        const cashById = new Map<string, CashRegisterEntry>();
+        for (const row of cashRes.data ?? []) {
+          cashById.set(row.id, mapCashEntryRow(row));
+        }
+        for (const row of bookingCashRes.data ?? []) {
+          if (!cashById.has(row.id)) {
+            cashById.set(row.id, mapCashEntryRow(row));
+          }
+        }
+        const mergedCash = Array.from(cashById.values()).toSorted(
+          (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
+        );
+        return {
+          cashEntries: mergedCash,
+          paymentSplits: (splitsRes.data ?? []).map(mapPaymentSplitRow),
+        };
+      }
+      const [cashRes, splitsRes] = await Promise.all([
+        supabase
+          .from('cash_register_entries')
+          .select('*')
+          .gte('occurred_at', cashSinceIso)
+          .order('occurred_at', { ascending: false }),
+        supabase
+          .from('payment_splits')
+          .select('*')
+          .gte('created_at', cashSinceIso)
+          .order('created_at', { ascending: false }),
+      ]);
+      return {
+        cashEntries: (cashRes.data ?? []).map(mapCashEntryRow),
+        paymentSplits: (splitsRes.data ?? []).map(mapPaymentSplitRow),
+      };
+    },
+
+    async getAdminInventoryDomainData(): Promise<AdminInventoryDomainData> {
+      const supabase = getClient();
+      const [inventoryRes, movementsRes] = await Promise.all([
+        supabase.from('inventory_items').select('*'),
+        supabase
+          .from('inventory_movements')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(50),
+      ]);
+      return {
+        inventory: (inventoryRes.data ?? []).map(mapInventoryItemRow),
+        inventoryMovements: (movementsRes.data ?? []).map(mapInventoryMovementRow),
+      };
+    },
+
+    async getAdminLoyaltyDomainData(): Promise<AdminLoyaltyDomainData> {
+      const supabase = getClient();
+      const [programsRes, stampsRes, couponsRes] = await Promise.all([
+        supabase.from('loyalty_programs').select('*'),
+        supabase.from('loyalty_stamps').select('*'),
+        supabase.from('coupons').select('*'),
+      ]);
+      const programs = (programsRes.data ?? []).map(mapLoyaltyProgramRow);
+      const activeProgram = programs.find((p) => p.isActive) ?? programs[0] ?? null;
+      return {
+        loyaltyProgram: activeProgram,
+        loyaltyStamps: (stampsRes.data ?? []).map(mapLoyaltyStampRow),
+        coupons: (couponsRes.data ?? []).map(mapCouponRow),
+      };
+    },
+
+    async getAdminBrandDomainData(): Promise<AdminBrandDomainData> {
+      const supabase = getClient();
+      const galleryRes = await supabase.from('gallery_items').select('*');
+      return {
+        gallery: (galleryRes.data ?? []).map(mapGalleryRow),
+      };
+    },
+
+    async getAdminSettingsDomainData(params: {
+      role: AdminRole;
+    }): Promise<AdminSettingsDomainData> {
+      const supabase = getClient();
+      const [auditRes, adminUsersRes] = await Promise.all([
+        params.role === 'owner'
+          ? supabase
+              .from('audit_logs')
+              .select('*')
+              .order('created_at', { ascending: false })
+              .limit(40)
+          : Promise.resolve({ data: [] as Tables['audit_logs']['Row'][] }),
+        params.role === 'specialist'
+          ? Promise.resolve({ data: [] as Tables['admin_users']['Row'][] })
+          : supabase.from('admin_users').select('*'),
+      ]);
+      return {
+        recentAuditLogs: (auditRes.data ?? []).map(mapAuditLogRow),
+        adminUsers: (adminUsersRes.data ?? []).map(mapAdminUserRow),
+      };
+    },
+
+    async getAdminIntegrationsDomainData(params: {
+      role: AdminRole;
+      staffMemberId: string | null;
+    }): Promise<AdminIntegrationsDomainData> {
+      const supabase = getClient();
+      const isSpecialist = params.role === 'specialist';
+      const ownStaffId = isSpecialist ? params.staffMemberId : null;
+      const [workflowsRes, notificationsRes, calendarsRes] = await Promise.all([
+        isSpecialist
+          ? Promise.resolve({ data: [] as Tables['notification_workflows']['Row'][] })
+          : supabase.from('notification_workflows').select('*'),
+        isSpecialist
+          ? Promise.resolve({ data: [] as Tables['scheduled_notifications']['Row'][] })
+          : supabase
+              .from('scheduled_notifications')
+              .select('*')
+              .order('scheduled_for', { ascending: false })
+              .limit(30),
+        isSpecialist && ownStaffId
+          ? supabase.from('calendar_connections').select('*').eq('staff_id', ownStaffId)
+          : isSpecialist
+            ? Promise.resolve({ data: [] as Tables['calendar_connections']['Row'][] })
+            : supabase.from('calendar_connections').select('*'),
+      ]);
+      return {
+        workflows: (workflowsRes.data ?? []).map(mapWorkflowRow),
+        notifications: (notificationsRes.data ?? []).map(mapNotificationRow),
+        calendarConnections: (calendarsRes.data ?? []).map(mapCalendarConnectionRow),
       };
     },
 
@@ -3966,7 +4156,6 @@ export function createSupabaseRepository(
         .from('booking_reviews')
         .select('id, booking_id, client_id, staff_id, rating, comment, clicked_google_review, created_at');
       if (bufferedFromIso) reviewsQuery = reviewsQuery.gte('created_at', bufferedFromIso);
-      if (bufferedToIso) reviewsQuery = reviewsQuery.lte('created_at', bufferedToIso);
 
       let splitsQuery = supabase
         .from('payment_splits')
@@ -7300,12 +7489,23 @@ export function createSupabaseRepository(
       ]);
 
       const stamps = (stampsRes.data ?? []).map(mapLoyaltyStampRow);
+      const stampsByClientId = new Map<string, typeof stamps>();
+      for (const stamp of stamps) {
+        const list = stampsByClientId.get(stamp.clientId);
+        if (list) list.push(stamp);
+        else stampsByClientId.set(stamp.clientId, [stamp]);
+      }
       const clients = (clientsRes.data ?? []).map(mapClientRow);
       const rewardServiceName = rewardServiceRes.data?.name ?? null;
       const results: NearRewardClientRecord[] = [];
       for (const client of clients) {
         const summary = PublicLoyaltySummarySchema.parse(
-          computeClientLoyaltySummary(activeProgram, stamps, client.id, rewardServiceName),
+          computeClientLoyaltySummary(
+            activeProgram,
+            stampsByClientId.get(client.id) ?? [],
+            client.id,
+            rewardServiceName,
+          ),
         );
         if (summary.isNearReward || summary.isRewardReady) {
           results.push({

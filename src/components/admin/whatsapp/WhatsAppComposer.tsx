@@ -353,7 +353,7 @@ export function WhatsAppComposer({
                 className="ad-wa-quick-replies"
                 gap={1.5}
                 align="center"
-                wrap="wrap"
+                wrap="nowrap"
                 aria-label="Respuestas rápidas"
               >
                 <Sparkles size={13} aria-hidden="true" />

@@ -47,12 +47,12 @@ export function LandingServiceDialog({
         if (!isOpen) onClose();
       }}
       aria-labelledby="lk-service-dialog-title"
-      width="min(34rem, 94vw)"
+      width="min(54rem, 92vw)"
       maxHeight="90dvh"
       padding={0}
     >
-      <VStack gap={0} height="100%" className="lk-portal">
-        <HStack justify="between" align="start" gap={3} padding={5} paddingBlockEnd={3}>
+      <VStack gap={0} height="100%" className="lk-portal lk-service-dialog">
+        <HStack justify="between" align="start" gap={3} padding={5} paddingBlockEnd={3} className="lk-service-dialog-header">
           <VStack gap={0.5} className="lk-service-dialog-head">
             {categoryName ? (
               <Text type="supporting" color="accent" weight="semibold">
@@ -75,73 +75,76 @@ export function LandingServiceDialog({
         </HStack>
 
         <VStack gap={4} padding={5} isScrollable className="lk-service-dialog-body">
-          <VStack className="lk-service-dialog-media">
-            <img
-              {...landingPhoto(photoSrc)}
-              alt={`Ejemplo de ${service.name} en ${salonName}`}
-              width={640}
-              height={480}
-              loading="eager"
-              decoding="async"
-              className="lk-service-dialog-img"
-            />
-          </VStack>
+          <VStack className="lk-service-dialog-grid">
+            <VStack className="lk-service-dialog-media">
+              <img
+                {...landingPhoto(photoSrc)}
+                alt={`Ejemplo de ${service.name} en ${salonName}`}
+                width={640}
+                height={480}
+                loading="eager"
+                decoding="async"
+                className="lk-service-dialog-img"
+              />
+            </VStack>
 
-          <Text textWrap="pretty" className="lk-service-dialog-desc">
-            {service.description}
-          </Text>
+            <VStack gap={3} className="lk-service-dialog-details">
+              <Text textWrap="pretty" className="lk-service-dialog-desc">
+                {service.description}
+              </Text>
 
-          <VStack gap={2} padding={4} className="lk-card">
-            <HStack justify="between" align="center" gap={3} wrap="wrap">
-              <Text color="secondary">Precio</Text>
-              <Text weight="bold" color="accent" hasTabularNumbers>
-                {priceLabel}
-              </Text>
-            </HStack>
-            {service.isStartingPrice ? (
-              <Text type="supporting" color="secondary" textWrap="pretty">
-                Precio base · puede variar según el largo o el diseño que elijas.
-              </Text>
-            ) : null}
-            <HStack justify="between" align="center" gap={3} wrap="wrap">
-              <HStack gap={1.5} align="center">
-                <BrandIcon name="duracion" size={1.125} className="lk-service-meta-icon" />
-                <Text color="secondary">Duración aproximada</Text>
-              </HStack>
-              <Text weight="medium" hasTabularNumbers>
-                {formatDuration(service.durationMinutes)}
-              </Text>
-            </HStack>
-            <HStack justify="between" align="center" gap={3} wrap="wrap">
-              <HStack gap={1.5} align="center">
-                <ShieldCheck size={15} aria-hidden="true" className="lk-service-meta-icon" />
-                <Text color="secondary">Anticipo</Text>
-              </HStack>
-              <Text weight="medium" hasTabularNumbers>
-                {depositText}
-              </Text>
-            </HStack>
-            {service.allowInspoPhoto ? (
-              <HStack gap={1.5} align="center">
-                <BrandIcon name="foto-inspiracion" size={1.125} className="lk-service-meta-icon" />
-                <Text type="supporting" color="secondary" textWrap="pretty">
-                  Puedes subir tu foto de inspiración al reservar.
-                </Text>
-              </HStack>
-            ) : null}
+              <VStack gap={2} padding={4} className="lk-card">
+                <HStack justify="between" align="center" gap={3} wrap="wrap">
+                  <Text color="secondary">Precio</Text>
+                  <Text weight="bold" color="accent" hasTabularNumbers>
+                    {priceLabel}
+                  </Text>
+                </HStack>
+                {service.isStartingPrice ? (
+                  <Text type="supporting" color="secondary" textWrap="pretty">
+                    Precio base · puede variar según el largo o el diseño que elijas.
+                  </Text>
+                ) : null}
+                <HStack justify="between" align="center" gap={3} wrap="wrap">
+                  <HStack gap={1.5} align="center">
+                    <BrandIcon name="duracion" size={1.125} className="lk-service-meta-icon" />
+                    <Text color="secondary">Duración aproximada</Text>
+                  </HStack>
+                  <Text weight="medium" hasTabularNumbers>
+                    {formatDuration(service.durationMinutes)}
+                  </Text>
+                </HStack>
+                <HStack justify="between" align="center" gap={3} wrap="wrap">
+                  <HStack gap={1.5} align="center">
+                    <ShieldCheck size={15} aria-hidden="true" className="lk-service-meta-icon" />
+                    <Text color="secondary">Anticipo</Text>
+                  </HStack>
+                  <Text weight="medium" hasTabularNumbers>
+                    {depositText}
+                  </Text>
+                </HStack>
+                {service.allowInspoPhoto ? (
+                  <HStack gap={1.5} align="center">
+                    <BrandIcon name="foto-inspiracion" size={1.125} className="lk-service-meta-icon" />
+                    <Text type="supporting" color="secondary" textWrap="pretty">
+                      Puedes subir tu foto de inspiración al reservar.
+                    </Text>
+                  </HStack>
+                ) : null}
+              </VStack>
+            </VStack>
           </VStack>
         </VStack>
 
-        <VStack padding={5}>
+        <HStack padding={4} paddingInline={5} justify="end" className="lk-service-dialog-foot">
           <Button
             label={`Reservar ${service.name}`}
             variant="primary"
             size="lg"
-            width="100%"
-            className="fx-press"
+            className="fx-press lk-service-dialog-cta"
             href={`/reservar/${service.slug}`}
           />
-        </VStack>
+        </HStack>
       </VStack>
     </Dialog>
   );

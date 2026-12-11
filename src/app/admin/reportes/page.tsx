@@ -78,7 +78,7 @@ export default function AdminReportsPage() {
 
   if (urlSignature !== appliedUrlSignature) {
     setAppliedUrlSignature(urlSignature);
-    if (parsedParams.period) setPeriod(parsedParams.period);
+    setPeriod(parsedParams.period ?? 'month');
     setFocusedStaffId(parsedParams.staff ?? null);
   }
 
@@ -194,7 +194,7 @@ export default function AdminReportsPage() {
           id: 'noshow-rate',
           label: 'No llegaron',
           value: `${report.summary.noShowRatePercent}%`,
-          sub: `${report.summary.noShowCount} de ${report.summary.totalBookings} cita${report.summary.totalBookings === 1 ? '' : 's'}`,
+          sub: `${report.summary.noShowCount} de ${report.summary.completedCount + report.summary.noShowCount + report.summary.canceledCount} cerradas`,
           tone: report.summary.noShowRatePercent >= 15 ? 'warning' : 'default',
         },
         {

@@ -4,10 +4,11 @@ import {
   applyOptimisticBookingStatus,
   applyOptimisticBookingStatusToList,
   getAdminCacheSnapshot,
+  getAdminOverviewCacheSnapshot,
   invalidateAdminDomain,
   mutateAdminCache,
+  mutateAdminOverviewCache,
 } from '@/lib/hooks/useAdminCache';
-import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { humanizeError } from '@/lib/errors/humanize';
 import { fetchBlobWithTimeout, fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type {
@@ -122,13 +123,32 @@ export function buildCommissionsByStaff(
 
 const CAJA_MUTATION_TIMEOUT_MS = 15_000;
 
+function resolveCajaFetchError(
+  res: { reason?: string; error?: string },
+  timeoutMsg: string,
+  networkMsg: string,
+  fallbackMsg: string,
+): string {
+  if (res.reason === 'timeout') return timeoutMsg;
+  if (res.reason === 'network') return networkMsg;
+  return res.error || fallbackMsg;
+}
+
+function failCajaAction(
+  res: { reason?: string; error?: string },
+  timeoutMsg: string,
+  networkMsg: string,
+  fallbackMsg: string,
+): { ok: false; error: string } {
+  return { ok: false, error: resolveCajaFetchError(res, timeoutMsg, networkMsg, fallbackMsg) };
+}
+
 export async function approveCajaDeposit(
   data: AdminOverviewPayload,
   bookingId: string,
   bookingCode: string,
 ): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const prevOverview =
-    getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
+  const prevOverview = getAdminOverviewCacheSnapshot() ?? data;
   const prevBookings = getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
     ADMIN_CACHE_KEYS.bookings,
   );
@@ -140,17 +160,14 @@ export async function approveCajaDeposit(
     body: JSON.stringify({ bookingId, status: 'confirmed' }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'La confirmación tardó demasiado. Intenta de nuevo en unos segundos.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para confirmar el anticipo.'
-            : res.error || 'No se pudo confirmar el anticipo.',
-    };
+    return failCajaAction(
+      res,
+      'La confirmación tardó demasiado. Intenta de nuevo en unos segundos.',
+      'No se pudo conectar para confirmar el anticipo.',
+      'No se pudo confirmar el anticipo.',
+    );
   }
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     applyOptimisticBookingStatus(current ?? prevOverview, bookingId, 'confirmed'),
   );
   if (prevBookings) {
@@ -163,11 +180,26 @@ export async function approveCajaDeposit(
     );
   }
   invalidateAdminDomain('bookings', 'cash');
-  invalidateAgendaRangeCache();
   return {
     ok: true,
     message: `Anticipo confirmado y cita ${bookingCode} lista en agenda.`,
   };
+}
+
+function patchRejectedBooking(
+  booking: BookingWithRelations,
+  bookingId: string,
+  rejectedAtIso: string,
+): BookingWithRelations {
+  return booking.id === bookingId
+    ? {
+        ...booking,
+        paymentProofUrl: null,
+        proofDeliveryMethod: 'none',
+        proofRejectedAt: rejectedAtIso,
+        updatedAt: rejectedAtIso,
+      }
+    : booking;
 }
 
 function applyOptimisticDepositRejection(
@@ -178,40 +210,19 @@ function applyOptimisticDepositRejection(
   return {
     ...overview,
     bookings: overview.bookings.map((booking) =>
-      booking.id === bookingId
-        ? {
-            ...booking,
-            paymentProofUrl: null,
-            proofDeliveryMethod: 'none',
-            proofRejectedAt: rejectedAtIso,
-            updatedAt: rejectedAtIso,
-          }
-        : booking,
+      patchRejectedBooking(booking, bookingId, rejectedAtIso),
     ),
     pendingDeposits: overview.pendingDeposits.map((dep) =>
       dep.bookingId === bookingId
-        ? { ...dep, paymentProofUrl: null, proofDeliveryMethod: 'none', proofSubmitted: false, awaitingReview: false, missingProof: true }
-        : dep,
-    ),
-  };
-}
-
-function applyOptimisticDepositRejectionToList(
-  payload: { bookings: BookingWithRelations[] },
-  bookingId: string,
-  rejectedAtIso: string,
-): { bookings: BookingWithRelations[] } {
-  return {
-    bookings: payload.bookings.map((booking) =>
-      booking.id === bookingId
         ? {
-            ...booking,
+            ...dep,
             paymentProofUrl: null,
             proofDeliveryMethod: 'none',
-            proofRejectedAt: rejectedAtIso,
-            updatedAt: rejectedAtIso,
+            proofSubmitted: false,
+            awaitingReview: false,
+            missingProof: true,
           }
-        : booking,
+        : dep,
     ),
   };
 }
@@ -222,8 +233,7 @@ export async function rejectCajaDeposit(
   bookingCode: string,
   reason?: string,
 ): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const prevOverview =
-    getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
+  const prevOverview = getAdminOverviewCacheSnapshot() ?? data;
   const prevBookings = getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
     ADMIN_CACHE_KEYS.bookings,
   );
@@ -242,15 +252,15 @@ export async function rejectCajaDeposit(
   if (!res.ok) {
     return {
       ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'El rechazo del comprobante tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para rechazar el comprobante.'
-            : res.error || 'No se pudo rechazar el comprobante.',
+      error: resolveCajaFetchError(
+        res,
+        'El rechazo del comprobante tardó demasiado. Intenta de nuevo.',
+        'No se pudo conectar para rechazar el comprobante.',
+        'No se pudo rechazar el comprobante.',
+      ),
     };
   }
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     applyOptimisticDepositRejection(current ?? prevOverview, bookingId, rejectedAtIso),
   );
   if (prevBookings) {
@@ -258,12 +268,15 @@ export async function rejectCajaDeposit(
       ADMIN_CACHE_KEYS.bookings,
       (current) =>
         current
-          ? applyOptimisticDepositRejectionToList(current, bookingId, rejectedAtIso)
+          ? {
+              bookings: current.bookings.map((booking) =>
+                patchRejectedBooking(booking, bookingId, rejectedAtIso),
+              ),
+            }
           : current,
     );
   }
   invalidateAdminDomain('bookings', 'cash');
-  invalidateAgendaRangeCache();
   return {
     ok: true,
     message: `Comprobante de ${bookingCode} rechazado. Ya avisamos a la clienta para que suba uno nuevo.`,
@@ -321,15 +334,19 @@ export async function recordCajaCashEntry(
   if (!res.ok) {
     return {
       ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'El registro tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para guardar el movimiento.'
-            : res.error || 'No se pudo guardar el movimiento.',
+      error: resolveCajaFetchError(
+        res,
+        'El registro tardó demasiado. Intenta de nuevo.',
+        'No se pudo conectar para guardar el movimiento.',
+        'No se pudo guardar el movimiento.',
+      ),
     };
   }
-  invalidateAdminDomain('cash');
+  if (isInventorySale) {
+    invalidateAdminDomain('cash', 'inventory');
+  } else {
+    invalidateAdminDomain('cash');
+  }
   const message = isInventorySale
     ? `Venta de ${input.productName ?? 'producto'} registrada e inventario actualizado.`
     : input.entryType === 'expense'
@@ -376,19 +393,16 @@ export async function updateCajaCashEntry(
     }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'La actualización tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para actualizar el movimiento.'
-            : res.error || 'No se pudo actualizar el movimiento.',
-    };
+    return failCajaAction(
+      res,
+      'La actualización tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para actualizar el movimiento.',
+      'No se pudo actualizar el movimiento.',
+    );
   }
   if (res.data.entry) {
     const updated = res.data.entry;
-    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+    mutateAdminOverviewCache((current) =>
       current
         ? {
             ...current,
@@ -414,17 +428,14 @@ export async function deleteCajaCashEntry(
     timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'La eliminación tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para eliminar el movimiento.'
-            : res.error || 'No se pudo eliminar el movimiento.',
-    };
+    return failCajaAction(
+      res,
+      'La eliminación tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para eliminar el movimiento.',
+      'No se pudo eliminar el movimiento.',
+    );
   }
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     current
       ? {
           ...current,
@@ -454,23 +465,19 @@ export async function saveCajaCoupon(
     }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'Guardar el código tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para guardar el código.'
-            : res.error ||
-              (isEditing
-                ? 'No se pudieron guardar los cambios del código.'
-                : 'No se pudo crear el código.'),
-    };
+    return failCajaAction(
+      res,
+      'Guardar el código tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para guardar el código.',
+      isEditing
+        ? 'No se pudieron guardar los cambios del código.'
+        : 'No se pudo crear el código.',
+    );
   }
   const savedCoupon = res.data.coupon;
   const savedEntry = res.data.cashEntry ?? null;
   if (savedCoupon || savedEntry) {
-    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) => {
+    mutateAdminOverviewCache((current) => {
       if (!current) return current;
       const nextCoupons = savedCoupon
         ? current.coupons.some((item) => item.id === savedCoupon.id)
@@ -487,7 +494,7 @@ export async function saveCajaCoupon(
       };
     });
   }
-  invalidateAdminDomain('cash');
+  invalidateAdminDomain('loyalty', 'cash');
   return {
     ok: true,
     message: isEditing
@@ -542,19 +549,20 @@ export async function deleteCajaCoupon(
     return {
       ok: false,
       error:
-        res.reason === 'timeout'
-          ? 'La eliminación del código tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para eliminar el código.'
-            : res.status === 404
-              ? humanizeError(
-                  res.data?.error,
-                  'Este código ya no existe o fue eliminado anteriormente.',
-                )
-              : res.error || 'No se pudo eliminar el código.',
+        res.status === 404
+          ? humanizeError(
+              res.data?.error,
+              'Este código ya no existe o fue eliminado anteriormente.',
+            )
+          : resolveCajaFetchError(
+              res,
+              'La eliminación del código tardó demasiado. Intenta de nuevo.',
+              'No se pudo conectar para eliminar el código.',
+              'No se pudo eliminar el código.',
+            ),
     };
   }
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     current
       ? {
           ...current,
@@ -562,7 +570,7 @@ export async function deleteCajaCoupon(
         }
       : current,
   );
-  invalidateAdminDomain('cash');
+  invalidateAdminDomain('loyalty', 'cash');
   return {
     ok: true,
     message: `Código ${res.data.code || code} eliminado.`,
@@ -591,17 +599,14 @@ export async function updateCajaStaffCommission(
     }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'La actualización tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para actualizar la comisión.'
-            : res.error || 'No se pudo actualizar el porcentaje de comisión.',
-    };
+    return failCajaAction(
+      res,
+      'La actualización tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para actualizar la comisión.',
+      'No se pudo actualizar el porcentaje de comisión.',
+    );
   }
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     current
       ? {
           ...current,
@@ -658,18 +663,14 @@ export async function saveCajaPackage(
     }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'Guardar el paquete tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para guardar el paquete.'
-            : res.error ||
-              (isEditing
-                ? 'No se pudieron guardar los cambios del paquete.'
-                : 'No se pudo crear el paquete de sesiones.'),
-    };
+    return failCajaAction(
+      res,
+      'Guardar el paquete tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para guardar el paquete.',
+      isEditing
+        ? 'No se pudieron guardar los cambios del paquete.'
+        : 'No se pudo crear el paquete de sesiones.',
+    );
   }
   invalidateAdminDomain('packages');
   return {
@@ -695,15 +696,12 @@ export async function toggleCajaPackage(
     }),
   });
   if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.reason === 'timeout'
-          ? 'Actualizar el paquete tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para actualizar el paquete.'
-            : res.error || 'No se pudo actualizar el paquete.',
-    };
+    return failCajaAction(
+      res,
+      'Actualizar el paquete tardó demasiado. Intenta de nuevo.',
+      'No se pudo conectar para actualizar el paquete.',
+      'No se pudo actualizar el paquete.',
+    );
   }
   invalidateAdminDomain('packages');
   return {
@@ -748,12 +746,12 @@ export async function exportCajaCsv(
     }
     return {
       status: 'error',
-      error:
-        res.reason === 'timeout'
-          ? 'La descarga tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para descargar el archivo.'
-            : res.error || 'No se pudo descargar el archivo.',
+      error: resolveCajaFetchError(
+        res,
+        'La descarga tardó demasiado. Intenta de nuevo.',
+        'No se pudo conectar para descargar el archivo.',
+        'No se pudo descargar el archivo.',
+      ),
     };
   }
   const objectUrl = URL.createObjectURL(res.blob);
@@ -783,11 +781,12 @@ export async function saveCajaConfig(
     return {
       ok: false,
       error: !res.ok
-        ? res.reason === 'timeout'
-          ? 'Guardar la configuración tardó demasiado. Intenta de nuevo.'
-          : res.reason === 'network'
-            ? 'No se pudo conectar para guardar la configuración de caja.'
-            : res.error || 'No se pudo guardar la configuración de caja.'
+        ? resolveCajaFetchError(
+            res,
+            'Guardar la configuración tardó demasiado. Intenta de nuevo.',
+            'No se pudo conectar para guardar la configuración de caja.',
+            'No se pudo guardar la configuración de caja.',
+          )
         : humanizeError(
             res.data.error,
             'No se pudo guardar la configuración de caja.',
@@ -795,7 +794,7 @@ export async function saveCajaConfig(
     };
   }
   const saved = res.data.cajaConfig;
-  mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+  mutateAdminOverviewCache((current) =>
     current
       ? {
           ...current,

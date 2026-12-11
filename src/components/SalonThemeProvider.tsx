@@ -171,14 +171,16 @@ function resolveSalonTheme(settings: AppearanceSettings): ResolvedSalonTheme {
 
 export function SalonThemeProvider({
   initialSettings,
+  initialThemeMode = 'light',
   children,
 }: {
   initialSettings: AppearanceSettings;
+  initialThemeMode?: ThemeModePreference;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [settings, setSettingsOverride] = useState<AppearanceSettings>(initialSettings);
-  const [mode, setMode] = usePersistedThemeMode('light');
+  const [mode, setMode] = usePersistedThemeMode(initialThemeMode);
   const [consent, setConsent] = useAnalyticsConsent();
 
   const safePathname = pathname ?? '';

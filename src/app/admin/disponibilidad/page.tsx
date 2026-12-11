@@ -122,8 +122,7 @@ export default function AdminAvailabilityPage() {
     if (lastUrlSyncKeyRef.current === key) return;
     lastUrlSyncKeyRef.current = key;
 
-    const isSpecialist =
-      data.session.user.role === 'specialist' && Boolean(data.session.user.staffMemberId);
+    const isSpecialist = data.session.user.role === 'specialist';
     if (!isSpecialist && parsedParams.staff) {
       if (data.staff.some((s) => s.id === parsedParams.staff)) {
         setSelectedStaffId(parsedParams.staff);
@@ -155,8 +154,8 @@ export default function AdminAvailabilityPage() {
   }
 
   const isOwner = data.session.user.role === 'owner';
-  const isSpecialistOnly =
-    data.session.user.role === 'specialist' && Boolean(data.session.user.staffMemberId);
+  const isSpecialistOnly = data.session.user.role === 'specialist';
+  const isUnlinkedSpecialist = isSpecialistOnly && !data.session.user.staffMemberId;
   const canViewTeam = roleCanAccess(data.session.user.role, 'team');
   const canViewReports = roleCanAccess(data.session.user.role, 'reports');
 
@@ -168,7 +167,9 @@ export default function AdminAvailabilityPage() {
     ? (data.session.user.staffMemberId ?? '')
     : (validSelectedStaffId ?? data.staff[0]?.id ?? '');
 
-  const activeStaffMember = data.staff.find((s) => s.id === staffId) ?? data.staff[0] ?? null;
+  const activeStaffMember = staffId
+    ? (data.staff.find((s) => s.id === staffId) ?? null)
+    : null;
   const staffName = activeStaffMember?.name ?? 'la profesional';
 
   const currentScheduleRules =
@@ -306,6 +307,16 @@ export default function AdminAvailabilityPage() {
           ) : undefined
         }
       />
+
+      {isUnlinkedSpecialist ? (
+        <Banner
+          collapsible={false}
+          status="info"
+          role="status"
+          title="Tu cuenta aún no tiene una profesional vinculada"
+          description="Pídele a la Dueña que vincule tu cuenta en Equipo para consultar y editar tus horarios."
+        />
+      ) : null}
 
       {staffId ? (
         <HStack className="ad-toolbar" justify="between" align="center" gap={2} wrap="wrap">

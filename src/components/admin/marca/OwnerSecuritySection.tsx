@@ -20,20 +20,18 @@ import {
   SurfaceCard,
   type StatusTagTone,
 } from '@/components/ui';
+import { clientasHref } from '@/lib/admin-links';
 import { formatDateShortInTimezone, formatTimeInTimezone } from '@/lib/format';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { AdminRole, AdminUser, AuditAction, AuditLogEntry } from '@/lib/types';
+import { ADMIN_ROLE_LABELS } from '@/lib/rbac';
+import type { AdminUser, AuditAction, AuditLogEntry } from '@/lib/types';
 
 function cleanActorName(fullName: string): string {
   const stripped = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim();
   return stripped || fullName.trim();
 }
 
-const ROLE_LABELS: Record<AdminRole, string> = {
-  owner: 'Dueña',
-  admin: 'Recepción',
-  specialist: 'Profesional',
-};
+const ROLE_LABELS = ADMIN_ROLE_LABELS;
 
 const HISTORY_ACTION_META: Record<
   AuditAction,
@@ -117,11 +115,21 @@ export function NoShowPolicyCard({
           <Text type="supporting" color="secondary" hasTabularNumbers>
             Con {noShowDepositThreshold} o más faltas → se pide anticipo obligatorio.
           </Text>
-          <StatusTag
-            tone="accent"
-            label={`Límite: ${noShowDepositThreshold} falta${noShowDepositThreshold === 1 ? '' : 's'}`}
-            hasTabularNumbers
-          />
+          <HStack gap={2} align="center" wrap="wrap">
+            {flaggedNoShowClientsCount > 0 ? (
+              <Button
+                label="Ver clientas con aviso"
+                variant="secondary"
+                size="sm"
+                href={clientasHref({ filter: 'alerts' })}
+              />
+            ) : null}
+            <StatusTag
+              tone="accent"
+              label={`Límite: ${noShowDepositThreshold} falta${noShowDepositThreshold === 1 ? '' : 's'}`}
+              hasTabularNumbers
+            />
+          </HStack>
         </HStack>
       </VStack>
     </SurfaceCard>

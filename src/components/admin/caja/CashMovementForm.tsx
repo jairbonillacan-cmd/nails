@@ -4,6 +4,7 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -213,6 +214,7 @@ export function CashMovementDialog({
       onOpenChange={onOpenChange}
       title="Registrar movimiento"
       subtitle="Venta de mostrador, gasto del salón u otro ingreso fuera de cita."
+      width="min(46rem, 94vw)"
       submitFooter={{
         formId: MOVEMENT_FORM_ID,
         submitLabel,
@@ -320,22 +322,22 @@ export function CashMovementDialog({
                   onChange={setQuantity}
                 />
               ) : (
-                <>
-                  <TextInput
-                    label={entryType === 'expense' ? 'Concepto del gasto' : 'Concepto'}
-                    placeholder={
-                      entryType === 'expense'
-                        ? 'Ej. Compra de limas y acetona'
-                        : entryType === 'product_sale'
-                          ? 'Ej. Aceite de cutícula'
-                          : 'Ej. Servicio sin cita o ajuste'
-                    }
-                    value={desc}
-                    status={descError ? { type: 'error', message: descError } : undefined}
-                    onChange={setDesc}
-                    isRequired
-                  />
-                  <VStack gap={1.5}>
+                <VStack gap={2}>
+                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                    <TextInput
+                      label={entryType === 'expense' ? 'Concepto del gasto' : 'Concepto'}
+                      placeholder={
+                        entryType === 'expense'
+                          ? 'Ej. Compra de limas y acetona'
+                          : entryType === 'product_sale'
+                            ? 'Ej. Aceite de cutícula'
+                            : 'Ej. Servicio sin cita o ajuste'
+                      }
+                      value={desc}
+                      status={descError ? { type: 'error', message: descError } : undefined}
+                      onChange={setDesc}
+                      isRequired
+                    />
                     <NumberInput
                       label={`Monto (${currency})`}
                       value={amountMxn}
@@ -343,47 +345,49 @@ export function CashMovementDialog({
                       status={amountError ? { type: 'error', message: amountError } : undefined}
                       onChange={setAmountMxn}
                     />
-                    <HStack gap={1.5} wrap="wrap" role="group" aria-label="Montos frecuentes">
-                      {quickAmounts.map((amount) => (
-                        <Button
-                          key={amount}
-                          type="button"
-                          label={formatCurrency(amount * 100, currency)}
-                          variant={amountMxn === amount ? 'primary' : 'secondary'}
-                          size="sm"
-                          className="ad-caja-preset-chip"
-                          aria-pressed={amountMxn === amount}
-                          onClick={() => setAmountMxn(amount)}
-                        />
-                      ))}
-                    </HStack>
-                  </VStack>
-                </>
+                  </Grid>
+                  <HStack gap={1.5} wrap="wrap" role="group" aria-label="Montos frecuentes">
+                    {quickAmounts.map((amount) => (
+                      <Button
+                        key={amount}
+                        type="button"
+                        label={formatCurrency(amount * 100, currency)}
+                        variant={amountMxn === amount ? 'primary' : 'secondary'}
+                        size="sm"
+                        className="ad-caja-preset-chip"
+                        aria-pressed={amountMxn === amount}
+                        onClick={() => setAmountMxn(amount)}
+                      />
+                    ))}
+                  </HStack>
+                </VStack>
               )}
 
-              <VStack gap={1.5}>
-                <Text size="sm" weight="semibold">
-                  Forma de pago
-                </Text>
-                <FilterPillBar
-                  ariaLabel="Forma de pago"
-                  mode="segmented"
-                  size="sm"
-                  value={method}
-                  options={PAYMENT_METHOD_OPTIONS}
-                  onChange={setMethod}
-                />
-              </VStack>
+              <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                <VStack gap={1.5}>
+                  <Text size="sm" weight="semibold">
+                    Forma de pago
+                  </Text>
+                  <FilterPillBar
+                    ariaLabel="Forma de pago"
+                    mode="segmented"
+                    size="sm"
+                    value={method}
+                    options={PAYMENT_METHOD_OPTIONS}
+                    onChange={setMethod}
+                  />
+                </VStack>
 
-              {activeStaff.length > 0 ? (
-                <Selector
-                  label={entryType === 'product_sale' ? 'Profesional que vendió' : 'Profesional'}
-                  isOptional
-                  value={staffId}
-                  onChange={(v) => setStaffId(v || NO_STAFF_VALUE)}
-                  options={staffOptions}
-                />
-              ) : null}
+                {activeStaff.length > 0 ? (
+                  <Selector
+                    label={entryType === 'product_sale' ? 'Profesional que vendió' : 'Profesional'}
+                    isOptional
+                    value={staffId}
+                    onChange={(v) => setStaffId(v || NO_STAFF_VALUE)}
+                    options={staffOptions}
+                  />
+                ) : null}
+              </Grid>
 
               {selectedProduct ? (
                 <TextInput

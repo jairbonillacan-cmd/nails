@@ -124,7 +124,30 @@ export function CitaHero({
 
   return (
     <VStack as="section" className="rb-hero ck-hero" aria-labelledby="ck-title">
-      <VStack gap={3} className="rb-wrap rb-hero-inner fx-fade-up">
+      <VStack gap={3} className="rb-wrap rb-hero-inner ck-hero-inner fx-fade-up">
+        <VStack gap={1.5} className="ck-hero-copy">
+          <Heading
+            level={1}
+            id="ck-title"
+            color="inherit"
+            textWrap="balance"
+            className="lk-serif rb-hero-title"
+          >
+            {copy.title}
+          </Heading>
+          <img
+            className="rb-hero-stroke"
+            src={LANDING_ASSETS.strokePorcelain}
+            alt=""
+            width={180}
+            height={20}
+            decoding="async"
+          />
+          <Text color="inherit" textWrap="pretty" className="ck-hero-sub">
+            {copy.subtitle}
+          </Text>
+        </VStack>
+
         <HStack gap={3} align="center" wrap="wrap" className="ck-hero-meta">
           <Text color="inherit" className="ck-eyebrow" data-tone={copy.tone}>
             {copy.statusLabel}
@@ -159,30 +182,6 @@ export function CitaHero({
             {copyFeedback.message ?? ''}
           </Text>
         </HStack>
-
-        <VStack gap={1.5}>
-          <Heading
-            level={1}
-            id="ck-title"
-            color="inherit"
-            textWrap="balance"
-            className="lk-serif rb-hero-title"
-          >
-            {copy.title}
-          </Heading>
-          <img
-            className="rb-hero-stroke"
-            src={LANDING_ASSETS.strokePorcelain}
-            alt=""
-            width={180}
-            height={20}
-            decoding="async"
-          />
-        </VStack>
-
-        <Text color="inherit" textWrap="pretty" className="ck-hero-sub">
-          {copy.subtitle}
-        </Text>
       </VStack>
       <svg
         className="rb-hero-wave"

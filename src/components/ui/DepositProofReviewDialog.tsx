@@ -194,7 +194,7 @@ export function DepositProofReviewDialog({
         if (!open) handleClose();
       }}
       purpose="info"
-      width="min(33.75rem, 94vw)"
+      width="min(58rem, 92vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >
@@ -227,220 +227,226 @@ export function DepositProofReviewDialog({
                   />
                 ) : null}
 
-                <Card padding={3} width="100%"><VStack gap={2}>
-                  {deposit.serviceName || deposit.staffName ? (
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        Servicio y profesional
-                      </Text>
-                      <Text weight="semibold" size="sm">
-                        {[deposit.serviceName, deposit.staffName].filter(Boolean).join(' · ')}
-                      </Text>
-                    </HStack>
-                  ) : null}
-                  {deposit.startAt ? (
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        Fecha y hora
-                      </Text>
-                      <Text weight="semibold" size="sm" hasTabularNumbers>
-                        {formatDateShortInTimezone(deposit.startAt, timezone)} ·{' '}
-                        {formatTimeInTimezone(deposit.startAt, timezone)}
-                      </Text>
-                    </HStack>
-                  ) : null}
-                  <HStack justify="between" align="center" gap={2} wrap="wrap">
-                    <Text type="supporting" color="secondary">
-                      Anticipo esperado
-                    </Text>
-                    <StatusTag
-                      tone="info"
-                      hasTabularNumbers
-                      label={formatCurrency(deposit.depositAmountCents, currency)}
-                    />
-                  </HStack>
-                  {deposit.speiTrackingKey ? (
-                    <VStack gap={1.5}>
-                      <CopyableField
-                        label="Clave de rastreo SPEI"
-                        value={deposit.speiTrackingKey}
-                        copyValue={deposit.speiTrackingKey}
-                        copyLabel="Copiar"
-                        copiedLabel="Copiada ✓"
-                        feedbackMessage="Clave SPEI copiada"
-                        monospace
-                      />
-                      <HStack justify="end">
+                <VStack className="ad-proof-split">
+                  <VStack gap={2} className="ad-proof-media-col">
+                    {hasImageProof && proofUrl ? (
+                      <>
+                        <a
+                          href={proofUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ad-proof-viewer"
+                          aria-label="Abrir el comprobante completo en otra pestaña"
+                        >
+                          <img
+                            src={proofUrl}
+                            alt={`Comprobante de anticipo de ${deposit.clientName}`}
+                            className="ad-proof-img ad-proof-img-full"
+                          />
+                        </a>
+                        <HStack justify="between" align="center" gap={2} wrap="wrap">
+                          <Text type="supporting" color="secondary">
+                            Toca la imagen para abrir el recibo completo.
+                          </Text>
+                          <Button
+                            label="Abrir completo"
+                            variant="ghost"
+                            size="sm"
+                            icon={<ExternalLink size={14} aria-hidden="true" />}
+                            href={proofUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        </HStack>
+                      </>
+                    ) : proofUrl ? (
+                      <Card variant="blue" padding={3} width="100%"><VStack gap={2}>
+                        <Text weight="semibold" size="sm">
+                          Enlace de comprobante externo
+                        </Text>
+                        <Text type="supporting" color="secondary">
+                          Abre el recibo en otra pestaña para verificar el depósito antes de confirmar.
+                        </Text>
                         <Button
-                          label="Validar en CEP Banxico"
+                          label="Abrir enlace del recibo"
                           variant="secondary"
                           size="sm"
                           icon={<ExternalLink size={14} aria-hidden="true" />}
-                          href="https://www.banxico.org.mx/cep/"
+                          href={proofUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                         />
-                      </HStack>
-                    </VStack>
-                  ) : null}
-                  {deposit.clientPhone ? (
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {formatPhoneDisplay(deposit.clientPhone)}
-                      </Text>
-                      <HStack gap={1.5} wrap="wrap">
-                        <Button
-                          label="WhatsApp"
-                          variant="secondary"
-                          size="sm"
-                          className="ad-caja-touch-btn"
-                          icon={<MessageCircle size={14} aria-hidden="true" />}
-                          href={buildWhatsAppLink(
-                            deposit.clientPhone,
-                            `Hola ${deposit.clientName}, revisamos el comprobante de tu anticipo para la cita ${deposit.bookingCode}. ¿Nos compartes una foto completa donde se vea el monto y el folio? Gracias.`,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                        {phoneDigits ? (
-                          <Button
-                            label="Llamar"
-                            variant="ghost"
-                            size="sm"
-                            className="ad-caja-touch-btn"
-                            icon={<Phone size={14} aria-hidden="true" />}
-                            href={`tel:${phoneDigits}`}
-                          />
-                        ) : null}
-                      </HStack>
-                    </HStack>
-                  ) : null}
-                </VStack></Card>
+                      </VStack></Card>
+                    ) : deposit.proofDeliveryMethod === 'instagram_dm' ? (
+                      <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
+                        <Text weight="semibold" size="sm">
+                          Enviado por mensaje de Instagram
+                        </Text>
+                        <Text type="supporting" color="secondary">
+                          Revisa los mensajes de{' '}
+                          {deposit.clientInstagram
+                            ? formatInstagramHandle(deposit.clientInstagram)
+                            : deposit.clientName}{' '}
+                          para confirmar la transferencia.
+                        </Text>
+                      </VStack></Card>
+                    ) : hasProof ? (
+                      <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
+                        <Text weight="semibold" size="sm">
+                          Comprobante registrado
+                        </Text>
+                        <Text type="supporting" color="secondary">
+                          La clienta registró su comprobante, pero este archivo no tiene vista previa directa. Verifica el movimiento en tu banca o escríbele por WhatsApp antes de confirmar.
+                        </Text>
+                      </VStack></Card>
+                    ) : (
+                      <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
+                        <Text weight="semibold" size="sm">
+                          Sin comprobante todavía
+                        </Text>
+                        <Text type="supporting" color="secondary">
+                          La clienta aún no sube foto ni enlace de su transferencia.
+                        </Text>
+                      </VStack></Card>
+                    )}
+                  </VStack>
 
-                {isRejectMode ? (
-                  <Card variant="blue" padding={3} width="100%"><VStack gap={3}>
-                    <VStack gap={0.5}>
-                      <Text weight="semibold" size="sm">
-                        ¿Rechazar este comprobante?
-                      </Text>
-                      <Text type="supporting" color="secondary">
-                        Avisaremos a {deposit.clientName} para que suba un nuevo recibo de la cita{' '}
-                        {deposit.bookingCode}. Su horario seguirá apartado mientras tanto.
-                      </Text>
-                    </VStack>
-                    <HStack gap={1.5} wrap="wrap" role="group" aria-label="Motivos frecuentes">
-                      {QUICK_REJECTION_REASONS.map((preset) => (
-                        <Button
-                          key={preset}
-                          type="button"
-                          label={preset}
-                          size="sm"
-                          variant={rejectReason === preset ? 'primary' : 'secondary'}
-                          aria-pressed={rejectReason === preset}
-                          onClick={() =>
+                  <VStack gap={3} className="ad-proof-details-col">
+                    <Card padding={3} width="100%"><VStack gap={2}>
+                      {deposit.serviceName || deposit.staffName ? (
+                        <HStack justify="between" align="center" gap={2} wrap="wrap">
+                          <Text type="supporting" color="secondary">
+                            Servicio y profesional
+                          </Text>
+                          <Text weight="semibold" size="sm">
+                            {[deposit.serviceName, deposit.staffName].filter(Boolean).join(' · ')}
+                          </Text>
+                        </HStack>
+                      ) : null}
+                      {deposit.startAt ? (
+                        <HStack justify="between" align="center" gap={2} wrap="wrap">
+                          <Text type="supporting" color="secondary">
+                            Fecha y hora
+                          </Text>
+                          <Text weight="semibold" size="sm" hasTabularNumbers>
+                            {formatDateShortInTimezone(deposit.startAt, timezone)} ·{' '}
+                            {formatTimeInTimezone(deposit.startAt, timezone)}
+                          </Text>
+                        </HStack>
+                      ) : null}
+                      <HStack justify="between" align="center" gap={2} wrap="wrap">
+                        <Text type="supporting" color="secondary">
+                          Anticipo esperado
+                        </Text>
+                        <StatusTag
+                          tone="info"
+                          hasTabularNumbers
+                          label={formatCurrency(deposit.depositAmountCents, currency)}
+                        />
+                      </HStack>
+                      {deposit.speiTrackingKey ? (
+                        <VStack gap={1.5}>
+                          <CopyableField
+                            label="Clave de rastreo SPEI"
+                            value={deposit.speiTrackingKey}
+                            copyValue={deposit.speiTrackingKey}
+                            copyLabel="Copiar"
+                            copiedLabel="Copiada ✓"
+                            feedbackMessage="Clave SPEI copiada"
+                            monospace
+                          />
+                          <HStack justify="end">
+                            <Button
+                              label="Validar en CEP Banxico"
+                              variant="secondary"
+                              size="sm"
+                              icon={<ExternalLink size={14} aria-hidden="true" />}
+                              href="https://www.banxico.org.mx/cep/"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            />
+                          </HStack>
+                        </VStack>
+                      ) : null}
+                      {deposit.clientPhone ? (
+                        <HStack justify="between" align="center" gap={2} wrap="wrap">
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            {formatPhoneDisplay(deposit.clientPhone)}
+                          </Text>
+                          <HStack gap={1.5} wrap="wrap">
+                            <Button
+                              label="WhatsApp"
+                              variant="secondary"
+                              size="sm"
+                              className="ad-caja-touch-btn"
+                              icon={<MessageCircle size={14} aria-hidden="true" />}
+                              href={buildWhatsAppLink(
+                                deposit.clientPhone,
+                                `Hola ${deposit.clientName}, revisamos el comprobante de tu anticipo para la cita ${deposit.bookingCode}. ¿Nos compartes una foto completa donde se vea el monto y el folio? Gracias.`,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            />
+                            {phoneDigits ? (
+                              <Button
+                                label="Llamar"
+                                variant="ghost"
+                                size="sm"
+                                className="ad-caja-touch-btn"
+                                icon={<Phone size={14} aria-hidden="true" />}
+                                href={`tel:${phoneDigits}`}
+                              />
+                            ) : null}
+                          </HStack>
+                        </HStack>
+                      ) : null}
+                    </VStack></Card>
+
+                    {isRejectMode ? (
+                      <Card variant="blue" padding={3} width="100%"><VStack gap={3}>
+                        <VStack gap={0.5}>
+                          <Text weight="semibold" size="sm">
+                            ¿Rechazar este comprobante?
+                          </Text>
+                          <Text type="supporting" color="secondary">
+                            Avisaremos a {deposit.clientName} para que suba un nuevo recibo de la cita{' '}
+                            {deposit.bookingCode}. Su horario seguirá apartado mientras tanto.
+                          </Text>
+                        </VStack>
+                        <HStack gap={1.5} wrap="wrap" role="group" aria-label="Motivos frecuentes">
+                          {QUICK_REJECTION_REASONS.map((preset) => (
+                            <Button
+                              key={preset}
+                              type="button"
+                              label={preset}
+                              size="sm"
+                              variant={rejectReason === preset ? 'primary' : 'secondary'}
+                              aria-pressed={rejectReason === preset}
+                              onClick={() =>
+                                setRejectDraft({
+                                  bookingId: deposit.bookingId,
+                                  reason: rejectReason === preset ? '' : preset,
+                                })
+                              }
+                            />
+                          ))}
+                        </HStack>
+                        <TextInput
+                          label="Motivo para la clienta (opcional)"
+                          placeholder="Ej. No se ve el folio completo del SPEI"
+                          value={rejectReason}
+                          onChange={(value) =>
                             setRejectDraft({
                               bookingId: deposit.bookingId,
-                              reason: rejectReason === preset ? '' : preset,
+                              reason: value.slice(0, 300),
                             })
                           }
+                          isOptional
                         />
-                      ))}
-                    </HStack>
-                    <TextInput
-                      label="Motivo para la clienta (opcional)"
-                      placeholder="Ej. No se ve el folio completo del SPEI"
-                      value={rejectReason}
-                      onChange={(value) =>
-                        setRejectDraft({
-                          bookingId: deposit.bookingId,
-                          reason: value.slice(0, 300),
-                        })
-                      }
-                      isOptional
-                    />
-                  </VStack></Card>
-                ) : null}
-
-                {hasImageProof && proofUrl ? (
-                  <VStack gap={2}>
-                    <a
-                      href={proofUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ad-proof-viewer"
-                      aria-label="Abrir el comprobante completo en otra pestaña"
-                    >
-                      <img
-                        src={proofUrl}
-                        alt={`Comprobante de anticipo de ${deposit.clientName}`}
-                        className="ad-proof-img ad-proof-img-full"
-                      />
-                    </a>
-                    <HStack justify="between" align="center" gap={2} wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        Desliza para ver todo el recibo o tócalo para abrirlo completo.
-                      </Text>
-                      <Button
-                        label="Abrir completo"
-                        variant="ghost"
-                        size="sm"
-                        icon={<ExternalLink size={14} aria-hidden="true" />}
-                        href={proofUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      />
-                    </HStack>
+                      </VStack></Card>
+                    ) : null}
                   </VStack>
-                ) : proofUrl ? (
-                  <Card variant="blue" padding={3} width="100%"><VStack gap={2}>
-                    <Text weight="semibold" size="sm">
-                      Enlace de comprobante externo
-                    </Text>
-                    <Text type="supporting" color="secondary">
-                      Abre el recibo en otra pestaña para verificar el depósito antes de confirmar.
-                    </Text>
-                    <Button
-                      label="Abrir enlace del recibo"
-                      variant="secondary"
-                      size="sm"
-                      icon={<ExternalLink size={14} aria-hidden="true" />}
-                      href={proofUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    />
-                  </VStack></Card>
-                ) : deposit.proofDeliveryMethod === 'instagram_dm' ? (
-                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
-                    <Text weight="semibold" size="sm">
-                      Enviado por mensaje de Instagram
-                    </Text>
-                    <Text type="supporting" color="secondary">
-                      Revisa los mensajes de{' '}
-                      {deposit.clientInstagram
-                        ? formatInstagramHandle(deposit.clientInstagram)
-                        : deposit.clientName}{' '}
-                      para confirmar la transferencia.
-                    </Text>
-                  </VStack></Card>
-                ) : hasProof ? (
-                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
-                    <Text weight="semibold" size="sm">
-                      Comprobante registrado
-                    </Text>
-                    <Text type="supporting" color="secondary">
-                      La clienta registró su comprobante, pero este archivo no tiene vista previa directa. Verifica el movimiento en tu banca o escríbele por WhatsApp antes de confirmar.
-                    </Text>
-                  </VStack></Card>
-                ) : (
-                  <Card variant="blue" padding={3} width="100%"><VStack gap={1.5}>
-                    <Text weight="semibold" size="sm">
-                      Sin comprobante todavía
-                    </Text>
-                    <Text type="supporting" color="secondary">
-                      La clienta aún no sube foto ni enlace de su transferencia.
-                    </Text>
-                  </VStack></Card>
-                )}
+                </VStack>
               </VStack>
             </LayoutContent>
           }

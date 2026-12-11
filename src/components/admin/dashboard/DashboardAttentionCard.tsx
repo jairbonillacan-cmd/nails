@@ -43,6 +43,7 @@ interface DashboardAttentionCardProps {
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
   onRejectDeposit?: (bookingId: string, clientName: string, reason?: string) => Promise<boolean>;
   onNotifyWaitlist?: (waitlistId: string, clientName: string) => Promise<boolean>;
+  onOpenCheckout?: (bookingId: string) => void;
   maxVisible?: number;
 }
 
@@ -74,6 +75,7 @@ export function DashboardAttentionCard({
   onConfirmDeposit,
   onRejectDeposit,
   onNotifyWaitlist,
+  onOpenCheckout,
   maxVisible = 6,
 }: DashboardAttentionCardProps) {
   const [previewDeposit, setPreviewDeposit] = useState<DepositProofReviewItem | null>(null);
@@ -241,6 +243,15 @@ export function DashboardAttentionCard({
                           isLoading={isConfirming}
                           isDisabled={isBusy}
                           onClick={() => void onConfirmDeposit(deposit.bookingId, deposit.clientName)}
+                        />
+                      ) : item.kind === 'uncollected_booking' && item.bookingId && onOpenCheckout ? (
+                        <Button
+                          type="button"
+                          label={item.primaryLabel}
+                          variant={itemIndex === 0 ? 'primary' : 'secondary'}
+                          size="sm"
+                          isDisabled={isBusy}
+                          onClick={() => onOpenCheckout(item.bookingId!)}
                         />
                       ) : (
                         <Button

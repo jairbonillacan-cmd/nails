@@ -486,7 +486,7 @@ export function WhatsAppAutomationCards({
             : 'Editar automatización'
         }
         subtitle="Personaliza cuándo se envía, los canales activos y el texto que verán tus clientas."
-        width="min(34rem, 94vw)"
+        width="min(44rem, 94vw)"
         submitFooter={{
           formId: WORKFLOW_EDIT_FORM_ID,
           submitLabel: 'Guardar cambios',
@@ -665,7 +665,7 @@ export function WhatsAppAutomationCards({
             : 'Probar envío'
         }
         subtitle="Envía un recordatorio de prueba a tu número o a un teléfono de prueba."
-        width="min(31rem, 94vw)"
+        width="min(42rem, 94vw)"
         submitFooter={{
           formId: WORKFLOW_TEST_FORM_ID,
           submitLabel: 'Enviar prueba',

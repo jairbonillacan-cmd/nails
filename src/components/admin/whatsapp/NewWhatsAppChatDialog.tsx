@@ -233,7 +233,7 @@ export function NewWhatsAppChatDialog({
       onOpenChange={onOpenChange}
       title="Iniciar conversación por WhatsApp"
       subtitle={`Para escribir por primera vez desde ${studioName}, elige un mensaje preaprobado.`}
-      width="min(36rem, 94vw)"
+      width="min(44rem, 94vw)"
       submitFooter={{
         formId,
         submitLabel: 'Enviar mensaje',

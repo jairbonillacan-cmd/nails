@@ -61,11 +61,8 @@ export async function GET(request: NextRequest) {
   const nowMs = now.getTime();
   const repo = getRepository();
   const env = getRuntimeIntegrationStatus();
-  const salonSettings = await repo.getSalonSettings();
-  const tz = salonSettings.timezone || 'America/Mexico_City';
-  const monthKey = getWhatsAppMonthKey(now, tz);
-
-  const [{ threads, summary }, quota] = await Promise.all([
+  const [salonSettings, { threads, summary }] = await Promise.all([
+    repo.getSalonSettings(),
     repo.listWhatsAppThreads({
       filter: parsedQuery.data.filter,
       q: parsedQuery.data.q,
@@ -76,8 +73,10 @@ export async function GET(request: NextRequest) {
       staffMemberId: session.user.staffMemberId,
       nowMs,
     }),
-    repo.getWhatsAppMonthlyUsage(monthKey),
   ]);
+  const tz = salonSettings.timezone || 'America/Mexico_City';
+  const monthKey = getWhatsAppMonthKey(now, tz);
+  const quota = await repo.getWhatsAppMonthlyUsage(monthKey);
 
   const payload: WhatsAppThreadsListResponseDTO = {
     threads,

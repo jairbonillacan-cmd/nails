@@ -18,9 +18,14 @@ import { getRepository } from '@/lib/repositories/db';
 import type { ClientProfile } from '@/lib/types';
 import type { AdminOverviewPayload } from './overview-types';
 
+export type AdminOverviewScope = 'full' | 'lite';
+
 export async function buildAdminOverviewPayload(
   session: AdminSession,
+  options?: { scope?: AdminOverviewScope },
 ): Promise<AdminOverviewPayload> {
+  const scope: AdminOverviewScope = options?.scope === 'lite' ? 'lite' : 'full';
+  const isLite = scope === 'lite';
   const now = new Date();
   const nowMs = now.getTime();
   const repo = getRepository();
@@ -28,6 +33,7 @@ export async function buildAdminOverviewPayload(
     role: session.user.role,
     staffMemberId: session.user.staffMemberId,
     nowMs,
+    scope,
   });
   const integration = getRuntimeIntegrationStatus();
   const isSpecialist = session.user.role === 'specialist';
@@ -281,7 +287,7 @@ export async function buildAdminOverviewPayload(
     recurringBlocks: data.recurringBlocks,
     loyaltyProgram,
     loyaltyStamps,
-    recentAuditLogs: data.recentAuditLogs,
+    recentAuditLogs: isLite ? [] : data.recentAuditLogs,
     bookings,
     services: data.services,
     categories: data.categories,
@@ -292,14 +298,14 @@ export async function buildAdminOverviewPayload(
     dateOverrides: scopedDateOverrides,
     calendarConnections: scopedCalendarConnections,
     clients: scopedClients,
-    workflows: scopedWorkflows,
-    notifications: scopedNotifications,
-    gallery: data.gallery,
-    coupons: scopedCoupons,
+    workflows: isLite ? [] : scopedWorkflows,
+    notifications: isLite ? [] : scopedNotifications,
+    gallery: isLite ? [] : data.gallery,
+    coupons: isLite ? [] : scopedCoupons,
     waitlist: scopedWaitlist,
-    reviews: scopedReviews,
+    reviews: isLite ? [] : scopedReviews,
     inventory: scopedInventory,
-    inventoryMovements: scopedInventoryMovements,
+    inventoryMovements: isLite ? [] : scopedInventoryMovements,
     cashEntries,
     whatsappUsage: data.whatsappUsage,
     whatsappTemplates: data.whatsappTemplates,

@@ -20,14 +20,14 @@ import type { CornerStyle, PublicPalette, SalonSettings } from '@/lib/types';
 
 const PALETTE_OPTIONS: readonly { value: PublicPalette; label: string; description: string }[] = [
   {
-    value: 'laikona',
-    label: 'Laikona',
-    description: 'Cereza, rosa y porcelana. La identidad de siempre.',
-  },
-  {
     value: 'monochrome',
     label: 'Blanco y negro',
-    description: 'Solo tinta y papel. Las fotos de uñas siguen a color.',
+    description: 'Editorial en tinta y papel con olas y micro-acentos cereza. Fotos de uñas a color.',
+  },
+  {
+    value: 'laikona',
+    label: 'Laikona clásico',
+    description: 'Cereza, rosa y porcelana. La paleta clásica del estudio.',
   },
 ];
 
@@ -66,7 +66,7 @@ export function BookingAppearanceSection({
   colorReadability,
   onUpdateDraft,
 }: BookingAppearanceSectionProps) {
-  const currentPalette: PublicPalette = draft.publicPalette ?? 'laikona';
+  const currentPalette: PublicPalette = draft.publicPalette ?? 'monochrome';
   const colorsReadable =
     colorReadability.lightPassesAA && colorReadability.darkPassesAA;
 
@@ -113,7 +113,14 @@ export function BookingAppearanceSection({
                 onChange={() => onUpdateDraft({ publicPalette: option.value })}
               >
                 <VStack gap={2}>
-                  <Card padding={2} className={`ad-palette-preview ad-palette-preview--${option.value}`}>
+                  <Card
+                    padding={2}
+                    className={
+                      option.value === 'monochrome'
+                        ? 'ad-palette-preview ad-palette-preview--monochrome'
+                        : 'ad-palette-preview'
+                    }
+                  >
                     <HStack justify="between" align="center" gap={2}>
                       <Text className="ad-palette-wordmark">LAIKONA</Text>
                       <Text className="ad-palette-cta">Agendar</Text>

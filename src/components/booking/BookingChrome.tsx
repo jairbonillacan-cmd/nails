@@ -152,7 +152,7 @@ export function BookingHero({
   return (
     <VStack as="section" className="rb-hero" aria-labelledby="rb-title">
       <VStack gap={4} className="rb-wrap rb-hero-inner">
-        <HStack justify="between" align="end" wrap="wrap" gap={2}>
+        <HStack justify="between" align="end" wrap="wrap" gap={2} className="rb-hero-brand">
           <VStack gap={1}>
             <Heading level={1} id="rb-title" color="inherit" className="lk-serif rb-hero-title">
               Reserva tu cita
@@ -191,11 +191,11 @@ export function BookingHero({
                   <Text color="inherit" weight="bold" className="rb-step-dot" data-on={isCurrent || isDone ? 'true' : 'false'}>
                     {isDone ? '✓' : String(index + 1)}
                   </Text>
-                  <VStack gap={0}>
+                  <VStack gap={0} className="rb-step-copy">
                     <Text color="inherit" type="supporting" className="rb-step-kicker">
                       Paso {index + 1}
                     </Text>
-                    <Text color="inherit" weight="semibold">
+                    <Text color="inherit" weight="semibold" className="rb-step-label">
                       {STEP_LABELS[item]}
                     </Text>
                   </VStack>

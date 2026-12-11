@@ -6,6 +6,7 @@ import {
   formatCurrency,
   formatDateKeyDisplay,
   getDateKeyInTimezone,
+  normalizeSearchText,
 } from '@/lib/format';
 import {
   UNIFIED_PERIOD_OPTIONS,
@@ -70,21 +71,7 @@ export function toIsoDateValue(value: string | null | undefined): ISODateString 
   return isIsoDateString(clean) ? clean : undefined;
 }
 
-export function getCajaPeriodStartKey(
-  todayKey: string,
-  period: CajaPeriod,
-  custom?: CajaCustomRange | null,
-): string | null {
-  return resolveMetricPeriodRange(todayKey, period, custom).startKey;
-}
-
-function normalizeSearchToken(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
+const normalizeSearchToken = normalizeSearchText;
 
 export interface CajaBookingSearchMeta {
   bookingCode: string;

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -15,16 +16,63 @@ import {
   Save,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
+import { roleCanAccess } from '@/lib/rbac';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
-import { PageHeader, PageSkeleton, StatusTag } from '@/components/ui';
+import { PageHeader, PageSkeleton, SkeletonBlock, StatusTag } from '@/components/ui';
 import { DepositSettingsSection } from '@/components/admin/marca/DepositSettingsSection';
-import { BookingPoliciesCard } from '@/components/admin/marca/AdvancedPoliciesSection';
-import { BookingPageSettingsSection } from '@/components/admin/marca/BookingPageSettingsSection';
-import {
-  NoShowPolicyCard,
-  OwnerAuditHistoryCard,
-  OwnerPinCard,
-} from '@/components/admin/marca/OwnerSecuritySection';
+
+const BookingPoliciesCard = dynamic(
+  () =>
+    import('@/components/admin/marca/AdvancedPoliciesSection').then(
+      (mod) => mod.BookingPoliciesCard,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="12rem" radius={3} />,
+  },
+);
+
+const BookingPageSettingsSection = dynamic(
+  () =>
+    import('@/components/admin/marca/BookingPageSettingsSection').then(
+      (mod) => mod.BookingPageSettingsSection,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
+  },
+);
+
+const NoShowPolicyCard = dynamic(
+  () =>
+    import('@/components/admin/marca/OwnerSecuritySection').then(
+      (mod) => mod.NoShowPolicyCard,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
+  },
+);
+
+const OwnerPinCard = dynamic(
+  () =>
+    import('@/components/admin/marca/OwnerSecuritySection').then((mod) => mod.OwnerPinCard),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
+  },
+);
+
+const OwnerAuditHistoryCard = dynamic(
+  () =>
+    import('@/components/admin/marca/OwnerSecuritySection').then(
+      (mod) => mod.OwnerAuditHistoryCard,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="12rem" radius={3} />,
+  },
+);
 import {
   areSettingsEqual,
   buildBrandPatchPayload,
@@ -33,16 +81,23 @@ import {
 } from '@/components/admin/marca/brandFormUtils';
 import {
   ajustesHref,
+  integracionesHref,
+  marcaHref,
   parseAjustesParams,
   type AjustesLinkParams,
   type AjustesTabParam,
 } from '@/lib/admin-links';
-import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
+import {
+  ADMIN_CACHE_KEYS,
+  fetchAdminJson,
+  invalidateAdminDomain,
+  useAdminCachedQuery,
+} from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useFocusScroll } from '@/lib/hooks/useFocusScroll';
 import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { SalonSettings } from '@/lib/types';
+import type { AdminUser, AuditLogEntry, SalonSettings } from '@/lib/types';
 
 function resolveInitialAjustesTab(params: AjustesLinkParams): AjustesTabParam {
   if (params.tab) return params.tab;
@@ -80,11 +135,28 @@ export default function AdminSettingsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const saveNotice = useEphemeralMessage(3500);
 
+  const canAccessSettings = Boolean(data && roleCanAccess(data.session.user.role, 'settings'));
+  const shouldLoadSettingsDomain = canAccessSettings && activeTab === 'seguridad';
+  const settingsDomainKey = ADMIN_CACHE_KEYS.domain('settings');
+  const fetchSettingsDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{ recentAuditLogs: AuditLogEntry[]; adminUsers: AdminUser[] }>(
+        settingsDomainKey,
+        signal,
+      ),
+    [settingsDomainKey],
+  );
+  const settingsDomainQuery = useAdminCachedQuery<{
+    recentAuditLogs: AuditLogEntry[];
+    adminUsers: AdminUser[];
+  }>(shouldLoadSettingsDomain ? settingsDomainKey : null, fetchSettingsDomain, {
+    enabled: shouldLoadSettingsDomain,
+    staleTimeMs: 15_000,
+  });
+
   if (prevUrlKey !== urlSyncKey) {
     setPrevUrlKey(urlSyncKey);
-    if (parsedParams.tab || parsedParams.focus) {
-      setActiveTab(resolveInitialAjustesTab(parsedParams));
-    }
+    setActiveTab(resolveInitialAjustesTab(parsedParams));
   }
 
   const focusTarget = parsedParams.focus?.toLowerCase() ?? null;
@@ -191,6 +263,12 @@ export default function AdminSettingsPage() {
               </Text>
             ) : undefined
           }
+          actions={
+            <>
+              <Button label="Mi página" variant="ghost" size="sm" href={marcaHref()} />
+              <Button label="Conexiones" variant="ghost" size="sm" href={integracionesHref()} />
+            </>
+          }
         />
 
         {errorMsg ? (
@@ -232,9 +310,27 @@ export default function AdminSettingsPage() {
               }}
               onNotify={saveNotice.show}
             />
+            {settingsDomainQuery.error ? (
+              <Banner
+                collapsible={false}
+                status="error"
+                role="alert"
+                title="No pudimos cargar el historial de cambios"
+                description={settingsDomainQuery.error.message}
+                endContent={
+                  <Button
+                    type="button"
+                    label="Reintentar"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void settingsDomainQuery.revalidate()}
+                  />
+                }
+              />
+            ) : null}
             <OwnerAuditHistoryCard
-              recentAuditLogs={data.recentAuditLogs}
-              adminUsers={data.adminUsers}
+              recentAuditLogs={settingsDomainQuery.data?.recentAuditLogs ?? data.recentAuditLogs}
+              adminUsers={settingsDomainQuery.data?.adminUsers ?? data.adminUsers}
               timezone={tz}
             />
           </VStack>

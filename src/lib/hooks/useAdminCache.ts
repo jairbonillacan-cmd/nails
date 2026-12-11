@@ -8,9 +8,15 @@ import { isImeComposingKeyEvent } from '@/lib/keyboard/ime';
 import type { BookingStatus, BookingWithRelations } from '@/lib/types';
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 
+export type AdminDomainScope = 'loyalty' | 'brand' | 'settings' | 'integrations';
+
 export const ADMIN_CACHE_KEYS = {
   overview: '/api/admin/overview',
+  overviewLite: '/api/admin/overview?scope=lite',
   bookings: '/api/admin/bookings',
+  cash: '/api/admin/cash',
+  inventory: '/api/admin/inventory',
+  domain: (scope: AdminDomainScope) => `/api/admin/domain?scope=${scope}`,
   clients: '/api/admin/clients',
   clientsInactive: (days: number) => `/api/admin/clients?inactiveDays=${days}`,
   packages: '/api/admin/packages',
@@ -35,6 +41,8 @@ export type AdminCacheDomain =
   | 'bookings'
   | 'cash'
   | 'clients'
+  | 'inventory'
+  | 'loyalty'
   | 'packages'
   | 'campaigns'
   | 'staff'
@@ -45,28 +53,43 @@ export type AdminCacheDomain =
 
 const REPORTS_CACHE_PREFIX = '/api/admin/reports';
 const CAMPAIGNS_CACHE_PREFIX = '/api/admin/campaigns';
+const DOMAIN_CACHE_PREFIX = '/api/admin/domain';
 
 const DOMAIN_CACHE_PREFIXES: Record<AdminCacheDomain, readonly string[]> = {
   bookings: [
     ADMIN_CACHE_KEYS.bookings,
+    ADMIN_CACHE_KEYS.cash,
     REPORTS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.clients,
     ADMIN_CACHE_KEYS.packages,
     CAMPAIGNS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.whatsappThreadsBase,
     ADMIN_CACHE_KEYS.whatsappReminders,
+    ADMIN_CACHE_KEYS.domain('loyalty'),
   ],
-  cash: [ADMIN_CACHE_KEYS.bookings, REPORTS_CACHE_PREFIX],
+  cash: [ADMIN_CACHE_KEYS.cash, ADMIN_CACHE_KEYS.bookings, REPORTS_CACHE_PREFIX],
   clients: [
     ADMIN_CACHE_KEYS.clients,
     ADMIN_CACHE_KEYS.bookings,
     CAMPAIGNS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.packages,
     ADMIN_CACHE_KEYS.whatsappThreadsBase,
+    ADMIN_CACHE_KEYS.domain('loyalty'),
+  ],
+  inventory: [ADMIN_CACHE_KEYS.inventory],
+  loyalty: [
+    ADMIN_CACHE_KEYS.domain('loyalty'),
+    ADMIN_CACHE_KEYS.packages,
+    ADMIN_CACHE_KEYS.clients,
+    ADMIN_CACHE_KEYS.cash,
+    CAMPAIGNS_CACHE_PREFIX,
   ],
   packages: [
     ADMIN_CACHE_KEYS.packages,
+    ADMIN_CACHE_KEYS.clients,
+    ADMIN_CACHE_KEYS.cash,
     ADMIN_CACHE_KEYS.bookings,
+    ADMIN_CACHE_KEYS.domain('loyalty'),
     REPORTS_CACHE_PREFIX,
   ],
   campaigns: [
@@ -74,23 +97,33 @@ const DOMAIN_CACHE_PREFIXES: Record<AdminCacheDomain, readonly string[]> = {
     ADMIN_CACHE_KEYS.clients,
     ADMIN_CACHE_KEYS.whatsappThreadsBase,
   ],
-  staff: [ADMIN_CACHE_KEYS.bookings, REPORTS_CACHE_PREFIX],
+  staff: [
+    ADMIN_CACHE_KEYS.bookings,
+    ADMIN_CACHE_KEYS.cash,
+    REPORTS_CACHE_PREFIX,
+    ADMIN_CACHE_KEYS.domain('settings'),
+    ADMIN_CACHE_KEYS.domain('integrations'),
+  ],
   services: [
     ADMIN_CACHE_KEYS.bookings,
     REPORTS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.packages,
+    ADMIN_CACHE_KEYS.domain('brand'),
+    ADMIN_CACHE_KEYS.domain('loyalty'),
   ],
   availability: [REPORTS_CACHE_PREFIX, ADMIN_CACHE_KEYS.bookings],
   whatsapp: [
     ADMIN_CACHE_KEYS.whatsappThreadsBase,
     ADMIN_CACHE_KEYS.whatsappReminders,
     ADMIN_CACHE_KEYS.whatsappSettings,
+    ADMIN_CACHE_KEYS.domain('integrations'),
   ],
   settings: [
     REPORTS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.whatsappSettings,
     CAMPAIGNS_CACHE_PREFIX,
     ADMIN_CACHE_KEYS.bookings,
+    DOMAIN_CACHE_PREFIX,
   ],
 };
 
@@ -254,6 +287,25 @@ export function mutateAdminCache<T>(
     });
   }
   notifyKey(key);
+  return next;
+}
+
+export function getAdminOverviewCacheSnapshot(): AdminOverviewPayload | undefined {
+  return (
+    getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite) ??
+    getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview)
+  );
+}
+
+export function mutateAdminOverviewCache(
+  updater:
+    | AdminOverviewPayload
+    | ((previous: AdminOverviewPayload | undefined) => AdminOverviewPayload | undefined),
+): AdminOverviewPayload | undefined {
+  const next = mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, updater);
+  if (cacheStore.has(ADMIN_CACHE_KEYS.overview)) {
+    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, () => next);
+  }
   return next;
 }
 
@@ -705,8 +757,11 @@ export function useAdminCacheSessionSync(
 
     if (scopeKey && overviewData && lastSeededOverviewRef.current !== overviewData) {
       lastSeededOverviewRef.current = overviewData;
-      if (getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) !== overviewData) {
-        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, overviewData);
+      if (
+        getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite) !==
+        overviewData
+      ) {
+        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, overviewData);
       }
       const cachedBookings = getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,

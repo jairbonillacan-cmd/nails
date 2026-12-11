@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   NAIL_ALERTS,
   formatNailTechBadges,
@@ -10,7 +10,7 @@ import {
   type ParsedNailTechNotes,
 } from '@/components/admin/clientas/nailTechProfile';
 import type { ClientPackageSummaryRow } from '@/components/admin/citas/CheckoutLoyaltySection';
-import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
+import { normalizeSearchText } from '@/lib/format';
 import {
   computeClientLoyaltySummary,
   type ClientLoyaltySummary,
@@ -21,14 +21,13 @@ import type {
   LoyaltyProgram,
   LoyaltyStamp,
 } from '@/lib/types';
-import { useExternalSync } from './useExternalSync';
+import {
+  ADMIN_CACHE_KEYS,
+  fetchAdminJson,
+  useAdminCachedQuery,
+} from './useAdminCache';
 
-function normalizeAlertText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+const normalizeAlertText = normalizeSearchText;
 
 function detectSafetyAlerts(
   structuredAlerts: readonly NailAlert[],
@@ -48,20 +47,11 @@ function detectSafetyAlerts(
   return NAIL_ALERTS.filter((alert) => matched.has(alert));
 }
 
-async function fetchActivePackagesForBooking(
-  clientId: string,
+function selectActivePackagesForService(
+  rows: readonly ClientPackageSummaryRow[],
   serviceId: string,
-  signal: AbortSignal,
-): Promise<ClientPackageSummaryRow[]> {
-  const res = await fetchJsonWithTimeout<{ clientPackages?: ClientPackageSummaryRow[] }>(
-    `/api/admin/packages?clientId=${encodeURIComponent(clientId)}`,
-    {
-      cache: 'no-store',
-      signal,
-    },
-  );
-  if (signal.aborted || res.aborted || !res.ok) return [];
-  return (res.data.clientPackages ?? [])
+): ClientPackageSummaryRow[] {
+  return rows
     .filter((pkg) => pkg.status === 'active' && !pkg.isExpired && pkg.remainingSessions > 0)
     .toSorted((a, b) => {
       const aMatch = a.serviceId === serviceId ? 0 : 1;
@@ -97,36 +87,47 @@ export function useClientBookingContext({
   allBookings = [],
   loyaltyProgram = null,
   loyaltyStamps = [],
-  syncScope,
   onPackagesCleared,
 }: UseClientBookingContextParams): ClientBookingContextResult {
-  const [clientPackages, setClientPackages] = useState<ClientPackageSummaryRow[]>([]);
-
-  const packageSyncKey = booking
-    ? `${syncScope}-pkg|${booking.clientId}|${booking.id}`
-    : `${syncScope}-pkg-closed`;
-
-  useExternalSync(packageSyncKey, async (signal, key) => {
-    if (key === `${syncScope}-pkg-closed` || !booking) {
-      setClientPackages([]);
-      onPackagesCleared?.();
-      return;
-    }
-    try {
-      const active = await fetchActivePackagesForBooking(
-        booking.clientId,
-        booking.serviceId,
+  const clientId = booking?.clientId ?? null;
+  const packagesKey = clientId
+    ? `${ADMIN_CACHE_KEYS.packages}?clientId=${encodeURIComponent(clientId)}`
+    : null;
+  const fetchClientPackages = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{ clientPackages?: ClientPackageSummaryRow[] }>(
+        packagesKey ?? ADMIN_CACHE_KEYS.packages,
         signal,
-      );
-      if (!signal.aborted) {
-        setClientPackages(active);
-      }
-    } catch {
-      if (!signal.aborted) {
-        setClientPackages([]);
-      }
+      ),
+    [packagesKey],
+  );
+  const packagesQuery = useAdminCachedQuery<{ clientPackages?: ClientPackageSummaryRow[] }>(
+    packagesKey,
+    fetchClientPackages,
+    { enabled: Boolean(packagesKey), staleTimeMs: 15_000 },
+  );
+
+  const onPackagesClearedRef = useRef(onPackagesCleared);
+  useEffect(() => {
+    onPackagesClearedRef.current = onPackagesCleared;
+  }, [onPackagesCleared]);
+
+  const hadBookingRef = useRef(Boolean(booking));
+  useEffect(() => {
+    if (!booking && hadBookingRef.current) {
+      onPackagesClearedRef.current?.();
     }
-  });
+    hadBookingRef.current = Boolean(booking);
+  }, [booking]);
+
+  const serviceId = booking?.serviceId ?? '';
+  const clientPackages = useMemo(
+    () =>
+      booking && packagesQuery.data?.clientPackages
+        ? selectActivePackagesForService(packagesQuery.data.clientPackages, serviceId)
+        : [],
+    [booking, packagesQuery.data, serviceId],
+  );
 
   const fullClientProfile = useMemo(() => {
     if (!booking) return null;

@@ -1,13 +1,39 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { ADMIN_THEME_COLOR_DARK, ADMIN_THEME_COLOR_LIGHT } from '../theme-presets';
+import {
+  ADMIN_THEME_COLOR_DARK,
+  ADMIN_THEME_COLOR_LIGHT,
+  ADMIN_THEME_MODE_COOKIE,
+} from '../theme-presets';
 import type { ThemeModePreference } from '../types';
 
 const THEME_MODE_STORAGE_KEY = 'laikona.themeMode';
+const THEME_COOKIE_MAX_AGE_SECONDS = 31_536_000;
 
 const listeners = new Set<() => void>();
 let memoryOverride: ThemeModePreference | null = null;
+
+function readThemeModeCookie(): ThemeModePreference | null {
+  if (typeof document === 'undefined') return null;
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${ADMIN_THEME_MODE_COOKIE}=`)) {
+      return parseThemeModePreference(trimmed.slice(ADMIN_THEME_MODE_COOKIE.length + 1));
+    }
+  }
+  return null;
+}
+
+function writeThemeModeCookie(next: ThemeModePreference): void {
+  if (typeof document === 'undefined') return;
+  const secure =
+    typeof window !== 'undefined' && window.location.protocol === 'https:'
+      ? '; Secure'
+      : '';
+  document.cookie = `${ADMIN_THEME_MODE_COOKIE}=${next}; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
+}
 
 export function parseThemeModePreference(value: unknown): ThemeModePreference | null {
   if (value === 'light' || value === 'dark' || value === 'system') {
@@ -18,17 +44,21 @@ export function parseThemeModePreference(value: unknown): ThemeModePreference | 
 
 export function readStoredThemeMode(): ThemeModePreference | null {
   if (typeof window === 'undefined') return memoryOverride;
+  if (memoryOverride !== null) return memoryOverride;
   try {
     const raw = window.localStorage.getItem(THEME_MODE_STORAGE_KEY);
-    return parseThemeModePreference(raw) ?? memoryOverride;
+    const parsed = parseThemeModePreference(raw);
+    if (parsed) return parsed;
   } catch {
-    return memoryOverride;
+    return readThemeModeCookie();
   }
+  return readThemeModeCookie();
 }
 
 export function writeStoredThemeMode(next: ThemeModePreference): void {
   memoryOverride = next;
   if (typeof window !== 'undefined') {
+    writeThemeModeCookie(next);
     try {
       window.localStorage.setItem(THEME_MODE_STORAGE_KEY, next);
     } catch {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import type { CashRegisterEntry, PaymentSplit } from '@/lib/types';
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 import {
   ADMIN_CACHE_KEYS,
@@ -82,21 +83,23 @@ export function useCajaData(
     setActiveTab(toActiveCajaTab(next.tab));
     setHighlightUncollected(next.highlightUncollected);
     setPeriodChoice(urlParams.period ?? null);
-    if (urlParams.from || urlParams.to) {
-      setCustomRange({ fromKey: urlParams.from ?? '', toKey: urlParams.to ?? '' });
-    }
-    if (urlParams.method) setMethodFilter(urlParams.method);
-    if (urlParams.q !== undefined) setSearchQuery(urlParams.q);
+    setCustomRange(
+      urlParams.from || urlParams.to
+        ? { fromKey: urlParams.from ?? '', toKey: urlParams.to ?? '' }
+        : EMPTY_CUSTOM_RANGE,
+    );
+    setMethodFilter(urlParams.method ?? 'all');
+    setSearchQuery(urlParams.q ?? '');
   });
 
   const fetchOverview = useCallback(
     (signal: AbortSignal) =>
-      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, signal),
     [],
   );
 
   const overviewQuery = useAdminCachedQuery<AdminOverviewPayload>(
-    providerData ? ADMIN_CACHE_KEYS.overview : null,
+    providerData ? ADMIN_CACHE_KEYS.overviewLite : null,
     fetchOverview,
     {
       enabled: Boolean(providerData),
@@ -105,7 +108,33 @@ export function useCajaData(
     },
   );
 
-  const data = overviewQuery.data ?? providerData;
+  const fetchCashDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{ cashEntries: CashRegisterEntry[]; paymentSplits: PaymentSplit[] }>(
+        ADMIN_CACHE_KEYS.cash,
+        signal,
+      ),
+    [],
+  );
+
+  const cashDomainQuery = useAdminCachedQuery<{
+    cashEntries: CashRegisterEntry[];
+    paymentSplits: PaymentSplit[];
+  }>(providerData ? ADMIN_CACHE_KEYS.cash : null, fetchCashDomain, {
+    enabled: Boolean(providerData),
+    staleTimeMs: 15_000,
+  });
+
+  const baseData = overviewQuery.data ?? providerData;
+  const data = useMemo<AdminOverviewPayload | null>(() => {
+    if (!baseData) return null;
+    if (!cashDomainQuery.data) return baseData;
+    return {
+      ...baseData,
+      cashEntries: cashDomainQuery.data.cashEntries,
+      paymentSplits: cashDomainQuery.data.paymentSplits,
+    };
+  }, [baseData, cashDomainQuery.data]);
 
   const cajaConfig = useMemo(
     () => resolveCajaConfig(data?.settings.landingContent),
@@ -167,17 +196,19 @@ export function useCajaData(
     [cajaPeriod, activeCustom, todayKey, tz],
   );
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const periodCashEntries = useMemo(
     () =>
       data
         ? filterCashEntries(data.cashEntries, {
             ...scope,
             method: 'all',
-            query: searchQuery,
+            query: deferredSearchQuery,
             bookingLookup,
           })
         : [],
-    [data, scope, searchQuery, bookingLookup],
+    [data, scope, deferredSearchQuery, bookingLookup],
   );
 
   const filteredCashEntries = useMemo(
@@ -186,19 +217,23 @@ export function useCajaData(
         ? filterCashEntries(data.cashEntries, {
             ...scope,
             method: methodFilter,
-            query: searchQuery,
+            query: deferredSearchQuery,
             bookingLookup,
           })
         : [],
-    [data, scope, methodFilter, searchQuery, bookingLookup],
+    [data, scope, methodFilter, deferredSearchQuery, bookingLookup],
   );
 
   const filteredSplitDetails = useMemo(
     () =>
       data
-        ? filterSplitDetails(splitDetails, { ...scope, method: methodFilter, query: searchQuery })
+        ? filterSplitDetails(splitDetails, {
+            ...scope,
+            method: methodFilter,
+            query: deferredSearchQuery,
+          })
         : [],
-    [data, splitDetails, scope, methodFilter, searchQuery],
+    [data, splitDetails, scope, methodFilter, deferredSearchQuery],
   );
 
   const periodSummary = useMemo(
@@ -300,8 +335,15 @@ export function useCajaData(
       ]
     : [];
 
+  const revalidateCashDomain = useCallback(
+    () => cashDomainQuery.revalidate(),
+    [cashDomainQuery],
+  );
+
   return {
     data,
+    cashDomainError: cashDomainQuery.error ? cashDomainQuery.error.message : null,
+    revalidateCashDomain,
     cajaConfig,
     activeTab,
     setActiveTab,

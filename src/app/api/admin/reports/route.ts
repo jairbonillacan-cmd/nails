@@ -92,14 +92,17 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const approxTodayKey = getDateKeyInTimezone(now, 'America/Mexico_City');
+  const repo = getRepository();
+  const salonSettings = await repo.getSalonSettings();
+  const initialTz = salonSettings.timezone || 'America/Mexico_City';
+  const approxTodayKey = getDateKeyInTimezone(now, initialTz);
   const queryWindow = resolveMetricPeriodRange(approxTodayKey, period, customRange);
-  const reportData = await getRepository().getExecutiveReportData({
+  const reportData = await repo.getExecutiveReportData({
     scopeStaffId: isSpecialist ? scopeStaffId : null,
     ...(queryWindow.startKey ? { fromDate: queryWindow.startKey } : {}),
     ...(queryWindow.endKey ? { toDate: queryWindow.endKey } : {}),
   });
-  const tz = reportData.settings.timezone || 'America/Mexico_City';
+  const tz = reportData.settings.timezone || initialTz;
 
   const report = buildExecutiveReport({
     bookings: reportData.bookings,

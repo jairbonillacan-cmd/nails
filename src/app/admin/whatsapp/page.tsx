@@ -1,5 +1,6 @@
 'use client';
 
+import './whatsapp.css';
 import { useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -19,6 +20,7 @@ import type {
   WhatsAppStartNewChatInput,
 } from '@/components/admin/whatsapp/whatsappUiHelpers';
 import { PageHeader, PageSkeleton, SkeletonBlock } from '@/components/ui';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import { useWhatsAppAutoScroll } from '@/lib/hooks/useWhatsAppAutoScroll';
 import { useWhatsAppWorkspace } from '@/lib/hooks/useWhatsAppWorkspace';
 import { roleCanAccess } from '@/lib/rbac';
@@ -62,8 +64,10 @@ export default function AdminWhatsAppPage() {
   );
   const workspace = useWhatsAppWorkspace({
     enabled: canAccessWhatsApp,
+    clients: data?.clients,
     onRefreshOverview: refresh,
   });
+  const isNarrowScreen = useIsNarrowScreen('(max-width: 56rem)');
   const [manualNewChatOpen, setManualNewChatOpen] = useState(false);
   const timelineRef = useRef<HTMLElement | null>(null);
 
@@ -186,91 +190,105 @@ export default function AdminWhatsAppPage() {
     workspace.openThreadByPhone(phoneE164);
   };
 
+  const isMobileChatFocused =
+    isNarrowScreen &&
+    workspace.activeTab === 'mensajes' &&
+    Boolean(workspace.selectedThreadId);
+
   return (
     <AdminAccessGuard
       role={role}
       section="whatsapp"
       sectionLabel="WhatsApp"
     >
-      <VStack gap={4} className="ad-page">
-        <PageHeader
-          title="WhatsApp"
-          actions={
-            <Button
-              type="button"
-              label="Actualizar"
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw size={14} aria-hidden="true" />}
-              isLoading={isRefreshing}
-              isDisabled={isRefreshing}
-              onClick={workspace.refreshAll}
+      <VStack
+        gap={isMobileChatFocused ? 2 : 4}
+        className={isMobileChatFocused ? 'ad-page ad-wa-page-focused' : 'ad-page'}
+      >
+        {!isMobileChatFocused ? (
+          <>
+            <PageHeader
+              title="WhatsApp"
+              actions={
+                <Button
+                  type="button"
+                  label="Actualizar"
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw size={14} aria-hidden="true" />}
+                  isLoading={isRefreshing}
+                  isDisabled={isRefreshing}
+                  onClick={workspace.refreshAll}
+                />
+              }
             />
-          }
-        />
 
-        <VStack as="section" aria-label="Resumen de WhatsApp" gap={0}>
-          <Grid columns={{ minWidth: 150, max: 4 }} gap={2}>
-          {[
-            {
-              key: 'unread',
-              value: String(summary.unreadCount),
-              label: 'Sin leer',
-              isAlert: summary.unreadCount > 0,
-              onClick: () => {
-                workspace.setActiveTab('mensajes');
-                workspace.setFilter(workspace.filter === 'unread' ? 'all' : 'unread');
-              },
-            },
-            {
-              key: 'window',
-              value: String(summary.windowOpenCount),
-              label: 'Listos para responder',
-              isAlert: false,
-              onClick: () => {
-                workspace.setActiveTab('mensajes');
-                workspace.setFilter(workspace.filter === 'window_open' ? 'all' : 'window_open');
-              },
-            },
-            {
-              key: 'reminders',
-              value: `${pendingRemindersCount} / ${failedItemsCount}`,
-              label: 'Programados / sin enviar',
-              isAlert: failedItemsCount > 0,
-              onClick: () => workspace.setActiveTab('recordatorios'),
-            },
-            {
-              key: 'quota',
-              value: `${quota.sentCount}/${quota.quotaLimit}`,
-              label: 'Usados este mes',
-              isAlert: quota.alertLevel !== 'ok',
-              onClick: () => workspace.setActiveTab('conexion'),
-            },
-          ].map((stat) => (
-            <ClickableCard
-              key={stat.key}
-              label={`${stat.label}: ${stat.value}`}
-              variant="transparent"
-              padding={2}
-              onClick={stat.onClick}
-            >
-              <HStack gap={1.5} align="center" wrap="wrap">
-                <Text
-                  size="lg"
-                  weight="bold"
-                  color={stat.isAlert ? 'accent' : 'primary'}
-                  hasTabularNumbers
+            <VStack as="section" aria-label="Resumen de WhatsApp" gap={0}>
+              <Grid columns={{ minWidth: 150, max: 4 }} gap={2}>
+              {[
+                {
+                  key: 'unread',
+                  value: String(summary.unreadCount),
+                  label: 'Sin leer',
+                  isAlert: summary.unreadCount > 0,
+                  onClick: () => {
+                    workspace.openInboxWithFilter(
+                      workspace.filter === 'unread' ? 'all' : 'unread',
+                    );
+                  },
+                },
+                {
+                  key: 'window',
+                  value: String(summary.windowOpenCount),
+                  label: 'Listos para responder',
+                  isAlert: false,
+                  onClick: () => {
+                    workspace.openInboxWithFilter(
+                      workspace.filter === 'window_open' ? 'all' : 'window_open',
+                    );
+                  },
+                },
+                {
+                  key: 'reminders',
+                  value: `${pendingRemindersCount} / ${failedItemsCount}`,
+                  label: 'Programados / sin enviar',
+                  isAlert: failedItemsCount > 0,
+                  onClick: () => workspace.setActiveTab('recordatorios'),
+                },
+                {
+                  key: 'quota',
+                  value: `${quota.sentCount}/${quota.quotaLimit}`,
+                  label: 'Usados este mes',
+                  isAlert: quota.alertLevel !== 'ok',
+                  onClick: () => workspace.setActiveTab('conexion'),
+                },
+              ].map((stat) => (
+                <ClickableCard
+                  key={stat.key}
+                  label={`${stat.label}: ${stat.value}`}
+                  variant="transparent"
+                  padding={2}
+                  onClick={stat.onClick}
                 >
-                  {stat.value}
-                </Text>
-                <Text type="supporting" color="secondary">
-                  {stat.label}
-                </Text>
-              </HStack>
-            </ClickableCard>
-          ))}
-          </Grid>
-        </VStack>
+                  <HStack gap={1.5} align="center" wrap="wrap">
+                    <Text
+                      size="lg"
+                      weight="bold"
+                      color={stat.isAlert ? 'accent' : 'primary'}
+                      hasTabularNumbers
+                    >
+                      {stat.value}
+                    </Text>
+                    <Text type="supporting" color="secondary">
+                      {stat.label}
+                    </Text>
+                  </HStack>
+                </ClickableCard>
+              ))}
+              </Grid>
+            </VStack>
+          </>
+        ) : null}
 
         {workspace.banner ? (
           <Banner
@@ -296,15 +314,17 @@ export default function AdminWhatsAppPage() {
           />
         ) : null}
 
-        <TabList
-          value={workspace.activeTab}
-          onChange={handleTabChange}
-          hasDivider
-        >
-          <Tab value="mensajes" label="Mensajes" />
-          <Tab value="recordatorios" label="Recordatorios" />
-          <Tab value="conexion" label="Conexión" />
-        </TabList>
+        {!isMobileChatFocused ? (
+          <TabList
+            value={workspace.activeTab}
+            onChange={handleTabChange}
+            hasDivider
+          >
+            <Tab value="mensajes" label="Mensajes" />
+            <Tab value="recordatorios" label="Recordatorios" />
+            <Tab value="conexion" label="Conexión" />
+          </TabList>
+        ) : null}
 
         {workspace.activeTab === 'mensajes' ? (
           <WhatsAppInboxTab

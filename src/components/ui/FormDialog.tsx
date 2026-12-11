@@ -42,7 +42,7 @@ export function FormDialog({
   onOpenChange,
   title,
   subtitle,
-  width = 'min(32rem, 94vw)',
+  width = 'min(40rem, 94vw)',
   submitFooter,
   children,
 }: FormDialogProps) {

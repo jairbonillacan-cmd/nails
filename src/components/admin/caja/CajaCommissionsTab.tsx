@@ -5,9 +5,11 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { Link } from '@astryxdesign/core/Link';
 import { Table, proportional } from '@astryxdesign/core/Table';
 import { Token } from '@astryxdesign/core/Token';
 import { Banknote, Pencil } from 'lucide-react';
+import { agendaHref, equipoHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import {
@@ -36,6 +38,7 @@ interface CajaCommissionsTabProps {
   commissionPeriod: CajaPeriod;
   periodLabel: string;
   canManageCommissions: boolean;
+  canViewTeam?: boolean;
   isSpecialistView?: boolean;
   focusedStaffId?: string | null;
   onClearStaffFocus?: () => void;
@@ -51,6 +54,7 @@ export function CajaCommissionsTab({
   commissionPeriod,
   periodLabel,
   canManageCommissions,
+  canViewTeam = false,
   isSpecialistView = false,
   focusedStaffId = null,
   onClearStaffFocus,
@@ -144,6 +148,18 @@ export function CajaCommissionsTab({
                     key: 'name',
                     header: 'Profesional',
                     width: proportional(1.2, { minWidth: 88 }),
+                    renderCell: (row) => (
+                      <HStack gap={1.5} align="center" wrap="wrap">
+                        <Link href={agendaHref({ staff: row.id })} weight="semibold">
+                          {row.name}
+                        </Link>
+                        {canViewTeam && !isSpecialistView ? (
+                          <Link href={equipoHref({ staffId: row.id })} type="supporting">
+                            Equipo
+                          </Link>
+                        ) : null}
+                      </HStack>
+                    ),
                   },
                   {
                     key: 'percent',

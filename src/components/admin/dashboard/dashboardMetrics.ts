@@ -224,21 +224,28 @@ export function buildDashboardMetrics(
     (booking) => booking.status === 'confirmed' || booking.status === 'completed',
   ).length;
 
+  const windowStartKey = shiftMetricDateKey(todayKey, -6);
+  const revenueByDateKey = new Map<string, number>();
+  for (const entry of data.cashEntries) {
+    if (entry.entryType === 'expense') continue;
+    const key = entryDateKey(entry.occurredAt);
+    if (key < windowStartKey || key > todayKey) continue;
+    revenueByDateKey.set(key, (revenueByDateKey.get(key) ?? 0) + entry.amountCents);
+  }
+  const bookingsCountByDateKey = new Map<string, number>();
+  for (const booking of nonCanceledBookings) {
+    const key = bookingDateKey(booking);
+    if (key < windowStartKey || key > todayKey) continue;
+    bookingsCountByDateKey.set(key, (bookingsCountByDateKey.get(key) ?? 0) + 1);
+  }
   const dailySeries: DailySeriesPoint[] = [];
   for (let offset = -6; offset <= 0; offset += 1) {
     const key = shiftMetricDateKey(todayKey, offset);
-    const revenueCents = data.cashEntries.reduce((sum, entry) => {
-      if (entry.entryType === 'expense') return sum;
-      return entryDateKey(entry.occurredAt) === key ? sum + entry.amountCents : sum;
-    }, 0);
-    const bookingsCount = nonCanceledBookings.filter(
-      (booking) => bookingDateKey(booking) === key,
-    ).length;
     dailySeries.push({
       dateKey: key,
       shortLabel: shortWeekdayLabel(key),
-      revenueCents,
-      bookingsCount,
+      revenueCents: revenueByDateKey.get(key) ?? 0,
+      bookingsCount: bookingsCountByDateKey.get(key) ?? 0,
       isToday: offset === 0,
     });
   }

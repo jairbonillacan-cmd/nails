@@ -57,15 +57,14 @@ export async function GET(request: NextRequest) {
 
   const env = getRuntimeIntegrationStatus();
   const repo = getRepository();
-  const rawSalonSettings = await repo.getSalonSettings();
+  const [rawSalonSettings, templates] = await Promise.all([
+    repo.getSalonSettings(),
+    repo.getWhatsAppTemplates(),
+  ]);
   const safeSettings = toAdminSettingsDTO(rawSalonSettings);
   const tz = safeSettings.timezone || 'America/Mexico_City';
   const monthKey = getWhatsAppMonthKey(new Date(), tz);
-
-  const [templates, usage] = await Promise.all([
-    repo.getWhatsAppTemplates(),
-    repo.getWhatsAppMonthlyUsage(monthKey),
-  ]);
+  const usage = await repo.getWhatsAppMonthlyUsage(monthKey);
 
   const readiness = getWhatsAppReadinessReport(env.appUrl);
   const includeLive = new URL(request.url).searchParams.get('live') === '1';

@@ -3094,4 +3094,32 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
     });
     expect(withResult.resultPhotoUrl).toMatch(/^\/api\/media\/inspo\//);
   });
+
+  it('keeps specialist cash domain parity with overview when booking deposits have null staffId', async () => {
+    const repo = getRepository();
+    const ownBookings = getSnapshot().bookings.filter((b) => b.staffId === 'staff-tere');
+    const ownBookingIds = new Set(ownBookings.map((b) => b.id));
+    expect(ownBookingIds.size).toBeGreaterThan(0);
+
+    const [overviewData, cashDomainData] = await Promise.all([
+      repo.getAdminOverviewData({
+        role: 'specialist',
+        staffMemberId: 'staff-tere',
+        nowMs: Date.now(),
+      }),
+      repo.getAdminCashDomainData({ role: 'specialist', staffMemberId: 'staff-tere' }),
+    ]);
+
+    const overviewIds = overviewData.cashEntries.map((e) => e.id).toSorted();
+    const cashIds = cashDomainData.cashEntries.map((e) => e.id).toSorted();
+    expect(cashIds).toEqual(overviewIds);
+    for (const entry of cashDomainData.cashEntries) {
+      expect(
+        entry.staffId === 'staff-tere' ||
+          (entry.bookingId !== null && ownBookingIds.has(entry.bookingId)),
+      ).toBe(true);
+    }
+    expect(cashDomainData.paymentSplits.length).toBeGreaterThan(0);
+    expect(cashDomainData.cashEntries.length).toBeGreaterThan(0);
+  });
 });

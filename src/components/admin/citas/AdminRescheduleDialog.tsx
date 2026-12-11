@@ -122,7 +122,7 @@ function AdminRescheduleForm({
       onOpenChange={onOpenChange}
       title={`Reagendar · ${booking.client.fullName}`}
       subtitle={`${booking.service.name} (${formatDuration(booking.totalDurationMinutes)})`}
-      width="min(32rem, 94vw)"
+      width="min(46rem, 92vw)"
       submitFooter={{
         formId: ADMIN_RESCHEDULE_FORM_ID,
         submitLabel: 'Guardar nuevo horario',

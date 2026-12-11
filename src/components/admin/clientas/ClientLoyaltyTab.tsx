@@ -6,13 +6,16 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Banner } from '@astryxdesign/core/Banner';
 import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Package, PackageCheck, X } from 'lucide-react';
-import { fidelizacionHref } from '@/lib/admin-links';
-import { formatCurrency, formatDateShortInTimezone, formatPhoneDisplay } from '@/lib/format';
+import {
+  formatCurrency,
+  formatDateShortInTimezone,
+  formatPhoneDisplay,
+  normalizeSearchText,
+} from '@/lib/format';
 import type { ClientProfile, ServicePackage } from '@/lib/types';
 import {
   ConfirmActionDialog,
@@ -26,13 +29,7 @@ import {
 } from '@/components/ui';
 import type { ClientPackageRow } from './clientasTypes';
 
-function normalizeToken(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
+const normalizeToken = normalizeSearchText;
 
 type PackagePaymentMethod = 'cash' | 'card' | 'transfer';
 
@@ -56,8 +53,6 @@ interface ClientLoyaltyTabProps {
   packagesSupported?: boolean;
   initialClientSearch?: string;
   canManageClients: boolean;
-  hideUnsupportedBanner?: boolean;
-  showCatalogLink?: boolean;
   tz: string;
   currency: 'MXN' | 'USD';
   assigningPkg: boolean;
@@ -82,8 +77,6 @@ export function ClientLoyaltyTab({
   packagesSupported = true,
   initialClientSearch = '',
   canManageClients,
-  hideUnsupportedBanner = false,
-  showCatalogLink = true,
   tz,
   currency,
   assigningPkg,
@@ -126,7 +119,7 @@ export function ClientLoyaltyTab({
   const selectedAssignPackage =
     activeCatalogPackages.find((p) => p.id === effectiveAssignPackageId) ?? null;
 
-  if (hideUnsupportedBanner && !packagesSupported) {
+  if (!packagesSupported) {
     return null;
   }
 
@@ -138,16 +131,7 @@ export function ClientLoyaltyTab({
           subtitle="Sesiones usadas y disponibles de cada clienta."
           count={activeClientPackagesCount}
         >
-          {!packagesSupported ? (
-            <VStack padding={4}>
-              <Banner
-                status="info"
-                collapsible={false}
-                title="Paquetes de sesiones aún no activados"
-                description="Pide a soporte activar los paquetes de sesiones en tu salón. Mientras tanto tus tarjetas de sellos, cupones y campañas siguen funcionando con normalidad."
-              />
-            </VStack>
-          ) : packagesLoading && clientPackages.length === 0 ? (
+          {packagesLoading && clientPackages.length === 0 ? (
             <VStack padding={4} gap={2} role="status" aria-busy="true">
               <SkeletonBlock width="100%" height="4.5rem" radius={2} index={0} />
               <SkeletonBlock width="100%" height="4.5rem" radius={2} index={1} />
@@ -160,20 +144,8 @@ export function ClientLoyaltyTab({
                 title="Sin paquetes asignados todavía"
                 description={
                   activeCatalogPackages.length === 0
-                    ? showCatalogLink
-                      ? 'Primero crea un paquete en Fidelización → Paquetes para poder asignarlo aquí.'
-                      : 'Primero crea un paquete en el catálogo de arriba para poder asignarlo aquí.'
+                    ? 'Primero crea un paquete en el catálogo de arriba para poder asignarlo aquí.'
                     : 'Asigna un paquete prepagado a una clienta desde el panel derecho.'
-                }
-                actions={
-                  activeCatalogPackages.length === 0 && showCatalogLink ? (
-                    <Button
-                      label="Crear paquetes en Fidelización"
-                      variant="secondary"
-                      size="sm"
-                      href={fidelizacionHref({ tab: 'paquetes' })}
-                    />
-                  ) : undefined
                 }
               />
             </VStack>

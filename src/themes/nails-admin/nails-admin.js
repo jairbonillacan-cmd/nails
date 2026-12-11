@@ -119,8 +119,8 @@ export const nailsAdminTheme = {
     "--color-background-card": "light-dark(#FFFFFF, #141417)",
     "--color-background-popover": "light-dark(#FFFFFF, #18181B)",
     "--color-background-muted": "light-dark(#F4F4F5, #18181B)",
-    "--color-accent": "light-dark(#8B1D33, #C8284B)",
-    "--color-accent-muted": "light-dark(#FDF2F4, rgba(225, 75, 106, 0.16))",
+    "--color-accent": "light-dark(#8B1E2B, #C73A4D)",
+    "--color-accent-muted": "light-dark(#FDF2F4, rgba(217, 76, 93, 0.16))",
     "--color-neutral": "light-dark(#F4F4F5, rgba(255, 255, 255, 0.08))",
     "--color-overlay": "light-dark(rgba(9, 9, 11, 0.52), rgba(0, 0, 0, 0.78))",
     "--color-overlay-hover": "light-dark(rgba(9, 9, 11, 0.045), rgba(255, 255, 255, 0.06))",
@@ -128,7 +128,7 @@ export const nailsAdminTheme = {
     "--color-text-primary": "light-dark(#09090B, #FAFAFA)",
     "--color-text-secondary": "light-dark(#52525B, #A1A1AA)",
     "--color-text-disabled": "light-dark(#A1A1AA, #52525B)",
-    "--color-text-accent": "light-dark(#8B1D33, #F06A84)",
+    "--color-text-accent": "light-dark(#8B1E2B, #E87483)",
     "--color-on-dark": "#FFFFFF",
     "--color-on-light": "#09090B",
     "--color-on-accent": "#FFFFFF",
@@ -146,7 +146,7 @@ export const nailsAdminTheme = {
     "--color-on-success-muted": "light-dark(#14532D, #86EFAC)",
     "--color-on-warning-muted": "light-dark(#78350F, #FDE68A)",
     "--color-on-error-muted": "light-dark(#881337, #FDA4AF)",
-    "--color-icon-accent": "light-dark(#8B1D33, #F06A84)",
+    "--color-icon-accent": "light-dark(#8B1E2B, #E87483)",
     "--color-icon-primary": "light-dark(#09090B, #FAFAFA)",
     "--color-icon-secondary": "light-dark(#52525B, #A1A1AA)",
     "--color-icon-disabled": "light-dark(#A1A1AA, #52525B)",
@@ -211,8 +211,8 @@ export const nailsAdminTheme = {
     "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
     "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
     "--shadow-high": "0 4px 6px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), 0 12px 24px light-dark(oklch(0 0 0 / 15%), oklch(0 0 0 / 70%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 15%))",
-    "--shadow-inset-hover": "inset 0 0 0 2px light-dark(rgba(139, 29, 51, 0.28), rgba(240, 106, 132, 0.34))",
-    "--shadow-inset-selected": "inset 0 0 0 2px light-dark(rgba(139, 29, 51, 0.55), rgba(240, 106, 132, 0.6))",
+    "--shadow-inset-hover": "inset 0 0 0 2px light-dark(rgba(139, 30, 43, 0.28), rgba(217, 76, 93, 0.34))",
+    "--shadow-inset-selected": "inset 0 0 0 2px light-dark(rgba(139, 30, 43, 0.55), rgba(217, 76, 93, 0.6))",
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
@@ -243,7 +243,7 @@ export const nailsAdminTheme = {
     "--size-element-sm": "25px",
     "--size-element-md": "28px",
     "--size-element-lg": "32px",
-    "--focus-outline-color": "light-dark(#8B1D33, #E14B6A)"
+    "--focus-outline-color": "light-dark(#8B1E2B, #D94C5D)"
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#8b1e2b, #E57A89)"
@@ -375,6 +375,26 @@ export const nailsAdminTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:primary": {
+        "@light": {
+          "backgroundColor": "#111113",
+          "color": "#FFFFFF",
+          ":is(:disabled,[aria-disabled=\"true\"])": {
+            "color": "#63636A"
+          }
+        },
+        "@dark": {
+          "backgroundColor": "#FAFAFA",
+          "color": "#09090B",
+          ":is(:disabled,[aria-disabled=\"true\"])": {
+            "color": "#9A9AA3"
+          }
+        },
+        ":is(:disabled,[aria-disabled=\"true\"])": {
+          "backgroundColor": "var(--color-neutral)",
+          "color": "var(--color-text-disabled)"
+        }
       }
     },
     "badge": {

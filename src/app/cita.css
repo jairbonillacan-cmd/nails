@@ -62,8 +62,176 @@
 }
 
 .ck-main-col {
+  container: ck-main / inline-size;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.ck-deposit-split,
+.ck-spei-pair,
+.ck-actions-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.ck-deposit-spei,
+.ck-deposit-upload {
+  min-width: 0;
+}
+
+.ck-actions-grid > * {
+  min-width: 0;
+}
+
+@container ck-main (inline-size >= 40rem) {
+  .ck-spei-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+  }
+
+  .ck-deposit-split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.125rem;
+    align-items: start;
+  }
+
+  .ck-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 64rem) {
+  .ck-hero {
+    padding: 0.5rem 0 1.4rem;
+  }
+
+  .ck-hero-inner {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 2rem;
+  }
+
+  .ck-hero-copy {
+    gap: 0.375rem !important;
+    min-width: 0;
+  }
+
+  .ck-hero-sub {
+    font-size: 0.875rem;
+    max-width: 48rem;
+  }
+
+  .ck-hero-meta {
+    justify-content: flex-end;
+  }
+
+  .ck-panel {
+    padding: clamp(0.875rem, 1.5dvh, 1.25rem) clamp(1rem, 1.5vw, 1.375rem);
+    border-radius: 1.375rem;
+  }
+
+  .ck-attendance-bar {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.75rem 1rem !important;
+    flex-wrap: wrap;
+  }
+
+  .ck-footer {
+    padding-block: 0.5rem 0.625rem;
+  }
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .ck-footer-link {
+    min-block-size: 2.125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 49rem) {
+  .ck-hero {
+    padding: 0.25rem 0 1.05rem;
+  }
+
+  .ck-panel {
+    padding: 0.75rem 1.0625rem;
+  }
+
+  .ck-qr-img {
+    width: 5.25rem;
+    height: 5.25rem;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .rb-root:has(.ck-layout) {
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .rb-root:has(.ck-layout) > .rb-header,
+  .rb-root:has(.ck-layout) > .rb-hero,
+  .rb-root:has(.ck-layout) > .ck-footer {
+    flex: 0 0 auto;
+  }
+
+  .rb-root:has(.ck-layout) > .ck-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-block: clamp(0.5rem, 1.2dvh, 0.9375rem);
+    gap: 0.625rem !important;
+  }
+
+  .rb-root:has(.ck-layout) .ck-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) clamp(19rem, 23vw, 23.5rem);
+    gap: clamp(0.875rem, 1.5vw, 1.5rem);
+    align-items: stretch;
+  }
+
+  .rb-root:has(.ck-layout) .ck-main-col {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-inline-end: 0.125rem;
+    gap: 0.75rem !important;
+  }
+
+  .rb-root:has(.ck-layout) .ck-main-col > * {
+    flex-shrink: 0;
+  }
+
+  .rb-root:has(.ck-layout) .ck-aside {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rb-root:has(.ck-layout) .ck-aside .rb-summary {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 .ck-aside {
@@ -103,13 +271,6 @@
   border-radius: 0.5rem;
 }
 
-.sk-links-wrap {
-  width: 100%;
-  max-width: 35rem;
-  margin-inline: auto;
-  box-sizing: border-box;
-}
-
 .ck-anchor-pill {
   display: inline-flex;
   align-items: center;
@@ -146,6 +307,13 @@
   background: var(--color-background-surface);
   border: 1.5px solid color-mix(in srgb, var(--lk-cereza) 26%, var(--lk-linea));
   box-shadow: 0 1rem 2.25rem -1.75rem var(--lk-sombra);
+}
+
+@media (min-width: 64rem) and (max-height: 49rem) {
+  .ck-studio-bar {
+    padding: 0.5625rem 1rem;
+    border-radius: 1rem;
+  }
 }
 
 .ck-studio-badge {

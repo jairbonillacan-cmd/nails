@@ -52,13 +52,21 @@ function onboardingStepToParam(idx: number): string | undefined {
 export default function AdminOnboardingPage() {
   const { data, loading, refresh } = useAdminData();
   const searchParams = useSearchParams();
-  const initialStep = resolveOnboardingStepIndex(parseOnboardingParams(searchParams).step);
+  const urlStepParam = parseOnboardingParams(searchParams).step ?? '';
+  const initialStep = resolveOnboardingStepIndex(urlStepParam || undefined);
   const { playBookingChime, requestBrowserNotifications, notificationPermission } =
     useBookingAlertSound();
   const feedback = useEphemeralMessage(4000);
 
+  const [prevUrlStepParam, setPrevUrlStepParam] = useState(urlStepParam);
   const [stepIndex, setStepIndex] = useState(initialStep);
   const [maxReachedStep, setMaxReachedStep] = useState(initialStep);
+  if (prevUrlStepParam !== urlStepParam) {
+    setPrevUrlStepParam(urlStepParam);
+    const nextStep = resolveOnboardingStepIndex(urlStepParam || undefined);
+    setStepIndex(nextStep);
+    setMaxReachedStep((prev) => Math.max(prev, nextStep));
+  }
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notifDialogOpen, setNotifDialogOpen] = useState(false);
@@ -70,11 +78,12 @@ export default function AdminOnboardingPage() {
   >({});
 
   const isOwner = data?.session.user.role === 'owner';
+  const hasDepositDraftChanges = Object.values(depositDraft).some((value) => value !== null);
   const hasUnsavedOnboardingDraft = Boolean(
     data &&
       isOwner &&
       (Object.keys(profileDraft).length > 0 ||
-        Object.keys(depositDraft).length > 0 ||
+        hasDepositDraftChanges ||
         Object.keys(serviceDraftOverrides).length > 0),
   );
   useUnsavedChangesGuard(hasUnsavedOnboardingDraft);
@@ -207,7 +216,10 @@ export default function AdminOnboardingPage() {
         setErrorMessage(res.error);
         return;
       }
-      setProfileDraft((prev) => ({ ...prev, soundAlertsEnabled: true }));
+      setProfileDraft((prev) => {
+        const { soundAlertsEnabled: _saved, ...rest } = prev;
+        return rest;
+      });
       invalidateAdminDomain('settings');
       await refresh();
     } finally {
@@ -298,6 +310,12 @@ export default function AdminOnboardingPage() {
           serviceDurationMinutes={serviceDraft.durationMinutes}
           soundAlertsEnabled={profile.soundAlertsEnabled}
           notificationPermission={notificationPermission}
+          activeStaffCount={data.staff.filter((member) => member.isActive).length}
+          staffWithNotificationEmailCount={
+            data.staff.filter((member) => member.isActive && Boolean(member.notificationEmail?.trim()))
+              .length
+          }
+          isDemoMode={data.integration.mode === 'demo'}
           notifDialogOpen={notifDialogOpen}
           saving={saving}
           onSetNotifDialogOpen={setNotifDialogOpen}

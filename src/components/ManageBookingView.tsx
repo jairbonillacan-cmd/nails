@@ -280,57 +280,60 @@ export function ManageBookingView({
                     id="ck-attendance-title"
                     tone={booking.attendanceStatus === 'confirmed' ? 'subtle' : 'default'}
                     padded
-                    headingLevel={2}
-                    title={
-                      booking.attendanceStatus === 'confirmed'
-                        ? 'Asistencia confirmada'
-                        : '¿Confirmas tu asistencia?'
-                    }
-                    subtitle={
-                      booking.attendanceStatus === 'confirmed'
-                        ? 'Ya avisamos a tu profesional. Te esperamos puntualmente.'
-                        : 'Con un toque confirmas tu lugar o eliges otra fecha.'
-                    }
-                    badge={
-                      booking.attendanceStatus === 'confirmed' ? (
-                        <StatusTag tone="success" label="Confirmada" showDot />
-                      ) : booking.attendanceStatus === 'rescheduled' ? (
-                        <StatusTag tone="info" label="Reagendada" showDot />
-                      ) : (
-                        <StatusTag tone="neutral" label="Por confirmar" />
-                      )
-                    }
                     className="ck-panel fx-fade-up"
                   >
-                    <HStack gap={2} wrap="wrap">
-                      {booking.attendanceStatus !== 'confirmed' ? (
-                        <Button
-                          type="button"
-                          label={
-                            manage.confirmingAttendance
-                              ? 'Confirmando...'
-                              : 'Confirmo asistencia'
-                          }
-                          variant="primary"
-                          size="md"
-                          icon={<Check size={15} aria-hidden="true" />}
-                          isLoading={manage.confirmingAttendance}
-                          isDisabled={manage.confirmingAttendance || manage.busy}
-                          onClick={() => void manage.handleConfirmAttendance()}
-                        />
-                      ) : null}
-                      {manage.reschedulePolicy.allowed ? (
-                        <Button
-                          type="button"
-                          label="Necesito reagendar"
-                          variant="secondary"
-                          size="md"
-                          icon={<CalendarClock size={15} aria-hidden="true" />}
-                          isDisabled={manage.confirmingAttendance || manage.busy}
-                          onClick={manage.openReschedule}
-                        />
-                      ) : null}
-                    </HStack>
+                    <VStack gap={2} className="ck-attendance-bar">
+                      <VStack gap={0.5} className="rb-grow">
+                        <HStack gap={2} align="center" wrap="wrap">
+                          <Text weight="bold" size="base">
+                            {booking.attendanceStatus === 'confirmed'
+                              ? 'Asistencia confirmada'
+                              : '¿Confirmas tu asistencia?'}
+                          </Text>
+                          {booking.attendanceStatus === 'confirmed' ? (
+                            <StatusTag tone="success" label="Confirmada" showDot />
+                          ) : booking.attendanceStatus === 'rescheduled' ? (
+                            <StatusTag tone="info" label="Reagendada" showDot />
+                          ) : (
+                            <StatusTag tone="neutral" label="Por confirmar" />
+                          )}
+                        </HStack>
+                        <Text type="supporting" color="secondary">
+                          {booking.attendanceStatus === 'confirmed'
+                            ? 'Ya avisamos a tu profesional. Te esperamos puntualmente.'
+                            : 'Con un toque confirmas tu lugar o eliges otra fecha.'}
+                        </Text>
+                      </VStack>
+                      <HStack gap={2} wrap="wrap">
+                        {booking.attendanceStatus !== 'confirmed' ? (
+                          <Button
+                            type="button"
+                            label={
+                              manage.confirmingAttendance
+                                ? 'Confirmando...'
+                                : 'Confirmo asistencia'
+                            }
+                            variant="primary"
+                            size="md"
+                            icon={<Check size={15} aria-hidden="true" />}
+                            isLoading={manage.confirmingAttendance}
+                            isDisabled={manage.confirmingAttendance || manage.busy}
+                            onClick={() => void manage.handleConfirmAttendance()}
+                          />
+                        ) : null}
+                        {manage.reschedulePolicy.allowed ? (
+                          <Button
+                            type="button"
+                            label="Necesito reagendar"
+                            variant="secondary"
+                            size="md"
+                            icon={<CalendarClock size={15} aria-hidden="true" />}
+                            isDisabled={manage.confirmingAttendance || manage.busy}
+                            onClick={manage.openReschedule}
+                          />
+                        ) : null}
+                      </HStack>
+                    </VStack>
                   </SurfaceCard>
                 ) : null}
 

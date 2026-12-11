@@ -5,7 +5,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { clientasHref } from '@/lib/admin-links';
+import { cajaHref, clientasHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
 import { SurfaceCard } from '@/components/ui';
@@ -70,7 +70,10 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
           padded
           className="ad-card"
           actions={
-            <NextLink href="/admin/caja" className="ad-inline-link">
+            <NextLink
+              href={cajaHref({ period: metrics.periodMetrics.period })}
+              className="ad-inline-link"
+            >
               Ir a Caja ›
             </NextLink>
           }

@@ -167,21 +167,6 @@ export function parseEnv(
   return EnvSchema.parse(raw);
 }
 
-export function getEnv(): AppEnv {
-  return parseEnv(process.env);
-}
-
-export function isR2S3Configured(
-  raw: Record<string, string | undefined> = process.env,
-): boolean {
-  return Boolean(
-    raw.R2_ACCOUNT_ID?.trim() &&
-      raw.R2_ACCESS_KEY_ID?.trim() &&
-      raw.R2_SECRET_ACCESS_KEY?.trim() &&
-      raw.R2_BUCKET_NAME?.trim(),
-  );
-}
-
 export function isWhatsAppCoexistenceEnabled(
   raw: Record<string, string | undefined> = process.env,
 ): boolean {

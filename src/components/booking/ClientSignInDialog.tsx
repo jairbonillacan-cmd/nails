@@ -86,7 +86,7 @@ export function ClientSignInDialog({
         if (!next) close();
       }}
       purpose="form"
-      width="min(27rem, 94vw)"
+      width="min(32rem, 94vw)"
       maxHeight="92dvh"
       padding={0}
     >

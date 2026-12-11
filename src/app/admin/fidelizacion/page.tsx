@@ -5,36 +5,24 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Avatar } from '@astryxdesign/core/Avatar';
-import { Link } from '@astryxdesign/core/Link';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
-import {
-  Award,
-  CalendarPlus,
-  Check,
-  MessageCircle,
-  RotateCcw,
-  Save,
-} from 'lucide-react';
+import { Check, MessageCircle } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
+import { roleCanAccess } from '@/lib/rbac';
 import {
-  ActionRow,
   ConfirmActionDialog,
-  EmptyStateCard,
   MetricGrid,
   PageHeader,
   PageSkeleton,
   SkeletonBlock,
-  StatusTag,
-  SurfaceCard,
   type MetricTileItem,
 } from '@/components/ui';
-import { LoyaltySettingsSection } from '@/components/admin/marca/LoyaltySettingsSection';
+import { FidelizacionStampsTab } from '@/components/admin/fidelizacion/FidelizacionStampsTab';
+import { FidelizacionDirtyBar } from '@/components/admin/fidelizacion/FidelizacionDirtyBar';
 import {
   areLoyaltyProgramsEqual,
   buildBrandPatchPayload,
@@ -61,10 +49,7 @@ import {
   dispatchRetentionCampaignRequest,
   redeemClientPackageSessionRequest,
 } from '@/components/admin/clientas/clientasActions';
-import { buildClientNewBookingUrl } from '@/components/admin/clientas/clientasMetrics';
 import {
-  formatInstagramDisplay,
-  formatInstagramUrl,
   type BannerNotice,
   type CampaignsPayload,
   type ClientPackageRow,
@@ -74,12 +59,11 @@ import {
   clientasHref,
   fidelizacionHref,
   parseFidelizacionParams,
-  whatsappHref,
   type FidelizacionTabParam,
 } from '@/lib/admin-links';
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { findUpcomingBirthdayClients } from '@/lib/campaigns/retention';
-import { formatCurrency, formatPhoneDisplay } from '@/lib/format';
+import { formatCurrency, normalizeSearchText } from '@/lib/format';
 import { humanizeError } from '@/lib/errors/humanize';
 import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import {
@@ -91,7 +75,7 @@ import {
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { Coupon, LoyaltyProgram, ServicePackage } from '@/lib/types';
+import type { Coupon, LoyaltyProgram, LoyaltyStamp, ServicePackage } from '@/lib/types';
 
 function FidelizacionTabFallback() {
   return (
@@ -118,13 +102,7 @@ interface InactiveClientsQueryPayload {
   clients?: InactiveClientRow[];
 }
 
-function normalizeSearchToken(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
+const normalizeSearchToken = normalizeSearchText;
 
 export default function AdminLoyaltyPage() {
   const router = useRouter();
@@ -140,9 +118,7 @@ export default function AdminLoyaltyPage() {
   );
   if (prevUrlTab !== urlTab) {
     setPrevUrlTab(urlTab);
-    if (parsedParams.tab) {
-      setActiveTab(parsedParams.tab);
-    }
+    setActiveTab(parsedParams.tab ?? 'sellos');
   }
 
   const [loyaltyOverride, setLoyaltyOverride] = useState<LoyaltyProgram | null>(null);
@@ -161,7 +137,36 @@ export default function AdminLoyaltyPage() {
   const [dispatchingKey, setDispatchingKey] = useState<string | null>(null);
   const saveNotice = useEphemeralMessage(3200);
 
-  const baseLoyalty = data?.loyaltyProgram ?? DEFAULT_LOYALTY_PROGRAM;
+  const loyaltyDomainKey = ADMIN_CACHE_KEYS.domain('loyalty');
+  const fetchLoyaltyDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{
+        loyaltyProgram: LoyaltyProgram | null;
+        loyaltyStamps: LoyaltyStamp[];
+        coupons: Coupon[];
+      }>(loyaltyDomainKey, signal),
+    [loyaltyDomainKey],
+  );
+  const canLoadLoyaltyDomain = Boolean(
+    data && roleCanAccess(data.session.user.role, 'loyalty'),
+  );
+  const loyaltyDomainQuery = useAdminCachedQuery<{
+    loyaltyProgram: LoyaltyProgram | null;
+    loyaltyStamps: LoyaltyStamp[];
+    coupons: Coupon[];
+  }>(canLoadLoyaltyDomain ? loyaltyDomainKey : null, fetchLoyaltyDomain, {
+    enabled: canLoadLoyaltyDomain,
+    staleTimeMs: 15_000,
+  });
+
+  const baseLoyalty =
+    loyaltyDomainQuery.data?.loyaltyProgram ??
+    data?.loyaltyProgram ??
+    DEFAULT_LOYALTY_PROGRAM;
+  const sourceCoupons = useMemo(
+    () => loyaltyDomainQuery.data?.coupons ?? data?.coupons ?? [],
+    [loyaltyDomainQuery.data?.coupons, data?.coupons],
+  );
   const loyaltyDraft = loyaltyOverride ?? baseLoyalty;
   const isLoyaltyDirty = Boolean(data && !areLoyaltyProgramsEqual(loyaltyDraft, baseLoyalty));
   useUnsavedChangesGuard(isLoyaltyDirty);
@@ -188,7 +193,7 @@ export default function AdminLoyaltyPage() {
     [inactiveKey],
   );
 
-  const canLoadPackages = !data || data.session.user.role !== 'specialist';
+  const canLoadPackages = canLoadLoyaltyDomain;
   const packagesQuery = useAdminCachedQuery<PackagesQueryPayload>(
     canLoadPackages ? ADMIN_CACHE_KEYS.packages : null,
     fetchPackages,
@@ -200,10 +205,10 @@ export default function AdminLoyaltyPage() {
   );
 
   const campaignsQuery = useAdminCachedQuery<CampaignsPayload>(
-    canManage ? ADMIN_CACHE_KEYS.campaigns : null,
+    canManage && activeTab === 'campanas' ? ADMIN_CACHE_KEYS.campaigns : null,
     fetchCampaigns,
     {
-      enabled: canManage,
+      enabled: canManage && activeTab === 'campanas',
       staleTimeMs: 10_000,
       revalidateKey: campaignsSeq,
     },
@@ -268,6 +273,72 @@ export default function AdminLoyaltyPage() {
     [campaignsQuery.data],
   );
 
+  const normalizedUrlQuery = useMemo(() => normalizeSearchToken(urlQuery), [urlQuery]);
+  const serviceNameById = useMemo(
+    () => new Map((data?.services ?? []).map((srv) => [srv.id, srv.name])),
+    [data?.services],
+  );
+  const activeServices = useMemo(
+    () => (data?.services ?? []).filter((s) => s.isActive),
+    [data?.services],
+  );
+  const filteredNearRewardClients = useMemo(() => {
+    const list = data?.nearRewardClients ?? [];
+    if (!normalizedUrlQuery) return list;
+    return list.filter((entry) =>
+      normalizeSearchToken(
+        `${entry.fullName} ${entry.phoneE164} ${entry.instagramHandle ?? ''}`,
+      ).includes(normalizedUrlQuery),
+    );
+  }, [data?.nearRewardClients, normalizedUrlQuery]);
+  const filteredCoupons = useMemo(() => {
+    if (!normalizedUrlQuery) return sourceCoupons;
+    return sourceCoupons.filter((coupon) =>
+      normalizeSearchToken(
+        `${coupon.code} ${coupon.recipientName ?? ''}`,
+      ).includes(normalizedUrlQuery),
+    );
+  }, [sourceCoupons, normalizedUrlQuery]);
+  const filteredServicePackages = useMemo(() => {
+    if (!normalizedUrlQuery) return servicePackages;
+    return servicePackages.filter((pkg) => {
+      const serviceName = serviceNameById.get(pkg.serviceId) ?? '';
+      return normalizeSearchToken(
+        `${pkg.name} ${pkg.description} ${serviceName}`,
+      ).includes(normalizedUrlQuery);
+    });
+  }, [servicePackages, serviceNameById, normalizedUrlQuery]);
+  const filteredClientPackages = useMemo(() => {
+    if (!normalizedUrlQuery) return clientPackages;
+    return clientPackages.filter((pkg) =>
+      normalizeSearchToken(
+        `${pkg.clientName} ${pkg.packageName} ${pkg.serviceName ?? ''}`,
+      ).includes(normalizedUrlQuery),
+    );
+  }, [clientPackages, normalizedUrlQuery]);
+  const rawInactiveClients = useMemo<InactiveClientRow[]>(
+    () =>
+      data?.retention
+        ? (inactiveQuery.data?.clients ?? data.retention.inactiveClients)
+        : [],
+    [data, inactiveQuery.data],
+  );
+  const displayedInactiveClients = useMemo(() => {
+    if (!normalizedUrlQuery) return rawInactiveClients;
+    return rawInactiveClients.filter((item) =>
+      normalizeSearchToken(
+        `${item.fullName} ${item.phoneE164} ${item.instagramHandle ?? ''}`,
+      ).includes(normalizedUrlQuery),
+    );
+  }, [rawInactiveClients, normalizedUrlQuery]);
+  const eagerUpcomingBirthdaysCount = useMemo(
+    () =>
+      data
+        ? findUpcomingBirthdayClients(data.clients, data.serverTodayKey, 7).length
+        : 0,
+    [data],
+  );
+
   if (loading || !data) {
     return (
       <PageSkeleton
@@ -283,44 +354,14 @@ export default function AdminLoyaltyPage() {
   const currency = data.settings.currency;
   const nowMs = Date.parse(data.serverNowIso) || 0;
   const touchUpDays = normalizeTouchUpDays(data.settings.landingContent?.touchUpDays);
-  const activeServices = data.services.filter((s) => s.isActive);
-  const normalizedUrlQuery = normalizeSearchToken(urlQuery);
-  const filteredNearRewardClients = normalizedUrlQuery
-    ? data.nearRewardClients.filter((entry) =>
-        normalizeSearchToken(
-          `${entry.fullName} ${entry.phoneE164} ${entry.instagramHandle ?? ''}`,
-        ).includes(normalizedUrlQuery),
-      )
-    : data.nearRewardClients;
-  const filteredCoupons = normalizedUrlQuery
-    ? data.coupons.filter((coupon) =>
-        normalizeSearchToken(
-          `${coupon.code} ${coupon.recipientName ?? ''}`,
-        ).includes(normalizedUrlQuery),
-      )
-    : data.coupons;
-  const activeCouponsCount = data.coupons.filter(
+  const activeCouponsCount = sourceCoupons.filter(
     (coupon) => classifyCouponStatus(coupon, nowMs).status === 'active',
-  ).length;
-  const rawInactiveClients: InactiveClientRow[] = data.retention
-    ? (inactiveQuery.data?.clients ?? data.retention.inactiveClients)
-    : [];
-  const displayedInactiveClients = normalizedUrlQuery
-    ? rawInactiveClients.filter((item) =>
-        normalizeSearchToken(
-          `${item.fullName} ${item.phoneE164} ${item.instagramHandle ?? ''}`,
-        ).includes(normalizedUrlQuery),
-      )
-    : rawInactiveClients;
-  const eagerUpcomingBirthdaysCount = findUpcomingBirthdayClients(
-    data.clients,
-    data.serverTodayKey,
-    7,
   ).length;
   const upcomingBirthdaysCount = campaignsQuery.data
     ? campaignsQuery.data.birthdays.length
     : eagerUpcomingBirthdaysCount;
-  const comebackCount = rawInactiveClients.length + upcomingBirthdaysCount;
+  const comebackCount =
+    (data.retention?.inactiveClients.length ?? 0) + upcomingBirthdaysCount;
 
   const handleChangeTab = (nextTab: FidelizacionTabParam) => {
     setActiveTab(nextTab);
@@ -357,7 +398,7 @@ export default function AdminLoyaltyPage() {
       id: 'active-coupons',
       label: 'Cupones activos',
       value: String(activeCouponsCount),
-      sub: `${data.coupons.length} códigos registrados`,
+      sub: `${sourceCoupons.length} códigos registrados`,
     },
     {
       id: 'campaigns-pending',
@@ -515,7 +556,7 @@ export default function AdminLoyaltyPage() {
     if (!result.ok) {
       return { ok: false, error: result.error || 'No se pudo guardar el código.' };
     }
-    invalidateAdminDomain('cash');
+    invalidateAdminDomain('loyalty', 'cash');
     await refresh();
     saveNotice.show(result.message || 'Código guardado');
     return { ok: true };
@@ -528,7 +569,7 @@ export default function AdminLoyaltyPage() {
     try {
       const result = await toggleCajaCouponActive(coupon, nextActive);
       if (result.ok) {
-        invalidateAdminDomain('cash');
+        invalidateAdminDomain('loyalty', 'cash');
         await refresh();
         saveNotice.show(result.message || 'Código actualizado');
       } else {
@@ -550,7 +591,7 @@ export default function AdminLoyaltyPage() {
     try {
       const result = await deleteCajaCoupon(target.id, target.code);
       if (result.ok) {
-        invalidateAdminDomain('cash');
+        invalidateAdminDomain('loyalty', 'cash');
         await refresh();
         saveNotice.show(result.message || 'Código eliminado');
       } else {
@@ -618,6 +659,25 @@ export default function AdminLoyaltyPage() {
             ) : undefined
           }
         />
+
+        {loyaltyDomainQuery.error ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos cargar los datos de fidelización"
+            description={loyaltyDomainQuery.error.message}
+            endContent={
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="secondary"
+                size="sm"
+                onClick={() => void loyaltyDomainQuery.revalidate()}
+              />
+            }
+          />
+        ) : null}
 
         {urlQuery ? (
           <Banner
@@ -690,8 +750,8 @@ export default function AdminLoyaltyPage() {
           <Tab
             value="cupones"
             label={
-              data.coupons.length > 0
-                ? `Cupones y tarjetas (${data.coupons.length})`
+              sourceCoupons.length > 0
+                ? `Cupones y tarjetas (${sourceCoupons.length})`
                 : 'Cupones y tarjetas'
             }
           />
@@ -702,178 +762,25 @@ export default function AdminLoyaltyPage() {
         </TabList>
 
         {activeTab === 'sellos' ? (
-          <VStack gap={5}>
-            {isOwner ? (
-              <VStack gap={3}>
-                <LoyaltySettingsSection
-                  loyaltyDraft={loyaltyDraft}
-                  activeServices={activeServices}
-                  currency={currency}
-                  onUpdateLoyaltyDraft={(patch) =>
-                    setLoyaltyOverride({ ...loyaltyDraft, ...patch })
-                  }
-                />
-              </VStack>
-            ) : (
-              <SurfaceCard
-                icon={<Award size={16} aria-hidden="true" />}
-                title={baseLoyalty.name}
-                subtitle={`${baseLoyalty.stampsRequired} sellos para premio · ${rewardSummaryText}`}
-                badge={
-                  <StatusTag
-                    tone={baseLoyalty.isActive ? 'success' : 'neutral'}
-                    showDot
-                    label={baseLoyalty.isActive ? 'Activa' : 'Pausada'}
-                  />
-                }
-              >
-                <VStack className="ad-card-body" paddingBlockStart={3}>
-                  <Banner
-                    status="info"
-                    role="status"
-                    title="Solo la Dueña puede editar las reglas de sellos"
-                    description="Aquí puedes ver qué clientas están cerca de su premio y gestionar paquetes, cupones y campañas."
-                  />
-                </VStack>
-              </SurfaceCard>
-            )}
-
-            <SurfaceCard
-              title="Clientas cerca de su premio"
-              subtitle="Clientas a 2 visitas o menos de completar su tarjeta o listas para canjear."
-              count={filteredNearRewardClients.length}
-            >
-              {filteredNearRewardClients.length === 0 ? (
-                <VStack padding={4}>
-                  <EmptyStateCard
-                    framed={false}
-                    isCompact
-                    title={
-                      urlQuery
-                        ? 'Sin clientas que coincidan con el filtro'
-                        : 'Aún no hay clientas cerca de su premio'
-                    }
-                    description={
-                      urlQuery
-                        ? 'Quita el filtro para ver todas las clientas cerca de su premio.'
-                        : 'Cada cita cobrada suma un sello automáticamente. Cuando alguna esté a 2 visitas o menos aparecerá aquí.'
-                    }
-                  />
-                </VStack>
-              ) : (
-                <VStack className="ad-row-list" gap={0}>
-                  {filteredNearRewardClients.map((entry) => {
-                    const required = Math.max(1, entry.summary.stampsRequired);
-                    const totalSlots = Math.min(12, required);
-                    const filledSlots = Math.min(
-                      totalSlots,
-                      Math.round((entry.summary.currentStamps / required) * totalSlots),
-                    );
-                    return (
-                      <ActionRow
-                        key={entry.clientId}
-                        leading={<Avatar name={entry.fullName} size="sm" />}
-                        title={
-                          <HStack gap={2} align="center" wrap="wrap">
-                            <Text weight="semibold">{entry.fullName}</Text>
-                            <StatusTag
-                              tone={entry.summary.isRewardReady ? 'success' : 'accent'}
-                              hasTabularNumbers
-                              label={`${entry.summary.currentStamps}/${entry.summary.stampsRequired} sellos`}
-                            />
-                          </HStack>
-                        }
-                        subtitle={
-                          <HStack gap={2} wrap="wrap" align="center">
-                            <Text type="supporting" color="secondary" hasTabularNumbers>
-                              {formatPhoneDisplay(entry.phoneE164)}
-                            </Text>
-                            {entry.instagramHandle ? (
-                              <Link
-                                href={formatInstagramUrl(entry.instagramHandle)}
-                                isExternalLink
-                                type="supporting"
-                              >
-                                {formatInstagramDisplay(entry.instagramHandle)}
-                              </Link>
-                            ) : null}
-                            <Text type="supporting" color="secondary">
-                              Premio: {entry.summary.rewardLabel}
-                            </Text>
-                          </HStack>
-                        }
-                        meta={
-                          <ul className="ad-stamps" aria-hidden="true">
-                            {Array.from({ length: totalSlots }, (_, idx) => (
-                              <li
-                                key={idx}
-                                className="ad-stamp"
-                                data-on={idx < filledSlots ? 'true' : 'false'}
-                              />
-                            ))}
-                          </ul>
-                        }
-                        status={
-                          <StatusTag
-                            tone={entry.summary.isRewardReady ? 'success' : 'neutral'}
-                            hasTabularNumbers
-                            label={
-                              entry.summary.isRewardReady
-                                ? '¡Premio listo!'
-                                : `Faltan ${entry.summary.remainingForReward}`
-                            }
-                          />
-                        }
-                        actions={
-                          <HStack gap={2} align="center" wrap="wrap" className="ad-cl-row-actions">
-                            <Button
-                              label="Agendar"
-                              size="sm"
-                              variant="ghost"
-                              className="ad-cl-touch-btn"
-                              icon={<CalendarPlus size={14} aria-hidden="true" />}
-                              href={buildClientNewBookingUrl({
-                                fullName: entry.fullName,
-                                phoneE164: entry.phoneE164,
-                                instagramHandle: entry.instagramHandle,
-                              })}
-                            />
-                            <Button
-                              label="Ver ficha"
-                              size="sm"
-                              variant="secondary"
-                              className="ad-cl-touch-btn"
-                              href={clientasHref({
-                                clientId: entry.clientId,
-                                q: entry.phoneE164,
-                              })}
-                            />
-                            <Button
-                              label="WhatsApp"
-                              size="sm"
-                              variant="secondary"
-                              className="ad-cl-touch-btn"
-                              icon={<MessageCircle size={14} aria-hidden="true" />}
-                              href={whatsappHref({
-                                phone: entry.phoneE164,
-                                clientId: entry.clientId,
-                              })}
-                            />
-                          </HStack>
-                        }
-                      />
-                    );
-                  })}
-                </VStack>
-              )}
-            </SurfaceCard>
-          </VStack>
+          <FidelizacionStampsTab
+            isOwner={isOwner}
+            baseLoyalty={baseLoyalty}
+            loyaltyDraft={loyaltyDraft}
+            rewardSummaryText={rewardSummaryText}
+            activeServices={activeServices}
+            currency={currency}
+            urlQuery={urlQuery}
+            filteredNearRewardClients={filteredNearRewardClients}
+            onUpdateLoyaltyDraft={(patch) =>
+              setLoyaltyOverride({ ...loyaltyDraft, ...patch })
+            }
+          />
         ) : null}
 
         {activeTab === 'paquetes' ? (
           <VStack gap={5}>
             <PackagesSubSection
-              packagesCatalog={servicePackages}
+              packagesCatalog={filteredServicePackages}
               packagesLoading={packagesQuery.isLoading}
               packagesError={
                 packagesQuery.error
@@ -885,16 +792,13 @@ export default function AdminLoyaltyPage() {
               services={data.services}
               currency={currency}
               canManagePackages={canManage}
-              hideAssignLink
               togglingPkgId={togglingPkgId}
               onSavePackage={handleSavePackage}
               onTogglePackage={handleTogglePackage}
             />
             <ClientLoyaltyTab
-              hideUnsupportedBanner
-              showCatalogLink={false}
               clients={data.clients}
-              clientPackages={clientPackages}
+              clientPackages={filteredClientPackages}
               activeClientPackagesCount={activeClientPackages.length}
               activeCatalogPackages={activeCatalogPackages}
               packagesLoading={packagesQuery.isLoading}
@@ -948,6 +852,7 @@ export default function AdminLoyaltyPage() {
                   )
                 : null
             }
+            onRetryInactive={() => void inactiveQuery.revalidate()}
             campaigns={campaignsQuery.data ?? null}
             campaignsLoading={campaignsQuery.isLoading}
             campaignsError={
@@ -967,55 +872,16 @@ export default function AdminLoyaltyPage() {
         ) : null}
 
         {isOwner && isLoyaltyDirty ? (
-          <HStack
-            className="ad-sticky-bar fx-sheet-in"
-            justify="between"
-            align="center"
-            gap={3}
-            wrap="wrap"
-            role="region"
-            aria-label="Cambios sin guardar en tarjeta de sellos"
-          >
-            <HStack gap={2} align="center" wrap="wrap">
-              <StatusTag label="Sin guardar" tone="warning" />
-              <Text size="sm" weight="medium">
-                Tienes cambios pendientes en tu tarjeta de sellos.
-              </Text>
-            </HStack>
-            <HStack gap={2} align="center" wrap="wrap">
-              {activeTab !== 'sellos' ? (
-                <Button
-                  type="button"
-                  label="Ir a Sellos"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleChangeTab('sellos')}
-                />
-              ) : null}
-              <Button
-                type="button"
-                label="Descartar"
-                variant="ghost"
-                size="sm"
-                icon={<RotateCcw size={14} aria-hidden="true" />}
-                isDisabled={savingLoyalty}
-                onClick={() => {
-                  setLoyaltyOverride(null);
-                  setBannerMsg(null);
-                }}
-              />
-              <Button
-                type="button"
-                label={savingLoyalty ? 'Guardando…' : 'Guardar cambios'}
-                variant="primary"
-                size="sm"
-                icon={<Save size={14} aria-hidden="true" />}
-                isLoading={savingLoyalty}
-                isDisabled={savingLoyalty}
-                onClick={() => void handleSaveLoyalty()}
-              />
-            </HStack>
-          </HStack>
+          <FidelizacionDirtyBar
+            activeTab={activeTab}
+            savingLoyalty={savingLoyalty}
+            onGoToStamps={() => handleChangeTab('sellos')}
+            onDiscard={() => {
+              setLoyaltyOverride(null);
+              setBannerMsg(null);
+            }}
+            onSave={() => void handleSaveLoyalty()}
+          />
         ) : null}
 
         <ConfirmActionDialog

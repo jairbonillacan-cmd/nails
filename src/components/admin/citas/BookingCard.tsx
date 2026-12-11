@@ -22,7 +22,6 @@ import {
   computeBookingBalance,
   isPendingDepositStatus,
 } from '@/lib/booking/balance';
-import { roleCanAccess } from '@/lib/rbac';
 import type {
   BookingStatus,
   BookingWithRelations,
@@ -38,7 +37,6 @@ import {
   formatTimeInTimezone,
   formatPhoneDisplay,
 } from '@/lib/format';
-import { useAdminData } from '../AdminProvider';
 
 const IG_SAFE_RE = /^[a-zA-Z0-9._]{1,30}$/;
 
@@ -76,13 +74,15 @@ export function getProofBadgeMeta(
 interface BookingCardProps {
   booking: BookingWithRelations;
   allServices: Service[];
-  paymentSplits?: PaymentSplit[];
-  cashEntries?: CashRegisterEntry[];
+  serviceNameById?: ReadonlyMap<string, string>;
+  paymentSplits?: readonly PaymentSplit[];
+  cashEntries?: readonly CashRegisterEntry[];
   nowMs?: number;
   salonName: string;
   currency: 'MXN' | 'USD';
   timezone: string;
   canViewClients?: boolean;
+  canOpenWhatsAppInbox?: boolean;
   hideDateInSchedule?: boolean;
   busyStatus?: BookingStatus | null;
   isRequestingReschedule?: boolean;
@@ -95,6 +95,7 @@ interface BookingCardProps {
 export const BookingCard = memo(function BookingCard({
   booking: b,
   allServices,
+  serviceNameById,
   paymentSplits = [],
   cashEntries = [],
   nowMs,
@@ -102,6 +103,7 @@ export const BookingCard = memo(function BookingCard({
   currency,
   timezone,
   canViewClients = true,
+  canOpenWhatsAppInbox = true,
   hideDateInSchedule = false,
   busyStatus = null,
   isRequestingReschedule = false,
@@ -110,13 +112,11 @@ export const BookingCard = memo(function BookingCard({
   onOpenCheckout,
   onRequestReschedule,
 }: BookingCardProps) {
-  const { data: adminData } = useAdminData();
-  const canOpenWhatsAppInbox = Boolean(
-    adminData && roleCanAccess(adminData.session.user.role, 'whatsapp'),
-  );
   const isBusy = Boolean(busyStatus);
   const extraServiceNames = (b.extraServiceIds ?? [])
-    .map((id) => allServices.find((s) => s.id === id)?.name)
+    .map((id) =>
+      serviceNameById ? serviceNameById.get(id) : allServices.find((s) => s.id === id)?.name,
+    )
     .filter((name): name is string => Boolean(name));
   const igHandle = b.clientInstagram ?? b.client.instagramHandle ?? null;
   const igUrl = buildInstagramProfileUrl(igHandle);

@@ -68,8 +68,8 @@ export function CitaCancelDialog({
       isOpen={isOpen}
       onOpenChange={handleGuardOpenChange}
       purpose="form"
-      width="min(30rem, 94vw)"
-      maxHeight="85dvh"
+      width="min(38rem, 94vw)"
+      maxHeight="88dvh"
       padding={5}
     >
       <VStack className="lk-portal fx-sheet-in">

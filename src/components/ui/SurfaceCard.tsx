@@ -20,7 +20,6 @@ interface SurfaceCardProps {
   footer?: ReactNode;
   tone?: SurfaceCardTone;
   padded?: boolean;
-  overflowVisible?: boolean;
   headingLevel?: 2 | 3;
   className?: string;
   children: ReactNode;
@@ -60,7 +59,6 @@ export function SurfaceCard({
   footer,
   tone = 'default',
   padded = false,
-  overflowVisible = false,
   headingLevel = 2,
   className,
   children,
@@ -77,14 +75,13 @@ export function SurfaceCard({
       className={surfaceClass}
       data-tone={tone !== 'default' ? tone : undefined}
       data-padded={padded ? 'true' : undefined}
-      data-overflow={overflowVisible ? 'visible' : undefined}
       padding={padded ? 5 : 0}
       gap={0}
       style={{
         ...TONE_SURFACE_STYLES[tone],
         borderRadius: 'var(--ad-card-radius, var(--radius-container))',
         minWidth: 0,
-        overflow: overflowVisible ? 'visible' : 'hidden',
+        overflow: 'hidden',
       }}
     >
       {hasHeader ? (

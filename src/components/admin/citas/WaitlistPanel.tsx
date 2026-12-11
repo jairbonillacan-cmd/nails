@@ -10,8 +10,6 @@ import { CalendarPlus, Check, MessageCircle, X } from 'lucide-react';
 import {
   ActionRow,
   EmptyStateCard,
-  StatusTag,
-  SurfaceCard,
   WaitlistStatusTag,
 } from '@/components/ui';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -29,7 +27,6 @@ interface WaitlistPanelProps {
   waitlist: WaitlistEntry[];
   services: Service[];
   salonName: string;
-  embedded?: boolean;
   onStatusUpdated: (message: string) => Promise<void>;
   onBookEntry: (entry: WaitlistEntry) => void;
 }
@@ -38,7 +35,6 @@ export function WaitlistPanel({
   waitlist,
   services,
   salonName,
-  embedded = false,
   onStatusUpdated,
   onBookEntry,
 }: WaitlistPanelProps) {
@@ -81,10 +77,10 @@ export function WaitlistPanel({
     }
   };
 
-  const listBody = (
-    <>
+  return (
+    <VStack gap={3}>
       {errorMessage ? (
-        <VStack paddingInline={embedded ? 0 : 5} paddingBlockStart={embedded ? 0 : 3} gap={0}>
+        <VStack paddingInline={0} paddingBlockStart={0} gap={0}>
           <Banner
             status="error"
             role="alert"
@@ -234,27 +230,6 @@ export function WaitlistPanel({
           })}
         </VStack>
       )}
-
-    </>
-  );
-
-  if (embedded) {
-    return <VStack gap={3}>{listBody}</VStack>;
-  }
-
-  return (
-    <SurfaceCard
-      title="Lista de espera"
-      headingLevel={2}
-      actions={
-        <StatusTag
-          label={`${waitlist.length} ${waitlist.length === 1 ? 'clienta' : 'clientas'}`}
-          tone="neutral"
-          hasTabularNumbers
-        />
-      }
-    >
-      {listBody}
-    </SurfaceCard>
+    </VStack>
   );
 }

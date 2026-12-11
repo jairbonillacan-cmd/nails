@@ -1,6 +1,7 @@
 'use client';
 
 import NextLink from 'next/link';
+import { reportesHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
 import { MetricGrid, type MetricTileItem } from '@/components/ui';
@@ -121,7 +122,10 @@ export function DashboardKpiRow({ data, metrics }: DashboardKpiRowProps) {
       cols={4}
       footerLink={
         canReports ? (
-          <NextLink href="/admin/reportes" className="ad-inline-link-muted">
+          <NextLink
+            href={reportesHref({ period: metrics.periodMetrics.period })}
+            className="ad-inline-link-muted"
+          >
             Ver más en Reportes ›
           </NextLink>
         ) : undefined

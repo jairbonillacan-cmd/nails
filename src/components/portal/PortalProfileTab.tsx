@@ -181,7 +181,7 @@ function PortalProfileForm({
   return (
     <form onSubmit={(e) => void handleSubmit(e)} onBlurCapture={handleFieldBlur} noValidate>
       <VStack
-        gap={4}
+        gap={3}
         className="fx-busy"
         data-busy={isSaving ? 'true' : 'false'}
         aria-busy={isSaving}
@@ -209,124 +209,127 @@ function PortalProfileForm({
           />
         ) : null}
 
-        <TextInput
-          htmlName="portalPhone"
-          label="Tu WhatsApp verificado"
-          type="tel"
-          size="lg"
-          value={formatPhoneDisplay(initialProfile.phoneE164)}
-          onChange={() => undefined}
-          startIcon={<Text weight="semibold">+52</Text>}
-          isDisabled
-          description="Es el número vinculado a tus citas, sellos y paquetes."
-        />
+        <VStack className="pt-profile-grid">
+          <TextInput
+            htmlName="portalPhone"
+            label="Tu WhatsApp verificado"
+            type="tel"
+            size="md"
+            value={formatPhoneDisplay(initialProfile.phoneE164)}
+            onChange={() => undefined}
+            startIcon={<Text weight="semibold">+52</Text>}
+            isDisabled
+            description="Es el número vinculado a tus citas, sellos y paquetes."
+          />
 
-        <TextInput
-          ref={fullNameRef}
-          htmlName="portalFullName"
-          label="Nombre completo"
-          placeholder="Ej. Sofía Ramírez"
-          autoComplete="name"
-          autoCapitalize="words"
-          hasAutoCorrect={false}
-          hasSpellCheck={false}
-          size="lg"
-          value={fullName}
-          onChange={(val) => {
-            setFullName(val);
-            if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: null }));
-            if (saveSuccess || saveError) onDismissFeedback();
-          }}
-          status={fieldErrors.fullName ? { type: 'error', message: fieldErrors.fullName } : undefined}
-          isDisabled={isSaving}
-          isRequired
-        />
+          <TextInput
+            ref={fullNameRef}
+            htmlName="portalFullName"
+            label="Nombre completo"
+            placeholder="Ej. Sofía Ramírez"
+            autoComplete="name"
+            autoCapitalize="words"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            size="md"
+            value={fullName}
+            onChange={(val) => {
+              setFullName(val);
+              if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: null }));
+              if (saveSuccess || saveError) onDismissFeedback();
+            }}
+            status={fieldErrors.fullName ? { type: 'error', message: fieldErrors.fullName } : undefined}
+            isDisabled={isSaving}
+            isRequired
+          />
 
-        <TextInput
-          ref={emailRef}
-          htmlName="portalEmail"
-          label="Correo electrónico"
-          type="email"
-          autoComplete="email"
-          hasAutoCorrect={false}
-          hasSpellCheck={false}
-          placeholder="sofia@ejemplo.com"
-          size="lg"
-          value={email}
-          onChange={(val) => {
-            setEmail(val);
-            if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: null }));
-            if (saveSuccess || saveError) onDismissFeedback();
-          }}
-          status={fieldErrors.email ? { type: 'error', message: fieldErrors.email } : undefined}
-          isDisabled={isSaving}
-          isOptional
-          description="Te sirve para recibir confirmaciones y recordatorios de respaldo."
-        />
+          <TextInput
+            ref={emailRef}
+            htmlName="portalEmail"
+            label="Correo electrónico"
+            type="email"
+            autoComplete="email"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            placeholder="sofia@ejemplo.com"
+            size="md"
+            value={email}
+            onChange={(val) => {
+              setEmail(val);
+              if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: null }));
+              if (saveSuccess || saveError) onDismissFeedback();
+            }}
+            status={fieldErrors.email ? { type: 'error', message: fieldErrors.email } : undefined}
+            isDisabled={isSaving}
+            isOptional
+            description="Te sirve para recibir confirmaciones y recordatorios de respaldo."
+          />
 
-        <TextInput
-          htmlName="portalInstagram"
-          label="Instagram"
-          placeholder="@tuusuario"
-          autoComplete="off"
-          hasAutoCorrect={false}
-          hasSpellCheck={false}
-          size="lg"
-          value={instagramHandle}
-          onChange={(val) => {
-            setInstagramHandle(val);
-            if (saveSuccess || saveError) onDismissFeedback();
-          }}
-          isDisabled={isSaving}
-          isOptional
-          description="Así te ubicamos más rápido cuando nos compartes tu diseño de inspiración."
-        />
-
-        <TextInput
-          ref={birthdayRef}
-          htmlName="portalBirthday"
-          label="Cumpleaños"
-          inputMode="numeric"
-          autoComplete="bday"
-          hasAutoCorrect={false}
-          hasSpellCheck={false}
-          placeholder="DD/MM/AAAA"
-          size="lg"
-          value={birthday}
-          onChange={(val) => {
-            setBirthday(formatBirthdayInput(val));
-            if (fieldErrors.birthday) setFieldErrors((prev) => ({ ...prev, birthday: null }));
-            if (saveSuccess || saveError) onDismissFeedback();
-          }}
-          status={fieldErrors.birthday ? { type: 'error', message: fieldErrors.birthday } : undefined}
-          isDisabled={isSaving}
-          isOptional
-          description="Formato día/mes/año, por ejemplo 15/08/1997."
-        />
-
-        {initialProfile.isRegistered ? (
-          <CheckboxInput
-            htmlName="portalMarketingOptIn"
-            label="Avísame de mi retoque, promociones y en mi cumpleaños"
-            description="Puedes quitarlo cuando quieras. Los avisos de tus citas te siguen llegando."
-            value={marketingOptIn}
-            onChange={(next) => {
-              setMarketingOptIn(next);
+          <TextInput
+            htmlName="portalInstagram"
+            label="Instagram"
+            placeholder="@tuusuario"
+            autoComplete="off"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            size="md"
+            value={instagramHandle}
+            onChange={(val) => {
+              setInstagramHandle(val);
               if (saveSuccess || saveError) onDismissFeedback();
             }}
             isDisabled={isSaving}
             isOptional
+            description="Así te ubicamos más rápido cuando nos compartes tu diseño de inspiración."
           />
-        ) : null}
 
-        <HStack justify="end">
+          <TextInput
+            ref={birthdayRef}
+            htmlName="portalBirthday"
+            label="Cumpleaños"
+            inputMode="numeric"
+            autoComplete="bday"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            placeholder="DD/MM/AAAA"
+            size="md"
+            value={birthday}
+            onChange={(val) => {
+              setBirthday(formatBirthdayInput(val));
+              if (fieldErrors.birthday) setFieldErrors((prev) => ({ ...prev, birthday: null }));
+              if (saveSuccess || saveError) onDismissFeedback();
+            }}
+            status={fieldErrors.birthday ? { type: 'error', message: fieldErrors.birthday } : undefined}
+            isDisabled={isSaving}
+            isOptional
+            description="Formato día/mes/año, por ejemplo 15/08/1997."
+          />
+
+          {initialProfile.isRegistered ? (
+            <VStack justify="center">
+              <CheckboxInput
+                htmlName="portalMarketingOptIn"
+                label="Avísame de mi retoque, promociones y en mi cumpleaños"
+                description="Puedes quitarlo cuando quieras. Los avisos de tus citas te siguen llegando."
+                value={marketingOptIn}
+                onChange={(next) => {
+                  setMarketingOptIn(next);
+                  if (saveSuccess || saveError) onDismissFeedback();
+                }}
+                isDisabled={isSaving}
+                isOptional
+              />
+            </VStack>
+          ) : null}
+        </VStack>
+
+        <HStack justify="end" className="pt-profile-submit">
           <Button
             type="submit"
             label={isSaving ? 'Guardando…' : 'Guardar cambios'}
             variant="primary"
-            size="lg"
-            width="100%"
-            className="fx-press"
+            size="md"
+            className="fx-press pt-profile-save-btn"
             isLoading={isSaving}
             isDisabled={isSaving}
           />
@@ -352,7 +355,7 @@ export function PortalProfileTab({
   onDismissFeedback,
 }: PortalProfileTabProps) {
   return (
-    <VStack id={panelId} role="tabpanel" aria-label="Mis datos">
+    <VStack id={panelId} role="tabpanel" className="pt-tab-panel" aria-label="Mis datos">
       <SurfaceCard
         id="pt-profile-title"
         headingLevel={2}

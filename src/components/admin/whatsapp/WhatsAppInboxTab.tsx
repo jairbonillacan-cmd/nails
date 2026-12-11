@@ -2,6 +2,7 @@
 
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
 import type {
   WhatsAppInboxSummaryDTO,
@@ -11,12 +12,15 @@ import type {
 import type { BookingWithRelations } from '@/lib/types';
 import { useCurrentClockTick } from '@/lib/hooks/useCurrentClockTick';
 import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
-import {
-  NewWhatsAppChatDialog,
-  type NewWhatsAppChatClientOption,
-} from './NewWhatsAppChatDialog';
+import type { NewWhatsAppChatClientOption } from './NewWhatsAppChatDialog';
 import { WhatsAppThreadList } from './WhatsAppThreadList';
 import { WhatsAppChatPane } from './WhatsAppChatPane';
+
+const NewWhatsAppChatDialog = dynamic(
+  () =>
+    import('./NewWhatsAppChatDialog').then((mod) => mod.NewWhatsAppChatDialog),
+  { ssr: false },
+);
 import type {
   WhatsAppInboxActionResult,
   WhatsAppSendMessageInput,

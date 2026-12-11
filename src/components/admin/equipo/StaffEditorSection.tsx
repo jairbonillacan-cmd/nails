@@ -7,29 +7,18 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Banner } from '@astryxdesign/core/Banner';
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
-import { CalendarDays, Check, Clock, Copy, Pencil, Percent, Save, UserPlus, Users } from 'lucide-react';
-import {
-  ActionRow,
-  CopyableField,
-  EmptyStateCard,
-  StatusTag,
-  SurfaceCard,
-} from '@/components/ui';
+import { Save, UserPlus } from 'lucide-react';
+import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
 import { updateCajaStaffCommission } from '@/components/admin/caja/cajaActions';
 import { prepareClientImageFile, readFileAsDataUrl } from '@/components/booking/bookingHelpers';
-import { staffAvatar } from '@/components/landing/landingContent';
-import { agendaHref, cajaHref, horariosHref } from '@/lib/admin-links';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
@@ -42,6 +31,7 @@ import {
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { describeWorkerNotificationEmail } from '@/lib/notifications/worker-email';
 import type { AdminUser, Service, StaffMember } from '@/lib/types';
+import { StaffMembersList } from './StaffMembersList';
 
 const CommissionRateDialog = dynamic(
   () =>
@@ -50,49 +40,6 @@ const CommissionRateDialog = dynamic(
     ),
   { ssr: false },
 );
-
-function StaffNotificationEmailTag({
-  staff,
-  adminUsers,
-}: {
-  staff: StaffMember;
-  adminUsers: readonly AdminUser[];
-}) {
-  const avisos = describeWorkerNotificationEmail(staff, adminUsers);
-  if (avisos.email && avisos.source === 'profile') {
-    return <StatusTag tone="accent" label="Recibe avisos" />;
-  }
-  if (avisos.email && avisos.source === 'access') {
-    return <StatusTag tone="neutral" label="Avisos a su acceso" />;
-  }
-  if (!staff.isActive) return null;
-  return <StatusTag tone="warning" label="Sin correo de avisos" />;
-}
-
-function StaffRowSubtitle({
-  staff,
-  adminUsers,
-}: {
-  staff: StaffMember;
-  adminUsers: readonly AdminUser[];
-}) {
-  const avisos = describeWorkerNotificationEmail(staff, adminUsers);
-  const roleLine = `${staff.roleTitle.trim() || 'Especialista'}${staff.bio.trim() ? ` · ${staff.bio.trim()}` : ''}`;
-  return (
-    <>
-      <Text type="supporting" color="secondary" textWrap="pretty">
-        {roleLine}
-      </Text>
-      {avisos.email ? (
-        <Text type="supporting" color="secondary" className="ad-link-url">
-          {avisos.source === 'access'
-            ? `Avisos: ${avisos.email} (su correo de acceso)`
-            : `Avisos: ${avisos.email}`}
-        </Text>
-      ) : null}
-    </>
-  );
-}
 
 interface StaffEmailDeliveryStatus {
   readonly isLive: boolean;
@@ -415,108 +362,20 @@ export function StaffEditorSection({
             <StaffEmailDeliveryNotice delivery={emailDelivery} />
           </VStack>
         ) : null}
-        {staff.length === 0 ? (
-          <VStack className="ad-empty" gap={2}>
-            <EmptyStateCard
-              framed={false}
-              isCompact
-              icon={<Users size={22} aria-hidden="true" />}
-              title="Aún no hay profesionales"
-              description="Agrega a tu primera profesional para abrir horarios y recibir citas."
-            />
-          </VStack>
-        ) : (
-          <VStack as="ul" className="ad-row-list" gap={0}>
-            {orderedStaff.map((st, idx) => {
-              const isEditingThis = editingStaffId === st.id;
-              const isCopied = copiedSlug === st.bookingSlug && clipboard.copied;
-              const isRowBusy = busyId === st.id;
-              return (
-                <li key={st.id} className={isRowBusy ? 'fx-busy' : undefined} aria-busy={isRowBusy || undefined}>
-                  <ActionRow
-                    leading={<Avatar name={st.name} src={staffAvatar(st.avatarUrl, idx)} size="md" />}
-                    title={
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <Text weight="semibold">{st.name}</Text>
-                        <StatusTag tone="neutral" label={`${st.commissionPercent}% comisión`} hasTabularNumbers />
-                        <StatusTag tone="neutral" label={`${st.serviceIds.length} servicios`} hasTabularNumbers />
-                        <StaffNotificationEmailTag staff={st} adminUsers={adminUsers} />
-                      </HStack>
-                    }
-                    subtitle={<StaffRowSubtitle staff={st} adminUsers={adminUsers} />}
-                    isSelected={isEditingThis || highlightedStaffId === st.id}
-                    isMuted={!st.isActive}
-                    onClick={() => startEditingStaff(st)}
-                    actions={
-                      <HStack gap={1.5} align="center" wrap="wrap">
-                        <Button
-                          type="button"
-                          label={isCopied ? 'Enlace copiado' : 'Copiar enlace'}
-                          variant={isCopied ? 'primary' : 'secondary'}
-                          size="sm"
-                          icon={isCopied ? <Check size={13} aria-hidden="true" className="fx-pop" /> : <Copy size={13} aria-hidden="true" />}
-                          onClick={() => void handleCopyStaffLink(st.bookingSlug)}
-                        />
-                        <DropdownMenu
-                          alignment="end"
-                          placement="below"
-                          presentation="adaptive"
-                          button={{ label: 'Más', variant: 'ghost', size: 'sm' }}
-                          items={[
-                            {
-                              id: 'edit',
-                              label: 'Editar perfil',
-                              icon: <Pencil size={15} aria-hidden="true" />,
-                              onClick: () => startEditingStaff(st),
-                            },
-                            {
-                              id: 'agenda',
-                              label: 'Ver su agenda',
-                              icon: <CalendarDays size={15} aria-hidden="true" />,
-                              href: agendaHref({ staff: st.id }),
-                            },
-                            {
-                              id: 'horarios',
-                              label: 'Sus horarios',
-                              icon: <Clock size={15} aria-hidden="true" />,
-                              href: horariosHref({ staff: st.id }),
-                            },
-                            {
-                              id: 'comisiones',
-                              label: 'Sus comisiones',
-                              icon: <Percent size={15} aria-hidden="true" />,
-                              href: cajaHref({ tab: 'comisiones', staff: st.id }),
-                            },
-                            ...(canManageCommissions
-                              ? [
-                                  {
-                                    id: 'commission-rate',
-                                    label: 'Cambiar % de comisión',
-                                    description: `Hoy: ${st.commissionPercent}%`,
-                                    icon: <Percent size={15} aria-hidden="true" />,
-                                    onClick: () => setCommissionStaffId(st.id),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                        />
-                        <Switch
-                          label={`Activa ${st.name}`}
-                          isLabelHidden
-                          size="sm"
-                          value={st.isActive}
-                          isLoading={isRowBusy}
-                          isDisabled={Boolean(busyId) && !isRowBusy}
-                          onChange={(checked) => onRequestToggleStaffActive(st, checked)}
-                        />
-                      </HStack>
-                    }
-                  />
-                </li>
-              );
-            })}
-          </VStack>
-        )}
+        <StaffMembersList
+          orderedStaff={orderedStaff}
+          adminUsers={adminUsers}
+          editingStaffId={editingStaffId}
+          highlightedStaffId={highlightedStaffId}
+          copiedSlug={copiedSlug}
+          clipboardCopied={clipboard.copied}
+          busyId={busyId}
+          canManageCommissions={canManageCommissions}
+          onEditStaff={startEditingStaff}
+          onCopyStaffLink={(slug) => void handleCopyStaffLink(slug)}
+          onOpenCommissionDialog={setCommissionStaffId}
+          onToggleStaffActive={onRequestToggleStaffActive}
+        />
       </SurfaceCard>
 
       <FormDialog
@@ -526,7 +385,7 @@ export function StaffEditorSection({
         }}
         title={editingStaffId ? `Editar a ${editingStaff?.name ?? 'profesional'}` : 'Agregar profesional'}
         subtitle="Perfil, comisión, foto y servicios que atiende."
-        width="min(38rem, 94vw)"
+        width="min(48rem, 94vw)"
         submitFooter={{
           formId: 'staff-editor-form',
           submitLabel: editingStaffId ? 'Guardar cambios' : 'Agregar',

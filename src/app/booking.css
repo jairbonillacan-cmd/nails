@@ -189,56 +189,6 @@
   border-top: 1px solid var(--lk-tinte);
 }
 
-.rb-scroll {
-  display: flex;
-  flex-wrap: nowrap !important;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  margin-inline: -0.25rem;
-  padding: 0.25rem;
-}
-
-.rb-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.rb-scroll > * {
-  scroll-snap-align: start;
-  flex: 0 0 auto;
-}
-
-.rb-scroll[data-fade='true'] {
-  padding-inline-end: 1.75rem;
-  -webkit-mask-image: linear-gradient(90deg, black 0, black calc(100% - 1.75rem), transparent 100%);
-  mask-image: linear-gradient(90deg, black 0, black calc(100% - 1.75rem), transparent 100%);
-}
-
-.rb-pill {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  padding: 0 1.125rem;
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--lk-linea);
-  background: var(--color-background-surface);
-  color: var(--lk-tinta);
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.rb-pill:active:not(:disabled) {
-  transform: scale(0.975);
-}
-
-.rb-pill[aria-selected='true'] {
-  background: var(--lk-tinta);
-  border-color: var(--lk-tinta);
-  color: var(--lk-blanco);
-}
-
 .rb-opt {
   font: inherit;
   color: inherit;
@@ -266,7 +216,6 @@
 }
 
 .rb-opt:focus-visible,
-.rb-pill:focus-visible,
 .rb-time:focus-visible,
 .rb-cal-day:focus-visible,
 .rb-cal-nav:focus-visible,
@@ -596,22 +545,402 @@
   background: var(--lk-blanco);
 }
 
-@media (min-width: 64rem) {
-  .rb-cal-layout {
-    grid-template-columns: minmax(0, 1fr) 13rem;
+.rb-details-fields,
+.rb-details-optionals,
+.rb-details-bottom {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.rb-details-consent,
+.rb-details-payment {
+  min-width: 0;
+}
+
+.rb-details-policy {
+  line-height: 1.4;
+}
+
+@media (min-width: 48rem) {
+  .rb-details-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+    align-items: start;
+  }
+}
+
+@media (min-width: 56rem) {
+  .rb-details-optionals:not([data-single='true']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
 
+  .rb-details-bottom {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 1rem;
+    align-items: start;
+  }
+}
+
+@media (min-width: 64rem) {
+  .rb-hero:not([data-compact='true']) .rb-hero-inner {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1rem, 2.2vw, 2.25rem);
+  }
+
+  .rb-hero-brand {
+    flex: 0 0 auto;
+  }
+
+  .rb-stepper {
+    gap: 0.4375rem;
+  }
+
+  .rb-stepper .rb-step {
+    padding: 0.4375rem 0.6875rem;
+    gap: 0.5rem;
+    border-radius: 0.875rem;
+    min-height: 2.875rem;
+  }
+
+  .rb-stepper .rb-step-dot {
+    width: 1.625rem;
+    height: 1.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .rb-step-copy {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .rb-stepper .rb-step-kicker {
+    font-size: 0.6875rem;
+    line-height: 1.1;
+  }
+
+  .rb-stepper .rb-step-label {
+    font-size: 0.84375rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rb-step-section {
+    gap: clamp(0.625rem, 1.3dvh, 1rem) !important;
+  }
+
+  .rb-step-head {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 0.375rem 1rem !important;
+    flex-wrap: wrap;
+  }
+
+  .rb-h2 {
+    font-size: clamp(1.375rem, 1.1rem + 0.7vw, 1.75rem);
+    line-height: 1.05;
+  }
+
+  .rb-step-sub {
+    font-size: 0.875rem;
+  }
+
+  .rb-services {
+    gap: clamp(0.5rem, 1vw, 0.75rem);
+  }
+
+  .rb-service {
+    padding: 0.4375rem;
+    border-radius: 1.125rem;
+  }
+
+  .rb-service-img {
+    aspect-ratio: 16 / 10;
+    border-radius: 0.75rem;
+  }
+
+  .rb-service-body {
+    padding: 0.5rem 0.25rem 0.125rem;
+    gap: 0.25rem !important;
+  }
+
+  .rb-service-name {
+    font-size: clamp(1.0625rem, 0.95rem + 0.3vw, 1.2rem);
+  }
+
+  .rb-service-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-clamp: 2;
+    overflow: clip;
+    font-size: 0.8125rem;
+  }
+
+  .rb-service .rb-check {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+
+  .rb-extras {
+    padding: 0.125rem 0.875rem;
+    border-radius: 1rem;
+  }
+
+  .rb-extras-trigger {
+    min-height: 2.75rem;
+  }
+
+  .rb-schedule-step {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .rb-cal-layout {
+    grid-template-columns: minmax(0, 1.32fr) minmax(13.5rem, 0.88fr);
+    gap: clamp(0.75rem, 1.4vw, 1.25rem);
+    align-items: start;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .rb-cal {
+    padding: clamp(0.625rem, 1.4dvh, 1rem) clamp(0.75rem, 1.4vw, 1rem);
+    gap: clamp(0.375rem, 0.9dvh, 0.75rem) !important;
+  }
+
+  .rb-cal-grid {
+    gap: clamp(0.25rem, 0.55dvh, 0.375rem);
+  }
+
+  .rb-cal-cell {
+    aspect-ratio: auto;
+    height: clamp(2.125rem, 5.1dvh, 2.875rem);
+  }
+
+  .rb-cal-day {
+    min-height: 100%;
+    height: 100%;
+    border-radius: 0.625rem;
+    font-size: clamp(0.875rem, 0.82rem + 0.15vw, 0.9375rem);
+  }
+
+  .rb-cal-day[data-today='true']::after {
+    bottom: 0.25rem;
+  }
+
   .rb-times-col {
-    max-height: 28rem;
+    container: times-col / inline-size;
+    max-height: 100%;
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--lk-scroll-thumb) transparent;
     padding-inline-end: 0.25rem;
+    gap: clamp(0.5rem, 1dvh, 0.75rem) !important;
   }
 
   .rb-times {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.4375rem;
+  }
+
+  .rb-time {
+    min-height: clamp(2.375rem, 4.5dvh, 2.75rem);
+    padding: 0.375rem 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  .rb-artists {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    gap: clamp(0.5rem, 1vw, 0.75rem);
+  }
+
+  .rb-details-card {
+    padding: clamp(0.75rem, 1.5dvh, 1.125rem) clamp(0.875rem, 1.5vw, 1.25rem);
+    gap: 0.5rem !important;
+  }
+
+  .rb-details-step .rb-deposit {
+    padding: clamp(0.75rem, 1.3dvh, 1rem) !important;
+  }
+
+  .rb-details-policy {
+    font-size: 0.78125rem;
+  }
+}
+
+@container times-col (inline-size >= 15rem) {
+  .rb-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .rb-cal-nav {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .rb-returning-row {
+    padding-block: 0;
+    margin-block: -0.25rem 0;
+  }
+
+  .rb-returning-trigger {
+    min-height: 2.125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (min-width: 64rem) and (max-width: 79.9375rem) {
+  .rb-hero:not([data-compact='true']) .rb-hero-title {
+    font-size: clamp(1.375rem, 1.1rem + 0.7vw, 1.75rem);
+  }
+
+  .rb-stepper .rb-step {
+    padding: 0.375rem 0.5625rem;
+    gap: 0.4375rem;
+  }
+
+  .rb-stepper .rb-step-label {
+    font-size: 0.78125rem;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .rb-root:not(.rb-embed):has(.rb-layout) {
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) > .rb-header,
+  .rb-root:not(.rb-embed):has(.rb-layout) > .rb-hero {
+    flex: 0 0 auto;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) > .rb-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-block: clamp(0.5rem, 1.25dvh, 1rem) clamp(0.625rem, 1.4dvh, 1.125rem);
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) clamp(18.75rem, 22.5vw, 23rem);
+    gap: clamp(0.875rem, 1.5vw, 1.5rem);
+    align-items: stretch;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-panel {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: clamp(0.875rem, 1.8dvh, 1.5rem) clamp(1.125rem, 1.8vw, 1.75rem);
+    gap: clamp(0.5rem, 1dvh, 0.875rem);
+    border-radius: 1.5rem;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-step-motion {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-step-motion > * {
+    flex-shrink: 0;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-actions {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding-top: clamp(0.625rem, 1.2dvh, 1rem);
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-aside {
+    position: static;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rb-root:not(.rb-embed):has(.rb-layout) .rb-aside .rb-summary {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 49rem) {
+  .rb-stepper .rb-step {
+    padding: 0.3125rem 0.625rem;
+    min-height: 2.5rem;
+  }
+
+  .rb-stepper .rb-step-dot {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+  }
+
+  .rb-service-img {
+    aspect-ratio: 16 / 9;
+    max-height: 6.5rem;
+  }
+
+  .rb-artist-select {
+    padding: 0.75rem 0.875rem;
+    gap: 0.75rem;
+  }
+
+  .rb-artist-photo,
+  .rb-artist-any {
+    width: 3.375rem;
+    height: 3.375rem;
+  }
+
+  .rb-artist-foot {
+    min-height: 2.375rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+  }
+
+  .rb-extras-trigger {
+    min-height: 2.5rem;
+  }
+
+  .rb-details-step {
+    gap: 0.625rem !important;
+  }
+
+  .rb-details-card {
+    padding: 0.625rem 0.875rem;
+  }
+
+  .rb-fold {
+    padding: 0.125rem 0.625rem;
   }
 }
 .rb-waitlist {
@@ -713,7 +1042,6 @@
 .rb-artist-any {
   display: grid;
   place-items: center;
-  background: var(--lk-tinte);
   color: var(--lk-cereza);
 }
 
@@ -754,11 +1082,6 @@
   min-width: 0;
 }
 
-.rb-legend {
-  padding: 0 0 0.625rem;
-  font-weight: 700;
-}
-
 .rb-bottom {
   position: sticky;
   bottom: 0;
@@ -794,23 +1117,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  white-space: nowrap;
 }
 
 .rb-cta {
   min-width: 9.5rem;
   min-height: 2.75rem;
   flex-shrink: 0;
-}
-
-.rb-bottom-hint {
-  white-space: nowrap;
-}
-
-.rb-skeleton-services {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  min-width: 0;
 }
 
 .rb-skeleton-slots {
@@ -873,7 +1186,6 @@
   .rb-opt,
   .rb-artist-card,
   .rb-time,
-  .rb-pill,
   .rb-cal-day,
   .rb-step,
   .rb-timer,
@@ -881,7 +1193,6 @@
     transition: none !important;
   }
 
-  .rb-pill:active,
   .rb-cal-day:active,
   .rb-time:active {
     transform: none !important;
@@ -925,8 +1236,7 @@
     }
   }
   .rb-rows,
-  .rb-artists,
-  .rb-skeleton-services { grid-template-columns: minmax(0, 1fr); }
+  .rb-artists { grid-template-columns: minmax(0, 1fr); }
   .rb-skeleton-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rb-cal { padding: 0.75rem; }
   .rb-cal-grid { gap: 0.25rem; }
@@ -1059,12 +1369,6 @@
   border: 1px solid color-mix(in srgb, var(--lk-cereza) 18%, transparent);
 }
 
-.rb-account-guest {
-  background:
-    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--lk-cereza) 10%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--lk-cereza) 4%, var(--color-background-surface));
-}
-
 .rb-account-avatar {
   flex: none;
   width: 2.75rem;
@@ -1082,12 +1386,6 @@
 
 .rb-account-check {
   color: var(--lk-cereza);
-}
-
-.rb-account-inline {
-  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--lk-cereza) 5%, var(--color-background-surface));
 }
 
 .rb-details-recap {
@@ -1212,6 +1510,25 @@ dialog.astryx-dialog:has(.rb-help) > * {
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
   padding: 1.25rem 1.5rem 1.5rem;
+}
+
+@media (min-width: 52rem) {
+  .rb-help-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+
+@media (min-width: 48rem) and (max-height: 49rem) {
+  .rb-signin-head {
+    padding: 0.875rem 1rem 1.125rem 1.25rem;
+  }
+
+  .rb-signin-body {
+    padding: 1.125rem 1.25rem;
+  }
 }
 
 .rb-help-eyebrow {

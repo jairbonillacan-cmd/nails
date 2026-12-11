@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -22,6 +23,22 @@ import type {
 } from '@/lib/types';
 import { getDateKeyInTimezone } from '@/lib/format';
 import { BookingCard } from './BookingCard';
+
+function groupByBookingId<T extends { bookingId: string | null }>(
+  items: readonly T[],
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    if (!item.bookingId) continue;
+    const list = map.get(item.bookingId);
+    if (list) list.push(item);
+    else map.set(item.bookingId, [item]);
+  }
+  return map;
+}
+
+const EMPTY_SPLITS: readonly PaymentSplit[] = [];
+const EMPTY_CASH: readonly CashRegisterEntry[] = [];
 
 export function filterBookingsForAgendaStatus(params: {
   bookings: readonly BookingWithRelations[];
@@ -48,6 +65,10 @@ export function filterBookingsForAgendaStatus(params: {
       ? nowMsProp
       : Date.parse(serverNowIso) || Date.now();
   const cleanSearch = search.trim().toLowerCase();
+  const splitsByBookingId =
+    status === 'uncollected' ? groupByBookingId(paymentSplits) : null;
+  const cashByBookingId =
+    status === 'uncollected' ? groupByBookingId(cashEntries) : null;
 
   const matches = bookings.filter((b) => {
     if (selectedStaffFilter !== 'all' && b.staffId !== selectedStaffFilter) {
@@ -74,7 +95,12 @@ export function filterBookingsForAgendaStatus(params: {
       return isPendingDepositStatus(b.status);
     }
     if (status === 'uncollected') {
-      return computeBookingBalance(b, paymentSplits, cashEntries, nowMs).isUncollected;
+      return computeBookingBalance(
+        b,
+        splitsByBookingId?.get(b.id) ?? EMPTY_SPLITS,
+        cashByBookingId?.get(b.id) ?? EMPTY_CASH,
+        nowMs,
+      ).isUncollected;
     }
     if (status === 'past') {
       return b.status === 'completed' || b.status === 'no_show';
@@ -126,6 +152,7 @@ interface BookingsListViewProps {
   timezone: string;
   noShowThreshold: number;
   canViewClients?: boolean;
+  canOpenWhatsAppInbox?: boolean;
   busyBookingId: string | null;
   busyStatus: BookingStatus | null;
   requestingRescheduleId: string | null;
@@ -152,6 +179,7 @@ export function BookingsListView({
   timezone,
   noShowThreshold,
   canViewClients = true,
+  canOpenWhatsAppInbox = true,
   busyBookingId,
   busyStatus,
   requestingRescheduleId,
@@ -164,6 +192,12 @@ export function BookingsListView({
   onRequestReschedule,
 }: BookingsListViewProps) {
   const nowMs = useCurrentClockTick(serverNowIso);
+  const splitsByBookingId = useMemo(() => groupByBookingId(paymentSplits), [paymentSplits]);
+  const cashByBookingId = useMemo(() => groupByBookingId(cashEntries), [cashEntries]);
+  const serviceNameById = useMemo(
+    () => new Map(allServices.map((srv) => [srv.id, srv.name])),
+    [allServices],
+  );
 
   if (bookings.length === 0) {
     const hasFilter = Boolean(search.trim()) || status !== 'upcoming';
@@ -234,13 +268,15 @@ export function BookingsListView({
             <BookingCard
               booking={b}
               allServices={allServices}
-              paymentSplits={paymentSplits}
-              cashEntries={cashEntries}
+              serviceNameById={serviceNameById}
+              paymentSplits={splitsByBookingId.get(b.id) ?? EMPTY_SPLITS}
+              cashEntries={cashByBookingId.get(b.id) ?? EMPTY_CASH}
               nowMs={nowMs}
               salonName={salonName}
               currency={currency}
               timezone={timezone}
               canViewClients={canViewClients}
+              canOpenWhatsAppInbox={canOpenWhatsAppInbox}
               hideDateInSchedule={status === 'upcoming' && !search.trim()}
               busyStatus={busyBookingId === b.id ? busyStatus : null}
               isRequestingReschedule={requestingRescheduleId === b.id}

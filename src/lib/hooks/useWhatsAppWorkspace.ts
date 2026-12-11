@@ -62,6 +62,7 @@ interface WhatsAppSendActionResult {
 
 interface UseWhatsAppWorkspaceOptions {
   enabled: boolean;
+  clients?: ReadonlyArray<{ id: string; fullName: string; phoneE164: string }>;
   onRefreshOverview?: () => Promise<void>;
   pollIntervalMs?: number;
 }
@@ -71,6 +72,7 @@ export interface UseWhatsAppWorkspaceReturn {
   setActiveTab: (tab: WhatsAppTabId) => void;
   filter: WhatsAppThreadFilter;
   setFilter: (filter: WhatsAppThreadFilter) => void;
+  openInboxWithFilter: (filter: WhatsAppThreadFilter) => void;
   initialReminderFilter: WhatsAppReminderFilter | undefined;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
@@ -218,6 +220,7 @@ function describeSettingsActionSuccess(action: WhatsAppSettingsActionInput): str
 
 export function useWhatsAppWorkspace({
   enabled,
+  clients,
   onRefreshOverview,
   pollIntervalMs = DEFAULT_POLL_MS,
 }: UseWhatsAppWorkspaceOptions): UseWhatsAppWorkspaceReturn {
@@ -380,11 +383,16 @@ export function useWhatsAppWorkspace({
       setSearchQuery('');
       setDebouncedSearch('');
     } else {
-      const canonical = canonicalizeWhatsAppPhoneE164(pendingTarget.phone);
+      const matchedClient = pendingTarget.clientId
+        ? clients?.find((client) => client.id === pendingTarget.clientId)
+        : undefined;
+      const canonical = canonicalizeWhatsAppPhoneE164(
+        pendingTarget.phone || matchedClient?.phoneE164 || '',
+      );
       if (canonical) {
         setNewChatPrefill({
           phoneE164: canonical,
-          clientName: pendingTarget.clientName,
+          clientName: pendingTarget.clientName ?? matchedClient?.fullName,
           bookingId: pendingTarget.bookingId,
         });
       }
@@ -415,7 +423,7 @@ export function useWhatsAppWorkspace({
           };
         });
       }
-      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (prev) => {
+      const updateUnread = (prev: AdminOverviewPayload | undefined) => {
         if (!prev?.whatsappInboxSummary) return prev;
         return {
           ...prev,
@@ -424,16 +432,17 @@ export function useWhatsAppWorkspace({
             unreadCount: Math.max(0, prev.whatsappInboxSummary.unreadCount - delta),
           },
         };
-      });
+      };
+      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, updateUnread);
+      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, updateUnread);
 
       const res = await fetchJsonWithTimeout<{ ok?: boolean }>(
         `/api/admin/whatsapp/threads/${encodeURIComponent(thread.id)}/read`,
         { method: 'POST', timeoutMs: 10_000 },
       );
-      if (res.ok) {
-        void refreshOverviewRef.current?.();
-      } else {
+      if (!res.ok) {
         lastMarkedReadKeyRef.current = '';
+        void refreshOverviewRef.current?.();
       }
     },
     [threadsKey],
@@ -521,6 +530,15 @@ export function useWhatsAppWorkspace({
       }
     },
     [activeTab, syncUrlParams],
+  );
+
+  const openInboxWithFilter = useCallback(
+    (nextFilter: WhatsAppThreadFilter) => {
+      setActiveTabState('mensajes');
+      setFilterState(nextFilter);
+      syncUrlParams({ tab: 'mensajes', filter: nextFilter });
+    },
+    [syncUrlParams],
   );
 
   const setSelectedThreadId = useCallback((threadId: string | null) => {
@@ -732,15 +750,13 @@ export function useWhatsAppWorkspace({
         }
         setBanner({ status: 'success', title: 'Mensaje reenviado correctamente.' });
         invalidateAdminDomain('whatsapp');
-        void threadsQuery.revalidate();
-        if (selectedThreadId) void detailQuery.revalidate();
         void refreshOverviewRef.current?.();
         return true;
       } finally {
         setRetryingMessageId(null);
       }
     },
-    [detailQuery, retryingMessageId, selectedThreadId, threadsQuery],
+    [retryingMessageId],
   );
 
   const runReminderAction = useCallback(
@@ -777,15 +793,13 @@ export function useWhatsAppWorkspace({
           fallbackWaMeUrl: json?.fallbackWaMeUrl,
         });
         invalidateAdminDomain('whatsapp');
-        void remindersQuery.revalidate();
-        void threadsQuery.revalidate();
         void refreshOverviewRef.current?.();
         return true;
       } finally {
         setIsSubmittingReminder(false);
       }
     },
-    [isSubmittingReminder, remindersQuery, threadsQuery],
+    [isSubmittingReminder],
   );
 
   const runSettingsAction = useCallback(
@@ -822,7 +836,6 @@ export function useWhatsAppWorkspace({
           fallbackWaMeUrl: json?.fallbackWaMeUrl,
         });
         invalidateAdminDomain('whatsapp');
-        void settingsQuery.revalidate();
         void refreshOverviewRef.current?.();
         if (action.action === 'sync_meta_templates') {
           void refreshLiveMeta();
@@ -832,7 +845,7 @@ export function useWhatsAppWorkspace({
         setIsSubmittingSettings(false);
       }
     },
-    [isSubmittingSettings, refreshLiveMeta, settingsQuery],
+    [isSubmittingSettings, refreshLiveMeta],
   );
 
   const runSimulation = useCallback(
@@ -865,7 +878,7 @@ export function useWhatsAppWorkspace({
           status: 'success',
           title: json.sideEffectSummary || 'Evento de WhatsApp simulado correctamente.',
         });
-        invalidateAdminDomain('whatsapp');
+        invalidateAdminDomain('whatsapp', 'bookings');
         if (json.threadId) {
           void fetchAdminJson<WhatsAppThreadDetailResponseDTO>(
             ADMIN_CACHE_KEYS.whatsappThreadDetail(json.threadId),
@@ -889,6 +902,7 @@ export function useWhatsAppWorkspace({
     setActiveTab,
     filter,
     setFilter,
+    openInboxWithFilter,
     initialReminderFilter,
     searchQuery,
     setSearchQuery,

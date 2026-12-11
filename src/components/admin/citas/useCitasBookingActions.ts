@@ -14,10 +14,11 @@ import {
   applyOptimisticBookingStatus,
   applyOptimisticBookingStatusToList,
   getAdminCacheSnapshot,
+  getAdminOverviewCacheSnapshot,
   invalidateAdminDomain,
   mutateAdminCache,
+  mutateAdminOverviewCache,
 } from '@/lib/hooks/useAdminCache';
-import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { humanizeError } from '@/lib/errors/humanize';
@@ -96,8 +97,7 @@ export function useCitasBookingActions({
       return false;
     }
 
-    const prevOverview =
-      getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
+    const prevOverview = getAdminOverviewCacheSnapshot() ?? data;
     const prevBookings =
       getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,
@@ -110,7 +110,7 @@ export function useCitasBookingActions({
       setPinError(null);
     }
 
-    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+    mutateAdminOverviewCache((current) =>
       applyOptimisticBookingStatus(current ?? prevOverview, bookingId, status),
     );
     mutateAdminCache<{ bookings: BookingWithRelations[] }>(
@@ -120,7 +120,7 @@ export function useCitasBookingActions({
     );
 
     const rollbackOptimisticCaches = () => {
-      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, () => prevOverview);
+      mutateAdminOverviewCache(() => prevOverview);
       mutateAdminCache<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,
         () => prevBookings,
@@ -147,7 +147,6 @@ export function useCitasBookingActions({
         setPendingCancelBookingId(null);
         setPinError(null);
         invalidateAdminDomain('bookings');
-        invalidateAgendaRangeCache();
         inlineNotice.show(`Estado: ${getBookingStatusLabel(status)}`);
         if (status === 'canceled') {
           const match = findWaitlistForFreedBooking(bookingId);
@@ -238,6 +237,7 @@ export function useCitasBookingActions({
         }),
       });
       if (res.ok) {
+        invalidateAdminDomain('whatsapp', 'bookings');
         setFeedback({
           status: 'success',
           title: 'Recordatorio listo para enviar por WhatsApp.',
@@ -283,6 +283,7 @@ export function useCitasBookingActions({
         }),
       });
       if (res.ok) {
+        invalidateAdminDomain('whatsapp', 'bookings');
         setFeedback({
           status: 'success',
           title: 'Enlace para reagendar listo para enviar a la clienta.',
@@ -348,7 +349,6 @@ export function useCitasBookingActions({
         return false;
       }
       invalidateAdminDomain('bookings');
-      invalidateAgendaRangeCache();
       inlineNotice.show(`Comprobante ${bookingCode} rechazado`);
       void refresh();
       return true;
@@ -368,8 +368,7 @@ export function useCitasBookingActions({
       return formSubmitError('Ya estamos moviendo esta cita. Espera un momento.');
     }
 
-    const prevOverview =
-      getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
+    const prevOverview = getAdminOverviewCacheSnapshot() ?? data;
     const prevBookings =
       getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,
@@ -380,7 +379,7 @@ export function useCitasBookingActions({
     ).toISOString();
     const staffName = data.staff.find((s) => s.id === params.staffId)?.name;
 
-    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, (current) =>
+    mutateAdminOverviewCache((current) =>
       applyOptimisticBookingReschedule(current ?? prevOverview, {
         bookingId: params.bookingId,
         startAt: params.startAt,
@@ -406,7 +405,7 @@ export function useCitasBookingActions({
     setFeedback(null);
 
     const rollback = () => {
-      mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, prevOverview);
+      mutateAdminOverviewCache(prevOverview);
       mutateAdminCache<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,
         prevBookings,
@@ -431,7 +430,6 @@ export function useCitasBookingActions({
       );
       if (res.ok) {
         invalidateAdminDomain('bookings');
-        invalidateAgendaRangeCache();
         inlineNotice.show(params.summaryLabel);
         const match = findWaitlistForFreedBooking(params.bookingId);
         if (match) {
@@ -488,7 +486,6 @@ export function useCitasBookingActions({
         return false;
       }
       invalidateAdminDomain('bookings');
-      invalidateAgendaRangeCache();
       inlineNotice.show('Llegada registrada');
       void refresh();
       return true;

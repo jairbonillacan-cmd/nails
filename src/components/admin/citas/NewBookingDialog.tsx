@@ -292,7 +292,7 @@ export function NewBookingDialog({
       <Dialog
         isOpen={isOpen}
         onOpenChange={handleOpenChange}
-        width="min(38.75rem, 94vw)"
+        width="min(58rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
         padding={5}
       >
@@ -324,98 +324,104 @@ export function NewBookingDialog({
                     <Banner status="error" role="alert" title={formError} isDismissable onDismiss={() => setFormError(null)} />
                   ) : null}
 
-                  <NewBookingClientStep
-                    clients={clients}
-                    clientName={clientName}
-                    clientPhone={clientPhone}
-                    clientInstagram={clientInstagram}
-                    clientEmail={clientEmail}
-                    onChangeName={(val) => {
-                      setClientName(val);
-                      if (formError) setFormError(null);
-                    }}
-                    onChangePhone={(val) => {
-                      setClientPhone(val);
-                      if (formError) setFormError(null);
-                    }}
-                    onChangeInstagram={setClientInstagram}
-                    onChangeEmail={(val) => {
-                      setClientEmail(val);
-                      if (formError) setFormError(null);
-                    }}
-                    onPickExistingClient={(client) => {
-                      setClientName(client.fullName);
-                      setClientPhone(client.phoneE164);
-                      setClientInstagram(client.instagramHandle ?? '');
-                      setClientEmail(client.email ?? '');
-                      if (formError) setFormError(null);
-                    }}
-                  />
+                  <VStack className="ad-new-booking-split">
+                    <VStack gap={4} className="ad-dialog-col">
+                      <NewBookingClientStep
+                        clients={clients}
+                        clientName={clientName}
+                        clientPhone={clientPhone}
+                        clientInstagram={clientInstagram}
+                        clientEmail={clientEmail}
+                        onChangeName={(val) => {
+                          setClientName(val);
+                          if (formError) setFormError(null);
+                        }}
+                        onChangePhone={(val) => {
+                          setClientPhone(val);
+                          if (formError) setFormError(null);
+                        }}
+                        onChangeInstagram={setClientInstagram}
+                        onChangeEmail={(val) => {
+                          setClientEmail(val);
+                          if (formError) setFormError(null);
+                        }}
+                        onPickExistingClient={(client) => {
+                          setClientName(client.fullName);
+                          setClientPhone(client.phoneE164);
+                          setClientInstagram(client.instagramHandle ?? '');
+                          setClientEmail(client.email ?? '');
+                          if (formError) setFormError(null);
+                        }}
+                      />
 
-                  {hasSafetyWarning && matchedClient ? (
-                    <Banner
-                      status="warning"
-                      role="status"
-                      collapsible={false}
-                      title={`Aviso en ficha de ${matchedClient.fullName}`}
-                      description={[
-                        clientSafetyAlerts.techAlerts.length > 0
-                          ? `Alertas técnicas: ${clientSafetyAlerts.techAlerts.join(', ')}.`
-                          : '',
-                        clientSafetyAlerts.noShowCount >= 2
-                          ? `${clientSafetyAlerts.noShowCount} inasistencias previas registradas.`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    />
-                  ) : null}
+                      {hasSafetyWarning && matchedClient ? (
+                        <Banner
+                          status="warning"
+                          role="status"
+                          collapsible={false}
+                          title={`Aviso en ficha de ${matchedClient.fullName}`}
+                          description={[
+                            clientSafetyAlerts.techAlerts.length > 0
+                              ? `Alertas técnicas: ${clientSafetyAlerts.techAlerts.join(', ')}.`
+                              : '',
+                            clientSafetyAlerts.noShowCount >= 2
+                              ? `${clientSafetyAlerts.noShowCount} inasistencias previas registradas.`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        />
+                      ) : null}
 
-                  <NewBookingServiceStep
-                    activeServices={activeServices}
-                    applicableAddons={applicableAddons}
-                    effectiveServiceId={effectiveServiceId}
-                    extraServiceIds={extraServiceIds}
-                    addonIds={addonIds}
-                    activeDurationMinutes={activeDurationMinutes}
-                    activePriceCents={activePriceCents}
-                    currency={currency}
-                    onChangeService={(val) => {
-                      const nextExtras = extraServiceIds.filter((id) => id !== val);
-                      setServiceId(val);
-                      setExtraServiceIds(nextExtras);
-                      syncCustomWithCatalog(nextExtras, addonIds, val);
-                    }}
-                    onToggleExtra={handleToggleExtra}
-                    onToggleAddon={handleToggleAddon}
-                  />
+                      <NewBookingServiceStep
+                        activeServices={activeServices}
+                        applicableAddons={applicableAddons}
+                        effectiveServiceId={effectiveServiceId}
+                        extraServiceIds={extraServiceIds}
+                        addonIds={addonIds}
+                        activeDurationMinutes={activeDurationMinutes}
+                        activePriceCents={activePriceCents}
+                        currency={currency}
+                        onChangeService={(val) => {
+                          const nextExtras = extraServiceIds.filter((id) => id !== val);
+                          setServiceId(val);
+                          setExtraServiceIds(nextExtras);
+                          syncCustomWithCatalog(nextExtras, addonIds, val);
+                        }}
+                        onToggleExtra={handleToggleExtra}
+                        onToggleAddon={handleToggleAddon}
+                      />
+                    </VStack>
 
-                  <NewBookingSlotStep
-                    activeStaff={activeStaff}
-                    effectiveStaffId={effectiveStaffId}
-                    lockedStaffId={lockedStaffId}
-                    startDate={startDate}
-                    todayKey={todayKey}
-                    timezone={timezone}
-                    loadingSlots={loadingSlots}
-                    slots={slots}
-                    selectedSlot={selectedSlot}
-                    onChangeStaff={setStaffId}
-                    onChangeDate={setStartDate}
-                    onSelectSlot={setSelectedSlot}
-                  />
+                    <VStack gap={4} className="ad-dialog-col">
+                      <NewBookingSlotStep
+                        activeStaff={activeStaff}
+                        effectiveStaffId={effectiveStaffId}
+                        lockedStaffId={lockedStaffId}
+                        startDate={startDate}
+                        todayKey={todayKey}
+                        timezone={timezone}
+                        loadingSlots={loadingSlots}
+                        slots={slots}
+                        selectedSlot={selectedSlot}
+                        onChangeStaff={setStaffId}
+                        onChangeDate={setStartDate}
+                        onSelectSlot={setSelectedSlot}
+                      />
 
-                  <NewBookingAdvancedSection
-                    currency={currency}
-                    timezone={timezone}
-                    selectedSlot={selectedSlot}
-                    catalogDurationMinutes={catalogTotals.durationMinutes}
-                    catalogPriceCents={catalogTotals.priceCents}
-                    activeDurationMinutes={activeDurationMinutes}
-                    state={advanced}
-                    onPatch={patchAdvanced}
-                    onToggleCustomOverride={handleToggleCustomOverride}
-                  />
+                      <NewBookingAdvancedSection
+                        currency={currency}
+                        timezone={timezone}
+                        selectedSlot={selectedSlot}
+                        catalogDurationMinutes={catalogTotals.durationMinutes}
+                        catalogPriceCents={catalogTotals.priceCents}
+                        activeDurationMinutes={activeDurationMinutes}
+                        state={advanced}
+                        onPatch={patchAdvanced}
+                        onToggleCustomOverride={handleToggleCustomOverride}
+                      />
+                    </VStack>
+                  </VStack>
                 </VStack>
               </form>
             </LayoutContent>

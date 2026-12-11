@@ -157,10 +157,10 @@ export function ScheduleStep({
   const publicNote = selectedDaySummary?.publicNote?.trim() || null;
 
   return (
-    <VStack gap={3} className="fx-step-in">
-      <VStack gap={0.5}>
+    <VStack gap={3} className="fx-step-in rb-step-section rb-schedule-step">
+      <VStack gap={0.5} className="rb-step-head">
         <Heading level={2} className="lk-serif rb-h2">Fecha y hora</Heading>
-        <Text color="secondary">
+        <Text color="secondary" className="rb-step-sub">
           Hora de Puebla · {pinnedStaffName ? `horarios de ${pinnedStaffName}` : 'horarios de todo el equipo'}
         </Text>
       </VStack>

@@ -58,7 +58,9 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const [session, cookieStore] = await Promise.all([getAdminSession(), cookies()]);
-  const initialData = session ? await buildAdminOverviewPayload(session) : null;
+  const initialData = session
+    ? await buildAdminOverviewPayload(session, { scope: 'lite' })
+    : null;
   const initialSidebarCollapsed =
     cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === '1';
 

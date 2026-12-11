@@ -1,15 +1,14 @@
 import {
   agendaHref,
-  ajustesHref,
-  cajaHref,
   clientasHref,
-  fidelizacionHref,
-  horariosHref,
   inventarioHref,
-  marcaHref,
   serviciosHref,
 } from '@/lib/admin-links';
-import { formatDateShortInTimezone, getDateKeyInTimezone } from '@/lib/format';
+import {
+  formatDateShortInTimezone,
+  getDateKeyInTimezone,
+  normalizeSearchText,
+} from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
 import type {
   AdminRole,
@@ -20,19 +19,14 @@ import type {
   StaffMember,
 } from '@/lib/types';
 import type { AdminOverviewPayload } from './AdminProvider';
+import {
+  getQuickNavTargets,
+  type QuickNavTarget,
+  type QuickSearchActionId,
+} from './adminQuickNavTargets';
 import { getDayOfWeekFromDateKey, shiftDateKey } from './citas/scheduleGridGeometry';
 
-export type QuickSearchActionId = 'copy-booking-link' | 'toggle-theme';
-
-interface QuickNavTarget {
-  id: string;
-  label: string;
-  description: string;
-  href: string;
-  keywords: string;
-  visible: boolean;
-  action?: QuickSearchActionId;
-}
+export type { QuickSearchActionId };
 
 export interface QuickDateJumpTarget {
   id: string;
@@ -104,12 +98,7 @@ const WEEKDAY_ALIASES: Record<string, number> = {
   sab: 6,
 };
 
-function stripAccents(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+const stripAccents = normalizeSearchText;
 
 const SEARCH_STOPWORDS = new Set([
   'a', 'al', 'como', 'con', 'de', 'del', 'el', 'en', 'es', 'hago', 'la', 'las', 'lo', 'los',
@@ -231,263 +220,6 @@ export function parseAdminDateJump(
   };
 }
 
-function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
-  return [
-    {
-      id: 'new-booking',
-      label: 'Nueva cita',
-      description: 'Registrar una cita nueva en la agenda (atajo N)',
-      href: agendaHref({ new: true }),
-      keywords: 'nueva cita agendar crear reserva',
-      visible: true,
-    },
-    {
-      id: 'block-time',
-      label: 'Bloquear horario',
-      description: 'Bloquear comida, descanso o día completo en Agenda',
-      href: agendaHref({ block: true }),
-      keywords: 'bloquear horario descanso comida ausencia agenda',
-      visible: true,
-    },
-    {
-      id: 'caja-movement',
-      label: 'Registrar movimiento de caja',
-      description: 'Anotar un ingreso, gasto, propina o venta de producto',
-      href: cajaHref({ action: 'movement' }),
-      keywords: 'ingreso gasto propina efectivo transferencia movimiento caja',
-      visible: role === 'owner' || role === 'admin',
-    },
-    {
-      id: 'caja-close',
-      label: 'Corte de caja del día',
-      description: 'Revisar arqueo de efectivo, cobros y cierre diario',
-      href: cajaHref({ action: 'close' }),
-      keywords: 'corte cierre arqueo efectivo caja',
-      visible: role === 'owner' || role === 'admin',
-    },
-    {
-      id: 'assign-package',
-      label: 'Asignar paquete prepagado',
-      description: 'Vender o acreditar un paquete de sesiones a una clienta',
-      href: fidelizacionHref({ tab: 'paquetes' }),
-      keywords: 'vender asignar paquete sesiones prepagado clienta',
-      visible: roleCanAccess(role, 'loyalty'),
-    },
-    {
-      id: 'copy-booking-link',
-      label: 'Copiar enlace de reservas',
-      description: 'Copia /reservar al portapapeles para enviar por Instagram o WhatsApp',
-      href: '#copy-booking-link',
-      keywords: 'copiar enlace link reservas compartir instagram bio',
-      visible: true,
-      action: 'copy-booking-link',
-    },
-    {
-      id: 'toggle-theme',
-      label: 'Alternar modo claro / oscuro',
-      description: 'Cambia al instante la apariencia visual del panel',
-      href: '#toggle-theme',
-      keywords: 'tema modo oscuro claro noche apariencia dark light',
-      visible: true,
-      action: 'toggle-theme',
-    },
-    {
-      id: 'pending-deposits',
-      label: 'Anticipos por revisar',
-      description: 'Filtra las citas con comprobante SPEI o confirmación pendiente',
-      href: agendaHref({ status: 'pending' }),
-      keywords: 'anticipos pendientes revisar comprobante spei transferencia',
-      visible: true,
-    },
-    {
-      id: 'agenda',
-      label: 'Agenda',
-      description: 'Horarios por profesional, mover citas y cobrar (G A)',
-      href: '/admin/citas',
-      keywords: 'citas agenda calendario horarios',
-      visible: true,
-    },
-    {
-      id: 'whatsapp',
-      label: 'WhatsApp',
-      description: 'Mensajes con clientas y recordatorios automáticos (G W)',
-      href: '/admin/whatsapp',
-      keywords: 'whatsapp mensajes inbox chat recordatorios meta simulador',
-      visible: roleCanAccess(role, 'whatsapp'),
-    },
-    {
-      id: 'overview',
-      label: 'Resumen',
-      description: 'Resumen del día, pendientes y tus citas de hoy (G R)',
-      href: '/admin',
-      keywords: 'inicio resumen hoy citas pendientes',
-      visible: true,
-    },
-    {
-      id: 'clients',
-      label: 'Clientas',
-      description: 'Directorio, ficha técnica e historial de visitas (G C)',
-      href: '/admin/clientas',
-      keywords: 'clientas directorio ficha tecnica historial cumpleanos notas',
-      visible: roleCanAccess(role, 'clients'),
-    },
-    {
-      id: 'cash',
-      label: 'Caja',
-      description: 'Corte del día, cobros, anticipos y comisiones (G J)',
-      href: '/admin/caja',
-      keywords: 'caja cobros gastos corte anticipos comisiones propinas',
-      visible: roleCanAccess(role, 'cash'),
-    },
-    {
-      id: 'services',
-      label: 'Servicios',
-      description: 'Precios, duraciones, fotos y extras (G S)',
-      href: '/admin/servicios',
-      keywords: 'servicios catalogo precios extras disenos',
-      visible: roleCanAccess(role, 'services'),
-    },
-    {
-      id: 'availability',
-      label: 'Horarios',
-      description: 'Turnos de trabajo, descansos, vacaciones y festivos (G H)',
-      href: '/admin/disponibilidad',
-      keywords: 'horarios disponibilidad turnos descansos vacaciones festivos',
-      visible: roleCanAccess(role, 'availability'),
-    },
-    {
-      id: 'availability-diagnostic',
-      label: '¿Por qué no sale una hora?',
-      description: 'Revisa qué bloquea un horario en la página de reservas',
-      href: horariosHref({ tab: 'diagnostico' }),
-      keywords:
-        'no sale hora horario no aparece no hay lugar bloqueado diagnostico disponibilidad ocupado lleno',
-      visible: roleCanAccess(role, 'availability'),
-    },
-    {
-      id: 'team',
-      label: 'Equipo',
-      description: 'Profesionales, comisiones y accesos del salón (G Q)',
-      href: '/admin/equipo',
-      keywords: 'equipo profesionales comisiones accesos roles',
-      visible: roleCanAccess(role, 'team'),
-    },
-    {
-      id: 'loyalty',
-      label: 'Fidelización',
-      description: 'Tarjeta de sellos, paquetes de sesiones, cupones y campañas (G F)',
-      href: '/admin/fidelizacion',
-      keywords: 'fidelizacion sellos paquetes cupones tarjetas regalo campanas cumpleanos retencion',
-      visible: roleCanAccess(role, 'loyalty'),
-    },
-    {
-      id: 'loyalty-packages',
-      label: 'Paquetes de sesiones',
-      description: 'Administrar combos prepagados y sesiones de clientas',
-      href: fidelizacionHref({ tab: 'paquetes' }),
-      keywords: 'paquetes prepagados sesiones combo bonos',
-      visible: roleCanAccess(role, 'loyalty'),
-    },
-    {
-      id: 'loyalty-coupons',
-      label: 'Cupones y descuentos',
-      description: 'Crear o pausar códigos promocionales',
-      href: fidelizacionHref({ tab: 'cupones' }),
-      keywords: 'cupones promo codigo descuento',
-      visible: roleCanAccess(role, 'loyalty'),
-    },
-    {
-      id: 'brand',
-      label: 'Mi página',
-      description: 'Portada, galería, colores, código QR y botón para otra web (G M)',
-      href: '/admin/marca',
-      keywords: 'mi pagina marca colores qr logo galeria portada embed',
-      visible: roleCanAccess(role, 'brand'),
-    },
-    {
-      id: 'brand-gallery',
-      label: 'Galería de diseños',
-      description: 'Subir y ordenar fotos de trabajos en tu página pública',
-      href: marcaHref({ tab: 'galeria' }),
-      keywords: 'galeria fotos disenos trabajos portada',
-      visible: roleCanAccess(role, 'brand'),
-    },
-    {
-      id: 'reports',
-      label: 'Reportes',
-      description: 'Días con más citas, ocupación y servicios rentables (G E)',
-      href: '/admin/reportes',
-      keywords: 'reportes ocupacion dias horas ventas servicios cancelaciones',
-      visible: roleCanAccess(role, 'reports'),
-    },
-    {
-      id: 'inventory',
-      label: 'Inventario',
-      description: 'Productos, existencias y alertas de poco material (G I)',
-      href: '/admin/inventario',
-      keywords: 'inventario stock material productos insumos',
-      visible: roleCanAccess(role, 'inventory'),
-    },
-    {
-      id: 'inventory-low',
-      label: 'Insumos por acabarse',
-      description: 'Revisar materiales por debajo del stock mínimo',
-      href: inventarioHref({ filter: 'low_stock' }),
-      keywords:
-        'stock bajo acabarse alerta material comprar insumos agotado agotados se acabo existencias reponer surtir faltante',
-      visible: roleCanAccess(role, 'inventory'),
-    },
-    {
-      id: 'integrations',
-      label: 'Conexiones',
-      description: 'Google Calendar, resumen de WhatsApp y enlaces técnicos',
-      href: '/admin/integraciones',
-      keywords: 'conexiones google calendar mercado pago sms resenas pixel ga4',
-      visible: roleCanAccess(role, 'integrations'),
-    },
-    {
-      id: 'settings',
-      label: 'Ajustes del salón',
-      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y cambios (G X)',
-      href: '/admin/ajustes',
-      keywords: 'ajustes configuracion cobro anticipo clabe politicas cancelacion noshow pin duena seguridad auditoria',
-      visible: roleCanAccess(role, 'settings'),
-    },
-    {
-      id: 'settings-spei',
-      label: 'Cobro, anticipos y CLABE SPEI',
-      description: 'Actualizar cuenta receptora, banco y monto de anticipo',
-      href: ajustesHref({ tab: 'cobro' }),
-      keywords: 'clabe banco spei cuenta cobro anticipo transferencia',
-      visible: roleCanAccess(role, 'settings'),
-    },
-    {
-      id: 'settings-policies',
-      label: 'Políticas de cancelación y avisos',
-      description: 'Tiempos mínimos para cancelar, reagendar y reglas de reserva',
-      href: ajustesHref({ tab: 'politicas' }),
-      keywords: 'politicas cancelar reagendar tolerancia no show avisos',
-      visible: roleCanAccess(role, 'settings'),
-    },
-    {
-      id: 'onboarding',
-      label: 'Guía inicial',
-      description: 'Pasos rápidos para dejar listo tu salón',
-      href: '/admin/onboarding',
-      keywords: 'guia inicial configurar pasos salon',
-      visible: role === 'owner',
-    },
-    {
-      id: 'portal',
-      label: 'Portal de clientas',
-      description: 'Página donde tus clientas consultan sus citas y sellos',
-      href: '/mis-citas',
-      keywords: 'mis citas portal clientas historial sellos paquetes',
-      visible: true,
-    },
-  ];
-}
-
 export function buildQuickSearchBookingHref(
   booking: Pick<BookingWithRelations, 'id' | 'bookingCode' | 'startAt'>,
   timezone: string,
@@ -524,10 +256,123 @@ export function buildQuickSearchStaffHref(member: Pick<StaffMember, 'id'>): stri
   return agendaHref({ staff: member.id });
 }
 
+interface IndexedBooking {
+  booking: BookingWithRelations;
+  haystack: string;
+  normalizedCode: string;
+  phoneDigits: string;
+  startMs: number;
+  endMs: number;
+}
+
+interface IndexedClient {
+  client: ClientProfile;
+  haystack: string;
+  phoneDigits: string;
+}
+
+interface IndexedService {
+  service: Service;
+  haystack: string;
+}
+
+interface IndexedInventory {
+  item: InventoryItem;
+  haystack: string;
+}
+
+interface IndexedStaff {
+  member: StaffMember;
+  haystack: string;
+}
+
+interface IndexedNavTarget {
+  target: QuickNavTarget;
+  haystack: string;
+  words: string[];
+  wordSet: Set<string>;
+}
+
+export interface AdminSearchIndex {
+  bookings: IndexedBooking[];
+  clients: IndexedClient[];
+  services: IndexedService[];
+  inventory: IndexedInventory[];
+  staff: IndexedStaff[];
+  nav: IndexedNavTarget[];
+}
+
+export function buildAdminSearchIndex(data: AdminOverviewPayload): AdminSearchIndex {
+  const role = data.session.user.role;
+  const bookings: IndexedBooking[] = data.bookings.map((b) => ({
+    booking: b,
+    haystack: stripAccents(
+      `${b.bookingCode} ${b.client.fullName} ${b.client.phoneE164} ${b.clientInstagram ?? b.client.instagramHandle ?? ''} ${b.service.name} ${b.staff.name}`,
+    ),
+    normalizedCode: stripAccents(b.bookingCode),
+    phoneDigits: b.client.phoneE164.replace(/\D/g, ''),
+    startMs: Date.parse(b.startAt) || 0,
+    endMs: Date.parse(b.endAt) || 0,
+  }));
+
+  const clients: IndexedClient[] = roleCanAccess(role, 'clients')
+    ? data.clients.map((c) => ({
+        client: c,
+        haystack: stripAccents(
+          `${c.fullName} ${c.phoneE164} ${c.instagramHandle ?? ''} ${c.email ?? ''}`,
+        ),
+        phoneDigits: c.phoneE164.replace(/\D/g, ''),
+      }))
+    : [];
+
+  const services: IndexedService[] = data.services
+    .filter((s) => s.isActive)
+    .map((s) => ({
+      service: s,
+      haystack: stripAccents(`${s.name} ${s.description} ${Math.round(s.priceCents / 100)}`),
+    }));
+
+  const inventory: IndexedInventory[] = roleCanAccess(role, 'inventory')
+    ? data.inventory
+        .filter((item) => item.isActive)
+        .map((item) => ({
+          item,
+          haystack: stripAccents(`${item.name} ${item.sku} ${item.category}`),
+        }))
+    : [];
+
+  const staff: IndexedStaff[] =
+    role === 'specialist'
+      ? []
+      : data.staff
+          .filter((member) => member.isActive)
+          .map((member) => ({
+            member,
+            haystack: stripAccents(`${member.name} ${member.roleTitle}`),
+          }));
+
+  const nav: IndexedNavTarget[] = getQuickNavTargets(role)
+    .filter((item) => item.visible)
+    .map((target) => {
+      const haystack = stripAccents(`${target.label} ${target.description} ${target.keywords}`);
+      const words = Array.from(new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean)));
+      return {
+        target,
+        haystack,
+        words,
+        wordSet: new Set(words),
+      };
+    });
+
+  return { bookings, clients, services, inventory, staff, nav };
+}
+
 export function buildQuickSearchResults(
   data: AdminOverviewPayload,
   rawQuery: string,
+  precomputedIndex?: AdminSearchIndex,
 ): QuickSearchResults {
+  const index = precomputedIndex ?? buildAdminSearchIndex(data);
   const role = data.session.user.role;
   const tz = data.settings.timezone || 'America/Mexico_City';
   const todayKey = data.serverTodayKey;
@@ -559,94 +404,83 @@ export function buildQuickSearchResults(
   const nowMs = Date.parse(data.serverNowIso) || Date.now();
   const matchedBookings = !normalized
     ? data.bookings.slice(0, 3)
-    : data.bookings
-        .filter((b) => {
-          const haystack = stripAccents(
-            `${b.bookingCode} ${b.client.fullName} ${b.client.phoneE164} ${b.clientInstagram ?? b.client.instagramHandle ?? ''} ${b.service.name} ${b.staff.name}`,
-          );
-          if (haystack.includes(normalized)) return true;
+    : index.bookings
+        .filter((entry) => {
+          if (entry.haystack.includes(normalized)) return true;
           if (digitsQuery.length >= 3) {
-            return b.client.phoneE164.replace(/\D/g, '').includes(digitsQuery);
+            return entry.phoneDigits.includes(digitsQuery);
           }
           return false;
         })
         .toSorted((a, b) => {
-          const aExactCode = stripAccents(a.bookingCode) === normalized ? 0 : 1;
-          const bExactCode = stripAccents(b.bookingCode) === normalized ? 0 : 1;
+          const aExactCode = a.normalizedCode === normalized ? 0 : 1;
+          const bExactCode = b.normalizedCode === normalized ? 0 : 1;
           if (aExactCode !== bExactCode) return aExactCode - bExactCode;
-          const aUpcoming = Date.parse(a.endAt) >= nowMs ? 0 : 1;
-          const bUpcoming = Date.parse(b.endAt) >= nowMs ? 0 : 1;
+          const aUpcoming = a.endMs >= nowMs ? 0 : 1;
+          const bUpcoming = b.endMs >= nowMs ? 0 : 1;
           if (aUpcoming !== bUpcoming) return aUpcoming - bUpcoming;
           if (aUpcoming === 0) {
-            return Date.parse(a.startAt) - Date.parse(b.startAt);
+            return a.startMs - b.startMs;
           }
-          return Date.parse(b.startAt) - Date.parse(a.startAt);
+          return b.startMs - a.startMs;
         })
-        .slice(0, 5);
+        .slice(0, 5)
+        .map((entry) => entry.booking);
 
   const matchedClients = !roleCanAccess(role, 'clients')
     ? []
     : !normalized
       ? data.clients.slice(0, 3)
-      : data.clients
-          .filter((c) => {
-            const haystack = stripAccents(
-              `${c.fullName} ${c.phoneE164} ${c.instagramHandle ?? ''} ${c.email ?? ''}`,
-            );
-            if (haystack.includes(normalized)) return true;
+      : index.clients
+          .filter((entry) => {
+            if (entry.haystack.includes(normalized)) return true;
             if (digitsQuery.length >= 3) {
-              return c.phoneE164.replace(/\D/g, '').includes(digitsQuery);
+              return entry.phoneDigits.includes(digitsQuery);
             }
             return false;
           })
-          .slice(0, 5);
+          .slice(0, 5)
+          .map((entry) => entry.client);
 
   const matchedServices = !normalized
     ? []
-    : data.services
-        .filter((s) => s.isActive)
-        .filter((s) =>
-          stripAccents(
-            `${s.name} ${s.description} ${Math.round(s.priceCents / 100)}`,
-          ).includes(normalized),
-        )
-        .slice(0, 5);
+    : index.services
+        .filter((entry) => entry.haystack.includes(normalized))
+        .slice(0, 5)
+        .map((entry) => entry.service);
 
   const matchedInventory =
     !normalized || !roleCanAccess(role, 'inventory')
       ? []
-      : data.inventory
-          .filter((item) => item.isActive)
-          .filter((item) =>
-            stripAccents(`${item.name} ${item.sku} ${item.category}`).includes(normalized),
-          )
-          .slice(0, 4);
+      : index.inventory
+          .filter((entry) => entry.haystack.includes(normalized))
+          .slice(0, 4)
+          .map((entry) => entry.item);
 
   const matchedStaff =
     !normalized || role === 'specialist'
       ? []
-      : data.staff
-          .filter((member) => member.isActive)
-          .filter((member) =>
-            stripAccents(`${member.name} ${member.roleTitle}`).includes(normalized),
-          )
-          .slice(0, 4);
+      : index.staff
+          .filter((entry) => entry.haystack.includes(normalized))
+          .slice(0, 4)
+          .map((entry) => entry.member);
 
-  const allowedNav = getQuickNavTargets(role).filter((item) => item.visible);
   const navTokens = toSearchTokens(normalized);
   const matchedNav = !normalized
-    ? allowedNav.slice(0, 5)
-    : allowedNav
-        .filter((item) => {
-          const haystack = stripAccents(`${item.label} ${item.description} ${item.keywords}`);
-          if (haystack.includes(normalized)) return true;
-          const words = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
+    ? index.nav.slice(0, 5).map((entry) => entry.target)
+    : index.nav
+        .filter((entry) => {
+          if (entry.haystack.includes(normalized)) return true;
           return (
             navTokens.length > 0 &&
-            navTokens.every((token) => words.has(token) || [...words].some((w) => w.startsWith(token)))
+            navTokens.every(
+              (token) =>
+                entry.wordSet.has(token) || entry.words.some((w) => w.startsWith(token)),
+            )
           );
         })
-        .slice(0, 6);
+        .slice(0, 6)
+        .map((entry) => entry.target);
 
   const flatOptions: FlatSearchOption[] = [];
   for (const jump of dateJumps) {

@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
+import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Check } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
@@ -14,12 +15,19 @@ import { GoogleCalendarSection } from '@/components/admin/integraciones/GoogleCa
 import { WhatsAppSection } from '@/components/admin/integraciones/WhatsAppSection';
 import { PaymentsAnalyticsSection } from '@/components/admin/integraciones/PaymentsAnalyticsSection';
 import {
+  ajustesHref,
   integracionesHref,
+  marcaHref,
   parseIntegracionesParams,
   type IntegracionesLinkParams,
 } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
-import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
+import {
+  ADMIN_CACHE_KEYS,
+  fetchAdminJson,
+  invalidateAdminDomain,
+  useAdminCachedQuery,
+} from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { useFocusScroll } from '@/lib/hooks/useFocusScroll';
@@ -31,6 +39,7 @@ import type {
   NotificationChannel,
   NotificationWorkflow,
   SalonSettings,
+  ScheduledNotification,
 } from '@/lib/types';
 
 function resolveIntegracionesFocusId(parsed: IntegracionesLinkParams): string | null {
@@ -47,17 +56,17 @@ function resolveIntegracionesFocusId(parsed: IntegracionesLinkParams): string | 
   if (token === 'whatsapp' || token === 'recordatorios') {
     return 'whatsapp-reminders-heading';
   }
-  if (
-    token === 'cobro' ||
-    token === 'pagos' ||
-    token === 'mercadopago' ||
-    token === 'resenas' ||
-    token === 'analytics' ||
-    token === 'sms' ||
-    token === 'webhooks' ||
-    token === 'more'
-  ) {
+  if (token === 'cobro' || token === 'pagos' || token === 'mercadopago' || token === 'more') {
     return 'payments-heading';
+  }
+  if (token === 'resenas' || token === 'analytics') {
+    return 'analytics-heading';
+  }
+  if (token === 'sms') {
+    return 'sms-twilio-heading';
+  }
+  if (token === 'webhooks') {
+    return 'technical-links-heading';
   }
   return null;
 }
@@ -94,6 +103,10 @@ function extractOptimisticSettingsPatch(
   }
   return next;
 }
+
+const EMPTY_WORKFLOWS: NotificationWorkflow[] = [];
+const EMPTY_NOTIFICATIONS: ScheduledNotification[] = [];
+const EMPTY_CALENDARS: CalendarConnection[] = [];
 
 export default function AdminIntegrationsPage() {
   const searchParams = useSearchParams();
@@ -144,26 +157,53 @@ export default function AdminIntegrationsPage() {
 
   useFocusScroll(focusTargetId, Boolean(data));
 
+  const canAccessIntegrations = Boolean(
+    data && roleCanAccess(data.session.user.role, 'integrations'),
+  );
+  const integrationsDomainKey = ADMIN_CACHE_KEYS.domain('integrations');
+  const fetchIntegrationsDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{
+        workflows: NotificationWorkflow[];
+        notifications: ScheduledNotification[];
+        calendarConnections: CalendarConnection[];
+      }>(integrationsDomainKey, signal),
+    [integrationsDomainKey],
+  );
+  const integrationsDomainQuery = useAdminCachedQuery<{
+    workflows: NotificationWorkflow[];
+    notifications: ScheduledNotification[];
+    calendarConnections: CalendarConnection[];
+  }>(canAccessIntegrations ? integrationsDomainKey : null, fetchIntegrationsDomain, {
+    enabled: canAccessIntegrations,
+    staleTimeMs: 15_000,
+  });
+
+  const sourceWorkflows =
+    integrationsDomainQuery.data?.workflows ?? data?.workflows ?? EMPTY_WORKFLOWS;
+  const sourceNotifications =
+    integrationsDomainQuery.data?.notifications ?? data?.notifications ?? EMPTY_NOTIFICATIONS;
+  const sourceCalendars =
+    integrationsDomainQuery.data?.calendarConnections ??
+    data?.calendarConnections ??
+    EMPTY_CALENDARS;
+
   const displayWorkflows = useMemo(
     () =>
-      data
-        ? data.workflows.map((wf) =>
-            wf.id in optimisticWorkflows ? { ...wf, ...optimisticWorkflows[wf.id] } : wf,
-          )
-        : [],
-    [data, optimisticWorkflows],
+      sourceWorkflows.map((wf) =>
+        wf.id in optimisticWorkflows ? { ...wf, ...optimisticWorkflows[wf.id] } : wf,
+      ),
+    [sourceWorkflows, optimisticWorkflows],
   );
 
   const displayCalendarConnections = useMemo(
     () =>
-      data
-        ? data.calendarConnections.map((conn) =>
-            conn.staffId in optimisticCalendars
-              ? { ...conn, ...optimisticCalendars[conn.staffId] }
-              : conn,
-          )
-        : [],
-    [data, optimisticCalendars],
+      sourceCalendars.map((conn) =>
+        conn.staffId in optimisticCalendars
+          ? { ...conn, ...optimisticCalendars[conn.staffId] }
+          : conn,
+      ),
+    [sourceCalendars, optimisticCalendars],
   );
 
   const isAnyMutationBusyEarly =
@@ -245,8 +285,8 @@ export default function AdminIntegrationsPage() {
     }
   };
 
-  const saveIntegrationSettings = async (patch: Record<string, unknown>) => {
-    if (savingSettings) return;
+  const saveIntegrationSettings = async (patch: Record<string, unknown>): Promise<boolean> => {
+    if (savingSettings) return false;
     const optimisticPatch = extractOptimisticSettingsPatch(patch);
     setSavingSettings(true);
     setOptimisticSettings((prev) => ({ ...prev, ...optimisticPatch }));
@@ -261,12 +301,13 @@ export default function AdminIntegrationsPage() {
         invalidateAdminDomain('settings');
         await refresh();
         saveNotice.show('Cambios guardados');
-      } else {
-        setMsg({
-          status: 'error',
-          text: result.error || 'No se pudieron guardar los cambios.',
-        });
+        return true;
       }
+      setMsg({
+        status: 'error',
+        text: result.error || 'No se pudieron guardar los cambios.',
+      });
+      return false;
     } finally {
       setSavingSettings(false);
       setOptimisticSettings({});
@@ -348,7 +389,32 @@ export default function AdminIntegrationsPage() {
               </Text>
             ) : undefined
           }
+          actions={
+            <>
+              <Button label="Mi página" variant="ghost" size="sm" href={marcaHref()} />
+              <Button label="Ajustes" variant="ghost" size="sm" href={ajustesHref()} />
+            </>
+          }
         />
+
+        {integrationsDomainQuery.error ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos cargar las conexiones del salón"
+            description={integrationsDomainQuery.error.message}
+            endContent={
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="secondary"
+                size="sm"
+                onClick={() => void integrationsDomainQuery.revalidate()}
+              />
+            }
+          />
+        ) : null}
 
         {msg ? (
           <Banner
@@ -393,15 +459,16 @@ export default function AdminIntegrationsPage() {
           depositLabel={depositLabel}
           canAccessSettings={canAccessSettings}
           initialOpenMore={initialOpenMore}
+          focusTargetId={initialOpenMore ? focusTargetId : null}
           mercadoPagoConfigured={integration.mercadoPagoConfigured}
           twilioSmsConfigured={integration.twilioSmsConfigured}
           timezone={timezone}
           googleCalendarTechUrl={googleCalendarTechUrl}
           mercadoPagoTechUrl={mercadoPagoTechUrl}
           workflows={displayWorkflows}
-          notifications={data.notifications}
+          notifications={sourceNotifications}
           savingSettings={savingSettings || Boolean(busyWorkflowId)}
-          onSaveSettingsPatch={(patch) => void saveIntegrationSettings(patch)}
+          onSaveSettingsPatch={saveIntegrationSettings}
           onToggleSmsChannel={(id, channels, enabled) =>
             void toggleReminderChannel(id, channels, 'sms', enabled)
           }

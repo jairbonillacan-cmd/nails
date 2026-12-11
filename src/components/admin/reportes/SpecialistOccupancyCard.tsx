@@ -225,7 +225,7 @@ export function SpecialistOccupancyCard({
                   key: 'staffId',
                   header: 'Ir a',
                   align: 'end',
-                  width: proportional(1.25, { minWidth: 132 }),
+                  width: proportional(1.5, { minWidth: 184 }),
                   renderCell: (row) => (
                     <HStack
                       gap={1}
@@ -239,6 +239,13 @@ export function SpecialistOccupancyCard({
                         size="sm"
                         className="ad-caja-row-btn"
                         href={agendaHref({ staff: row.staffId })}
+                      />
+                      <Button
+                        label="Horarios"
+                        variant="ghost"
+                        size="sm"
+                        className="ad-caja-row-btn"
+                        href={horariosHref({ staff: row.staffId })}
                       />
                       {canViewTeam && !isSpecialistScope ? (
                         <Button
@@ -352,6 +359,13 @@ export function SpecialistOccupancyCard({
                       size="sm"
                       className="ad-caja-touch-btn rb-grow"
                       href={agendaHref({ staff: row.staffId })}
+                    />
+                    <Button
+                      label="Horarios"
+                      variant="secondary"
+                      size="sm"
+                      className="ad-caja-touch-btn rb-grow"
+                      href={horariosHref({ staff: row.staffId })}
                     />
                     {canViewTeam && !isSpecialistScope ? (
                       <Button

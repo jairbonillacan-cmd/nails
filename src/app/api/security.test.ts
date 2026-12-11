@@ -72,11 +72,11 @@ import {
 } from '@/app/api/admin/onboarding/route';
 import { GET as getPublicAvailability } from '@/app/api/availability/route';
 import { GET as getPublicBootstrap } from '@/app/api/public/bootstrap/route';
-import { POST as postWhatsAppSimulate } from '@/app/api/admin/integrations/whatsapp-simulate/route';
+import { POST as postWhatsAppSimulate } from '@/app/api/admin/whatsapp/simulate/route';
 import {
   GET as getAdminWhatsApp,
   POST as postAdminWhatsApp,
-} from '@/app/api/admin/integrations/whatsapp/route';
+} from '@/app/api/admin/whatsapp/settings/route';
 import {
   GET as getAdminPackages,
   POST as postAdminPackages,
@@ -508,16 +508,17 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(schemaLastStatus).toBe(429);
     });
 
-    it('restricts /api/admin/integrations/whatsapp-simulate to owner in non-production only', async () => {
+    it('restricts /api/admin/whatsapp/simulate by role and disables it in production', async () => {
       vi.stubEnv('ADMIN_SESSION_SECRET', 'test-admin-secret-c4');
       const body = JSON.stringify({
+        event: 'booking_flow',
         clientName: 'Simulacion Segura',
         phone: '+525512340000',
         serviceId: 'srv-gel-semipermanente-manos',
       });
 
       const unauthRes = await postWhatsAppSimulate(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp-simulate', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/simulate', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body,
@@ -526,7 +527,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(unauthRes.status).toBe(401);
 
       const specialistRes = await postWhatsAppSimulate(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp-simulate', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/simulate', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -537,21 +538,9 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       );
       expect(specialistRes.status).toBe(403);
 
-      const adminRes = await postWhatsAppSimulate(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp-simulate', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            cookie: getAdminCookieHeader(),
-          },
-          body,
-        }),
-      );
-      expect(adminRes.status).toBe(403);
-
       const ownerCookie = getOwnerCookieHeader();
       const ownerDemoRes = await postWhatsAppSimulate(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp-simulate', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/simulate', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -560,11 +549,11 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
           body,
         }),
       );
-      expect(ownerDemoRes.status).toBe(201);
+      expect(ownerDemoRes.status).toBe(200);
 
       vi.stubEnv('NODE_ENV', 'production');
       const ownerProdRes = await postWhatsAppSimulate(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp-simulate', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/simulate', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -4345,33 +4334,26 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       }
     });
 
-    it('SEC-09: restricts /api/admin/integrations/whatsapp to owner and validates template updates', async () => {
+    it('SEC-09: restricts /api/admin/whatsapp/settings mutations to owner and validates template updates', async () => {
       vi.stubEnv('ADMIN_SESSION_SECRET', 'test-admin-secret-sec09');
       const ownerCookie = getOwnerCookieHeader();
       const adminCookie = getAdminCookieHeader();
       const specialistCookie = getSpecialistCookieHeader();
 
       const unauthGet = await getAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp'),
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings'),
       );
       expect(unauthGet.status).toBe(401);
 
-      const adminGet = await getAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
-          headers: { cookie: adminCookie },
-        }),
-      );
-      expect(adminGet.status).toBe(403);
-
       const specGet = await getAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           headers: { cookie: specialistCookie },
         }),
       );
       expect(specGet.status).toBe(403);
 
       const adminPost = await postAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           method: 'POST',
           headers: { 'content-type': 'application/json', cookie: adminCookie },
           body: JSON.stringify({ action: 'sync_meta_templates' }),
@@ -4380,7 +4362,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(adminPost.status).toBe(403);
 
       const ownerGet = await getAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           headers: { cookie: ownerCookie },
         }),
       );
@@ -4391,7 +4373,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(ownerJson.templates.length).toBe(9);
 
       const invalidNameRes = await postAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           method: 'POST',
           headers: { 'content-type': 'application/json', cookie: ownerCookie },
           body: JSON.stringify({
@@ -4404,7 +4386,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(invalidNameRes.status).toBe(400);
 
       const validUpdateRes = await postAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           method: 'POST',
           headers: { 'content-type': 'application/json', cookie: ownerCookie },
           body: JSON.stringify({
@@ -4422,7 +4404,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(updatedJson.template.templateName).toBe('laikona_otp_v2');
 
       const syncWithoutCreds = await postAdminWhatsApp(
-        makeRequest('http://localhost:3000/api/admin/integrations/whatsapp', {
+        makeRequest('http://localhost:3000/api/admin/whatsapp/settings', {
           method: 'POST',
           headers: { 'content-type': 'application/json', cookie: ownerCookie },
           body: JSON.stringify({ action: 'sync_meta_templates' }),

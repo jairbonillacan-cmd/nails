@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
@@ -70,6 +71,7 @@ interface CitasDialogScope {
   todayKey: string;
   activeVisualDate: string;
   lockedStaffId: string | null;
+  selectedStaffFilter?: string;
   visibleStaff: StaffMember[];
   hasActiveOwnerPin: boolean;
   canViewWaitlist: boolean;
@@ -149,6 +151,7 @@ export function CitasDialogsHost({
     todayKey,
     activeVisualDate,
     lockedStaffId,
+    selectedStaffFilter = 'all',
     visibleStaff,
     hasActiveOwnerPin,
     canViewWaitlist,
@@ -156,6 +159,15 @@ export function CitasDialogsHost({
   } = scope;
   const touchUpDays = normalizeTouchUpDays(data.settings.landingContent?.touchUpDays);
   const activeWaitingCount = data.waitlist.filter((w) => w.status === 'waiting').length;
+  const checkoutBookingId = state.checkoutBooking?.id ?? null;
+  const checkoutSplits = useMemo(
+    () => (checkoutBookingId ? paymentSplits.filter((s) => s.bookingId === checkoutBookingId) : []),
+    [checkoutBookingId, paymentSplits],
+  );
+  const checkoutCashEntries = useMemo(
+    () => (checkoutBookingId ? cashEntries.filter((e) => e.bookingId === checkoutBookingId) : []),
+    [checkoutBookingId, cashEntries],
+  );
 
   return (
     <>
@@ -265,8 +277,8 @@ export function CitasDialogsHost({
         <CheckoutDrawerDialog
           key={`${state.checkoutBooking.id}-${state.checkoutSessionKey}`}
           booking={state.checkoutBooking}
-          existingSplits={paymentSplits.filter((s) => s.bookingId === state.checkoutBooking?.id)}
-          existingCashEntries={cashEntries.filter((e) => e.bookingId === state.checkoutBooking?.id)}
+          existingSplits={checkoutSplits}
+          existingCashEntries={checkoutCashEntries}
           inventory={data.inventory}
           staff={data.staff}
           loyaltyProgram={data.loyaltyProgram}
@@ -275,7 +287,7 @@ export function CitasDialogsHost({
           touchUpDays={touchUpDays}
           onClose={handlers.onCloseCheckout}
           onCompleted={async () => {
-            invalidateAdminDomain('bookings', 'cash');
+            invalidateAdminDomain('bookings', 'cash', 'inventory');
             await handlers.onRefresh();
           }}
           onScheduleRetouch={handlers.onScheduleRetouch}
@@ -308,10 +320,15 @@ export function CitasDialogsHost({
           todayKey={todayKey}
           prefill={{
             mode: 'closed',
-            staffId: lockedStaffId ?? visibleStaff[0]?.id ?? '',
+            staffId:
+              lockedStaffId ??
+              (selectedStaffFilter !== 'all'
+                ? selectedStaffFilter
+                : (visibleStaff[0]?.id ?? '')),
             dateKey: activeVisualDate || todayKey,
           }}
           onSaved={async (notice) => {
+            invalidateAdminDomain('availability');
             await handlers.onRefresh();
             handlers.onShowNotice(notice);
           }}
@@ -343,7 +360,6 @@ export function CitasDialogsHost({
               <LayoutContent>
                 {state.waitlistOpen ? (
                   <WaitlistPanel
-                    embedded
                     waitlist={data.waitlist}
                     services={data.services}
                     salonName={data.settings.name}

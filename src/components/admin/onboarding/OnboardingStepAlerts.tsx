@@ -16,6 +16,8 @@ import {
   CalendarPlus,
   CheckCircle2,
   LayoutDashboard,
+  Mail,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import {
@@ -47,6 +49,9 @@ interface OnboardingStepAlertsProps {
   serviceDurationMinutes: number;
   soundAlertsEnabled: boolean;
   notificationPermission: NotificationPermission | 'unsupported';
+  activeStaffCount: number;
+  staffWithNotificationEmailCount: number;
+  isDemoMode: boolean;
   notifDialogOpen: boolean;
   saving: boolean;
   onSetNotifDialogOpen: (open: boolean) => void;
@@ -67,6 +72,9 @@ export function OnboardingStepAlerts({
   serviceDurationMinutes,
   soundAlertsEnabled,
   notificationPermission,
+  activeStaffCount,
+  staffWithNotificationEmailCount,
+  isDemoMode,
   notifDialogOpen,
   saving,
   onSetNotifDialogOpen,
@@ -154,6 +162,57 @@ export function OnboardingStepAlerts({
                     <HStack gap={1.5} wrap="wrap">
                       <Button label="Horarios" variant="ghost" size="sm" href={horariosHref()} />
                       <Button label="Servicios" variant="ghost" size="sm" href={serviciosHref()} />
+                    </HStack>
+                  }
+                />
+              </li>
+              <li>
+                <ActionRow
+                  leading={<Mail size={18} aria-hidden="true" />}
+                  title="Correos de aviso del equipo"
+                  subtitle={
+                    activeStaffCount > 0 && staffWithNotificationEmailCount >= activeStaffCount
+                      ? `${staffWithNotificationEmailCount} de ${activeStaffCount} especialistas reciben avisos por correo`
+                      : `${staffWithNotificationEmailCount} de ${activeStaffCount} especialistas con correo configurado`
+                  }
+                  status={
+                    <StatusTag
+                      tone={
+                        activeStaffCount > 0 && staffWithNotificationEmailCount >= activeStaffCount
+                          ? 'success'
+                          : 'warning'
+                      }
+                      label={
+                        activeStaffCount > 0 && staffWithNotificationEmailCount >= activeStaffCount
+                          ? 'Listo'
+                          : 'Pendiente'
+                      }
+                    />
+                  }
+                  actions={
+                    <Button label="Configurar correos" variant="ghost" size="sm" href={equipoHref()} />
+                  }
+                />
+              </li>
+              <li>
+                <ActionRow
+                  leading={<Sparkles size={18} aria-hidden="true" />}
+                  title="Arrancar operación real"
+                  subtitle={
+                    isDemoMode
+                      ? 'Estás viendo datos de ejemplo. Al conectar Supabase podrás iniciar tu agenda real limpia.'
+                      : 'Revisa y limpia citas o movimientos de prueba antes de compartir tu enlace público.'
+                  }
+                  status={
+                    <StatusTag
+                      tone={isDemoMode ? 'info' : 'neutral'}
+                      label={isDemoMode ? 'Modo demo' : 'Producción'}
+                    />
+                  }
+                  actions={
+                    <HStack gap={1.5} wrap="wrap">
+                      <Button label="Revisar agenda" variant="ghost" size="sm" href={agendaHref()} />
+                      <Button label="Seguridad" variant="ghost" size="sm" href={ajustesHref({ tab: 'seguridad' })} />
                     </HStack>
                   }
                 />

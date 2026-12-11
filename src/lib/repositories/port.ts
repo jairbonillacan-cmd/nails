@@ -649,6 +649,7 @@ export interface AdminOverviewDataParams {
   staffMemberId: string | null;
   whatsappMonthKey?: string;
   nowMs: number;
+  scope?: 'full' | 'lite';
 }
 
 export interface AdminOverviewData {
@@ -723,10 +724,55 @@ export interface DiagnoseAvailabilityOutput {
   recurringBlocks: RecurringBlock[];
 }
 
+export interface AdminCashDomainData {
+  cashEntries: CashRegisterEntry[];
+  paymentSplits: PaymentSplit[];
+}
+
+export interface AdminInventoryDomainData {
+  inventory: InventoryItem[];
+  inventoryMovements: InventoryMovement[];
+}
+
+export interface AdminLoyaltyDomainData {
+  loyaltyProgram: LoyaltyProgram | null;
+  loyaltyStamps: LoyaltyStamp[];
+  coupons: Coupon[];
+}
+
+export interface AdminBrandDomainData {
+  gallery: GalleryItem[];
+}
+
+export interface AdminSettingsDomainData {
+  recentAuditLogs: AuditLogEntry[];
+  adminUsers: AdminUser[];
+}
+
+export interface AdminIntegrationsDomainData {
+  workflows: NotificationWorkflow[];
+  notifications: ScheduledNotification[];
+  calendarConnections: CalendarConnection[];
+}
+
 export interface SalonRepository {
   getSalonSettings(): Promise<SalonSettings>;
   getSnapshot(): Promise<Readonly<DemoDatabase>>;
   getAdminOverviewData(params: AdminOverviewDataParams): Promise<AdminOverviewData>;
+  getAdminCashDomainData(params: {
+    role: AdminRole;
+    staffMemberId: string | null;
+  }): Promise<AdminCashDomainData>;
+  getAdminInventoryDomainData(): Promise<AdminInventoryDomainData>;
+  getAdminLoyaltyDomainData(): Promise<AdminLoyaltyDomainData>;
+  getAdminBrandDomainData(): Promise<AdminBrandDomainData>;
+  getAdminSettingsDomainData(params: {
+    role: AdminRole;
+  }): Promise<AdminSettingsDomainData>;
+  getAdminIntegrationsDomainData(params: {
+    role: AdminRole;
+    staffMemberId: string | null;
+  }): Promise<AdminIntegrationsDomainData>;
   getCampaignAudienceData(): Promise<CampaignAudienceData>;
   getWhatsAppRemindersSnapshot(params?: {
     role?: AdminRole;

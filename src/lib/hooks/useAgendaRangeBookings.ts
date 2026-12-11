@@ -12,7 +12,6 @@ import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
   getAdminCacheSnapshot,
-  invalidateAdminCache,
   prefetchAdminData,
   useAdminCachedQuery,
 } from './useAdminCache';
@@ -186,10 +185,6 @@ export function mergeAgendaRangeData(params: {
       incomingWonBookingIds,
     ),
   };
-}
-
-export function invalidateAgendaRangeCache(): void {
-  invalidateAdminCache(`${ADMIN_CACHE_KEYS.bookings}?`);
 }
 
 interface UseAgendaRangeBookingsParams {

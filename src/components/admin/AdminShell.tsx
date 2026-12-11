@@ -12,14 +12,13 @@ import { agendaHref, parseAgendaParams } from '@/lib/admin-links';
 import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
-  invalidateAdminCache,
-  setAdminCacheScope,
   useAdminCachedQuery,
   useAdminCacheSessionSync,
 } from '@/lib/hooks/useAdminCache';
 import { useAdminIdlePrefetch } from '@/lib/hooks/useAdminIdlePrefetch';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useBookingAlertSound } from '@/lib/hooks/useBookingAlertSound';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import {
   useAdminGlobalShortcuts,
   useKeyboardShortcut,
@@ -32,7 +31,7 @@ import { useAdminData, type AdminOverviewPayload } from './AdminProvider';
 import {
   buildFooterNavItems,
   buildPrimaryNavGroups,
-  buildSidebarStaffRows,
+  getTopBarNewBookingVariant,
   prefetchAdminRoute,
 } from './shell/adminNavConfig';
 import { AdminSidebar } from './shell/AdminSidebar';
@@ -66,6 +65,8 @@ export function AdminShell({
   const { mode, setMode } = useSalonAppearance();
   const soundFeedback = useEphemeralMessage(2200);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isCompactNavViewport = useIsNarrowScreen('(max-width: 64rem)');
+  const effectiveMobileMenuOpen = isCompactNavViewport && mobileMenuOpen;
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [dismissedCacheError, setDismissedCacheError] = useState<string | null>(null);
   const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed(
@@ -81,8 +82,8 @@ export function AdminShell({
   useAdminCacheSessionSync(sessionScopeKey, isLoginRoute ? null : providerData);
 
   const overviewCacheQuery = useAdminCachedQuery<AdminOverviewPayload>(
-    sessionScopeKey ? ADMIN_CACHE_KEYS.overview : null,
-    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    sessionScopeKey ? ADMIN_CACHE_KEYS.overviewLite : null,
+    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, signal),
     { enabled: false, initialData: providerData ?? undefined },
   );
 
@@ -113,16 +114,12 @@ export function AdminShell({
 
   const handleSwitchDemoUser = useCallback(
     async (email: string) => {
-      invalidateAdminCache();
-      setAdminCacheScope(null);
       await switchDemoUser(email);
     },
     [switchDemoUser],
   );
 
   const handleLogout = useCallback(async () => {
-    invalidateAdminCache();
-    setAdminCacheScope(null);
     await logout();
   }, [logout]);
 
@@ -140,11 +137,6 @@ export function AdminShell({
 
   const footerNavItems = useMemo(
     () => (data ? buildFooterNavItems(data) : []),
-    [data],
-  );
-
-  const staffRows = useMemo(
-    () => (data ? buildSidebarStaffRows(data) : []),
     [data],
   );
 
@@ -207,7 +199,7 @@ export function AdminShell({
   const handleNavigate = useCallback((href: string) => router.push(href), [router]);
 
   useAdminGlobalShortcuts({
-    enabled: Boolean(data) && !isLoginRoute && !quickSearchOpen && !mobileMenuOpen,
+    enabled: Boolean(data) && !isLoginRoute && !quickSearchOpen && !effectiveMobileMenuOpen,
     onQuickSearch: handleOpenQuickSearch,
     onNewBooking: handleNewBooking,
     onNavigate: handleNavigate,
@@ -287,7 +279,6 @@ export function AdminShell({
     brandLogo,
     primaryNavGroups,
     footerNavItems,
-    staffRows,
     soundActive,
     soundFeedbackMessage: soundFeedback.message,
     isDark,
@@ -315,12 +306,12 @@ export function AdminShell({
         mobileNav={{
           hasToggle: false,
           breakpoint: 'lg',
-          isOpen: mobileMenuOpen,
+          isOpen: effectiveMobileMenuOpen,
           onOpenChange: setMobileMenuOpen,
           content: (
             <AdminMobileDrawer
               {...navProps}
-              mobileMenuOpen={mobileMenuOpen}
+              mobileMenuOpen={effectiveMobileMenuOpen}
               onMobileMenuOpenChange={setMobileMenuOpen}
             />
           ),
@@ -329,9 +320,9 @@ export function AdminShell({
         <AdminTopBar
           data={data}
           brandLogo={brandLogo}
-          mobileMenuOpen={mobileMenuOpen}
+          mobileMenuOpen={effectiveMobileMenuOpen}
           soundActive={soundActive}
-          hideQuickNewBooking={pathname === '/admin/citas'}
+          newBookingVariant={getTopBarNewBookingVariant(pathname)}
           onOpenMobileMenu={handleOpenMobileMenu}
           onOpenQuickSearch={handleOpenQuickSearch}
           onToggleMute={toggleMute}
@@ -369,7 +360,7 @@ export function AdminShell({
       <AdminBottomNav
         data={data}
         pathname={pathname}
-        mobileMenuOpen={mobileMenuOpen}
+        mobileMenuOpen={effectiveMobileMenuOpen}
         onMobileMenuOpenChange={setMobileMenuOpen}
         onPrefetchRoute={handlePrefetchRoute}
       />

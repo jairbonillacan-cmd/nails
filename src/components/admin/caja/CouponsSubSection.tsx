@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -31,7 +32,10 @@ import {
   type CouponListFilter,
   type CouponPayloadData,
 } from './cajaMetrics';
-import { CouponEditorDialog } from './CouponEditorDialog';
+const CouponEditorDialog = dynamic(
+  () => import('./CouponEditorDialog').then((mod) => mod.CouponEditorDialog),
+  { ssr: false },
+);
 
 interface CouponsSubSectionProps {
   coupons: readonly Coupon[];
@@ -546,19 +550,21 @@ export function CouponsSubSection({
         </SurfaceCard>
       </VStack>
 
-      <CouponEditorDialog
-        isOpen={editorOpen}
-        coupon={editingCoupon}
-        existingCodes={existingCodes}
-        todayKey={todayKey}
-        timezone={tz}
-        currency={currency}
-        onOpenChange={(open) => {
-          setEditorOpen(open);
-          if (!open) setEditingCoupon(null);
-        }}
-        onSaveCoupon={onSaveCoupon}
-      />
+      {editorOpen ? (
+        <CouponEditorDialog
+          isOpen={editorOpen}
+          coupon={editingCoupon}
+          existingCodes={existingCodes}
+          todayKey={todayKey}
+          timezone={tz}
+          currency={currency}
+          onOpenChange={(open) => {
+            setEditorOpen(open);
+            if (!open) setEditingCoupon(null);
+          }}
+          onSaveCoupon={onSaveCoupon}
+        />
+      ) : null}
     </>
   );
 }

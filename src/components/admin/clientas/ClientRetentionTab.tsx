@@ -52,6 +52,7 @@ interface ClientRetentionTabProps {
   lastServiceByClientId: ReadonlyMap<string, string | null>;
   inactiveLoading: boolean;
   inactiveError: string | null;
+  onRetryInactive?: () => void;
   campaigns: CampaignsPayload | null;
   campaignsLoading: boolean;
   campaignsError?: string | null;
@@ -103,6 +104,7 @@ export function ClientRetentionTab({
   lastServiceByClientId,
   inactiveLoading,
   inactiveError,
+  onRetryInactive,
   campaigns,
   campaignsLoading,
   campaignsError = null,
@@ -303,7 +305,23 @@ export function ClientRetentionTab({
       >
         {inactiveError ? (
           <VStack padding={4}>
-            <Banner status="error" title={inactiveError} />
+            <Banner
+              collapsible={false}
+              status="error"
+              role="alert"
+              title={inactiveError}
+              endContent={
+                onRetryInactive ? (
+                  <Button
+                    type="button"
+                    label="Reintentar"
+                    variant="secondary"
+                    size="sm"
+                    onClick={onRetryInactive}
+                  />
+                ) : undefined
+              }
+            />
           </VStack>
         ) : null}
 

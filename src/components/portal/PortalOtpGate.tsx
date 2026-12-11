@@ -89,7 +89,7 @@ export function PortalOtpGate({
   };
 
   return (
-    <VStack gap={4} maxWidth={520} width="100%" style={{ marginInline: 'auto' }}>
+    <VStack gap={3} maxWidth={540} width="100%" className="pt-otp-wrap" style={{ marginInline: 'auto' }}>
       <SurfaceCard
         id="pt-login-title"
         headingLevel={2}

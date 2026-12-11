@@ -1,4 +1,5 @@
 import { agendaHref } from '@/lib/admin-links';
+import { normalizeSearchText } from '@/lib/format';
 import type { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { BookingWithRelations, ClientProfile } from '@/lib/types';
 import type { ClientNoShowStats } from './clientasActions';
@@ -55,14 +56,6 @@ const VIP_MIN_COMPLETED_VISITS = 3;
 const VIP_MIN_SPENT_CENTS = 150_000;
 const DEFAULT_INACTIVE_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
-
-function normalizeSearchText(value: string): string {
-  return value
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
 
 function resolveUsualStaff(
   bookings: readonly BookingWithRelations[],

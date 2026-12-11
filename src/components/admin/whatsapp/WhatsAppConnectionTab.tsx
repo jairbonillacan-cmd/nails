@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { z } from 'zod';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -39,8 +40,22 @@ import { formatTimeInTimezone } from '@/lib/format';
 import { humanizeError } from '@/lib/errors/humanize';
 import { canonicalizeWhatsAppPhoneE164 } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole } from '@/lib/types';
-import { WhatsAppSimulatorCard } from './WhatsAppSimulatorCard';
-import { WhatsAppTemplatesTable } from './WhatsAppTemplatesTable';
+
+const WhatsAppSimulatorCard = dynamic(
+  () => import('./WhatsAppSimulatorCard').then((mod) => mod.WhatsAppSimulatorCard),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
+  },
+);
+
+const WhatsAppTemplatesTable = dynamic(
+  () => import('./WhatsAppTemplatesTable').then((mod) => mod.WhatsAppTemplatesTable),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="12rem" radius={3} />,
+  },
+);
 
 type WhatsAppSettingsActionInput = z.infer<typeof WhatsAppSettingsActionSchema>;
 type WhatsAppSimulateEventInput = z.infer<typeof WhatsAppSimulateEventSchema>;

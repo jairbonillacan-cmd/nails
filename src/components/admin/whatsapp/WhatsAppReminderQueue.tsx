@@ -11,6 +11,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import {
   Bell,
+  CalendarDays,
   MessageCircle,
   Play,
   RefreshCw,
@@ -19,6 +20,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { agendaHref } from '@/lib/admin-links';
 import {
   ConfirmActionDialog,
   EmptyStateCard,
@@ -273,6 +275,17 @@ export function WhatsAppReminderQueue({
               onClick={() => setCancelTarget(row)}
             />
           </>
+        ) : null}
+
+        {row.bookingId ? (
+          <Button
+            label="Ver cita"
+            variant="ghost"
+            size="sm"
+            className={btnClass}
+            icon={<CalendarDays size={13} aria-hidden="true" />}
+            href={agendaHref({ bookingId: row.bookingId })}
+          />
         ) : null}
 
         {canOpenChat ? (

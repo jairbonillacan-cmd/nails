@@ -19,6 +19,7 @@ import {
   selectPendingDepositsBreakdown,
   selectReceivablesSummary,
   selectTodayAgenda,
+  selectWhatsAppAttentionCounts,
 } from './index';
 
 const TZ = 'America/Mexico_City';
@@ -367,7 +368,7 @@ describe('Unified Metrics Engine (src/lib/metrics/)', () => {
       ],
       whatsappInboxSummary: {
         unreadCount: 2,
-        failedCount: 0,
+        failedCount: 1,
         failedRemindersCount: 1,
       },
       canAccessInventory: true,
@@ -381,15 +382,33 @@ describe('Unified Metrics Engine (src/lib/metrics/)', () => {
       'waitlist',
       'whatsapp_unread',
       'whatsapp_failed_reminders',
+      'whatsapp_failed_messages',
       'low_stock',
     ]);
     expect(items[0]?.primaryHref).toBe('/admin/caja?tab=anticipos');
     expect(items[2]?.primaryHref).toBe('/admin/citas?date=2026-11-27&collect=bk-uncol');
+    expect(items[2]?.subtitle).toContain('9:00');
+    expect(items[2]?.subtitle).not.toContain('11:00');
     expect(items[2]?.secondaryHref).toBe('/admin/citas?status=uncollected');
     expect(items[3]?.secondaryHref).toBe('/admin/citas?panel=waitlist');
     expect(items[4]?.primaryHref).toBe('/admin/whatsapp?tab=mensajes&filter=unread');
     expect(items[5]?.primaryHref).toBe('/admin/whatsapp?tab=recordatorios&filter=failed');
-    expect(items[6]?.primaryHref).toBe('/admin/inventario?filter=low_stock&itemId=inv-low');
+    expect(items[6]?.primaryHref).toBe('/admin/whatsapp?tab=mensajes&filter=failed');
+    expect(items[7]?.primaryHref).toBe('/admin/inventario?filter=low_stock&itemId=inv-low');
+
+    expect(
+      selectWhatsAppAttentionCounts({
+        unreadCount: 2,
+        failedCount: 1,
+        failedRemindersCount: 3,
+      }),
+    ).toEqual({
+      unreadCount: 2,
+      failedMessagesCount: 1,
+      failedRemindersCount: 3,
+      totalFailedCount: 4,
+      totalAttentionCount: 6,
+    });
 
     const specialistItems = buildActionQueueItems({
       salonName: 'LAIKONA NAILS',

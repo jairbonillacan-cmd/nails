@@ -9,6 +9,39 @@ interface PushSubscriptionStatusPayload {
   subscribed: boolean;
 }
 
+interface PushClientSnapshot {
+  isSupported: boolean;
+  isConfigured: boolean;
+  isSubscribed: boolean;
+  vapidPublicKey: string | null;
+  permission: NotificationPermission;
+  isBusy: boolean;
+  statusMessage: string | null;
+  loaded: boolean;
+}
+
+const INITIAL_SNAPSHOT: PushClientSnapshot = {
+  isSupported: false,
+  isConfigured: false,
+  isSubscribed: false,
+  vapidPublicKey: null,
+  permission: 'default',
+  isBusy: false,
+  statusMessage: null,
+  loaded: false,
+};
+
+let sharedSnapshot: PushClientSnapshot = INITIAL_SNAPSHOT;
+let isInitialFetchRunning = false;
+const listeners = new Set<() => void>();
+
+function emitSnapshot(patch: Partial<PushClientSnapshot>): void {
+  sharedSnapshot = { ...sharedSnapshot, ...patch };
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -21,62 +54,73 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return output;
 }
 
-export function useAdminPushNotifications() {
-  const [isSupported, setIsSupported] = useState(false);
-  const [isConfigured, setIsConfigured] = useState(false);
-  const [isSubscribed, setIsSubscribed] = useState(false);
-  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
-  const [permission, setPermission] = useState<NotificationPermission>('default');
-  const [isBusy, setIsBusy] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+async function ensurePushStateLoaded(): Promise<void> {
+  if (sharedSnapshot.loaded || isInitialFetchRunning) return;
+  const supported =
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window;
+  if (!supported) {
+    emitSnapshot({ isSupported: false, loaded: true });
+    return;
+  }
 
-  useEffect(() => {
-    const supported =
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      'serviceWorker' in navigator &&
-      'PushManager' in window;
-    if (!supported) return;
-
-    let cancelled = false;
-
-    async function loadPushState() {
-      const res = await fetchJsonWithTimeout<PushSubscriptionStatusPayload>(
-        '/api/admin/push-subscriptions',
-      );
-      if (cancelled || !res.ok) return;
-      setIsSupported(true);
-      setPermission(Notification.permission);
-      setIsConfigured(Boolean(res.data.configured && res.data.vapidPublicKey));
-      setVapidPublicKey(res.data.vapidPublicKey ?? null);
-
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const browserSub = await reg.pushManager.getSubscription();
-        if (!cancelled) {
-          setIsSubscribed(Boolean(browserSub && res.data.subscribed));
-        }
-      } catch {
-        if (!cancelled) {
-          setIsSubscribed(Boolean(res.data.subscribed));
-        }
-      }
+  isInitialFetchRunning = true;
+  try {
+    const res = await fetchJsonWithTimeout<PushSubscriptionStatusPayload>(
+      '/api/admin/push-subscriptions',
+    );
+    if (!res.ok) {
+      emitSnapshot({ loaded: true });
+      return;
     }
 
-    void loadPushState();
+    let subscribed = Boolean(res.data.subscribed);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const browserSub = await reg.pushManager.getSubscription();
+      subscribed = Boolean(browserSub && res.data.subscribed);
+    } catch {
+      subscribed = Boolean(res.data.subscribed);
+    }
+
+    emitSnapshot({
+      isSupported: true,
+      permission: Notification.permission,
+      isConfigured: Boolean(res.data.configured && res.data.vapidPublicKey),
+      vapidPublicKey: res.data.vapidPublicKey ?? null,
+      isSubscribed: subscribed,
+      loaded: true,
+    });
+  } finally {
+    isInitialFetchRunning = false;
+  }
+}
+
+export function useAdminPushNotifications() {
+  const [snapshot, setSnapshot] = useState<PushClientSnapshot>(sharedSnapshot);
+
+  useEffect(() => {
+    const sync = () => setSnapshot(sharedSnapshot);
+    listeners.add(sync);
+    sync();
+    void ensurePushStateLoaded();
     return () => {
-      cancelled = true;
+      listeners.delete(sync);
     };
   }, []);
 
   const toggleSubscription = useCallback(async () => {
-    if (!isSupported || !isConfigured || !vapidPublicKey || isBusy) return;
-    setIsBusy(true);
-    setStatusMessage(null);
+    const current = sharedSnapshot;
+    if (!current.isSupported || !current.isConfigured || !current.vapidPublicKey || current.isBusy) {
+      return;
+    }
+    emitSnapshot({ isBusy: true, statusMessage: null });
 
     try {
       const reg = await navigator.serviceWorker.ready;
-      if (isSubscribed) {
+      if (current.isSubscribed) {
         const existing = await reg.pushManager.getSubscription();
         const endpoint = existing?.endpoint;
         if (existing) {
@@ -89,29 +133,31 @@ export function useAdminPushNotifications() {
             body: JSON.stringify({ endpoint }),
           });
         }
-        setIsSubscribed(false);
-        setStatusMessage('Alertas push desactivadas en este dispositivo.');
+        emitSnapshot({
+          isSubscribed: false,
+          statusMessage: 'Alertas push desactivadas en este dispositivo.',
+        });
         return;
       }
 
       const nextPermission = await Notification.requestPermission();
-      setPermission(nextPermission);
+      emitSnapshot({ permission: nextPermission });
       if (nextPermission !== 'granted') {
-        setStatusMessage(
-          'Permiso de notificaciones bloqueado en el navegador.',
-        );
+        emitSnapshot({
+          statusMessage: 'Permiso de notificaciones bloqueado en el navegador.',
+        });
         return;
       }
 
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        applicationServerKey: urlBase64ToUint8Array(current.vapidPublicKey),
       });
       const json = sub.toJSON();
       const p256dh = json.keys?.p256dh;
       const auth = json.keys?.auth;
       if (!sub.endpoint || !p256dh || !auth) {
-        setStatusMessage('Tu navegador no devolvió llaves Push válidas.');
+        emitSnapshot({ statusMessage: 'Tu navegador no devolvió llaves Push válidas.' });
         return;
       }
 
@@ -124,26 +170,28 @@ export function useAdminPushNotifications() {
         }),
       });
       if (!saveRes.ok) {
-        setStatusMessage(saveRes.error);
+        emitSnapshot({ statusMessage: saveRes.error });
         return;
       }
 
-      setIsSubscribed(true);
-      setStatusMessage('Alertas push activadas para este dispositivo.');
+      emitSnapshot({
+        isSubscribed: true,
+        statusMessage: 'Alertas push activadas para este dispositivo.',
+      });
     } catch {
-      setStatusMessage('No pudimos actualizar la suscripción push.');
+      emitSnapshot({ statusMessage: 'No pudimos actualizar la suscripción push.' });
     } finally {
-      setIsBusy(false);
+      emitSnapshot({ isBusy: false });
     }
-  }, [isBusy, isConfigured, isSubscribed, isSupported, vapidPublicKey]);
+  }, []);
 
   return {
-    isSupported,
-    isConfigured,
-    isSubscribed,
-    permission,
-    isBusy,
-    statusMessage,
+    isSupported: snapshot.isSupported,
+    isConfigured: snapshot.isConfigured,
+    isSubscribed: snapshot.isSubscribed,
+    permission: snapshot.permission,
+    isBusy: snapshot.isBusy,
+    statusMessage: snapshot.statusMessage,
     toggleSubscription,
   };
 }

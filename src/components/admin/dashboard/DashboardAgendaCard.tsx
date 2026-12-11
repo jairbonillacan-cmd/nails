@@ -14,6 +14,7 @@ import {
   type FilterPillOption,
 } from '@/components/ui';
 import { agendaHref } from '@/lib/admin-links';
+import { roleCanAccess } from '@/lib/rbac';
 import type { AdminOverviewPayload } from '../AdminProvider';
 import type { DashboardMetrics } from './dashboardMetrics';
 import { DashboardAgendaRow } from './DashboardAgendaRow';
@@ -27,6 +28,7 @@ interface DashboardAgendaCardProps {
   metrics: DashboardMetrics;
   confirmingBookingId: string | null;
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
+  onOpenCheckout?: (bookingId: string) => void;
 }
 
 export function DashboardAgendaCard({
@@ -34,6 +36,7 @@ export function DashboardAgendaCard({
   metrics,
   confirmingBookingId,
   onConfirmDeposit,
+  onOpenCheckout,
 }: DashboardAgendaCardProps) {
   const [selectedDay, setSelectedDay] = useState<DayKey | null>(null);
   const [selectedStaffId, setSelectedStaffId] = useState<string>('all');
@@ -45,7 +48,10 @@ export function DashboardAgendaCard({
   const day: DayKey = selectedDay ?? (autoShowingTomorrow ? 'manana' : 'hoy');
 
   const currency = data.settings.currency;
-  const isSpecialist = data.session.user.role === 'specialist';
+  const role = data.session.user.role;
+  const isSpecialist = role === 'specialist';
+  const canOpenWhatsAppInbox = roleCanAccess(role, 'whatsapp');
+  const canViewClients = roleCanAccess(role, 'clients');
   const dayList = day === 'hoy' ? metrics.todayBookings : metrics.tomorrowBookings;
 
   const effectiveStaffId =
@@ -261,9 +267,12 @@ export function DashboardAgendaCard({
                   metrics={metrics}
                   salonName={data.settings.name}
                   currency={currency}
+                  canOpenWhatsAppInbox={canOpenWhatsAppInbox}
+                  canViewClients={canViewClients}
                   isConfirming={confirmingBookingId === booking.id}
                   isCandidateNextUp={day === 'hoy' && nowInsertIndex === index}
                   onConfirmDeposit={onConfirmDeposit}
+                  onOpenCheckout={onOpenCheckout}
                 />
               </VStack>
             ))}

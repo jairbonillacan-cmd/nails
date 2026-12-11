@@ -49,8 +49,11 @@ describe('Web Push VAPID & RFC 8291 encryption', () => {
   it('signs ES256 VAPID JWT verifiable with public key and round-trips aes128gcm payload', async () => {
     const vapidEcdh = crypto.createECDH('prime256v1');
     vapidEcdh.generateKeys();
+    const rawPriv = new Uint8Array(vapidEcdh.getPrivateKey());
+    const paddedPriv = new Uint8Array(32);
+    paddedPriv.set(rawPriv, 32 - rawPriv.byteLength);
     const vapidPublic = encodeBase64Url(new Uint8Array(vapidEcdh.getPublicKey()));
-    const vapidPrivate = encodeBase64Url(new Uint8Array(vapidEcdh.getPrivateKey()));
+    const vapidPrivate = encodeBase64Url(paddedPriv);
 
     const authHeader = await buildVapidAuthorizationHeader({
       endpoint: 'https://fcm.googleapis.com/fcm/send/demo-sub-id',

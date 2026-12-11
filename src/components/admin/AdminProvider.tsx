@@ -69,6 +69,7 @@ export function AdminProvider({
   const [error, setError] = useState<string | null>(null);
   const [bookingEventSeq, setBookingEventSeq] = useState(0);
   const pendingRealtimeRefreshRef = useRef(false);
+  const lastLocalRefreshAtRef = useRef(0);
 
   const applyPayload = useCallback(
     (next: AdminOverviewPayload) => {
@@ -76,8 +77,8 @@ export function AdminProvider({
       setLoading(false);
       setError(null);
       setSettingsOverride(next.settings);
-      if (getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) !== next) {
-        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, next);
+      if (getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite) !== next) {
+        mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, next);
       }
       const cachedBookings = getAdminCacheSnapshot<{ bookings: BookingWithRelations[] }>(
         ADMIN_CACHE_KEYS.bookings,
@@ -101,14 +102,16 @@ export function AdminProvider({
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       setError(null);
+      lastLocalRefreshAtRef.current = Date.now();
       try {
         const json = await fetchAdminCached<AdminOverviewPayload>(
-          ADMIN_CACHE_KEYS.overview,
+          ADMIN_CACHE_KEYS.overviewLite,
           (fetchSignal) =>
-            fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, fetchSignal),
+            fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, fetchSignal),
           { force: true, signal },
         );
         if (signal?.aborted) return;
+        lastLocalRefreshAtRef.current = Date.now();
         applyPayload(json);
       } catch (err: unknown) {
         if (signal?.aborted || isAbortFailure(err)) return;
@@ -177,22 +180,33 @@ export function AdminProvider({
         ) {
           return;
         }
+        const isRecentSelfEcho = Date.now() - lastLocalRefreshAtRef.current < 1500;
+        let needsOverviewRefresh = false;
         if (
           evt.type === 'slot_changed' ||
           evt.type === 'booking_created' ||
           evt.type === 'booking_updated'
         ) {
-          setBookingEventSeq((prev) => prev + 1);
-          invalidateAdminDomain('bookings');
-        } else if (
-          evt.type === 'schedule_changed' ||
-          evt.type === 'availability_updated'
-        ) {
-          invalidateAdminDomain('availability');
-        } else if (evt.type === 'settings_updated') {
-          invalidateAdminDomain('settings');
+          if (!isRecentSelfEcho) {
+            setBookingEventSeq((prev) => prev + 1);
+            invalidateAdminDomain('bookings', 'cash');
+          }
+          needsOverviewRefresh =
+            !isRecentSelfEcho &&
+            (pathname === '/admin' ||
+              pathname === '/admin/citas' ||
+              pathname === '/admin/caja' ||
+              pathname === '/admin/clientas' ||
+              pathname === '/admin/whatsapp' ||
+              pathname === '/admin/reportes');
         } else {
-          invalidateAdminDomain('bookings');
+          if (!isRecentSelfEcho) {
+            invalidateAdminDomain('availability', 'settings', 'bookings');
+          }
+          needsOverviewRefresh = !isRecentSelfEcho;
+        }
+        if (!needsOverviewRefresh) {
+          return;
         }
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           pendingRealtimeRefreshRef.current = true;
@@ -201,7 +215,7 @@ export function AdminProvider({
         pendingRealtimeRefreshRef.current = false;
         void refresh();
       },
-      [refresh],
+      [pathname, refresh],
     ),
     450,
     !isLoginRoute && Boolean(data),

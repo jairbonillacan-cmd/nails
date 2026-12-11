@@ -568,7 +568,7 @@ export function BlockTimeForm({
       onOpenChange={onOpenChange}
       title={getDialogTitle(summary.mode, summary.repeat)}
       subtitle={getDialogSubtitle(summary.mode)}
-      width="min(34rem, 94vw)"
+      width="min(46rem, 94vw)"
       submitFooter={{
         formId,
         submitLabel: getSubmitLabel(summary.mode, summary.repeat),

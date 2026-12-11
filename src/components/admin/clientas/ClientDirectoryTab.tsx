@@ -77,6 +77,7 @@ interface ClientDirectoryTabProps {
   onFilterChange: (next: ClientDirectoryFilter) => void;
   sort: ClientDirectorySort;
   onSortChange: (next: ClientDirectorySort) => void;
+  onResetFilters?: () => void;
   clients: readonly ClientProfile[];
   metricsByClientId: ReadonlyMap<string, EnrichedClientMetrics>;
   loyaltyByClientId: ReadonlyMap<string, LoyaltySummary>;
@@ -94,6 +95,7 @@ export function ClientDirectoryTab({
   onFilterChange,
   sort,
   onSortChange,
+  onResetFilters,
   clients,
   metricsByClientId,
   loyaltyByClientId,
@@ -119,6 +121,10 @@ export function ClientDirectoryTab({
     query.trim().length > 0 || filter !== 'all' || sort !== 'alpha';
 
   const handleResetFilters = () => {
+    if (onResetFilters) {
+      onResetFilters();
+      return;
+    }
     onQueryChange('');
     onFilterChange('all');
     onSortChange('alpha');

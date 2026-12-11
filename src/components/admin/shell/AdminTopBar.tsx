@@ -11,6 +11,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import {
   AlertTriangle,
   Bell,
+  BellOff,
+  BellRing,
   Check,
   Clock,
   MessageCircle,
@@ -24,15 +26,18 @@ import {
   Wallet,
 } from 'lucide-react';
 import { agendaHref, cajaHref, inventarioHref, whatsappHref } from '@/lib/admin-links';
+import { useAdminPushNotifications } from '@/lib/hooks/useAdminPushNotifications';
 import { roleCanAccess } from '@/lib/rbac';
+import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { AdminOverviewPayload } from '../AdminProvider';
+import type { TopBarNewBookingVariant } from './adminNavConfig';
 
 interface AdminTopBarProps {
   data: AdminOverviewPayload;
   brandLogo: string;
   mobileMenuOpen: boolean;
   soundActive: boolean;
-  hideQuickNewBooking?: boolean;
+  newBookingVariant?: TopBarNewBookingVariant;
   onOpenMobileMenu: () => void;
   onOpenQuickSearch: () => void;
   onToggleMute: () => void;
@@ -43,12 +48,13 @@ export function AdminTopBar({
   brandLogo,
   mobileMenuOpen,
   soundActive,
-  hideQuickNewBooking = false,
+  newBookingVariant = 'primary',
   onOpenMobileMenu,
   onOpenQuickSearch,
   onToggleMute,
 }: AdminTopBarProps) {
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const push = useAdminPushNotifications();
   const role = data.session.user.role;
   const pendingDepositsCount = data.pendingDeposits.length;
   const uncollectedCount = data.uncollectedBookings.length;
@@ -60,12 +66,12 @@ export function AdminTopBar({
   const canSeeWhatsApp = roleCanAccess(role, 'whatsapp');
   const canSeeIntegrations = roleCanAccess(role, 'integrations');
   const whatsappUsage = data.whatsappUsage;
-  const unreadWhatsAppCount = canSeeWhatsApp
-    ? (data.whatsappInboxSummary?.unreadCount ?? 0)
-    : 0;
-  const failedRemindersCount = canSeeWhatsApp
-    ? (data.whatsappInboxSummary?.failedRemindersCount ?? 0)
-    : 0;
+  const whatsappCounts = canSeeWhatsApp
+    ? selectWhatsAppAttentionCounts(data.whatsappInboxSummary)
+    : selectWhatsAppAttentionCounts(null);
+  const unreadWhatsAppCount = whatsappCounts.unreadCount;
+  const failedMessagesCount = whatsappCounts.failedMessagesCount;
+  const failedRemindersCount = whatsappCounts.failedRemindersCount;
   const hasWhatsAppAlert =
     (canSeeWhatsApp || canSeeIntegrations) &&
     (whatsappUsage?.alertLevel === 'warning_80' ||
@@ -76,8 +82,7 @@ export function AdminTopBar({
     uncollectedCount +
     waitingCount +
     lowStockCount +
-    unreadWhatsAppCount +
-    failedRemindersCount +
+    whatsappCounts.totalAttentionCount +
     (hasWhatsAppAlert ? 1 : 0);
 
   const alertRows = [
@@ -87,6 +92,14 @@ export function AdminTopBar({
           label: `${unreadWhatsAppCount} mensaje${unreadWhatsAppCount === 1 ? '' : 's'} sin leer en WhatsApp`,
           href: whatsappHref({ filter: 'unread' }),
           icon: <MessageCircle size={15} aria-hidden="true" />,
+        }
+      : null,
+    failedMessagesCount > 0
+      ? {
+          id: 'whatsapp-failed-messages',
+          label: `${failedMessagesCount} mensaje${failedMessagesCount === 1 ? '' : 's'} de WhatsApp sin enviar`,
+          href: whatsappHref({ tab: 'mensajes', filter: 'failed' }),
+          icon: <AlertTriangle size={15} aria-hidden="true" />,
         }
       : null,
     failedRemindersCount > 0
@@ -256,6 +269,26 @@ export function AdminTopBar({
                   {soundActive ? 'Silenciar aviso sonoro' : 'Activar aviso sonoro'}
                 </Text>
               </button>
+              {push.isSupported && push.isConfigured ? (
+                <button
+                  type="button"
+                  className="ad-menu-row fx-press"
+                  aria-pressed={push.isSubscribed}
+                  disabled={push.isBusy}
+                  onClick={() => void push.toggleSubscription()}
+                >
+                  {push.isSubscribed ? (
+                    <BellRing size={15} aria-hidden="true" />
+                  ) : (
+                    <BellOff size={15} aria-hidden="true" />
+                  )}
+                  <Text color="inherit" size="sm" weight="medium">
+                    {push.isSubscribed
+                      ? 'Alertas push activas'
+                      : 'Activar alertas push'}
+                  </Text>
+                </button>
+              ) : null}
             </VStack>
           }
         >
@@ -278,10 +311,10 @@ export function AdminTopBar({
           </button>
         </Popover>
 
-        {!hideQuickNewBooking ? (
+        {newBookingVariant !== 'hidden' ? (
           <Button
             label="Nueva cita"
-            variant="primary"
+            variant={newBookingVariant}
             size="md"
             className="ad-topbar-cta fx-press"
             icon={<Plus size={15} aria-hidden="true" />}

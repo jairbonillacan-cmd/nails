@@ -11,7 +11,7 @@ import { Link } from '@astryxdesign/core/Link';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
-import { AtSign, FileCheck2 } from 'lucide-react';
+import { AtSign, CalendarClock, FileCheck2 } from 'lucide-react';
 import {
   BookingStatusTag,
   CopyableField,
@@ -23,7 +23,12 @@ import {
   type StatusTagTone,
 } from '@/components/ui';
 import { isOwnerPinReady } from '@/lib/forms/owner-pin';
-import { clientasHref, integracionesHref, whatsappHref } from '@/lib/admin-links';
+import { clientasHref, horariosHref, integracionesHref, whatsappHref } from '@/lib/admin-links';
+import {
+  ADMIN_CACHE_KEYS,
+  invalidateAdminCache,
+  invalidateAdminDomain,
+} from '@/lib/hooks/useAdminCache';
 import { computeBookingBalance } from '@/lib/booking/balance';
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { BOOKING_TRANSITIONS } from '@/lib/booking/state-machine';
@@ -46,6 +51,7 @@ import {
   formatDateShortInTimezone,
   formatDuration,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
 import { buildGoogleReviewWhatsAppLink } from '@/lib/notifications/review-request';
 import { useAdminData } from '../AdminProvider';
@@ -472,7 +478,7 @@ export function BookingQuickPopover({
         isOpen={Boolean(booking) && !proofReviewItem}
         onOpenChange={handleDialogOpenChange}
         purpose="info"
-        width="min(32.5rem, 94vw)"
+        width="min(56rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
         padding={5}
       >
@@ -517,7 +523,20 @@ export function BookingQuickPopover({
                       Actualizando…
                     </Text>
                   ) : null}
-                  <Token size="sm" label={`Con ${booking.staff.name}`} />
+                  {roleCanAccess(adminData?.session.user.role ?? 'specialist', 'availability') ? (
+                    <Button
+                      label={`Con ${booking.staff.name}`}
+                      variant="ghost"
+                      size="sm"
+                      icon={<CalendarClock size={13} aria-hidden="true" />}
+                      href={horariosHref({
+                        staff: booking.staffId,
+                        date: getDateKeyInTimezone(new Date(booking.startAt), timezone),
+                      })}
+                    />
+                  ) : (
+                    <Token size="sm" label={`Con ${booking.staff.name}`} />
+                  )}
                   <Token size="sm" label={booking.bookingCode} />
                   {proofMeta ? (
                     <StatusTag label={proofMeta.label} tone={PROOF_COLOR_TO_TONE[proofMeta.color]} />
@@ -532,126 +551,136 @@ export function BookingQuickPopover({
                   ) : null}
                 </HStack>
 
-                <SurfaceCard tone="subtle" padded>
-                  <VStack gap={2}>
-                    <Text weight="semibold" size="base">
-                      {booking.service.name}
-                      {extraServiceNames.length > 0 ? ` + ${extraServiceNames.join(' + ')}` : ''}
-                    </Text>
-                    {booking.addons.length > 0 ? (
-                      <Text type="supporting" color="secondary">
-                        Extras: {booking.addons.map((a) => a.name).join(', ')}
-                      </Text>
-                    ) : null}
-                    <CopyableField
-                      label="WhatsApp"
-                      value={booking.client.phoneE164}
-                      monospace
-                      iconOnly
-                      copyLabel="Copiar WhatsApp"
-                      feedbackMessage="Número de WhatsApp copiado"
-                    />
-                    {hasProofToReview ? (
-                      <HStack gap={3} align="center" wrap="wrap" paddingBlockStart={1}>
-                        {showProofThumb && booking.paymentProofUrl ? (
-                          <button
-                            type="button"
-                            className="ad-proof-thumb"
-                            aria-label={`Ampliar comprobante de ${booking.client.fullName}`}
-                            onClick={() => setProofZoomOpen(true)}
-                          >
-                            <img
-                              src={booking.paymentProofUrl}
-                              alt={`Comprobante de anticipo de ${booking.client.fullName}`}
-                              width={72}
-                              height={72}
-                              decoding="async"
-                              onError={() => setBrokenProofUrl(booking.paymentProofUrl)}
-                            />
-                          </button>
+                <VStack className="ad-popover-split">
+                  <VStack gap={3} className="ad-dialog-col">
+                    <SurfaceCard tone="subtle" padded>
+                      <VStack gap={2}>
+                        <Text weight="semibold" size="base">
+                          {booking.service.name}
+                          {extraServiceNames.length > 0 ? ` + ${extraServiceNames.join(' + ')}` : ''}
+                        </Text>
+                        {booking.addons.length > 0 ? (
+                          <Text type="supporting" color="secondary">
+                            Extras: {booking.addons.map((a) => a.name).join(', ')}
+                          </Text>
                         ) : null}
-                        <Button
-                          type="button"
-                          label={isPending ? 'Revisar anticipo' : 'Ver comprobante'}
-                          variant="secondary"
-                          size="sm"
-                          icon={<FileCheck2 size={14} aria-hidden="true" />}
-                          onClick={() => setProofZoomOpen(true)}
+                        <CopyableField
+                          label="WhatsApp"
+                          value={booking.client.phoneE164}
+                          monospace
+                          iconOnly
+                          copyLabel="Copiar WhatsApp"
+                          feedbackMessage="Número de WhatsApp copiado"
+                        />
+                        {hasProofToReview ? (
+                          <HStack gap={3} align="center" wrap="wrap" paddingBlockStart={1}>
+                            {showProofThumb && booking.paymentProofUrl ? (
+                              <button
+                                type="button"
+                                className="ad-proof-thumb"
+                                aria-label={`Ampliar comprobante de ${booking.client.fullName}`}
+                                onClick={() => setProofZoomOpen(true)}
+                              >
+                                <img
+                                  src={booking.paymentProofUrl}
+                                  alt={`Comprobante de anticipo de ${booking.client.fullName}`}
+                                  width={72}
+                                  height={72}
+                                  decoding="async"
+                                  onError={() => setBrokenProofUrl(booking.paymentProofUrl)}
+                                />
+                              </button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              label={isPending ? 'Revisar anticipo' : 'Ver comprobante'}
+                              variant="secondary"
+                              size="sm"
+                              icon={<FileCheck2 size={14} aria-hidden="true" />}
+                              onClick={() => setProofZoomOpen(true)}
+                            />
+                          </HStack>
+                        ) : null}
+                      </VStack>
+                    </SurfaceCard>
+
+                    <SurfaceCard tone={balance.isFullyPaid ? 'subtle' : 'warning'} padded>
+                      <HStack justify="between" align="center" wrap="wrap" gap={2}>
+                        <VStack gap={0.5}>
+                          <Text type="supporting" color="secondary">
+                            Precio y anticipo
+                          </Text>
+                          <Text weight="semibold" hasTabularNumbers>
+                            Total {formatCurrency(balance.totalPriceCents, currency)}
+                            {balance.depositPaidCents > 0 &&
+                            balance.paidCents === balance.depositPaidCents
+                              ? ` · Anticipo pagado ${formatCurrency(balance.depositPaidCents, currency)}`
+                              : balance.depositPaidCents > 0
+                                ? ` · Pagado ${formatCurrency(balance.paidCents, currency)} (anticipo ${formatCurrency(balance.depositPaidCents, currency)})`
+                                : balance.paidCents > 0
+                                  ? ` · Pagado ${formatCurrency(balance.paidCents, currency)}`
+                                  : ''}
+                          </Text>
+                        </VStack>
+                        <StatusTag
+                          label={
+                            balance.isFullyPaid
+                              ? 'Pagado completo'
+                              : `Falta cobrar ${formatCurrency(balance.remainingCents, currency)}`
+                          }
+                          tone={balance.isFullyPaid ? 'success' : 'warning'}
+                          hasTabularNumbers
                         />
                       </HStack>
+                    </SurfaceCard>
+
+                    {booking.clientNotes ? (
+                      <Text type="supporting" color="secondary" className="ad-pop-note">
+                        Nota de la clienta: {booking.clientNotes}
+                      </Text>
+                    ) : null}
+                    {booking.internalNotes ? (
+                      <Text type="supporting" color="secondary" className="ad-pop-note">
+                        Nota interna: {booking.internalNotes}
+                      </Text>
                     ) : null}
                   </VStack>
-                </SurfaceCard>
 
-                <BookingPopoverClientContext
-                  clientProfile={fullClientProfile}
-                  noShowThreshold={noShowThreshold}
-                  loyaltySummary={loyaltySummary}
-                  clientPackages={clientPackages}
-                  lastCompletedBooking={lastCompletedBooking}
-                  timezone={timezone}
-                />
-
-                <SurfaceCard tone={balance.isFullyPaid ? 'subtle' : 'warning'} padded>
-                  <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                    <VStack gap={0.5}>
-                      <Text type="supporting" color="secondary">
-                        Precio y anticipo
-                      </Text>
-                      <Text weight="semibold" hasTabularNumbers>
-                        Total {formatCurrency(balance.totalPriceCents, currency)}
-                        {balance.depositPaidCents > 0 &&
-                        balance.paidCents === balance.depositPaidCents
-                          ? ` · Anticipo pagado ${formatCurrency(balance.depositPaidCents, currency)}`
-                          : balance.depositPaidCents > 0
-                            ? ` · Pagado ${formatCurrency(balance.paidCents, currency)} (anticipo ${formatCurrency(balance.depositPaidCents, currency)})`
-                            : balance.paidCents > 0
-                              ? ` · Pagado ${formatCurrency(balance.paidCents, currency)}`
-                              : ''}
-                      </Text>
-                    </VStack>
-                    <StatusTag
-                      label={
-                        balance.isFullyPaid
-                          ? 'Pagado completo'
-                          : `Falta cobrar ${formatCurrency(balance.remainingCents, currency)}`
-                      }
-                      tone={balance.isFullyPaid ? 'success' : 'warning'}
-                      hasTabularNumbers
+                  <VStack gap={3} className="ad-dialog-col">
+                    <BookingPopoverClientContext
+                      clientProfile={fullClientProfile}
+                      noShowThreshold={noShowThreshold}
+                      loyaltySummary={loyaltySummary}
+                      clientPackages={clientPackages}
+                      lastCompletedBooking={lastCompletedBooking}
+                      timezone={timezone}
                     />
-                  </HStack>
-                </SurfaceCard>
 
-                {booking.clientNotes ? (
-                  <Text type="supporting" color="secondary" className="ad-pop-note">
-                    Nota de la clienta: {booking.clientNotes}
-                  </Text>
-                ) : null}
-                {booking.internalNotes ? (
-                  <Text type="supporting" color="secondary" className="ad-pop-note">
-                    Nota interna: {booking.internalNotes}
-                  </Text>
-                ) : null}
+                    {booking.status === 'completed' || booking.status === 'confirmed' ? (
+                      <BookingResultPhotoSection
+                        key={booking.id}
+                        bookingId={booking.id}
+                        bookingCode={booking.bookingCode}
+                        currentResultPhotoUrl={booking.resultPhotoUrl}
+                        canPublishToGallery={canPublishResultPhoto}
+                        onSaved={async () => {
+                          invalidateAdminDomain('bookings');
+                          invalidateAdminCache(ADMIN_CACHE_KEYS.domain('brand'));
+                          await refreshAdminData();
+                        }}
+                      />
+                    ) : null}
 
-                {booking.status === 'completed' || booking.status === 'confirmed' ? (
-                  <BookingResultPhotoSection
-                    key={booking.id}
-                    bookingId={booking.id}
-                    bookingCode={booking.bookingCode}
-                    currentResultPhotoUrl={booking.resultPhotoUrl}
-                    canPublishToGallery={canPublishResultPhoto}
-                    onSaved={refreshAdminData}
-                  />
-                ) : null}
-
-                <BookingActivitySection
-                  key={`activity-${booking.id}`}
-                  booking={booking}
-                  paymentSplits={paymentSplits}
-                  cashEntries={cashEntries}
-                  currency={currency}
-                  timezone={timezone}
-                />
+                    <BookingActivitySection
+                      key={`activity-${booking.id}`}
+                      booking={booking}
+                      paymentSplits={paymentSplits}
+                      cashEntries={cashEntries}
+                      currency={currency}
+                      timezone={timezone}
+                    />
+                  </VStack>
+                </VStack>
 
                 {confirmCopy ? null : (
                   <BookingPopoverActions section="secondary" {...sharedActionProps} />

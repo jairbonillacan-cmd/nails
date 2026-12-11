@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   useAdminData,
   type AdminOverviewPayload,
@@ -16,7 +16,6 @@ import {
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
 import {
-  invalidateAgendaRangeCache,
   useAgendaRangeBookings,
 } from '@/lib/hooks/useAgendaRangeBookings';
 import { useAgendaUrlState } from '@/lib/hooks/useAgendaUrlState';
@@ -33,7 +32,6 @@ import {
   filterBookingsForListDate,
 } from './BookingsListView';
 import type { NewBookingPrefill } from './NewBookingDialog';
-import { shiftDateKey } from './scheduleGridGeometry';
 
 const EMPTY_BOOKINGS: readonly BookingWithRelations[] = [];
 const EMPTY_PAYMENT_SPLITS: readonly PaymentSplit[] = [];
@@ -43,8 +41,8 @@ export function useCitasWorkspace() {
   const { data: providerData, bookingEventSeq, refresh } = useAdminData();
 
   const overviewQuery = useAdminCachedQuery<AdminOverviewPayload>(
-    providerData ? ADMIN_CACHE_KEYS.overview : null,
-    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    providerData ? ADMIN_CACHE_KEYS.overviewLite : null,
+    (signal) => fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, signal),
     {
       enabled: Boolean(providerData),
       initialData: providerData ?? undefined,
@@ -55,11 +53,9 @@ export function useCitasWorkspace() {
   const data = overviewQuery.data ?? providerData;
   const tz = data?.settings.timezone || 'America/Mexico_City';
   const todayKey = data?.serverTodayKey ?? '';
-  const tomorrowKey = todayKey ? shiftDateKey(todayKey, 1) : '';
-  const isSpecialistOnly = Boolean(
-    data && data.session.user.role === 'specialist' && data.session.user.staffMemberId,
-  );
+  const isSpecialistOnly = Boolean(data && data.session.user.role === 'specialist');
   const lockedStaffId = isSpecialistOnly ? (data?.session.user.staffMemberId ?? null) : null;
+  const isUnlinkedSpecialist = isSpecialistOnly && !lockedStaffId;
 
   const orderedStaff = useMemo(
     () =>
@@ -104,13 +100,13 @@ export function useCitasWorkspace() {
   });
 
   const refreshAgenda = useCallback(async () => {
-    invalidateAgendaRangeCache();
     await Promise.all([refresh(), revalidateRange()]);
   }, [refresh, revalidateRange]);
 
   const [searchDraft, setSearchDraft] = useState<{ baseQ: string; value: string } | null>(null);
   const search =
     searchDraft && searchDraft.baseQ === urlState.q ? searchDraft.value : urlState.q;
+  const deferredSearch = useDeferredValue(search);
 
   const handleChangeSearch = (nextValue: string) => {
     setSearchDraft({ baseQ: urlState.q, value: nextValue });
@@ -230,16 +226,20 @@ export function useCitasWorkspace() {
         oneShot.serviceId && data.services.some((s) => s.isActive && s.id === oneShot.serviceId)
           ? oneShot.serviceId
           : '';
+      const explicitStartDate =
+        urlState.dateKey && urlState.dateKey !== todayKey ? urlState.dateKey : '';
       const hasPrefillFields = Boolean(
         safeClientName ||
           safeClientPhone ||
           resolvedInstagram ||
           validServiceId ||
+          explicitStartDate ||
           resolvedStaffId !== 'any',
       );
       const nextPrefill: NewBookingPrefill | null = hasPrefillFields
         ? {
             ...(validServiceId ? { serviceId: validServiceId } : {}),
+            ...(explicitStartDate ? { startDate: explicitStartDate } : {}),
             ...(safeClientName ? { clientName: safeClientName } : {}),
             ...(safeClientPhone ? { clientPhone: safeClientPhone } : {}),
             ...(resolvedInstagram ? { clientInstagram: resolvedInstagram } : {}),
@@ -265,10 +265,10 @@ export function useCitasWorkspace() {
       serverNowIso: data.serverNowIso,
       nowMs,
       status: urlState.status,
-      search,
+      search: deferredSearch,
       selectedStaffFilter: urlState.staffFilter,
     });
-    if (filtered.length > 0 || !search.trim()) {
+    if (filtered.length > 0 || !deferredSearch.trim()) {
       return filtered;
     }
     return filterBookingsForAgendaStatus({
@@ -278,7 +278,7 @@ export function useCitasWorkspace() {
       serverNowIso: data.serverNowIso,
       nowMs,
       status: 'all',
-      search,
+      search: deferredSearch,
       selectedStaffFilter: urlState.staffFilter,
     });
   }, [
@@ -288,7 +288,7 @@ export function useCitasWorkspace() {
     rangeCashEntries,
     nowMs,
     urlState.status,
-    search,
+    deferredSearch,
     urlState.staffFilter,
   ]);
 
@@ -298,12 +298,12 @@ export function useCitasWorkspace() {
         ? filterBookingsForListDate({
             filtered: statusFilteredBookings,
             status: urlState.status,
-            search,
+            search: deferredSearch,
             dateKey: urlState.dateKey,
             timezone: tz,
           })
         : [],
-    [data, statusFilteredBookings, urlState.status, search, urlState.dateKey, tz],
+    [data, statusFilteredBookings, urlState.status, deferredSearch, urlState.dateKey, tz],
   );
 
   const chipCounts = useMemo(() => {
@@ -389,8 +389,8 @@ export function useCitasWorkspace() {
     dismissCollectError: () => setCollectError(null),
     tz,
     todayKey,
-    tomorrowKey,
     isSpecialistOnly,
+    isUnlinkedSpecialist,
     lockedStaffId,
     orderedStaff,
     allStaffColorIndex,

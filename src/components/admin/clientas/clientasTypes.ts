@@ -1,10 +1,13 @@
+import {
+  formatInstagramDisplay,
+  formatInstagramUrl,
+  normalizeSearchText,
+} from '@/lib/format';
 import type {
   InactiveReactivationCandidate,
   UpcomingBirthdayCandidate,
 } from '@/lib/campaigns/retention';
 import type { CampaignDispatchLog, ClientPackage } from '@/lib/types';
-
-export type ClientsTab = 'directory' | 'retention' | 'loyalty';
 
 export interface ClientPackageRow extends ClientPackage {
   clientName: string;
@@ -45,42 +48,13 @@ export const INACTIVE_DAY_PRESETS = [
   { days: 60, label: '60 días' },
 ] as const;
 
-export function formatInstagramDisplay(handle: string): string {
-  const clean = handle.trim().replace(/^@+/, '');
-  return clean ? `@${clean}` : '';
-}
-
-export function formatInstagramUrl(handle: string): string {
-  const clean = handle.trim().replace(/^@+/, '');
-  return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
-}
+export { formatInstagramDisplay, formatInstagramUrl };
 
 export function formatCampaignPreviewDisplay(message: string): string {
   return message.replace(/https?:\/\/\S+/gi, 'tu página de citas');
 }
 
 export function getInitialLetter(fullName: string): string {
-  const normalized = fullName
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase();
-  const first = normalized.charAt(0);
+  const first = normalizeSearchText(fullName).toUpperCase().charAt(0);
   return /^[A-Z]$/.test(first) ? first : '#';
-}
-
-export function resolveClientasTabParam(param: string | null): ClientsTab | null {
-  if (param === 'retencion' || param === 'retention') return 'retention';
-  if (
-    param === 'paquetes' ||
-    param === 'packages' ||
-    param === 'premios' ||
-    param === 'rewards' ||
-    param === 'sellos' ||
-    param === 'loyalty'
-  ) {
-    return 'loyalty';
-  }
-  if (param === 'directorio' || param === 'directory') return 'directory';
-  return null;
 }

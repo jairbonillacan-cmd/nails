@@ -6,6 +6,8 @@ import {
 } from '@/lib/admin-links';
 import { hasBookingProofSubmitted } from '@/lib/booking/balance';
 import {
+  formatInstagramDisplay,
+  formatInstagramUrl,
   formatPaymentMethodLabel,
   formatPaymentSplitMethodLabel,
 } from '@/lib/format';
@@ -86,15 +88,7 @@ export function splitMethodTokenColor(
   return 'teal';
 }
 
-export function formatInstagramDisplay(handle: string): string {
-  const clean = handle.trim().replace(/^@+/, '');
-  return clean ? `@${clean}` : '';
-}
-
-export function formatInstagramUrl(handle: string): string {
-  const clean = handle.trim().replace(/^@+/, '');
-  return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
-}
+export { formatInstagramDisplay, formatInstagramUrl };
 
 export function proofMethodMeta(method: PendingDepositRow['proofDeliveryMethod']): {
   label: string;

@@ -1,5 +1,6 @@
 'use client';
 
+import './agenda.css';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -36,6 +37,7 @@ import type { CalendarEmptySlotSelection } from '@/components/admin/citas/Visual
 import { horariosHref } from '@/lib/admin-links';
 import { buildRetouchPrefill } from '@/lib/booking/recurrence';
 import { getDateKeyInTimezone } from '@/lib/format';
+import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { roleCanAccess } from '@/lib/rbac';
 
 const CalendarSlotActionDialog = dynamic(
@@ -129,8 +131,10 @@ export default function AdminBookingsPage() {
   const canViewAvailability = roleCanAccess(data.session.user.role, 'availability');
   const canViewTeam = roleCanAccess(data.session.user.role, 'team');
   const canViewWaitlist = !ws.isSpecialistOnly;
-  const visibleStaff = ws.lockedStaffId
-    ? ws.orderedStaff.filter((s) => s.id === ws.lockedStaffId)
+  const visibleStaff = ws.isSpecialistOnly
+    ? ws.lockedStaffId
+      ? ws.orderedStaff.filter((s) => s.id === ws.lockedStaffId)
+      : []
     : ws.orderedStaff;
   const scheduleStaff =
     ws.selectedStaffFilter === 'all' || ws.lockedStaffId
@@ -186,6 +190,7 @@ export default function AdminBookingsPage() {
       timezone={ws.tz}
       noShowThreshold={noShowThreshold}
       canViewClients={canViewClients}
+      canOpenWhatsAppInbox={roleCanAccess(data.session.user.role, 'whatsapp')}
       busyBookingId={actions.busyAction?.bookingId ?? null}
       busyStatus={actions.busyAction?.status ?? null}
       requestingRescheduleId={actions.requestingRescheduleId}
@@ -225,14 +230,16 @@ export default function AdminBookingsPage() {
         </HStack>
 
         <HStack gap={1.5} align="center">
-          <Button
-            type="button"
-            label="Nueva cita"
-            variant="primary"
-            size="sm"
-            icon={<Plus size={14} aria-hidden="true" />}
-            onClick={() => ws.openManualModal()}
-          />
+          {!ws.isUnlinkedSpecialist ? (
+            <Button
+              type="button"
+              label="Nueva cita"
+              variant="primary"
+              size="sm"
+              icon={<Plus size={14} aria-hidden="true" />}
+              onClick={() => ws.openManualModal()}
+            />
+          ) : null}
           <DropdownMenu
             alignment="end"
             placement="below"
@@ -281,6 +288,16 @@ export default function AdminBookingsPage() {
           />
         </HStack>
       </HStack>
+
+      {ws.isUnlinkedSpecialist ? (
+        <Banner
+          collapsible={false}
+          status="info"
+          role="status"
+          title="Tu cuenta aún no tiene una profesional vinculada"
+          description="Pídele a la Dueña que vincule tu cuenta en Equipo para consultar y gestionar tu agenda."
+        />
+      ) : null}
 
       <AgendaToolbar
         resolvedView={ws.resolvedView}
@@ -458,7 +475,6 @@ export default function AdminBookingsPage() {
       {ws.resolvedView === 'day' || ws.resolvedView === 'week' ? (
         <VisualScheduleGrid
           rangeMode={ws.resolvedView}
-          hideInternalToolbar
           dateKey={ws.dateKey}
           todayKey={ws.todayKey}
           serverNowIso={data.serverNowIso}
@@ -477,7 +493,6 @@ export default function AdminBookingsPage() {
           busyBookingId={actions.busyAction?.bookingId ?? null}
           busyStatus={actions.busyAction?.status ?? null}
           reschedulingBookingId={actions.reschedulingId}
-          onChangeDate={ws.setDate}
           onJumpToDay={(nextDateKey) => {
             ws.updateFilters({ view: 'day', dateKey: nextDateKey });
           }}
@@ -510,6 +525,7 @@ export default function AdminBookingsPage() {
           todayKey: ws.todayKey,
           activeVisualDate: ws.dateKey,
           lockedStaffId: ws.lockedStaffId,
+          selectedStaffFilter: ws.selectedStaffFilter,
           visibleStaff,
           hasActiveOwnerPin,
           canViewWaitlist,
@@ -645,6 +661,7 @@ export default function AdminBookingsPage() {
           lockedStaffId={ws.lockedStaffId}
           todayKey={ws.todayKey}
           onSaved={async (notice) => {
+            invalidateAdminDomain('availability');
             await ws.refresh();
             actions.inlineNotice.show(notice);
           }}

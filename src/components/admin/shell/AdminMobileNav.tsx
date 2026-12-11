@@ -9,12 +9,13 @@ import {
   CalendarDays,
   LayoutGrid,
   Menu,
-  Users,
+  MessageCircle,
   Wallet,
 } from 'lucide-react';
 import { roleCanAccess } from '@/lib/rbac';
+import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { AdminOverviewPayload } from '../AdminProvider';
-import type { NavGroupConfig, NavItemConfig, SidebarStaffRow } from './adminNavConfig';
+import type { NavGroupConfig, NavItemConfig } from './adminNavConfig';
 import { AdminSidebar } from './AdminSidebar';
 
 interface AdminBottomNavProps {
@@ -34,6 +35,11 @@ export function AdminBottomNav({
 }: AdminBottomNavProps) {
   const role = data.session.user.role;
   const pendingCount = data.kpis.pendingConfirmationsCount;
+  const unreadWhatsAppCount = selectWhatsAppAttentionCounts(
+    data.whatsappInboxSummary,
+  ).totalAttentionCount;
+  const cashAttentionCount =
+    data.pendingDeposits.length + data.uncollectedBookings.length;
 
   const bottomItems = [
     {
@@ -53,20 +59,20 @@ export function AdminBottomNav({
       visible: true,
     },
     {
+      id: 'whatsapp',
+      label: 'WhatsApp',
+      href: '/admin/whatsapp',
+      icon: <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />,
+      dot: unreadWhatsAppCount > 0,
+      visible: roleCanAccess(role, 'whatsapp'),
+    },
+    {
       id: 'cash',
       label: 'Caja',
       href: '/admin/caja',
       icon: <Wallet size={18} strokeWidth={1.8} aria-hidden="true" />,
-      dot: false,
+      dot: cashAttentionCount > 0,
       visible: roleCanAccess(role, 'cash'),
-    },
-    {
-      id: 'clients',
-      label: 'Clientas',
-      href: '/admin/clientas',
-      icon: <Users size={18} strokeWidth={1.8} aria-hidden="true" />,
-      dot: false,
-      visible: roleCanAccess(role, 'clients'),
     },
   ].filter((item) => item.visible);
 
@@ -89,7 +95,6 @@ export function AdminBottomNav({
             data-on={isCurrent ? 'true' : 'false'}
             aria-current={isCurrent ? 'page' : undefined}
             onPointerDown={() => onPrefetchRoute(item.id, item.href)}
-            onTouchStart={() => onPrefetchRoute(item.id, item.href)}
           >
             <VStack className="ad-bottom-icon" align="center" justify="center" gap={0}>
               {item.icon}
@@ -132,7 +137,6 @@ interface AdminMobileDrawerProps {
   mobileMenuOpen: boolean;
   primaryNavGroups: NavGroupConfig[];
   footerNavItems: NavItemConfig[];
-  staffRows: SidebarStaffRow[];
   soundActive: boolean;
   soundFeedbackMessage: string | null;
   isDark: boolean;
@@ -152,7 +156,6 @@ export function AdminMobileDrawer({
   mobileMenuOpen,
   primaryNavGroups,
   footerNavItems,
-  staffRows,
   soundActive,
   soundFeedbackMessage,
   isDark,
@@ -197,7 +200,6 @@ export function AdminMobileDrawer({
         isDrawer
         primaryNavGroups={primaryNavGroups}
         footerNavItems={footerNavItems}
-        staffRows={staffRows}
         soundActive={soundActive}
         soundFeedbackMessage={soundFeedbackMessage}
         isDark={isDark}

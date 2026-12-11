@@ -90,7 +90,7 @@ export function CitaRescheduleDialog({
       isOpen={isOpen}
       onOpenChange={handleGuardOpenChange}
       purpose="form"
-      width="min(35rem, 94vw)"
+      width="min(54rem, 94vw)"
       maxHeight="min(88dvh, calc(100dvh - 2rem))"
       padding={5}
     >
@@ -208,7 +208,7 @@ export function CitaRescheduleDialog({
                   <Text type="supporting" color="secondary" role="status" aria-live="polite">
                     Buscando horarios disponibles…
                   </Text>
-                  <Grid columns={{ minWidth: 190, max: 2 }} gap={3} aria-hidden="true">
+                  <Grid columns={{ minWidth: 210, max: 3 }} gap={3} aria-hidden="true">
                     {SKELETON_DAY_KEYS.map((dayIdx) => (
                       <Card key={dayIdx} variant="muted" padding={3}>
                         <VStack gap={2}>
@@ -285,7 +285,7 @@ export function CitaRescheduleDialog({
                 >
                   <VStack gap={3}>
                     <VStack className="fx-busy" data-busy={busy ? 'true' : 'false'} aria-busy={busy}>
-                      <Grid columns={{ minWidth: 190, max: 2 }} gap={3} className="fx-stagger">
+                      <Grid columns={{ minWidth: 210, max: 3 }} gap={3} className="fx-stagger">
                         {days.map((day) => (
                           <Card key={day.date} variant="muted" padding={3}>
                             <VStack gap={2}>

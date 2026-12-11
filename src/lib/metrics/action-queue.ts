@@ -106,6 +106,33 @@ const WAITLIST_WINDOW_LABELS: Record<string, string> = {
   any: 'cualquier horario',
 };
 
+export interface WhatsAppAttentionCounts {
+  unreadCount: number;
+  failedMessagesCount: number;
+  failedRemindersCount: number;
+  totalFailedCount: number;
+  totalAttentionCount: number;
+}
+
+export function selectWhatsAppAttentionCounts(
+  summary?: Pick<
+    WhatsAppInboxSummaryDTO,
+    'unreadCount' | 'failedCount' | 'failedRemindersCount'
+  > | null,
+): WhatsAppAttentionCounts {
+  const unreadCount = Math.max(0, summary?.unreadCount ?? 0);
+  const failedMessagesCount = Math.max(0, summary?.failedCount ?? 0);
+  const failedRemindersCount = Math.max(0, summary?.failedRemindersCount ?? 0);
+  const totalFailedCount = failedMessagesCount + failedRemindersCount;
+  return {
+    unreadCount,
+    failedMessagesCount,
+    failedRemindersCount,
+    totalFailedCount,
+    totalAttentionCount: unreadCount + totalFailedCount,
+  };
+}
+
 export function buildActionQueueItems(
   input: BuildActionQueueInput,
 ): ActionQueueItem[] {
@@ -167,7 +194,7 @@ export function buildActionQueueItems(
 
   for (const row of input.uncollectedBookings) {
     const dateLabel = formatDateShortInTimezone(row.startAt, tz);
-    const endTime = formatTimeInTimezone(row.endAt, tz);
+    const startTime = formatTimeInTimezone(row.startAt, tz);
     const dateKey = getDateKeyInTimezone(new Date(row.startAt), tz);
     items.push({
       id: `pay-${row.bookingId}`,
@@ -175,7 +202,7 @@ export function buildActionQueueItems(
       priority: 3,
       tone: 'accent',
       title: `Cita terminada sin cobrar · ${formatCurrency(row.remainingCents, currency)}`,
-      subtitle: `${row.clientName} · ${row.serviceName} con ${row.staffName} · ${dateLabel} ${endTime}`,
+      subtitle: `${row.clientName} · ${row.serviceName} con ${row.staffName} · ${dateLabel} ${startTime}`,
       primaryLabel: `Cobrar ${formatCurrency(row.remainingCents, currency)}`,
       primaryHref: agendaHref({ date: dateKey, collect: row.bookingId }),
       secondaryLabel: 'Ver por cobrar',
@@ -246,7 +273,9 @@ export function buildActionQueueItems(
         primaryLabel: 'Ver errores',
         primaryHref: whatsappHref({ tab: 'recordatorios', filter: 'failed' }),
       });
-    } else if (failedMessages > 0) {
+    }
+
+    if (failedMessages > 0) {
       items.push({
         id: 'whatsapp-failed-messages-alert',
         kind: 'whatsapp_failed_messages',

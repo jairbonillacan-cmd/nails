@@ -282,7 +282,7 @@ export function AddonsManagerSection({
         }}
         title={editingAddonId ? 'Editar extra' : 'Nuevo extra o diseño'}
         subtitle="Define tiempo, precio adicional y en qué servicios aparece."
-        width="min(36rem, 94vw)"
+        width="min(44rem, 94vw)"
         submitFooter={{
           formId: ADDON_EDITOR_FORM_ID,
           submitLabel: editingAddonId ? 'Guardar cambios' : 'Agregar extra',

@@ -26,12 +26,14 @@ import type {
   ScheduledNotification,
 } from '@/lib/types';
 import { formatDateShortInTimezone, formatPhoneDisplay, formatTimeInTimezone } from '@/lib/format';
+import { useFocusScroll } from '@/lib/hooks/useFocusScroll';
 import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { describeWorkflowMoment } from '@/lib/notifications/template-preview';
 import { humanizeError } from '@/lib/errors/humanize';
 
 interface TechnicalSettingsSectionProps {
   settings: SalonSettings;
+  focusTargetId?: string | null;
   twilioSmsConfigured: boolean;
   timezone: string;
   googleCalendarTechUrl: string;
@@ -39,7 +41,7 @@ interface TechnicalSettingsSectionProps {
   workflows: NotificationWorkflow[];
   notifications: ScheduledNotification[];
   savingSettings: boolean;
-  onSaveSettingsPatch: (patch: Record<string, unknown>) => void;
+  onSaveSettingsPatch: (patch: Record<string, unknown>) => Promise<boolean>;
   onToggleSmsChannel: (
     workflowId: string,
     currentChannels: NotificationChannel[],
@@ -64,6 +66,7 @@ function friendlyNotificationStatus(status: ScheduledNotification['status']): {
 
 export function TechnicalSettingsSection({
   settings,
+  focusTargetId = null,
   twilioSmsConfigured,
   timezone,
   googleCalendarTechUrl,
@@ -74,6 +77,7 @@ export function TechnicalSettingsSection({
   onSaveSettingsPatch,
   onToggleSmsChannel,
 }: TechnicalSettingsSectionProps) {
+  useFocusScroll(focusTargetId, true);
   const [metaPixel, setMetaPixel] = useState<string | null>(null);
   const [ga4Id, setGa4Id] = useState<string | null>(null);
   const [googleReviewUrl, setGoogleReviewUrl] = useState<string | null>(null);
@@ -90,6 +94,19 @@ export function TechnicalSettingsSection({
 
   const nonWhatsAppNotifications = notifications.filter((item) => item.channel !== 'whatsapp');
 
+  const handleSaveAnalytics = async () => {
+    const saved = await onSaveSettingsPatch({
+      metaPixelId: activeMetaPixel.trim() || null,
+      ga4MeasurementId: activeGa4.trim() || null,
+      googleReviewUrl: activeReviewUrl.trim() || null,
+    });
+    if (saved) {
+      setMetaPixel(null);
+      setGa4Id(null);
+      setGoogleReviewUrl(null);
+    }
+  };
+
   return (
     <VStack gap={4} paddingBlockStart={4}>
       <SurfaceCard
@@ -101,11 +118,7 @@ export function TechnicalSettingsSection({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onSaveSettingsPatch({
-              metaPixelId: activeMetaPixel.trim() || null,
-              ga4MeasurementId: activeGa4.trim() || null,
-              googleReviewUrl: activeReviewUrl.trim() || null,
-            });
+            void handleSaveAnalytics();
           }}
         >
           <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
@@ -174,7 +187,9 @@ export function TechnicalSettingsSection({
             label="Activar mensajes de texto (SMS)"
             size="sm"
             value={settings.smsRemindersEnabled}
-            onChange={(v) => onSaveSettingsPatch({ smsRemindersEnabled: v })}
+            onChange={(v) => {
+              void onSaveSettingsPatch({ smsRemindersEnabled: v });
+            }}
           />
         }
       >

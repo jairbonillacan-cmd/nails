@@ -6,19 +6,19 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { Link } from '@astryxdesign/core/Link';
 import { MessageCircle } from 'lucide-react';
-import { agendaHref, whatsappHref } from '@/lib/admin-links';
+import { agendaHref, clientasHref, whatsappHref } from '@/lib/admin-links';
 import { isPastUnclosedBooking } from '@/lib/booking/balance';
 import {
   buildWhatsAppLink,
   formatCurrency,
   formatDuration,
   formatTimeInTimezone,
+  getDateKeyInTimezone,
 } from '@/lib/format';
-import { roleCanAccess } from '@/lib/rbac';
 import type { BookingWithRelations } from '@/lib/types';
 import { BookingStatusTag, StatusTag } from '@/components/ui';
-import { useAdminData } from '../AdminProvider';
 import type { DashboardMetrics } from './dashboardMetrics';
 
 interface AgendaRowMeta {
@@ -78,9 +78,12 @@ interface DashboardAgendaRowProps {
   metrics: DashboardMetrics;
   salonName: string;
   currency: 'MXN' | 'USD';
+  canOpenWhatsAppInbox: boolean;
+  canViewClients: boolean;
   isConfirming: boolean;
   isCandidateNextUp: boolean;
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
+  onOpenCheckout?: (bookingId: string) => void;
 }
 
 export const DashboardAgendaRow = memo(function DashboardAgendaRow({
@@ -88,17 +91,17 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
   metrics,
   salonName,
   currency,
+  canOpenWhatsAppInbox,
+  canViewClients,
   isConfirming,
   isCandidateNextUp,
   onConfirmDeposit,
+  onOpenCheckout,
 }: DashboardAgendaRowProps) {
-  const { data: adminData } = useAdminData();
-  const canOpenWhatsAppInbox = Boolean(
-    adminData && roleCanAccess(adminData.session.user.role, 'whatsapp'),
-  );
   const meta = getAgendaRowMeta(booking, metrics, currency);
   const colorIdx = metrics.staffColorIndex.get(booking.staffId) ?? 0;
   const startTimeLabel = formatTimeInTimezone(booking.startAt, metrics.tz);
+  const bookingDateKey = getDateKeyInTimezone(new Date(booking.startAt), metrics.tz);
   const durationLabel = formatDuration(booking.totalDurationMinutes);
   const waInboxHref = whatsappHref({
     phone: booking.client.phoneE164,
@@ -130,12 +133,29 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
         <Avatar name={booking.client.fullName} size={32} tooltip={false} />
         <VStack gap={0.5} className="rb-grow">
           <HStack gap={2} align="center" wrap="wrap">
-            <Text weight="semibold" size="base" maxLines={2}>
-              {booking.client.fullName}
-            </Text>
-            <Text type="code" color="secondary" size="sm" className="ad-code-muted">
+            {canViewClients ? (
+              <Link
+                href={clientasHref({
+                  clientId: booking.clientId,
+                  q: booking.client.phoneE164,
+                })}
+                weight="semibold"
+                size="base"
+              >
+                {booking.client.fullName}
+              </Link>
+            ) : (
+              <Text weight="semibold" size="base" maxLines={2}>
+                {booking.client.fullName}
+              </Text>
+            )}
+            <Link
+              href={agendaHref({ bookingId: booking.id, date: bookingDateKey })}
+              size="sm"
+              className="ad-code-muted"
+            >
               {booking.bookingCode}
-            </Text>
+            </Link>
           </HStack>
           <HStack gap={1.5} align="center" className="ad-row-sub">
             <Text className="ad-dot" data-idx={String(colorIdx)} aria-hidden="true">
@@ -175,12 +195,22 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
         )}
 
         {meta.actionKind === 'collect' ? (
-          <Button
-            label="Cobrar"
-            variant="secondary"
-            size="sm"
-            href={agendaHref({ collect: booking.id })}
-          />
+          onOpenCheckout ? (
+            <Button
+              type="button"
+              label="Cobrar"
+              variant="secondary"
+              size="sm"
+              onClick={() => onOpenCheckout(booking.id)}
+            />
+          ) : (
+            <Button
+              label="Cobrar"
+              variant="secondary"
+              size="sm"
+              href={agendaHref({ collect: booking.id })}
+            />
+          )
         ) : null}
 
         {meta.actionKind === 'validate' ? (

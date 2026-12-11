@@ -2,10 +2,9 @@ import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { ClientProfile } from '@/lib/types';
-import {
-  getInitialLetter,
-  type BannerNotice,
-  type ClientPackageRow,
+import type {
+  BannerNotice,
+  ClientPackageRow,
 } from './clientasTypes';
 
 export interface ClientNoShowStats {
@@ -83,63 +82,24 @@ export function buildLoyaltyByClientId(
     ? (data.services.find((s) => s.id === data.loyaltyProgram?.rewardServiceId)?.name ??
       null)
     : null;
+  const stampsByClientId = new Map<string, typeof data.loyaltyStamps>();
+  for (const stamp of data.loyaltyStamps) {
+    const list = stampsByClientId.get(stamp.clientId);
+    if (list) list.push(stamp);
+    else stampsByClientId.set(stamp.clientId, [stamp]);
+  }
   for (const client of data.clients) {
     map.set(
       client.id,
       computeClientLoyaltySummary(
         data.loyaltyProgram,
-        data.loyaltyStamps,
+        stampsByClientId.get(client.id) ?? [],
         client.id,
         rewardServiceName,
       ),
     );
   }
   return map;
-}
-
-export function filterClientRows(
-  data: AdminOverviewPayload | null,
-  query: string,
-  onlyBirthdays: boolean,
-  currentMonth: string,
-): ClientProfile[] {
-  if (!data) return [];
-  const trimmed = query.trim();
-  const q = trimmed.toLowerCase();
-  const qDigits = trimmed.replace(/\D/g, '');
-  const filtered = data.clients.filter((c) => {
-    if (onlyBirthdays && (!c.birthday || c.birthday.slice(5, 7) !== currentMonth)) {
-      return false;
-    }
-    if (!trimmed) return true;
-    const phoneDigits = c.phoneE164.replace(/\D/g, '');
-    return (
-      c.fullName.toLowerCase().includes(q) ||
-      c.phoneE164.toLowerCase().includes(q) ||
-      (qDigits.length >= 4 && phoneDigits.includes(qDigits)) ||
-      (c.email || '').toLowerCase().includes(q) ||
-      (c.instagramHandle || '').toLowerCase().includes(q) ||
-      c.notes.toLowerCase().includes(q)
-    );
-  });
-  return filtered.toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
-}
-
-export function groupClientsByLetter(
-  rows: readonly ClientProfile[],
-): Array<[string, ClientProfile[]]> {
-  const groups = new Map<string, ClientProfile[]>();
-  for (const client of rows) {
-    const letter = getInitialLetter(client.fullName);
-    const list = groups.get(letter) ?? [];
-    list.push(client);
-    groups.set(letter, list);
-  }
-  return Array.from(groups.entries()).toSorted(([a], [b]) => {
-    if (a === '#') return 1;
-    if (b === '#') return -1;
-    return a.localeCompare(b, 'es');
-  });
 }
 
 export function buildReturningClients(

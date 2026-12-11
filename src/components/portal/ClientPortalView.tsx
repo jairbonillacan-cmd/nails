@@ -200,9 +200,9 @@ export function ClientPortalView({
       </a>
       <BookingHeader settings={settings} />
 
-      <VStack as="section" className="rb-hero ck-hero" aria-labelledby="pt-hero-title">
-        <VStack gap={3} className="rb-wrap rb-hero-inner fx-fade-up">
-          <VStack gap={1}>
+      <VStack as="section" className="rb-hero ck-hero pt-hero" aria-labelledby="pt-hero-title">
+        <VStack gap={3} className="rb-wrap rb-hero-inner pt-hero-inner fx-fade-up">
+          <VStack gap={1} className="pt-hero-brand">
             {snapshot ? (
               <Text id="pt-hero-title" color="inherit" className="lk-serif rb-hero-title">
                 Mis citas
@@ -221,7 +221,7 @@ export function ClientPortalView({
               decoding="async"
             />
           </VStack>
-          <Text color="inherit" className="ck-hero-sub" textWrap="pretty">
+          <Text color="inherit" className="ck-hero-sub pt-hero-sub" textWrap="pretty">
             Tus citas, sellos y paquetes de {settings.name} en un solo lugar.
           </Text>
         </VStack>
@@ -230,7 +230,7 @@ export function ClientPortalView({
         </svg>
       </VStack>
 
-      <VStack as="main" id="main-content" tabIndex={-1} gap={4} className="rb-wrap rb-main">
+      <VStack as="main" id="main-content" tabIndex={-1} gap={4} className="rb-wrap rb-main pt-main">
         {isOffline ? (
           <HStack role="status" aria-live="polite" align="center" gap={2} className="pt-offline-pill" data-inline="true">
             <WifiOff size={15} aria-hidden="true" />
@@ -252,8 +252,8 @@ export function ClientPortalView({
             onLoadSnapshot={fetchBookingsSnapshot}
           />
         ) : (
-          <VStack gap={4} width="100%">
-            <SurfaceCard padded className="pt-card fx-fade-up">
+          <VStack gap={3} width="100%" className="pt-workspace">
+            <SurfaceCard padded className="pt-card pt-workspace-head fx-fade-up">
               <VStack gap={3}>
                 <PageHeader
                   eyebrow={formatPhoneDisplay(snapshot.phoneE164)}

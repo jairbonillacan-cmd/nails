@@ -1,5 +1,6 @@
 export {
   buildActionQueueItems,
+  selectWhatsAppAttentionCounts,
   type ActionQueueItem,
 } from './action-queue';
 export {

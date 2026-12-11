@@ -148,6 +148,7 @@ function CouponEditorForm({
           ? 'Los cambios aplican a reservas nuevas; el historial no cambia.'
           : 'Tu clienta escribe el código al agendar y se aplica solo.'
       }
+      width="min(48rem, 94vw)"
       submitFooter={{
         formId: COUPON_EDITOR_FORM_ID,
         submitLabel: isEditing ? 'Guardar cambios' : isGiftCard ? 'Crear tarjeta' : 'Crear cupón',

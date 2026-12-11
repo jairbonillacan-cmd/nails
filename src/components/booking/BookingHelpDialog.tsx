@@ -83,8 +83,8 @@ export function BookingHelpDialog({ isOpen, settings, onOpenChange }: BookingHel
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       purpose="info"
-      width="min(38rem, 100vw)"
-      maxHeight="min(46rem, 88dvh)"
+      width="min(56rem, 94vw)"
+      maxHeight="min(46rem, 90dvh)"
       padding={0}
       aria-labelledby="rb-help-title"
     >
@@ -110,7 +110,7 @@ export function BookingHelpDialog({ isOpen, settings, onOpenChange }: BookingHel
           />
         </HStack>
 
-        <VStack gap={5} className="rb-help-body">
+        <VStack gap={5} className="rb-help-body rb-help-grid">
           {groups.map((group) => (
             <VStack key={group.id} gap={1} as="section" aria-label={group.title}>
               <Text className="rb-help-eyebrow">{group.title}</Text>

@@ -8,10 +8,8 @@ import {
   isPublicAppUrl,
   getConfiguredRetentionNoticeEmail,
   getConfiguredWhatsAppMonthlyQuota,
-  getEnv,
   getRuntimeIntegrationStatus,
   getWhatsAppTemplateNameOverrides,
-  isR2S3Configured,
   isSiteNoIndexEnabled,
   isWhatsAppCoexistenceEnabled,
   parseEnv,
@@ -96,7 +94,6 @@ describe('Strict Environment Validation (M5 + Wave 6 Production Hardening)', () 
         VAPID_SUBJECT: 'mailto:hola@laikonanails.mx',
       }).VAPID_SUBJECT,
     ).toBe('mailto:hola@laikonanails.mx');
-    expect(getEnv().NODE_ENV).toBe('test');
   });
 
   it('computes RuntimeIntegrationStatus and helper accessors accurately for demo, R2, and supabase modes', () => {
@@ -157,8 +154,6 @@ describe('Strict Environment Validation (M5 + Wave 6 Production Hardening)', () 
     expect(status.mercadoPagoConfigured).toBe(true);
     expect(status.appUrl).toBe('https://laikonanails.mx');
 
-    expect(isR2S3Configured(fullEnv)).toBe(true);
-    expect(isR2S3Configured({ R2_ACCOUNT_ID: 'acc-only' })).toBe(false);
     expect(isWhatsAppCoexistenceEnabled(fullEnv)).toBe(true);
     expect(isWhatsAppCoexistenceEnabled({ WHATSAPP_COEXISTENCE_ENABLED: 'false' })).toBe(
       false,

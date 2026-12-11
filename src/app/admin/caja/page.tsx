@@ -1,5 +1,6 @@
 'use client';
 
+import './caja.css';
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -12,6 +13,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Calculator, Download, Plus, SlidersHorizontal } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { CajaSummaryTab } from '@/components/admin/caja/CajaSummaryTab';
+import { CajaDailyCloseBanner } from '@/components/admin/caja/CajaDailyCloseBanner';
 import {
   approveCajaDeposit,
   deleteCajaCashEntry,
@@ -26,6 +28,7 @@ import {
 } from '@/components/admin/caja/cajaActions';
 import {
   buildCommissionPayoutDraft,
+  type CajaMethodFilter,
   type CajaPeriod,
   type CommissionPayoutDraft,
 } from '@/components/admin/caja/cajaMetrics';
@@ -35,12 +38,12 @@ import {
   type CommissionStaffRow,
 } from '@/components/admin/caja/cajaTypes';
 import {
-  ConfirmActionDialog,
   MetricGrid,
   PageHeader,
   PageSkeleton,
   SkeletonBlock,
 } from '@/components/ui';
+import { CajaDialogsHost } from '@/components/admin/caja/CajaDialogsHost';
 import { cajaHref, parseCajaParams, type CajaLinkParams } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
@@ -76,46 +79,6 @@ const CajaCommissionsTab = dynamic(
   { ssr: false, loading: CajaTabFallback },
 );
 
-const CashMovementDialog = dynamic(
-  () => import('@/components/admin/caja/CashMovementForm').then((mod) => mod.CashMovementDialog),
-  { ssr: false },
-);
-
-const CommissionPayoutDialog = dynamic(
-  () =>
-    import('@/components/admin/caja/CommissionPayoutDialog').then(
-      (mod) => mod.CommissionPayoutDialog,
-    ),
-  { ssr: false },
-);
-
-const CashCloseDialog = dynamic(
-  () => import('@/components/admin/caja/CashCloseDialog').then((mod) => mod.CashCloseDialog),
-  { ssr: false },
-);
-
-const CajaSettingsDialog = dynamic(
-  () => import('@/components/admin/caja/CajaSettingsDialog').then((mod) => mod.CajaSettingsDialog),
-  { ssr: false },
-);
-
-const CommissionRateDialog = dynamic(
-  () =>
-    import('@/components/admin/caja/CommissionRateDialog').then((mod) => mod.CommissionRateDialog),
-  { ssr: false },
-);
-
-const ManualCashEditDialog = dynamic(
-  () =>
-    import('@/components/admin/caja/ManualCashEditDialog').then((mod) => mod.ManualCashEditDialog),
-  { ssr: false },
-);
-
-const OwnerPinDialog = dynamic(
-  () => import('@/components/admin/config/OwnerPinDialog').then((mod) => mod.OwnerPinDialog),
-  { ssr: false },
-);
-
 export default function AdminCashPage() {
   const { data: providerData, refresh } = useAdminData();
   const router = useRouter();
@@ -133,6 +96,8 @@ export default function AdminCashPage() {
 
   const {
     data,
+    cashDomainError,
+    revalidateCashDomain,
     cajaConfig,
     activeTab,
     setActiveTab,
@@ -244,6 +209,8 @@ export default function AdminCashPage() {
   const isSpecialistView = data.session.user.role === 'specialist';
   const canManageCaja = data.session.user.role === 'owner' || data.session.user.role === 'admin';
   const canViewClients = roleCanAccess(data.session.user.role, 'clients');
+  const canOpenWhatsApp = roleCanAccess(data.session.user.role, 'whatsapp');
+  const canViewTeam = roleCanAccess(data.session.user.role, 'team');
 
   const syncCajaUrl = (patch: Partial<CajaLinkParams>) => {
     const next: CajaLinkParams = {
@@ -268,6 +235,26 @@ export default function AdminCashPage() {
       period: nextPeriod === cajaConfig.defaultPeriod ? undefined : nextPeriod,
       ...(nextPeriod !== 'custom' ? { from: undefined, to: undefined } : {}),
     });
+  };
+
+  const handleChangeCustomRange = (nextRange: { fromKey: string; toKey: string }) => {
+    setCustomRange(nextRange);
+    syncCajaUrl({
+      period: 'custom',
+      from: nextRange.fromKey || undefined,
+      to: nextRange.toKey || undefined,
+    });
+  };
+
+  const handleToggleMethodFilter = (nextMethod: CajaMethodFilter) => {
+    const resolved = methodFilter === nextMethod ? 'all' : nextMethod;
+    toggleMethodFilter(nextMethod);
+    syncCajaUrl({ method: resolved === 'all' ? undefined : resolved });
+  };
+
+  const handleChangeSearchQuery = (nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    syncCajaUrl({ q: nextQuery.trim() || undefined });
   };
 
   const handleResetFilters = () => {
@@ -480,7 +467,6 @@ export default function AdminCashPage() {
       }
       setCsvPinOpen(false);
       setMsg('Archivo descargado correctamente.');
-      await refresh();
     } finally {
       setExportingCsv(false);
     }
@@ -537,6 +523,25 @@ export default function AdminCashPage() {
         }
       />
 
+      {cashDomainError ? (
+        <Banner
+          collapsible={false}
+          status="error"
+          role="alert"
+          title="No pudimos actualizar los movimientos de caja"
+          description={cashDomainError}
+          endContent={
+            <Button
+              type="button"
+              label="Reintentar"
+              variant="secondary"
+              size="sm"
+              onClick={() => void revalidateCashDomain()}
+            />
+          }
+        />
+      ) : null}
+
       {msg ? (
         <Banner status="success" role="status" title={msg} isDismissable onDismiss={() => setMsg(null)} />
       ) : null}
@@ -552,6 +557,15 @@ export default function AdminCashPage() {
       ) : null}
 
       <MetricGrid ariaLabel="Resumen de caja" cols={4} items={kpiItems} />
+
+      {canManageCaja && cajaPeriod === 'today' && todaySummary.collectedCents > 0 ? (
+        <CajaDailyCloseBanner
+          collectedCents={todaySummary.collectedCents}
+          uncollectedCount={uncollectedBookings.length}
+          currency={currency}
+          onOpenClose={() => setCloseOpen(true)}
+        />
+      ) : null}
 
       <TabList
         role="tablist"
@@ -595,12 +609,13 @@ export default function AdminCashPage() {
             currency={currency}
             canRecordCash={canManageCaja}
             canViewClients={canViewClients}
+            canOpenWhatsApp={canOpenWhatsApp}
             deletingEntryId={deletingCashEntryId}
             highlightUncollected={highlightUncollected}
             onChangePeriod={handleChangePeriod}
-            onChangeCustomRange={setCustomRange}
-            onToggleMethodFilter={toggleMethodFilter}
-            onChangeSearchQuery={setSearchQuery}
+            onChangeCustomRange={handleChangeCustomRange}
+            onToggleMethodFilter={handleToggleMethodFilter}
+            onChangeSearchQuery={handleChangeSearchQuery}
             onResetFilters={handleResetFilters}
             onEditCashEntry={setEditingCashEntry}
             onRequestDeleteCashEntry={setDeleteCashTarget}
@@ -611,6 +626,8 @@ export default function AdminCashPage() {
             defaultDepositLabel={defaultDepositLabel}
             tz={tz}
             currency={currency}
+            canViewClients={canViewClients}
+            canOpenWhatsApp={canOpenWhatsApp}
             approvingId={approvingId}
             rejectingId={rejectingId}
             onApproveDeposit={handleApproveDeposit}
@@ -625,6 +642,7 @@ export default function AdminCashPage() {
             commissionPeriod={cajaPeriod}
             periodLabel={activePeriodText}
             canManageCommissions={canManageCaja}
+            canViewTeam={canViewTeam}
             isSpecialistView={isSpecialistView}
             focusedStaffId={focusedCommissionStaffId}
             onClearStaffFocus={() => {
@@ -641,146 +659,58 @@ export default function AdminCashPage() {
         )}
       </VStack>
 
-      {canManageCaja && movementOpen ? (
-        <CashMovementDialog
-          key={quickSaleProductId ?? 'manual'}
-          isOpen
-          onOpenChange={handleMovementOpenChange}
-          inventory={data.inventory}
-          staff={data.staff}
-          currency={currency}
-          expenseCategories={cajaConfig.expenseCategories}
-          retailCommissionPercent={cajaConfig.retailCommissionPercent}
-          recentEntries={data.cashEntries}
-          initialProductId={quickSaleProductId}
-          onRecordCashEntry={handleRecordCashEntry}
-        />
-      ) : null}
-
-      {canManageCaja && closeOpen ? (
-        <CashCloseDialog
-          onOpenChange={setCloseOpen}
-          salonName={data.settings.name}
-          cashEntries={data.cashEntries}
-          todayKey={data.serverTodayKey}
-          tz={tz}
-          currency={currency}
-          config={cajaConfig}
-          todaySummary={todaySummary}
-          todayStaffRows={todayCommissionsByStaff}
-          uncollectedCount={uncollectedBookings.length}
-          uncollectedTotalCents={uncollectedTotalCents}
-          pendingDepositsCount={pendingDeposits.length}
-          pendingDepositsTotalCents={pendingDepositsTotalCents}
-          canRecordAdjustment={canManageCaja}
-          onRecordCashEntry={handleRecordCashEntry}
-        />
-      ) : null}
-
-      {canManageCaja && settingsOpen ? (
-        <CajaSettingsDialog
-          config={cajaConfig}
-          currency={currency}
-          onOpenChange={setSettingsOpen}
-          onSave={handleSaveCajaConfig}
-        />
-      ) : null}
-
-      {canManageCaja && editingCommissionMember ? (
-        <CommissionRateDialog
-          staffMember={editingCommissionMember}
-          staffRow={editingCommissionRow}
-          retailCommissionPercent={cajaConfig.retailCommissionPercent}
-          periodLabel={activePeriodText}
-          currency={currency}
-          onOpenChange={(open) => {
-            if (!open) setEditingCommissionStaffId(null);
-          }}
-          onSaveCommission={handleSaveCommissionRate}
-        />
-      ) : null}
-
-      {canManageCaja && payoutDraft ? (
-        <CommissionPayoutDialog
-          draft={payoutDraft}
-          currency={currency}
-          onOpenChange={(open) => {
-            if (!open) setPayoutDraft(null);
-          }}
-          onRecordCashEntry={handleRecordCashEntry}
-        />
-      ) : null}
-
-      {canManageCaja && editingCashEntry ? (
-        <ManualCashEditDialog
-          entry={editingCashEntry}
-          staff={data.staff}
-          currency={currency}
-          tz={tz}
-          expenseCategories={cajaConfig.expenseCategories}
-          onOpenChange={(open) => {
-            if (!open) setEditingCashEntry(null);
-          }}
-          onRequestDelete={(entry) => {
-            setEditingCashEntry(null);
-            setDeleteCashTarget(entry);
-          }}
-          onUpdateEntry={handleUpdateCashEntry}
-        />
-      ) : null}
-
-      {rejectConfirmTarget ? (
-        <ConfirmActionDialog
-          isOpen={Boolean(rejectConfirmTarget)}
-          onOpenChange={(open) => {
-            if (!open && !rejectingId) {
-              setRejectConfirmTarget(null);
-              settlePendingReject(false);
-            }
-          }}
-          title="¿Rechazar este comprobante?"
-          description={`Le avisaremos a la clienta de la cita ${rejectConfirmTarget.bookingCode} que no pudimos validar el recibo para que suba uno nuevo. Su horario seguirá apartado mientras tanto.`}
-          confirmLabel="Sí, rechazar"
-          cancelLabel="Volver"
-          variant="destructive"
-          isLoading={rejectingId === rejectConfirmTarget.bookingId}
-          onConfirm={() => void handleConfirmRejectDeposit()}
-        />
-      ) : null}
-
-      {deleteCashTarget ? (
-        <ConfirmActionDialog
-          isOpen={Boolean(deleteCashTarget)}
-          onOpenChange={(open) => {
-            if (!open && !deletingCashEntryId) {
-              setDeleteCashTarget(null);
-            }
-          }}
-          title="¿Eliminar este movimiento?"
-          description={`Se eliminará "${deleteCashTarget.description}" (${formatCurrency(Math.abs(deleteCashTarget.amountCents), currency)}) del historial y del corte de caja. No se puede deshacer.`}
-          confirmLabel="Sí, eliminar"
-          cancelLabel="Cancelar"
-          variant="destructive"
-          isLoading={deletingCashEntryId === deleteCashTarget.id}
-          onConfirm={() => void handleConfirmDeleteCashEntry()}
-        />
-      ) : null}
-
-      {csvPinOpen ? (
-        <OwnerPinDialog
-          isOpen={csvPinOpen}
-          onOpenChange={(open) => {
-            setCsvPinOpen(open);
-            if (!open) setCsvPinError(null);
-          }}
-          title="Autorizar descarga para Excel"
-          description="Para descargar el archivo de caja necesitas ingresar el PIN de dueña."
-          actionLabel="Autorizar y descargar"
-          isSubmitting={exportingCsv}
-          error={csvPinError}
-          onConfirm={(pin) => handleExportCsv(pin)}
-        />
-      ) : null}
+      <CajaDialogsHost
+        data={data}
+        cajaConfig={cajaConfig}
+        tz={tz}
+        currency={currency}
+        activePeriodText={activePeriodText}
+        canManageCaja={canManageCaja}
+        movementOpen={movementOpen}
+        quickSaleProductId={quickSaleProductId}
+        closeOpen={closeOpen}
+        settingsOpen={settingsOpen}
+        todaySummary={todaySummary}
+        todayCommissionsByStaff={todayCommissionsByStaff}
+        uncollectedCount={uncollectedBookings.length}
+        uncollectedTotalCents={uncollectedTotalCents}
+        pendingDepositsCount={pendingDeposits.length}
+        pendingDepositsTotalCents={pendingDepositsTotalCents}
+        editingCommissionMember={editingCommissionMember}
+        editingCommissionRow={editingCommissionRow}
+        payoutDraft={payoutDraft}
+        editingCashEntry={editingCashEntry}
+        rejectConfirmTarget={rejectConfirmTarget}
+        rejectingId={rejectingId}
+        deleteCashTarget={deleteCashTarget}
+        deletingCashEntryId={deletingCashEntryId}
+        csvPinOpen={csvPinOpen}
+        exportingCsv={exportingCsv}
+        csvPinError={csvPinError}
+        onMovementOpenChange={handleMovementOpenChange}
+        onCloseOpenChange={setCloseOpen}
+        onSettingsOpenChange={setSettingsOpen}
+        onDismissCommissionEditor={() => setEditingCommissionStaffId(null)}
+        onDismissPayoutDraft={() => setPayoutDraft(null)}
+        onDismissEditCashEntry={() => setEditingCashEntry(null)}
+        onRequestDeleteCashEntry={setDeleteCashTarget}
+        onDismissRejectTarget={() => {
+          setRejectConfirmTarget(null);
+          settlePendingReject(false);
+        }}
+        onConfirmRejectDeposit={() => void handleConfirmRejectDeposit()}
+        onDismissDeleteCashTarget={() => setDeleteCashTarget(null)}
+        onConfirmDeleteCashEntry={() => void handleConfirmDeleteCashEntry()}
+        onCsvPinOpenChange={(open) => {
+          setCsvPinOpen(open);
+          if (!open) setCsvPinError(null);
+        }}
+        onRecordCashEntry={handleRecordCashEntry}
+        onSaveCajaConfig={handleSaveCajaConfig}
+        onSaveCommissionRate={handleSaveCommissionRate}
+        onUpdateCashEntry={handleUpdateCashEntry}
+        onExportCsvWithPin={handleExportCsv}
+      />
     </VStack>
   );
 }

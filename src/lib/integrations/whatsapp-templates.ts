@@ -262,9 +262,6 @@ export const OFFICIAL_WHATSAPP_TEMPLATES: readonly OfficialWhatsAppTemplateSpec[
   },
 ] as const;
 
-export const ALL_WHATSAPP_TEMPLATE_TRIGGERS: readonly WhatsAppTemplateTriggerKey[] =
-  OFFICIAL_WHATSAPP_TEMPLATES.map((spec) => spec.triggerKey);
-
 const TEMPLATE_SPEC_BY_TRIGGER = new Map<
   WhatsAppTemplateTriggerKey,
   OfficialWhatsAppTemplateSpec
@@ -441,54 +438,6 @@ export function buildMetaTemplateCreationPayload(
     category: spec.category,
     components,
   };
-}
-
-const CONFIRM_TEXT_INTENTS = new Set([
-  'si',
-  'confirmo',
-  'si confirmo',
-  'confirmado',
-  'confirmada',
-  'asisto',
-  'ahi estare',
-  'si ahi estare',
-  'claro',
-  'claro que si',
-  'listo confirmo',
-  'ok confirmo',
-  'confirmo asistencia',
-]);
-
-const RESCHEDULE_TEXT_INTENTS = new Set([
-  'reagendar',
-  'necesito reagendar',
-  'quiero reagendar',
-  'cambiar cita',
-  'cambiar horario',
-  'mover cita',
-]);
-
-export function parseInboundAttendanceIntent(
-  rawText: string,
-): 'confirm' | 'reschedule' | null {
-  const normalized = rawText
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!normalized || normalized.length > 32) {
-    return null;
-  }
-  if (CONFIRM_TEXT_INTENTS.has(normalized)) {
-    return 'confirm';
-  }
-  if (RESCHEDULE_TEXT_INTENTS.has(normalized)) {
-    return 'reschedule';
-  }
-  return null;
 }
 
 export function evaluateWhatsAppQuota(

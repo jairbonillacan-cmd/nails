@@ -29,7 +29,7 @@ export function PortalRewardsTab({
   packages,
 }: PortalRewardsTabProps) {
   return (
-    <VStack id={panelId} role="tabpanel" gap={4} aria-label="Sellos y paquetes">
+    <VStack id={panelId} role="tabpanel" gap={4} className="pt-tab-panel pt-rewards-grid" aria-label="Sellos y paquetes">
       {loyaltySummary ? (
         <LoyaltyStampCard loyaltySummary={loyaltySummary} />
       ) : (

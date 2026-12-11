@@ -6,6 +6,7 @@ export const MONOCHROME_INK = '#0E0D0C';
 export const ADMIN_THEME_COLOR_LIGHT = '#F6F6F7';
 export const ADMIN_THEME_COLOR_DARK = '#09090B';
 export const SIDEBAR_COLLAPSED_COOKIE = 'laikona_sidebar_collapsed';
+export const ADMIN_THEME_MODE_COOKIE = 'laikona_theme_mode';
 
 export interface AccentPreset {
   label: string;

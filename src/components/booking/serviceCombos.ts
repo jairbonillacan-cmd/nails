@@ -1,3 +1,5 @@
+import { normalizeSearchText } from '@/lib/format';
+
 export type ServiceZone = 'hands' | 'feet';
 
 interface ComboService {
@@ -19,10 +21,7 @@ interface ComboAddon {
 const FEET_TOKENS = new Set(['pie', 'pies', 'pedi', 'pedispa', 'pedicure', 'pedicura', 'acripie']);
 
 function conceptTokens(name: string): string[] {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  return normalizeSearchText(name)
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length >= 4 || FEET_TOKENS.has(token));
 }

@@ -125,11 +125,158 @@
   border-color: var(--lk-cereza);
 }
 
-.sk-links-wrap {
+.pt-profile-grid,
+.pt-bookings-grid,
+.pt-rewards-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
   width: 100%;
-  max-width: 35rem;
-  margin-inline: auto;
-  box-sizing: border-box;
+  min-width: 0;
+}
+
+.pt-profile-save-btn {
+  width: 100%;
+}
+
+@media (min-width: 64rem) {
+  .pt-hero {
+    padding: 0.5rem 0 1.35rem;
+  }
+
+  .pt-hero-inner {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 1rem 2rem !important;
+  }
+
+  .pt-hero-sub {
+    text-align: end;
+    font-size: 0.9375rem;
+    max-width: 34rem;
+  }
+
+  .pt-card {
+    padding: clamp(1rem, 1.8dvh, 1.5rem);
+  }
+
+  .pt-profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem 1.25rem;
+    align-items: start;
+  }
+
+  .pt-profile-save-btn {
+    width: auto !important;
+    min-width: 14rem;
+  }
+
+  .pt-bookings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .pt-bookings-grid:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pt-rewards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .pt-shell .ck-footer {
+    padding-block: 0.5rem 0.625rem;
+  }
+}
+
+@media (min-width: 64rem) and (pointer: fine) {
+  .pt-shell .ck-footer-link {
+    min-block-size: 2.125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 49rem) {
+  .pt-hero {
+    padding: 0.25rem 0 0.9375rem;
+  }
+
+  .pt-card {
+    padding: 0.875rem 1.25rem;
+  }
+
+  .pt-workspace {
+    gap: 0.625rem !important;
+  }
+
+  .pt-workspace-head {
+    padding: 0.625rem 1.25rem !important;
+  }
+
+  .pt-workspace-head > * {
+    gap: 0.5rem !important;
+  }
+
+  .pt-profile-grid {
+    gap: 0.5rem 1.125rem;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 40rem) {
+  .pt-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pt-shell > .rb-header,
+  .pt-shell > .pt-hero,
+  .pt-shell > .ck-footer {
+    flex: 0 0 auto;
+  }
+
+  .pt-shell > .pt-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-block: clamp(0.625rem, 1.4dvh, 1.125rem);
+  }
+
+  .pt-otp-wrap {
+    margin-block: auto;
+  }
+
+  .pt-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pt-workspace-head {
+    flex: 0 0 auto;
+    padding: clamp(0.875rem, 1.5dvh, 1.25rem) clamp(1.125rem, 1.8vw, 1.5rem);
+  }
+
+  .pt-tab-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-block-end: 0.25rem;
+  }
+
+  .pt-tab-panel > * {
+    flex-shrink: 0;
+  }
 }
 
 @media (max-width: 47.5rem) {

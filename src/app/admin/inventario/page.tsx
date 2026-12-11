@@ -1,6 +1,7 @@
 'use client';
 
-import { useDeferredValue, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -14,12 +15,19 @@ import { Package, PackagePlus, Pencil, Search, ShoppingBag } from 'lucide-react'
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
-  InventoryItemEditDialog,
   InventoryItemForm,
   inventoryCategoryLabel,
   type NewInventoryItemInput,
   type UpdateInventoryItemInput,
 } from '@/components/admin/inventario/InventoryItemForm';
+
+const InventoryItemEditDialog = dynamic(
+  () =>
+    import('@/components/admin/inventario/InventoryItemForm').then(
+      (mod) => mod.InventoryItemEditDialog,
+    ),
+  { ssr: false },
+);
 import { InventoryLowStockAlert } from '@/components/admin/inventario/InventoryLowStockAlert';
 import {
   adjustInventoryRequest,
@@ -46,9 +54,14 @@ import {
 } from '@/lib/admin-links';
 import { formatCurrency, formatUnitCount } from '@/lib/format';
 import { FORM_SUBMIT_OK, formSubmitError, type FormSubmitResult } from '@/lib/forms/form-submit';
-import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
+import {
+  ADMIN_CACHE_KEYS,
+  fetchAdminJson,
+  invalidateAdminDomain,
+  useAdminCachedQuery,
+} from '@/lib/hooks/useAdminCache';
 import { roleCanAccess } from '@/lib/rbac';
-import type { InventoryItem } from '@/lib/types';
+import type { InventoryItem, InventoryMovement } from '@/lib/types';
 
 export default function AdminInventoryPage() {
   const { data, loading, refresh } = useAdminData();
@@ -68,15 +81,86 @@ export default function AdminInventoryPage() {
   const [optimisticDeltas, setOptimisticDeltas] = useState<Record<string, number>>({});
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [msg, setMsg] = useState<{ status: 'success' | 'error'; text: string } | null>(null);
+  const fetchInventoryDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{ inventory: InventoryItem[]; inventoryMovements: InventoryMovement[] }>(
+        ADMIN_CACHE_KEYS.inventory,
+        signal,
+      ),
+    [],
+  );
+  const inventoryDomainQuery = useAdminCachedQuery<{
+    inventory: InventoryItem[];
+    inventoryMovements: InventoryMovement[];
+  }>(
+    data && roleCanAccess(data.session.user.role, 'inventory') ? ADMIN_CACHE_KEYS.inventory : null,
+    fetchInventoryDomain,
+    {
+      enabled: Boolean(data && roleCanAccess(data.session.user.role, 'inventory')),
+      staleTimeMs: 15_000,
+    },
+  );
 
   if (urlSignature !== appliedUrlSignature) {
     setAppliedUrlSignature(urlSignature);
     setFilterMode(parsedParams.filter ?? 'all');
     setHighlightedItemId(parsedParams.itemId ?? null);
-    if (parsedParams.q !== undefined) {
-      setSearchQuery(parsedParams.q);
-    }
+    setSearchQuery(parsedParams.q ?? '');
   }
+
+  const sourceInventory = useMemo(
+    () => inventoryDomainQuery.data?.inventory ?? data?.inventory ?? [],
+    [inventoryDomainQuery.data?.inventory, data?.inventory],
+  );
+  const effectiveInventory = useMemo(
+    () =>
+      sourceInventory.map((item) => {
+        const pendingDelta = optimisticDeltas[item.id] ?? 0;
+        if (pendingDelta === 0) return item;
+        return { ...item, stockQuantity: Math.max(0, item.stockQuantity + pendingDelta) };
+      }),
+    [sourceInventory, optimisticDeltas],
+  );
+  const lowStock = useMemo(
+    () =>
+      effectiveInventory.filter(
+        (i) => i.isActive && i.stockQuantity <= i.minStockAlert,
+      ),
+    [effectiveInventory],
+  );
+  const retailCount = useMemo(
+    () => effectiveInventory.filter((i) => i.isActive && i.isForRetail).length,
+    [effectiveInventory],
+  );
+  const cabinCount = useMemo(
+    () => effectiveInventory.filter((i) => i.isActive && !i.isForRetail).length,
+    [effectiveInventory],
+  );
+  const normalizedQuery = deferredSearchQuery.trim().toLowerCase();
+  const filteredInventory = useMemo(
+    () =>
+      effectiveInventory
+        .filter((item) => {
+          if (
+            filterMode === 'low_stock' &&
+            !(item.isActive && item.stockQuantity <= item.minStockAlert)
+          ) {
+            return false;
+          }
+          if (filterMode === 'retail' && !item.isForRetail) return false;
+          if (filterMode === 'cabin' && item.isForRetail) return false;
+          if (!normalizedQuery) return true;
+          return (
+            item.name.toLowerCase().includes(normalizedQuery) ||
+            item.sku.toLowerCase().includes(normalizedQuery) ||
+            item.category.toLowerCase().includes(normalizedQuery)
+          );
+        })
+        .toSorted(
+          (a, b) => Number(b.id === highlightedItemId) - Number(a.id === highlightedItemId),
+        ),
+    [effectiveInventory, filterMode, normalizedQuery, highlightedItemId],
+  );
 
   if (loading || !data) {
     return <PageSkeleton kpiCount={0} withSplit ariaLabel="Cargando inventario" />;
@@ -101,46 +185,13 @@ export default function AdminInventoryPage() {
   const currency = data.settings.currency;
   const role = data.session.user.role;
   const canViewCash = roleCanAccess(role, 'cash');
-  const effectiveInventory = data.inventory.map((item) => {
-    const pendingDelta = optimisticDeltas[item.id] ?? 0;
-    if (pendingDelta === 0) return item;
-    return { ...item, stockQuantity: Math.max(0, item.stockQuantity + pendingDelta) };
-  });
-
-  const lowStock = effectiveInventory.filter(
-    (i) => i.isActive && i.stockQuantity <= i.minStockAlert,
-  );
-  const retailCount = effectiveInventory.filter((i) => i.isActive && i.isForRetail).length;
-  const cabinCount = effectiveInventory.filter((i) => i.isActive && !i.isForRetail).length;
 
   const filterOptions: FilterPillOption<InventarioFilterParam>[] = [
-    { value: 'all', label: 'Todos', count: data.inventory.length },
+    { value: 'all', label: 'Todos', count: sourceInventory.length },
     { value: 'low_stock', label: 'Por acabarse', count: lowStock.length },
     { value: 'retail', label: 'Para venta al público', count: retailCount },
     { value: 'cabin', label: 'Uso en salón', count: cabinCount },
   ];
-
-  const normalizedQuery = deferredSearchQuery.trim().toLowerCase();
-  const filteredInventory = effectiveInventory
-    .filter((item) => {
-      if (
-        filterMode === 'low_stock' &&
-        !(item.isActive && item.stockQuantity <= item.minStockAlert)
-      ) {
-        return false;
-      }
-      if (filterMode === 'retail' && !item.isForRetail) return false;
-      if (filterMode === 'cabin' && item.isForRetail) return false;
-      if (!normalizedQuery) return true;
-      return (
-        item.name.toLowerCase().includes(normalizedQuery) ||
-        item.sku.toLowerCase().includes(normalizedQuery) ||
-        item.category.toLowerCase().includes(normalizedQuery)
-      );
-    })
-    .toSorted(
-      (a, b) => Number(b.id === highlightedItemId) - Number(a.id === highlightedItemId),
-    );
 
   const adjust = async (
     itemId: string,
@@ -155,7 +206,7 @@ export default function AdminInventoryPage() {
       const result = await adjustInventoryRequest(itemId, delta, reason, notes);
       setMsg(result);
       if (result.status === 'success') {
-        invalidateAdminDomain('cash');
+        invalidateAdminDomain('inventory', 'cash');
         await refresh();
       }
     } finally {
@@ -168,7 +219,7 @@ export default function AdminInventoryPage() {
     const result = await createInventoryItemRequest(newItem);
     if (result.status !== 'success') return formSubmitError(result.text);
     setMsg(result);
-    invalidateAdminDomain('cash');
+    invalidateAdminDomain('inventory', 'cash');
     await refresh();
     return FORM_SUBMIT_OK;
   };
@@ -179,7 +230,7 @@ export default function AdminInventoryPage() {
     const result = await updateInventoryItemRequest(updatedItem);
     if (result.status !== 'success') return formSubmitError(result.text);
     setMsg(result);
-    invalidateAdminDomain('cash');
+    invalidateAdminDomain('inventory', 'cash');
     await refresh();
     return FORM_SUBMIT_OK;
   };
@@ -199,6 +250,25 @@ export default function AdminInventoryPage() {
           optimisticDeltas={optimisticDeltas}
           onRestock={(itemId) => void adjust(itemId, 1, 'restock', 'Reposición rápida desde alerta')}
         />
+
+        {inventoryDomainQuery.error ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos actualizar el inventario"
+            description={inventoryDomainQuery.error.message}
+            endContent={
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="secondary"
+                size="sm"
+                onClick={() => void inventoryDomainQuery.revalidate()}
+              />
+            }
+          />
+        ) : null}
 
         {msg ? (
           <Banner
@@ -241,7 +311,10 @@ export default function AdminInventoryPage() {
                   size="sm"
                   placeholder="Buscar producto o categoría…"
                   value={searchQuery}
-                  onChange={setSearchQuery}
+                  onChange={(nextValue) => {
+                    setSearchQuery(nextValue);
+                    syncInventoryUrl(filterMode, nextValue);
+                  }}
                   startIcon={<Search size={14} aria-hidden="true" />}
                 />
               </VStack>
@@ -410,14 +483,16 @@ export default function AdminInventoryPage() {
           </SurfaceCard>
         </VStack>
 
-        <InventoryItemEditDialog
-          item={editingItem}
-          currency={currency}
-          onOpenChange={(open) => {
-            if (!open) setEditingItem(null);
-          }}
-          onUpdateItem={handleUpdateItem}
-        />
+        {editingItem ? (
+          <InventoryItemEditDialog
+            item={editingItem}
+            currency={currency}
+            onOpenChange={(open) => {
+              if (!open) setEditingItem(null);
+            }}
+            onUpdateItem={handleUpdateItem}
+          />
+        ) : null}
       </VStack>
     </AdminAccessGuard>
   );

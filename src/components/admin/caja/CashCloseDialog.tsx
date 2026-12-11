@@ -142,7 +142,7 @@ export function CashCloseDialog({
     <Dialog
       isOpen
       onOpenChange={handleClose}
-      width="min(30rem, 94vw)"
+      width="min(50rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >
@@ -171,115 +171,119 @@ export function CashCloseDialog({
                 <Banner status="success" role="status" title={adjustment.message} />
               ) : null}
 
-              <VStack className="ad-subpanel ad-caja-reconcile" gap={0}>
-                <HStack justify="between" align="center" className="ad-kv-row">
-                  <Text type="supporting" color="secondary">
-                    Fondo inicial
-                  </Text>
-                  <Text weight="medium" hasTabularNumbers>
-                    {money(drawer.openingFloatCents)}
-                  </Text>
-                </HStack>
-                <HStack justify="between" align="center" className="ad-kv-row">
-                  <Text type="supporting" color="secondary">
-                    Cobros en efectivo
-                  </Text>
-                  <Text weight="medium" hasTabularNumbers>
-                    +{money(drawer.cashSalesCents)}
-                  </Text>
-                </HStack>
-                {drawer.cashTipsCents > 0 ? (
+              <VStack className="ad-caja-close-split">
+                <VStack className="ad-subpanel ad-caja-reconcile ad-dialog-col" gap={0}>
                   <HStack justify="between" align="center" className="ad-kv-row">
                     <Text type="supporting" color="secondary">
-                      Propinas en efectivo
+                      Fondo inicial
                     </Text>
                     <Text weight="medium" hasTabularNumbers>
-                      +{money(drawer.cashTipsCents)}
+                      {money(drawer.openingFloatCents)}
                     </Text>
                   </HStack>
-                ) : null}
-                <HStack justify="between" align="center" className="ad-kv-row">
-                  <Text type="supporting" color="secondary">
-                    Gastos en efectivo
-                  </Text>
-                  <Text weight="medium" hasTabularNumbers>
-                    −{money(drawer.cashExpensesCents)}
-                  </Text>
-                </HStack>
-                <HStack justify="between" align="center" className="ad-kv-row">
-                  <Text weight="semibold">Efectivo esperado</Text>
-                  <Text weight="bold" hasTabularNumbers>
-                    {money(drawer.expectedCents)}
-                  </Text>
-                </HStack>
-              </VStack>
-
-              <HStack gap={3} wrap="wrap" align="end">
-                <NumberInput
-                  label={`Fondo inicial (${currency})`}
-                  description="Lo que había en el cajón al abrir"
-                  value={openingFloatMxn}
-                  min={0}
-                  onChange={setOpeningFloatMxn}
-                  containerClassName="ad-caja-close-field"
-                />
-                <NumberInput
-                  label={`Efectivo contado (${currency})`}
-                  description="Lo que hay ahora en el cajón"
-                  value={countedMxn}
-                  min={0}
-                  onChange={(next) => {
-                    setCountedMxn(next);
-                    setAdjustment({ status: 'idle' });
-                  }}
-                  containerClassName="ad-caja-close-field"
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" gap={2} wrap="wrap">
-                <StatusTag tone={reconciliation.tone} hasTabularNumbers showDot label={diffLabel} />
-                {reconciliation.diffCents !== 0 ? (
-                  <Button
-                    type="button"
-                    label="Igualar al esperado"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setCountedMxn(Number((drawer.expectedCents / 100).toFixed(2)));
-                      setAdjustment({ status: 'idle' });
-                    }}
-                  />
-                ) : null}
-              </HStack>
-
-              <TextInput
-                label="Nota del corte"
-                placeholder="Ej. Se pagó garrafón con efectivo del cajón"
-                value={note}
-                onChange={setNote}
-                isOptional
-              />
-
-              {adjustmentDraft && canRecordAdjustment && adjustment.status !== 'saved' ? (
-                <VStack className="ad-subpanel" gap={2}>
-                  <Text type="supporting" color="secondary">
-                    {reconciliation.status === 'short'
-                      ? `Registra el faltante como gasto en efectivo para que el historial cuadre con el cajón.`
-                      : `Registra el sobrante como ingreso en efectivo para que el historial cuadre con el cajón.`}
-                  </Text>
-                  <Button
-                    type="button"
-                    label={`Registrar ajuste de ${money(Math.abs(reconciliation.diffCents))}`}
-                    variant="secondary"
-                    size="sm"
-                    className="ad-caja-touch-btn"
-                    icon={<Scale size={14} aria-hidden="true" />}
-                    isLoading={isRecording}
-                    isDisabled={isRecording}
-                    onClick={() => void handleRecordAdjustment()}
-                  />
+                  <HStack justify="between" align="center" className="ad-kv-row">
+                    <Text type="supporting" color="secondary">
+                      Cobros en efectivo
+                    </Text>
+                    <Text weight="medium" hasTabularNumbers>
+                      +{money(drawer.cashSalesCents)}
+                    </Text>
+                  </HStack>
+                  {drawer.cashTipsCents > 0 ? (
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Propinas en efectivo
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        +{money(drawer.cashTipsCents)}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                  <HStack justify="between" align="center" className="ad-kv-row">
+                    <Text type="supporting" color="secondary">
+                      Gastos en efectivo
+                    </Text>
+                    <Text weight="medium" hasTabularNumbers>
+                      −{money(drawer.cashExpensesCents)}
+                    </Text>
+                  </HStack>
+                  <HStack justify="between" align="center" className="ad-kv-row">
+                    <Text weight="semibold">Efectivo esperado</Text>
+                    <Text weight="bold" hasTabularNumbers>
+                      {money(drawer.expectedCents)}
+                    </Text>
+                  </HStack>
                 </VStack>
-              ) : null}
+
+                <VStack gap={3} className="ad-dialog-col">
+                  <HStack gap={3} wrap="wrap" align="end">
+                    <NumberInput
+                      label={`Fondo inicial (${currency})`}
+                      description="Lo que había en el cajón al abrir"
+                      value={openingFloatMxn}
+                      min={0}
+                      onChange={setOpeningFloatMxn}
+                      containerClassName="ad-caja-close-field"
+                    />
+                    <NumberInput
+                      label={`Efectivo contado (${currency})`}
+                      description="Lo que hay ahora en el cajón"
+                      value={countedMxn}
+                      min={0}
+                      onChange={(next) => {
+                        setCountedMxn(next);
+                        setAdjustment({ status: 'idle' });
+                      }}
+                      containerClassName="ad-caja-close-field"
+                    />
+                  </HStack>
+
+                  <HStack justify="between" align="center" gap={2} wrap="wrap">
+                    <StatusTag tone={reconciliation.tone} hasTabularNumbers showDot label={diffLabel} />
+                    {reconciliation.diffCents !== 0 ? (
+                      <Button
+                        type="button"
+                        label="Igualar al esperado"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setCountedMxn(Number((drawer.expectedCents / 100).toFixed(2)));
+                          setAdjustment({ status: 'idle' });
+                        }}
+                      />
+                    ) : null}
+                  </HStack>
+
+                  <TextInput
+                    label="Nota del corte"
+                    placeholder="Ej. Se pagó garrafón con efectivo del cajón"
+                    value={note}
+                    onChange={setNote}
+                    isOptional
+                  />
+
+                  {adjustmentDraft && canRecordAdjustment && adjustment.status !== 'saved' ? (
+                    <VStack className="ad-subpanel" gap={2}>
+                      <Text type="supporting" color="secondary">
+                        {reconciliation.status === 'short'
+                          ? `Registra el faltante como gasto en efectivo para que el historial cuadre con el cajón.`
+                          : `Registra el sobrante como ingreso en efectivo para que el historial cuadre con el cajón.`}
+                      </Text>
+                      <Button
+                        type="button"
+                        label={`Registrar ajuste de ${money(Math.abs(reconciliation.diffCents))}`}
+                        variant="secondary"
+                        size="sm"
+                        className="ad-caja-touch-btn"
+                        icon={<Scale size={14} aria-hidden="true" />}
+                        isLoading={isRecording}
+                        isDisabled={isRecording}
+                        onClick={() => void handleRecordAdjustment()}
+                      />
+                    </VStack>
+                  ) : null}
+                </VStack>
+              </VStack>
             </VStack>
           </LayoutContent>
         }

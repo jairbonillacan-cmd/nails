@@ -3,6 +3,7 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
+import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -123,8 +124,8 @@ export function WaitlistDialog({
       isOpen={isOpen}
       onOpenChange={handleOpenChange}
       purpose="form"
-      width="min(28.75rem, 94vw)"
-      maxHeight="85dvh"
+      width="min(42rem, 94vw)"
+      maxHeight="88dvh"
       padding={5}
     >
       <VStack className="lk-portal fx-sheet-in">
@@ -162,32 +163,34 @@ export function WaitlistDialog({
               {errorMsg ? (
                 <Banner status="error" role="alert" title="Revisa tus datos" description={errorMsg} />
               ) : null}
-              <TextInput
-                ref={nameInputRef}
-                htmlName="waitlistName"
-                label="Tu nombre"
-                placeholder="Ej. Sofía Ramírez"
-                autoComplete="name"
-                autoCapitalize="words"
-                size="lg"
-                value={name}
-                onChange={setName}
-                isRequired
-              />
-              <TextInput
-                ref={phoneInputRef}
-                htmlName="waitlistPhone"
-                label="Tu WhatsApp"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                placeholder="222 123 4567"
-                startIcon={<Text weight="semibold">+52</Text>}
-                size="lg"
-                value={phone}
-                onChange={(val) => setPhone(formatMxPhoneDisplay(val))}
-                isRequired
-              />
+              <Grid columns={{ minWidth: 210, max: 2 }} gap={3}>
+                <TextInput
+                  ref={nameInputRef}
+                  htmlName="waitlistName"
+                  label="Tu nombre"
+                  placeholder="Ej. Sofía Ramírez"
+                  autoComplete="name"
+                  autoCapitalize="words"
+                  size="lg"
+                  value={name}
+                  onChange={setName}
+                  isRequired
+                />
+                <TextInput
+                  ref={phoneInputRef}
+                  htmlName="waitlistPhone"
+                  label="Tu WhatsApp"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="222 123 4567"
+                  startIcon={<Text weight="semibold">+52</Text>}
+                  size="lg"
+                  value={phone}
+                  onChange={(val) => setPhone(formatMxPhoneDisplay(val))}
+                  isRequired
+                />
+              </Grid>
               <SegmentedControl
                 label="Horario preferido"
                 size="md"

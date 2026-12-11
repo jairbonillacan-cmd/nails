@@ -61,12 +61,12 @@ export function ServiceStep({
   const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.label ?? 'Servicios';
 
   return (
-    <VStack gap={5} className="fx-step-in">
-      <VStack gap={0.5}>
+    <VStack gap={4} className="fx-step-in rb-step-section">
+      <VStack gap={0.5} className="rb-step-head">
         <Heading level={2} className="lk-serif rb-h2">
           Servicios
         </Heading>
-        <Text color="secondary">
+        <Text color="secondary" className="rb-step-sub">
           {selectedService
             ? 'Si deseas, agrega nail art o extras abajo y pulsa Continuar.'
             : 'Elige un servicio para ver fechas y horarios disponibles.'}

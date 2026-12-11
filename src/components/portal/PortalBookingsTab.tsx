@@ -36,7 +36,7 @@ export function PortalBookingsTab({
   const isUpcoming = mode === 'upcoming';
 
   return (
-    <VStack id={panelId} role="tabpanel" aria-label={isUpcoming ? 'Próximas citas' : 'Historial de citas'}>
+    <VStack id={panelId} role="tabpanel" className="pt-tab-panel" aria-label={isUpcoming ? 'Próximas citas' : 'Historial de citas'}>
       <SurfaceCard padded className="pt-card fx-fade-up">
         {bookings.length === 0 ? (
           <EmptyStateCard
@@ -62,7 +62,7 @@ export function PortalBookingsTab({
             }
           />
         ) : (
-          <VStack gap={3} className="fx-stagger">
+          <VStack gap={3} className="pt-bookings-grid fx-stagger">
             {bookings.map((item) => (
               <HStack key={item.id} className="pt-booking-row">
                 <VStack gap={1} className="rb-grow">

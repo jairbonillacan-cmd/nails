@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Link } from '@astryxdesign/core/Link';
 import { Token } from '@astryxdesign/core/Token';
 import { Check, ExternalLink, ImageIcon, Wallet } from 'lucide-react';
-import { agendaHref } from '@/lib/admin-links';
+import { agendaHref, clientasHref, whatsappHref } from '@/lib/admin-links';
 import {
   formatCurrency,
   formatDateShortInTimezone,
@@ -35,6 +35,8 @@ interface CajaDepositsTabProps {
   defaultDepositLabel: string;
   tz: string;
   currency: 'MXN' | 'USD';
+  canViewClients?: boolean;
+  canOpenWhatsApp?: boolean;
   approvingId: string | null;
   rejectingId?: string | null;
   onApproveDeposit: (bookingId: string, bookingCode: string) => Promise<boolean>;
@@ -51,6 +53,8 @@ export function CajaDepositsTab({
   defaultDepositLabel,
   tz,
   currency,
+  canViewClients = false,
+  canOpenWhatsApp = false,
   approvingId,
   rejectingId = null,
   onApproveDeposit,
@@ -170,7 +174,16 @@ export function CajaDepositsTab({
                     }
                     title={
                       <HStack gap={2} align="center" wrap="wrap">
-                        <Text weight="semibold">{dep.clientName}</Text>
+                        {canViewClients ? (
+                          <Link
+                            href={clientasHref({ clientId: dep.clientId, q: dep.clientPhone })}
+                            weight="semibold"
+                          >
+                            {dep.clientName}
+                          </Link>
+                        ) : (
+                          <Text weight="semibold">{dep.clientName}</Text>
+                        )}
                         <Token size="sm" color={meta.color} label={meta.label} />
                       </HStack>
                     }
@@ -180,6 +193,17 @@ export function CajaDepositsTab({
                         <Text type="supporting" color="secondary" hasTabularNumbers>
                           {formatPhoneDisplay(dep.clientPhone)}
                         </Text>
+                        {canOpenWhatsApp ? (
+                          <Link
+                            href={whatsappHref({
+                              phone: dep.clientPhone,
+                              bookingId: dep.bookingId,
+                            })}
+                            type="supporting"
+                          >
+                            Abrir WhatsApp
+                          </Link>
+                        ) : null}
                         {dep.clientInstagram ? (
                           <Link
                             href={formatInstagramUrl(dep.clientInstagram)}

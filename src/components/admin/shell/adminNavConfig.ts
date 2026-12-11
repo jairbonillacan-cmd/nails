@@ -1,6 +1,5 @@
-import { agendaHref } from '@/lib/admin-links';
-import { getDateKeyInTimezone } from '@/lib/format';
-import { roleCanAccess } from '@/lib/rbac';
+import { ADMIN_ROLE_LABELS, roleCanAccess } from '@/lib/rbac';
+import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import {
   ADMIN_CACHE_KEYS,
   fetchAdminJson,
@@ -11,11 +10,7 @@ import type { AdminOverviewPayload } from '../AdminProvider';
 
 type SidebarSectionId = 'operacion' | 'salon';
 
-export const ROLE_LABELS = {
-  owner: 'Dueña',
-  admin: 'Recepción',
-  specialist: 'Profesional',
-} as const;
+export const ROLE_LABELS = ADMIN_ROLE_LABELS;
 
 export type NavIconId =
   | 'overview'
@@ -48,11 +43,22 @@ export interface NavGroupConfig {
   items: NavItemConfig[];
 }
 
-export interface SidebarStaffRow {
-  id: string;
-  firstName: string;
-  todayCount: number;
-  href: string;
+export const ROUTES_WITH_OWN_PRIMARY_CTA: ReadonlySet<string> = new Set([
+  '/admin/caja',
+  '/admin/servicios',
+  '/admin/clientas',
+  '/admin/inventario',
+  '/admin/equipo',
+  '/admin/fidelizacion',
+  '/admin/disponibilidad',
+]);
+
+export type TopBarNewBookingVariant = 'primary' | 'secondary' | 'hidden';
+
+export function getTopBarNewBookingVariant(pathname: string): TopBarNewBookingVariant {
+  if (pathname === '/admin/citas') return 'hidden';
+  if (ROUTES_WITH_OWN_PRIMARY_CTA.has(pathname)) return 'secondary';
+  return 'primary';
 }
 
 export function cleanDisplayName(fullName: string): string {
@@ -77,9 +83,9 @@ export function getBookingCopyUrl(appUrl: string): string {
 
 export function buildPrimaryNavGroups(data: AdminOverviewPayload): NavGroupConfig[] {
   const role = data.session.user.role;
-  const whatsappBadgeCount =
-    (data.whatsappInboxSummary?.unreadCount ?? 0) +
-    (data.whatsappInboxSummary?.failedCount ?? 0);
+  const whatsappBadgeCount = selectWhatsAppAttentionCounts(
+    data.whatsappInboxSummary,
+  ).totalAttentionCount;
   const rawGroups: Array<{
     id: SidebarSectionId;
     title: string;
@@ -240,31 +246,6 @@ export function buildFooterNavItems(data: AdminOverviewPayload): NavItemConfig[]
     .map(({ visible: _visible, ...item }) => item);
 }
 
-export function buildSidebarStaffRows(data: AdminOverviewPayload): SidebarStaffRow[] {
-  if (data.session.user.role === 'specialist') return [];
-  const tz = data.settings.timezone || 'America/Mexico_City';
-  const todayKey = data.serverTodayKey || getDateKeyInTimezone(new Date(data.serverNowIso), tz);
-  const todayCounts = new Map<string, number>();
-
-  for (const booking of data.bookings) {
-    if (booking.status === 'canceled') continue;
-    if (getDateKeyInTimezone(new Date(booking.startAt), tz) === todayKey) {
-      todayCounts.set(booking.staffId, (todayCounts.get(booking.staffId) ?? 0) + 1);
-    }
-  }
-
-  return data.staff
-    .filter((member) => member.isActive)
-    .toSorted((a, b) => a.displayOrder - b.displayOrder)
-    .slice(0, 6)
-    .map((member) => ({
-      id: member.id,
-      firstName: member.name.trim().split(/\s+/)[0] || member.name,
-      todayCount: todayCounts.get(member.id) ?? 0,
-      href: agendaHref({ staff: member.id }),
-    }));
-}
-
 export function prefetchAdminRoute(
   routeId: string,
   href: string,
@@ -276,8 +257,8 @@ export function prefetchAdminRoute(
   routerPrefetch(href);
 
   if (routeId === 'overview' || routeId === 'bookings') {
-    void prefetchAdminData(ADMIN_CACHE_KEYS.overview, (signal) =>
-      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    void prefetchAdminData(ADMIN_CACHE_KEYS.overviewLite, (signal) =>
+      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, signal),
     );
     return;
   }
@@ -287,16 +268,16 @@ export function prefetchAdminRoute(
     return;
   }
 
-  if (routeId === 'clients' && roleCanAccess(currentRole, 'clients')) {
-    void prefetchAdminData(ADMIN_CACHE_KEYS.clients, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.clients, signal),
+  if (routeId === 'cash' && roleCanAccess(currentRole, 'cash')) {
+    void prefetchAdminData(ADMIN_CACHE_KEYS.cash, (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.cash, signal),
     );
     return;
   }
 
-  if (routeId === 'cash' && roleCanAccess(currentRole, 'cash')) {
-    void prefetchAdminData(ADMIN_CACHE_KEYS.overview, (signal) =>
-      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+  if (routeId === 'inventory' && roleCanAccess(currentRole, 'inventory')) {
+    void prefetchAdminData(ADMIN_CACHE_KEYS.inventory, (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.inventory, signal),
     );
     return;
   }
@@ -305,28 +286,33 @@ export function prefetchAdminRoute(
     void prefetchAdminData(ADMIN_CACHE_KEYS.reports('month'), (signal) =>
       fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.reports('month'), signal),
     );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.reports('week'), (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.reports('week'), signal),
-    );
     return;
   }
 
   if (routeId === 'loyalty' && roleCanAccess(currentRole, 'loyalty')) {
-    void prefetchAdminData(ADMIN_CACHE_KEYS.overview, (signal) =>
-      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    void prefetchAdminData(ADMIN_CACHE_KEYS.domain('loyalty'), (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.domain('loyalty'), signal),
     );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.packages, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.packages, signal),
-    );
-    void prefetchAdminData(ADMIN_CACHE_KEYS.campaigns, (signal) =>
-      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.campaigns, signal),
+    return;
+  }
+
+  if (routeId === 'brand' && roleCanAccess(currentRole, 'brand')) {
+    void prefetchAdminData(ADMIN_CACHE_KEYS.domain('brand'), (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.domain('brand'), signal),
     );
     return;
   }
 
   if (routeId === 'settings' && roleCanAccess(currentRole, 'settings')) {
-    void prefetchAdminData(ADMIN_CACHE_KEYS.overview, (signal) =>
-      fetchAdminJson<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, signal),
+    void prefetchAdminData(ADMIN_CACHE_KEYS.domain('settings'), (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.domain('settings'), signal),
+    );
+    return;
+  }
+
+  if (routeId === 'integrations' && roleCanAccess(currentRole, 'integrations')) {
+    void prefetchAdminData(ADMIN_CACHE_KEYS.domain('integrations'), (signal) =>
+      fetchAdminJson<unknown>(ADMIN_CACHE_KEYS.domain('integrations'), signal),
     );
   }
 }

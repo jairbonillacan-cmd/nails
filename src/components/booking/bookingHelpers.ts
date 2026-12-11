@@ -6,17 +6,12 @@ import {
 } from '@/lib/availability/weekly-hours';
 import { resolveSafeHttpsHref } from '@/lib/contracts';
 import type { DerivedVisitHours } from '@/lib/landing-config';
-import {
-  formatCurrency,
-  formatDateLongInTimezone,
-  formatDuration,
-} from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import type {
   PublicServiceDTO,
   PublicSettingsDTO,
   PublicStaffDTO,
 } from '@/lib/public-dto';
-import type { ServiceAddon } from '@/lib/types';
 
 const CLIENT_EMAIL_RE =
   /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
@@ -270,55 +265,6 @@ export function hasConfiguredDeposit(
 ): boolean {
   if (settings.paymentMode === 'none') return false;
   return Boolean(settings.depositClabe.trim() || depositAmountCents > 0);
-}
-
-export function buildInstagramDmSummary(input: {
-  settings: PublicSettingsDTO;
-  primaryService: PublicServiceDTO | undefined;
-  extraServices: readonly PublicServiceDTO[];
-  addons: readonly ServiceAddon[];
-  slot: AvailableSlot | null;
-  timeFormat: '12h' | '24h';
-  totalDurationMinutes: number;
-  depositAmountCents: number;
-  clientName: string;
-  clientInstagram: string;
-}): string {
-  const handle = normalizeInstagramHandle(input.settings.instagramHandle);
-  const serviceNames = [
-    input.primaryService?.name,
-    ...input.extraServices.map((srv) => srv.name),
-  ].filter((name): name is string => Boolean(name));
-  const addonNames = input.addons.map((addon) => addon.name);
-  const dateText = input.slot
-    ? formatDateLongInTimezone(input.slot.startAt, input.settings.timezone)
-    : 'Por confirmar';
-  const timeText = input.slot
-    ? input.timeFormat === '24h'
-      ? input.slot.localTime24
-      : input.slot.localTime12
-    : '';
-  const effectiveDepositCents =
-    input.depositAmountCents > 0
-      ? input.depositAmountCents
-      : (input.settings.depositAmountCents ?? 0);
-  const depositSuffix =
-    effectiveDepositCents > 0
-      ? ` (${formatCurrency(effectiveDepositCents, input.settings.currency)})`
-      : '';
-
-  const lines = [
-    `Hola ${handle}, envío mi comprobante de anticipo${depositSuffix} para confirmar mi cita en ${input.settings.name}:`,
-    `- Servicios: ${serviceNames.join(' + ') || 'Cita de uñas'}`,
-    ...(addonNames.length > 0 ? [`- Extras: ${addonNames.join(', ')}`] : []),
-    `- Fecha y hora: ${dateText}${timeText ? ` · ${timeText}` : ''} (aprox. ${formatDuration(input.totalDurationMinutes)})`,
-    ...(input.slot ? [`- Profesional: ${input.slot.staffName}`] : []),
-    ...(input.clientName.trim() ? [`- Clienta: ${input.clientName.trim()}`] : []),
-    ...(input.clientInstagram.trim()
-      ? [`- Instagram: ${normalizeInstagramHandle(input.clientInstagram, '')}`]
-      : []),
-  ];
-  return lines.join('\n');
 }
 
 export function formatFileSize(bytes: number): string {

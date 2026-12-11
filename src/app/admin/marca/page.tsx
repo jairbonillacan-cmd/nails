@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
@@ -18,6 +18,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
+import { roleCanAccess } from '@/lib/rbac';
 import {
   formatSalonWeeklyHours,
   salonWeeklyHours,
@@ -43,12 +44,18 @@ import { useSalonAppearance } from '@/components/SalonThemeProvider';
 import {
   ajustesHref,
   fidelizacionHref,
+  integracionesHref,
   marcaHref,
   parseMarcaParams,
   type MarcaLinkParams,
 } from '@/lib/admin-links';
 import { checkThemeAccentContrast } from '@/lib/contrast';
-import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
+import {
+  ADMIN_CACHE_KEYS,
+  fetchAdminJson,
+  invalidateAdminDomain,
+  useAdminCachedQuery,
+} from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import {
@@ -56,7 +63,7 @@ import {
   useUnsavedChangesGuard,
 } from '@/lib/hooks/useUnsavedChangesGuard';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
-import type { SalonSettings } from '@/lib/types';
+import type { GalleryItem, SalonSettings } from '@/lib/types';
 
 const LandingGalleryFaqSection = dynamic(
   () =>
@@ -176,7 +183,7 @@ export default function AdminBrandPage() {
   );
   if (prevUrlTab !== urlTab) {
     setPrevUrlTab(urlTab);
-    if (!legacyRedirectHref && parsedParams.tab) {
+    if (!legacyRedirectHref) {
       setActiveTab(resolvePublicBrandTab(parsedParams.tab));
     }
   }
@@ -190,6 +197,19 @@ export default function AdminBrandPage() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const saveNotice = useEphemeralMessage(3500);
+
+  const canAccessBrand = Boolean(data && roleCanAccess(data.session.user.role, 'brand'));
+  const brandDomainKey = ADMIN_CACHE_KEYS.domain('brand');
+  const fetchBrandDomain = useCallback(
+    (signal: AbortSignal) =>
+      fetchAdminJson<{ gallery: GalleryItem[] }>(brandDomainKey, signal),
+    [brandDomainKey],
+  );
+  const brandDomainQuery = useAdminCachedQuery<{ gallery: GalleryItem[] }>(
+    canAccessBrand && !legacyRedirectHref ? brandDomainKey : null,
+    fetchBrandDomain,
+    { enabled: canAccessBrand && !legacyRedirectHref, staleTimeMs: 20_000 },
+  );
 
   const isBrandDirtyEarly = Boolean(
     data && !areSettingsEqual(draftOverride ?? data.settings, data.settings),
@@ -225,6 +245,7 @@ export default function AdminBrandPage() {
   const soundAlertsEnabled = draft.soundAlertsEnabled ?? true;
   const hasOwnerPin = Boolean(baseSettings.hasOwnerPin);
   const activeServices = data.services.filter((s) => s.isActive);
+  const galleryItems = brandDomainQuery.data?.gallery ?? data.gallery;
   const isDepositEnabled = draft.paymentMode !== 'none';
   const brandLogo = mode === 'dark' ? LANDING_ASSETS.logoWhite : LANDING_ASSETS.logoBlack;
 
@@ -302,7 +323,32 @@ export default function AdminBrandPage() {
               </Text>
             ) : undefined
           }
+          actions={
+            <>
+              <Button label="Ajustes" variant="ghost" size="sm" href={ajustesHref()} />
+              <Button label="Conexiones" variant="ghost" size="sm" href={integracionesHref()} />
+            </>
+          }
         />
+
+        {brandDomainQuery.error ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos cargar la galería"
+            description={brandDomainQuery.error.message}
+            endContent={
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="secondary"
+                size="sm"
+                onClick={() => void brandDomainQuery.revalidate()}
+              />
+            }
+          />
+        ) : null}
 
         <FilterPillBar<BrandEditorTab>
           ariaLabel="Secciones del editor de Mi página"
@@ -318,7 +364,7 @@ export default function AdminBrandPage() {
             {
               value: 'galeria',
               label: 'Galería y preguntas',
-              count: data.gallery.length,
+              count: galleryItems.length,
               icon: <Images size={14} aria-hidden="true" />,
             },
             {
@@ -349,7 +395,7 @@ export default function AdminBrandPage() {
                 {activeTab === 'galeria' ? (
                   <LandingGalleryFaqSection
                     draft={draft}
-                    gallery={data.gallery}
+                    gallery={galleryItems}
                     activeServices={activeServices}
                     onUpdateDraft={updateDraft}
                     onRefresh={async () => {

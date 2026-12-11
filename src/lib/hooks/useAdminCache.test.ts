@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { buildAdminOverviewPayload } from '@/lib/admin/overview-loader';
+import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 import {
   ADMIN_CACHE_KEYS,
   clearAdminCacheForTests,
   getAdminCacheSnapshot,
+  getAdminOverviewCacheSnapshot,
   invalidateAdminDomain,
   isAdminCacheStale,
   mutateAdminCache,
+  mutateAdminOverviewCache,
   type AdminCacheDomain,
 } from './useAdminCache';
 
@@ -90,6 +94,8 @@ describe('invalidateAdminDomain', () => {
       expectedCleared: [
         'bookingsExact',
         'bookingsRange',
+        'clientsExact',
+        'clientsInactive',
         'packages',
         'reportsMonth',
         'reportsWeek',
@@ -178,5 +184,40 @@ describe('invalidateAdminDomain', () => {
 
   it('omits the removed dead operations cache key', () => {
     expect('operations' in ADMIN_CACHE_KEYS).toBe(false);
+  });
+
+  it('targets overviewLite in mutateAdminOverviewCache and invalidates loyalty and inventory domains', async () => {
+    const overview = await buildAdminOverviewPayload(
+      {
+        user: {
+          id: 'cache-test-owner',
+          email: 'owner@example.test',
+          fullName: 'Karla Dueña',
+          role: 'owner',
+          staffMemberId: null,
+          isActive: true,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        isDemo: true,
+      },
+      { scope: 'lite' },
+    );
+    mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, overview);
+    expect(getAdminOverviewCacheSnapshot()?.serverTodayKey).toBe(overview.serverTodayKey);
+
+    mutateAdminOverviewCache((current) =>
+      current ? { ...current, serverTodayKey: '2099-01-01' } : current,
+    );
+    expect(
+      getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite)?.serverTodayKey,
+    ).toBe('2099-01-01');
+
+    const loyaltyKey = ADMIN_CACHE_KEYS.domain('loyalty');
+    const inventoryKey = ADMIN_CACHE_KEYS.inventory;
+    mutateAdminCache(loyaltyKey, { ok: true });
+    mutateAdminCache(inventoryKey, { ok: true });
+    invalidateAdminDomain('loyalty', 'inventory');
+    expect(isAdminCacheStale(loyaltyKey, 60_000)).toBe(true);
+    expect(isAdminCacheStale(inventoryKey, 60_000)).toBe(true);
   });
 });

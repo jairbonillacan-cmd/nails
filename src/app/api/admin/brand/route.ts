@@ -115,23 +115,34 @@ export async function PATCH(request: NextRequest) {
       patch.depositAccountHolder = parsed.depositBeneficiary;
     }
 
+    const sanitizedLandingContent = landingContent ? { ...landingContent } : undefined;
+    const [persistedLogoUrl, persistedCoverImageUrl, persistedHeroDesktopUrl, persistedHeroMobileUrl] =
+      await Promise.all([
+        parsed.logoUrl !== undefined
+          ? persistBrandMediaField(parsed.logoUrl)
+          : Promise.resolve(undefined),
+        parsed.coverImageUrl !== undefined
+          ? persistBrandMediaField(parsed.coverImageUrl)
+          : Promise.resolve(undefined),
+        sanitizedLandingContent && sanitizedLandingContent.heroImageDesktopUrl !== undefined
+          ? persistBrandMediaField(sanitizedLandingContent.heroImageDesktopUrl)
+          : Promise.resolve(undefined),
+        sanitizedLandingContent && sanitizedLandingContent.heroImageMobileUrl !== undefined
+          ? persistBrandMediaField(sanitizedLandingContent.heroImageMobileUrl)
+          : Promise.resolve(undefined),
+      ]);
+
     if (parsed.logoUrl !== undefined) {
-      patch.logoUrl = await persistBrandMediaField(parsed.logoUrl);
+      patch.logoUrl = persistedLogoUrl;
     }
     if (parsed.coverImageUrl !== undefined) {
-      patch.coverImageUrl = await persistBrandMediaField(parsed.coverImageUrl);
+      patch.coverImageUrl = persistedCoverImageUrl;
     }
-
-    const sanitizedLandingContent = landingContent ? { ...landingContent } : undefined;
     if (sanitizedLandingContent && sanitizedLandingContent.heroImageDesktopUrl !== undefined) {
-      sanitizedLandingContent.heroImageDesktopUrl = await persistBrandMediaField(
-        sanitizedLandingContent.heroImageDesktopUrl,
-      );
+      sanitizedLandingContent.heroImageDesktopUrl = persistedHeroDesktopUrl;
     }
     if (sanitizedLandingContent && sanitizedLandingContent.heroImageMobileUrl !== undefined) {
-      sanitizedLandingContent.heroImageMobileUrl = await persistBrandMediaField(
-        sanitizedLandingContent.heroImageMobileUrl,
-      );
+      sanitizedLandingContent.heroImageMobileUrl = persistedHeroMobileUrl;
     }
 
     const settings = await updateSalonSettings({

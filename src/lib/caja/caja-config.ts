@@ -15,7 +15,7 @@ export const DEFAULT_CAJA_CONFIG: CajaConfig = {
   openingFloatCents: 0,
   expenseCategories: [...DEFAULT_CAJA_EXPENSE_CATEGORIES],
   retailCommissionPercent: DEFAULT_RETAIL_COMMISSION_PERCENT,
-  defaultPeriod: 'all',
+  defaultPeriod: 'today',
   closeSummary: {
     includeStaffBreakdown: true,
     includeTips: true,

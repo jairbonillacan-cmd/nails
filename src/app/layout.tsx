@@ -1,4 +1,5 @@
 import { cache, Suspense } from 'react';
+import { cookies } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
@@ -6,10 +7,12 @@ import { isSiteNoIndexEnabled } from '@/lib/env';
 import { getCachedPublicSettings } from '@/lib/public/bootstrap';
 import { getSiteMetadataBase } from '@/lib/seo/site-url';
 import {
+  ADMIN_THEME_MODE_COOKIE,
   DEFAULT_BRAND_ACCENT_DARK,
   DEFAULT_BRAND_ACCENT_LIGHT,
   MONOCHROME_INK,
 } from '@/lib/theme-presets';
+import type { ThemeModePreference } from '@/lib/types';
 import { SalonThemeProvider } from '@/components/SalonThemeProvider';
 import { PwaOfflineBootstrap } from '@/components/PwaOfflineBootstrap';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
@@ -161,8 +164,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const publicSettings = await getLayoutSettings();
+  const [publicSettings, cookieStore] = await Promise.all([
+    getLayoutSettings(),
+    cookies(),
+  ]);
   const initialThemeName = resolveInitialThemeName(publicSettings);
+  const rawThemeCookie = cookieStore.get(ADMIN_THEME_MODE_COOKIE)?.value;
+  const initialThemeMode: ThemeModePreference =
+    rawThemeCookie === 'dark' || rawThemeCookie === 'light' || rawThemeCookie === 'system'
+      ? rawThemeCookie
+      : 'light';
 
   return (
     <html
@@ -182,7 +193,10 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <SalonThemeProvider initialSettings={publicSettings}>
+        <SalonThemeProvider
+          initialSettings={publicSettings}
+          initialThemeMode={initialThemeMode}
+        >
           <Suspense fallback={null}>
             <RouteProgressBar />
           </Suspense>

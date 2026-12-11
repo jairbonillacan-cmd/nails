@@ -9,6 +9,7 @@ import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import { whatsappHref } from '@/lib/admin-links';
+import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { WhatsAppInboxSummaryDTO } from '@/lib/contracts';
 import type { RuntimeIntegrationStatus } from '@/lib/env';
 import type { WhatsAppMonthlyUsageSummary } from '@/lib/types';
@@ -27,8 +28,7 @@ export function WhatsAppSection({
   inboxSummary,
 }: WhatsAppSectionProps) {
   const remaining = Math.max(0, whatsappUsage.quotaLimit - whatsappUsage.sentCount);
-  const unreadCount = inboxSummary?.unreadCount ?? 0;
-  const failedRemindersCount = inboxSummary?.failedRemindersCount ?? 0;
+  const { unreadCount, totalFailedCount } = selectWhatsAppAttentionCounts(inboxSummary);
 
   return (
     <SurfaceCard
@@ -125,11 +125,11 @@ export function WhatsAppSection({
             </Text>
             <HStack justify="start">
               <StatusTag
-                tone={failedRemindersCount > 0 ? 'danger' : 'success'}
+                tone={totalFailedCount > 0 ? 'danger' : 'success'}
                 hasTabularNumbers
                 label={
-                  failedRemindersCount > 0
-                    ? `${failedRemindersCount} sin enviar`
+                  totalFailedCount > 0
+                    ? `${totalFailedCount} sin enviar`
                     : 'Sin fallos'
                 }
               />

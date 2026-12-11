@@ -80,7 +80,7 @@ export function SpecialistProfileDialog({
         if (!isOpen) onClose();
       }}
       aria-labelledby="lk-team-dialog-title"
-      width="min(42.5rem, 94vw)"
+      width="min(54rem, 92vw)"
       maxHeight="88dvh"
       padding={0}
     >
@@ -142,9 +142,29 @@ export function SpecialistProfileDialog({
 
         <VStack gap={4} className="lk-profile-body">
           {tab === 'perfil' ? (
-            <VStack key="perfil" gap={4} className="fx-step-in">
-              {memberBio ? <Text textWrap="pretty">{memberBio}</Text> : null}
-              <VStack gap={2} padding={5} className="lk-profile-card">
+            <VStack key="perfil" gap={4} className="lk-profile-overview fx-step-in">
+              <VStack gap={3} className="lk-profile-bio-col">
+                {memberBio ? <Text textWrap="pretty">{memberBio}</Text> : null}
+                <HStack gap={2} wrap="wrap">
+                  <Button
+                    type="button"
+                    label="Ver servicios"
+                    variant="secondary"
+                    size="md"
+                    className="fx-press"
+                    onClick={() => setTab('servicios')}
+                  />
+                  <Button
+                    type="button"
+                    label="Ver portafolio"
+                    variant="secondary"
+                    size="md"
+                    className="fx-press"
+                    onClick={() => setTab('portafolio')}
+                  />
+                </HStack>
+              </VStack>
+              <VStack gap={2} padding={4} className="lk-profile-card">
                 <HStack justify="between" gap={4} wrap="wrap">
                   <Text color="secondary">Turnos</Text>
                   <Text weight="medium" hasTabularNumbers>
@@ -164,24 +184,6 @@ export function SpecialistProfileDialog({
                   </HStack>
                 ) : null}
               </VStack>
-              <HStack gap={2} wrap="wrap">
-                <Button
-                  type="button"
-                  label="Ver servicios"
-                  variant="secondary"
-                  size="md"
-                  className="fx-press"
-                  onClick={() => setTab('servicios')}
-                />
-                <Button
-                  type="button"
-                  label="Ver portafolio"
-                  variant="secondary"
-                  size="md"
-                  className="fx-press"
-                  onClick={() => setTab('portafolio')}
-                />
-              </HStack>
             </VStack>
           ) : null}
 
@@ -238,7 +240,7 @@ export function SpecialistProfileDialog({
 
           {tab === 'portafolio' ? (
             <VStack key="portafolio" gap={3} className="fx-step-in" width="100%">
-              <Grid columns={3} gap={2} className="fx-stagger">
+              <Grid columns={{ minWidth: 130, max: 4 }} gap={2} className="lk-profile-portfolio-grid fx-stagger">
                 {portfolioItems.map((item) =>
                   mode === 'landing' ? (
                     <NextLink

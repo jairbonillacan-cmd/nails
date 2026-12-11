@@ -2,19 +2,16 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { ConfirmActionDialog } from '@/components/ui/ConfirmActionDialog';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
-import { StatusTag } from '@/components/ui/StatusTag';
 import { equipoHref } from '@/lib/admin-links';
-import { formatDateShortInTimezone, getDateKeyInTimezone } from '@/lib/format';
+import { getDateKeyInTimezone } from '@/lib/format';
 import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import { useCurrentClockTick } from '@/lib/hooks/useCurrentClockTick';
-import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import { useScheduleDrag, type ScheduleDragProposal } from '@/lib/hooks/useScheduleDrag';
 import type {
   AvailabilitySchedule,
@@ -34,9 +31,7 @@ import {
   buildZonedIsoForDateAndMinutes,
   CALENDAR_END_MIN,
   CALENDAR_START_MIN,
-  formatCompactWeekRange,
   groupScheduleItemsByKey,
-  shiftDateKey,
 } from './scheduleGridGeometry';
 import { ScheduleDayView, type TriggerEmptySlotInput } from './ScheduleDayView';
 import type { ScheduleSharedViewContext } from './ScheduleEventCard';
@@ -71,8 +66,6 @@ interface VisualScheduleGridProps {
   busyBookingId?: string | null;
   busyStatus?: BookingStatus | null;
   reschedulingBookingId?: string | null;
-  hideInternalToolbar?: boolean;
-  onChangeDate: (nextDateKey: string) => void;
   onJumpToDay: (nextDateKey: string) => void;
   onOpenNewForStaff: (staffId: string, preferredDateKey?: string, preferredStartAt?: string) => void;
   onSelectEmptySlot?: (slot: CalendarEmptySlotSelection) => void;
@@ -108,8 +101,6 @@ export function VisualScheduleGrid({
   busyBookingId = null,
   busyStatus = null,
   reschedulingBookingId = null,
-  hideInternalToolbar = false,
-  onChangeDate,
   onJumpToDay,
   onOpenNewForStaff,
   onSelectEmptySlot,
@@ -119,7 +110,6 @@ export function VisualScheduleGrid({
   onOpenCheckout,
 }: VisualScheduleGridProps) {
   const [pendingProposal, setPendingProposal] = useState<ScheduleDragProposal | null>(null);
-  const isNarrow = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
   const hideTouchResizeHandles = useIsNarrowScreen('(max-width: 47.5rem), (pointer: coarse)');
   const nowMs = useCurrentClockTick(serverNowIso);
 
@@ -209,51 +199,9 @@ export function VisualScheduleGrid({
   const proposalCopy = pendingProposal
     ? buildScheduleDragProposalCopy(pendingProposal, activeStaff, timezone)
     : null;
-  const formattedDay = formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone);
-  const formattedWeekRange = isNarrow
-    ? formatCompactWeekRange(dateKey, timezone)
-    : `${formattedDay} – ${formatDateShortInTimezone(`${shiftDateKey(dateKey, 6)}T18:00:00Z`, timezone)}`;
-  const visibleCount =
-    rangeMode === 'week'
-      ? weekDays.reduce((sum, day) => sum + day.items.length, 0)
-      : dayBookings.length;
 
   return (
     <VStack gap={2} className="ad-cal-shell">
-      {!hideInternalToolbar ? (
-        <HStack className="ad-cal-bar" justify="between" align="center" wrap="wrap" gap={2}>
-          <HStack gap={2} align="center" wrap="wrap">
-            <HStack gap={1.5} align="center">
-              <Button
-                type="button"
-                label={rangeMode === 'week' ? 'Semana anterior' : 'Día anterior'}
-                isIconOnly
-                size="sm"
-                variant="secondary"
-                icon={<ChevronLeft size={15} aria-hidden="true" />}
-                onClick={() => onChangeDate(shiftDateKey(dateKey, rangeMode === 'week' ? -7 : -1))}
-              />
-              <Heading level={2} className="lk-serif ad-cal-heading">
-                {rangeMode === 'week' ? formattedWeekRange : formattedDay}
-              </Heading>
-              <Button
-                type="button"
-                label={rangeMode === 'week' ? 'Semana siguiente' : 'Día siguiente'}
-                isIconOnly
-                size="sm"
-                variant="secondary"
-                icon={<ChevronRight size={15} aria-hidden="true" />}
-                onClick={() => onChangeDate(shiftDateKey(dateKey, rangeMode === 'week' ? 7 : 1))}
-              />
-            </HStack>
-            {dateKey !== todayKey ? (
-              <Button type="button" label="Hoy" size="sm" variant="ghost" onClick={() => onChangeDate(todayKey)} />
-            ) : null}
-          </HStack>
-          <StatusTag tone="neutral" hasTabularNumbers label={`${visibleCount} ${visibleCount === 1 ? 'cita' : 'citas'}`} />
-        </HStack>
-      ) : null}
-
       <VStack key={`${rangeMode}-${dateKey}`} className="ad-cal-scroll" gap={0}>
         {rangeMode === 'day' ? (
           <ScheduleDayView

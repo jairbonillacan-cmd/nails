@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -18,7 +19,7 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
-import { agendaHref } from '@/lib/admin-links';
+import { agendaHref, clientasHref, whatsappHref } from '@/lib/admin-links';
 import {
   formatCurrency,
   formatDateShortInTimezone,
@@ -62,6 +63,7 @@ interface CajaSummaryTabProps {
   currency: 'MXN' | 'USD';
   canRecordCash: boolean;
   canViewClients?: boolean;
+  canOpenWhatsApp?: boolean;
   deletingEntryId: string | null;
   highlightUncollected: boolean;
   onChangePeriod: (next: CajaPeriod) => void;
@@ -108,6 +110,7 @@ export function CajaSummaryTab({
   currency,
   canRecordCash,
   canViewClients = false,
+  canOpenWhatsApp = false,
   deletingEntryId,
   highlightUncollected,
   onChangePeriod,
@@ -118,7 +121,10 @@ export function CajaSummaryTab({
   onEditCashEntry,
   onRequestDeleteCashEntry,
 }: CajaSummaryTabProps) {
-  const visibleUncollected = filterUncollectedBookings(uncollectedBookings, searchQuery);
+  const visibleUncollected = useMemo(
+    () => filterUncollectedBookings(uncollectedBookings, searchQuery),
+    [uncollectedBookings, searchQuery],
+  );
   const isUncollectedFiltered = visibleUncollected.length !== uncollectedBookings.length;
   return (
     <VStack gap={4}>
@@ -150,7 +156,16 @@ export function CajaSummaryTab({
                 key={row.bookingId}
                 title={
                   <HStack gap={2} align="center" wrap="wrap">
-                    <Text weight="semibold">{row.clientName}</Text>
+                    {canViewClients ? (
+                      <Link
+                        href={clientasHref({ clientId: row.clientId, q: row.clientPhone })}
+                        weight="semibold"
+                      >
+                        {row.clientName}
+                      </Link>
+                    ) : (
+                      <Text weight="semibold">{row.clientName}</Text>
+                    )}
                     <StatusTag
                       tone="warning"
                       label={row.status === 'completed' ? 'Terminada sin cobro' : 'Pasada sin cerrar'}
@@ -163,6 +178,26 @@ export function CajaSummaryTab({
                     <Text type="supporting" color="secondary" hasTabularNumbers>
                       {formatPhoneDisplay(row.clientPhone)}
                     </Text>
+                    {canOpenWhatsApp ? (
+                      <Link
+                        href={whatsappHref({
+                          phone: row.clientPhone,
+                          bookingId: row.bookingId,
+                        })}
+                        type="supporting"
+                      >
+                        Abrir WhatsApp
+                      </Link>
+                    ) : null}
+                    <Link
+                      href={agendaHref({
+                        bookingId: row.bookingId,
+                        date: getDateKeyInTimezone(new Date(row.startAt), tz),
+                      })}
+                      type="supporting"
+                    >
+                      Ver cita
+                    </Link>
                     {row.clientInstagram ? (
                       <Link
                         href={formatInstagramUrl(row.clientInstagram)}

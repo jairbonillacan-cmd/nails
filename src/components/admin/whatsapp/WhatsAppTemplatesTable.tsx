@@ -394,7 +394,7 @@ export function WhatsAppTemplatesTable({
           if (!open) setPreviewRow(null);
         }}
         purpose="info"
-        width="min(32rem, 94vw)"
+        width="min(44rem, 94vw)"
         maxHeight="min(88dvh, calc(100dvh - 2rem))"
         padding={5}
       >
@@ -503,7 +503,7 @@ export function WhatsAppTemplatesTable({
         }}
         title="Código técnico del mensaje"
         subtitle="Cámbialo solo si soporte te indicó un código distinto en tu cuenta de WhatsApp Business."
-        width="min(30rem, 94vw)"
+        width="min(42rem, 94vw)"
         submitFooter={{
           formId: 'whatsapp-template-code-form',
           submitLabel: 'Guardar código',

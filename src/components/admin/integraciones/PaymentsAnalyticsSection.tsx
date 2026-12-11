@@ -41,6 +41,7 @@ interface PaymentsAnalyticsSectionProps {
   depositLabel: string;
   canAccessSettings: boolean;
   initialOpenMore?: boolean;
+  focusTargetId?: string | null;
   mercadoPagoConfigured: boolean;
   twilioSmsConfigured: boolean;
   timezone: string;
@@ -49,7 +50,7 @@ interface PaymentsAnalyticsSectionProps {
   workflows: NotificationWorkflow[];
   notifications: ScheduledNotification[];
   savingSettings: boolean;
-  onSaveSettingsPatch: (patch: Record<string, unknown>) => void;
+  onSaveSettingsPatch: (patch: Record<string, unknown>) => Promise<boolean>;
   onToggleSmsChannel: (
     workflowId: string,
     currentChannels: NotificationChannel[],
@@ -72,6 +73,7 @@ export function PaymentsAnalyticsSection({
   depositLabel,
   canAccessSettings,
   initialOpenMore = false,
+  focusTargetId = null,
   mercadoPagoConfigured,
   twilioSmsConfigured,
   timezone,
@@ -191,6 +193,7 @@ export function PaymentsAnalyticsSection({
         {hasOpenedMore ? (
           <TechnicalSettingsSection
             settings={settings}
+            focusTargetId={focusTargetId}
             twilioSmsConfigured={twilioSmsConfigured}
             timezone={timezone}
             googleCalendarTechUrl={googleCalendarTechUrl}

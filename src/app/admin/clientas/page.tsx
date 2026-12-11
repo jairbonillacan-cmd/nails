@@ -79,13 +79,6 @@ function resolveLegacyClientasRedirect(
     return fidelizacionHref({ tab: 'campanas', ...(q ? { q } : {}) });
   }
   if (
-    parsedTab === 'paquetes' ||
-    cleaned === 'paquetes' ||
-    cleaned === 'packages'
-  ) {
-    return fidelizacionHref({ tab: 'paquetes', ...(q ? { q } : {}) });
-  }
-  if (
     cleaned === 'fidelidad' ||
     cleaned === 'fidelizacion' ||
     cleaned === 'sellos' ||
@@ -96,12 +89,19 @@ function resolveLegacyClientasRedirect(
   ) {
     return fidelizacionHref({ tab: 'sellos', ...(q ? { q } : {}) });
   }
+  if (
+    parsedTab === 'paquetes' ||
+    cleaned === 'paquetes' ||
+    cleaned === 'packages'
+  ) {
+    return fidelizacionHref({ tab: 'paquetes', ...(q ? { q } : {}) });
+  }
   return null;
 }
 
 export default function AdminClientsPage() {
   const router = useRouter();
-  const { data: providerData, bookingEventSeq, refresh } = useAdminData();
+  const { data: providerData, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseClientasParams(searchParams);
   const legacyRedirectHref = resolveLegacyClientasRedirect(
@@ -138,14 +138,9 @@ export default function AdminClientsPage() {
     returningClients,
     packagesByClientId,
     packagesSupported,
+    packagesError,
     reloadPackages,
-  } = useClientasData(
-    providerData,
-    bookingEventSeq,
-    null,
-    parsedParams.q ?? '',
-    Boolean(selected || parsedParams.clientId),
-  );
+  } = useClientasData(providerData, parsedParams.q ?? '');
 
   const urlClientId = parsedParams.clientId ?? '';
   const matchedUrlClient = useMemo(
@@ -291,6 +286,13 @@ export default function AdminClientsPage() {
   const handleQueryChange = (nextQuery: string) => {
     setQuery(nextQuery);
     syncDirectoryUrl({ q: nextQuery });
+  };
+
+  const handleResetFilters = () => {
+    setQuery('');
+    setDirectoryFilter('all');
+    setDirectorySort('alpha');
+    syncDirectoryUrl({ q: '', filter: 'all' });
   };
 
   const clientKpiItems: MetricTileItem[] = [
@@ -481,6 +483,25 @@ export default function AdminClientsPage() {
           }
         />
 
+        {packagesError ? (
+          <Banner
+            collapsible={false}
+            status="error"
+            role="alert"
+            title="No pudimos cargar los paquetes de clientas"
+            description={packagesError}
+            endContent={
+              <Button
+                type="button"
+                label="Reintentar"
+                variant="secondary"
+                size="sm"
+                onClick={reloadPackages}
+              />
+            }
+          />
+        ) : null}
+
         {bannerMsg ? (
           <Banner
             status={bannerMsg.status}
@@ -518,6 +539,7 @@ export default function AdminClientsPage() {
           onFilterChange={handleFilterChange}
           sort={directorySort}
           onSortChange={setDirectorySort}
+          onResetFilters={handleResetFilters}
           clients={filteredClients}
           metricsByClientId={metricsByClientId}
           loyaltyByClientId={loyaltyByClientId}

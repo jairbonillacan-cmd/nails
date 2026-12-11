@@ -24,7 +24,6 @@ import {
   filterSplitDetails,
   formatCashCloseWhatsAppSummary,
   formatExpiryDateInput,
-  getCajaPeriodStartKey,
   isCashEntryEditable,
   isIsoInCajaPeriod,
   validateCouponEditorInput,
@@ -86,12 +85,7 @@ function makeCoupon(overrides: Partial<Coupon>): Coupon {
 }
 
 describe('cajaMetrics period filtering & summaries', () => {
-  it('computes start keys and period labels accurately across periods', () => {
-    expect(getCajaPeriodStartKey(TODAY_KEY, 'today')).toBe('2026-11-27');
-    expect(getCajaPeriodStartKey(TODAY_KEY, '7d')).toBe('2026-11-21');
-    expect(getCajaPeriodStartKey(TODAY_KEY, 'month')).toBe('2026-11-01');
-    expect(getCajaPeriodStartKey(TODAY_KEY, 'all')).toBeNull();
-
+  it('computes period labels accurately across periods', () => {
     expect(cajaPeriodLabel('today')).toBe('Hoy');
     expect(cajaPeriodLabel('7d')).toBe('Últimos 7 días');
     expect(cajaPeriodLabel('month')).toBe('Este mes');

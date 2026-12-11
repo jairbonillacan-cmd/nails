@@ -116,7 +116,6 @@ export {
 
 export {
   AdminOperationsPostSchema,
-  AdminWhatsAppActionSchema,
   PushSubscriptionDeleteSchema,
   PushSubscriptionInputSchema,
 } from './operations';

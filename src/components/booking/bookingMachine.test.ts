@@ -4,7 +4,6 @@ import type { AvailableSlot } from '@/lib/availability/engine';
 import { createInitialDemoDatabase } from '@/lib/demo-seed';
 import { toPublicServiceDTO, toPublicSettingsDTO } from '@/lib/public-dto';
 import {
-  buildInstagramDmSummary,
   formatFileSize,
   formatServicePrice,
   getStaffScheduleLabel,
@@ -668,38 +667,6 @@ describe('bookingHelpers', () => {
 
     const depositCents = resolveDepositAmountCents(settings, primary, [extra]);
     expect(depositCents).toBe(20000);
-
-    const summary = buildInstagramDmSummary({
-      settings,
-      primaryService: primary,
-      extraServices: [extra],
-      addons: [],
-      slot: SAMPLE_SLOT,
-      timeFormat: '12h',
-      totalDurationMinutes: primary.durationMinutes + extra.durationMinutes,
-      depositAmountCents: depositCents,
-      clientName: 'Sofía Ramírez',
-      clientInstagram: 'sofia.mx',
-    });
-    expect(summary).toContain('@laikona.nailsss');
-    expect(summary).toContain(primary.name);
-    expect(summary).toContain(extra.name);
-    expect(summary).toContain('Karla');
-    expect(summary).toContain('@sofia.mx');
-
-    const zeroDepositSummary = buildInstagramDmSummary({
-      settings: { ...settings, depositAmountCents: 0 },
-      primaryService: primary,
-      extraServices: [],
-      addons: [],
-      slot: SAMPLE_SLOT,
-      timeFormat: '12h',
-      totalDurationMinutes: primary.durationMinutes,
-      depositAmountCents: 0,
-      clientName: 'Sofía Ramírez',
-      clientInstagram: '',
-    });
-    expect(zeroDepositSummary).not.toContain('200');
   });
 
   it('formats file sizes and validates image MIME, size, and binary signatures before submit', async () => {

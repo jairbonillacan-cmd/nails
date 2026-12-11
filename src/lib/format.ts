@@ -245,11 +245,26 @@ export function buildWhatsAppLink(phoneE164: string, message: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
-export function slugify(input: string): string {
+export function normalizeSearchText(input: string): string {
   return input
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .trim();
+}
+
+export function formatInstagramDisplay(handle: string): string {
+  const clean = handle.trim().replace(/^@+/, '');
+  return clean ? `@${clean}` : '';
+}
+
+export function formatInstagramUrl(handle: string): string {
+  const clean = handle.trim().replace(/^@+/, '');
+  return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
+}
+
+export function slugify(input: string): string {
+  return normalizeSearchText(input)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
