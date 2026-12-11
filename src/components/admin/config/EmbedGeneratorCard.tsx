@@ -90,12 +90,19 @@ function buildWebsiteCode(params: {
     ? `position:fixed;right:1.25rem;bottom:1.25rem;z-index:9999;padding:0.75rem 1.25rem;border:0;border-radius:99rem;background:${safeAccent};color:white;font:600 0.9375rem/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 0.75rem 1.75rem rgba(0,0,0,0.22);`
     : `display:inline-flex;align-items:center;gap:0.5rem;padding:0.75rem 1.35rem;border:0;border-radius:99rem;background:${safeAccent};color:white;font:600 0.9375rem/1.2 system-ui,sans-serif;cursor:pointer;`;
 
+  const closeBtnId = isFloating ? 'laikona-float-close' : 'laikona-popup-close';
   return [
     `<button type="button" id="${btnId}" aria-haspopup="dialog" style="${btnStyle}">${safeLabel}</button>`,
-    `<dialog id="${dlgId}" style="width:min(100%,46rem);height:min(90vh,48rem);padding:0;border:0;border-radius:1rem;overflow:hidden;">`,
-    `  ${frameTag} src="${safeUrl}" title="Reservar en ${safeSalon}" style="width:100%;height:100%;border:0;">${frameClose}`,
+    `<dialog id="${dlgId}" closedby="any" style="width:min(100%,46rem);height:min(90dvh,48rem);padding:0;border:0;border-radius:1rem;overflow:hidden;">`,
+    `  <section style="display:flex;flex-direction:column;width:100%;height:100%;background:white;color:black;">`,
+    `    <header style="display:flex;align-items:center;justify-content:space-between;padding:0.375rem 0.5rem 0.375rem 1rem;border-bottom:0.0625rem solid rgba(0,0,0,0.12);font:600 0.875rem/1.2 system-ui,sans-serif;">`,
+    `      <strong>Reservar en ${safeSalon}</strong>`,
+    `      <button type="button" id="${closeBtnId}" aria-label="Cerrar" style="width:2.75rem;height:2.75rem;border:0;border-radius:99rem;background:transparent;color:inherit;font-size:1.25rem;line-height:1;cursor:pointer;">&times;</button>`,
+    `    </header>`,
+    `    ${frameTag} src="${safeUrl}" title="Reservar en ${safeSalon}" style="flex:1 1 auto;width:100%;height:100%;border:0;">${frameClose}`,
+    `  </section>`,
     `</dialog>`,
-    `<script>(function(){var b=document.getElementById('${btnId}'),d=document.getElementById('${dlgId}');if(!b||!d)return;b.addEventListener('click',function(){d.showModal();});d.addEventListener('click',function(e){if(e.target===d)d.close();});})();</script>`,
+    `<script>(function(){var b=document.getElementById('${btnId}'),d=document.getElementById('${dlgId}'),c=document.getElementById('${closeBtnId}');if(!b||!d)return;b.addEventListener('click',function(){d.showModal();});if(c){c.addEventListener('click',function(){d.close();});}d.addEventListener('click',function(e){if(e.target===d)d.close();});})();</script>`,
   ].join('\n');
 }
 

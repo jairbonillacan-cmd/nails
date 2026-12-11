@@ -19,7 +19,8 @@ import {
   isActiveBookingStatus,
   transitionBookingStatus,
 } from '../booking/state-machine';
-import { computeBookingBalance } from '../booking/balance';
+import { isManageLinkExpired } from '../cita/manage-link';
+import { computeBookingBalance, hasBookingProofSubmitted } from '../booking/balance';
 import {
   generateBookingCode,
   generateId,
@@ -176,6 +177,9 @@ import { countOutboxEventsByStatus, createSupabaseOutboxMethods } from './supaba
 import {
   isRecord,
   asString,
+  indexBookingAddonsByBookingId,
+  indexRulesByScheduleId,
+  indexStaffServicesByStaffId,
   mapLandingContent,
   mapSettingsRow,
   mapStaffRow,
@@ -531,15 +535,31 @@ function buildBookingClientPatch(
     clientBirthday?: string | null;
     normalizedInstagram: string | null;
     nowIso: string;
+    allowOverwrite: boolean;
   },
 ): Tables['clients']['Update'] {
+  if (params.allowOverwrite) {
+    const patch: Tables['clients']['Update'] = {
+      full_name: params.clientName.trim() || existing.full_name,
+      email: params.clientEmail?.trim() || existing.email,
+      birthday: params.clientBirthday || existing.birthday,
+      updated_at: params.nowIso,
+    };
+    if (params.normalizedInstagram) {
+      patch.instagram_handle = params.normalizedInstagram;
+    }
+    return patch;
+  }
   const patch: Tables['clients']['Update'] = {
-    full_name: params.clientName.trim() || existing.full_name,
-    email: params.clientEmail?.trim() || existing.email,
-    birthday: params.clientBirthday || existing.birthday,
     updated_at: params.nowIso,
   };
-  if (params.normalizedInstagram) {
+  if (!existing.email && params.clientEmail?.trim()) {
+    patch.email = params.clientEmail.trim();
+  }
+  if (!existing.birthday && params.clientBirthday) {
+    patch.birthday = params.clientBirthday;
+  }
+  if (!existing.instagram_handle && params.normalizedInstagram) {
     patch.instagram_handle = params.normalizedInstagram;
   }
   return patch;
@@ -760,6 +780,7 @@ type ValidatedBookingMediaField =
 function validateBookingMediaField(
   value: string | null | undefined,
   folder: 'inspo' | 'proofs',
+  allowInternalMediaPath = false,
 ): ValidatedBookingMediaField {
   const trimmed = value?.trim();
   if (!trimmed) return { kind: 'none' };
@@ -777,7 +798,7 @@ function validateBookingMediaField(
   if (folder === 'proofs' && isSafeExternalProofUrl(trimmed)) {
     return { kind: 'url', url: trimmed };
   }
-  if (isSafeInternalBookingMediaPath(trimmed, folder)) {
+  if (allowInternalMediaPath && isSafeInternalBookingMediaPath(trimmed, folder)) {
     return {
       kind: 'url',
       url: trimmed.startsWith('/api/media/') ? trimmed : `/api/media/${trimmed}`,
@@ -1596,9 +1617,9 @@ export function createSupabaseRepository(
       supabase.from('push_subscriptions').select('*'),
     ]);
 
-    const staffLinks = staffServicesRes.data ?? [];
-    const ruleRows = rulesRes.data ?? [];
-    const bookingAddonRows = bookingAddonsRes.data ?? [];
+    const staffLinks = indexStaffServicesByStaffId(staffServicesRes.data ?? []);
+    const ruleRows = indexRulesByScheduleId(rulesRes.data ?? []);
+    const bookingAddonRows = indexBookingAddonsByBookingId(bookingAddonsRes.data ?? []);
 
     return {
       settings: mapSettingsRow(settingsRes.data),
@@ -1697,6 +1718,7 @@ export function createSupabaseRepository(
             bundle.staff_services,
           ),
           clientRows: asBundleRows<Tables['clients']['Row']>(bundle.clients),
+          reviewRows: asBundleRows<Tables['booking_reviews']['Row']>(bundle.reviews),
           splitRows: asBundleRows<Tables['payment_splits']['Row']>(
             bundle.payment_splits,
           ),
@@ -1782,11 +1804,14 @@ export function createSupabaseRepository(
     const bookingIds = filteredRows.map((row) => row.id);
     const clientIds = Array.from(new Set(filteredRows.map((row) => row.client_id)));
 
-    const [clientsRes, addonsRes, splitsRes, cashRes] = await Promise.all([
+    const [clientsRes, addonsRes, reviewsRes, splitsRes, cashRes] = await Promise.all([
       supabase.from('clients').select('*').in('id', clientIds),
       bookingIds.length > 0
         ? supabase.from('booking_addons').select('*').in('booking_id', bookingIds)
         : Promise.resolve({ data: [] as Tables['booking_addons']['Row'][] }),
+      bookingIds.length > 0
+        ? supabase.from('booking_reviews').select('*').in('booking_id', bookingIds)
+        : Promise.resolve({ data: [] as Tables['booking_reviews']['Row'][] }),
       includePayments
         ? supabase.from('payment_splits').select('*').in('booking_id', bookingIds)
         : Promise.resolve({ data: [] as Tables['payment_splits']['Row'][] }),
@@ -1807,6 +1832,7 @@ export function createSupabaseRepository(
       staffRows: staffRes.data ?? [],
       staffServiceRows: staffServicesRes.data ?? [],
       clientRows: clientsRes.data ?? [],
+      reviewRows: reviewsRes.data ?? [],
       splitRows: splitsRes.data ?? [],
       cashRows: cashRes.data ?? [],
       includePayments,
@@ -1831,11 +1857,31 @@ export function createSupabaseRepository(
       .maybeSingle();
 
     if (existingRes.data) {
+      if (
+        existingRes.data.booking_id &&
+        input.bookingId &&
+        existingRes.data.booking_id !== input.bookingId
+      ) {
+        throw new PolicyError(
+          'INVALID_MEDIA_URL',
+          'Este archivo ya pertenece a otra cita. Sube una imagen nueva.',
+        );
+      }
+      if (
+        existingRes.data.client_id &&
+        input.clientId &&
+        existingRes.data.client_id !== input.clientId
+      ) {
+        throw new PolicyError(
+          'INVALID_MEDIA_URL',
+          'Este archivo pertenece a otra clienta. Sube una imagen nueva.',
+        );
+      }
       const patch: Tables['media_assets']['Update'] = {};
-      if (input.bookingId !== undefined && input.bookingId !== null) {
+      if (!existingRes.data.booking_id && input.bookingId !== undefined && input.bookingId !== null) {
         patch.booking_id = input.bookingId;
       }
-      if (input.clientId !== undefined && input.clientId !== null) {
+      if (!existingRes.data.client_id && input.clientId !== undefined && input.clientId !== null) {
         patch.client_id = input.clientId;
       }
       if (input.contentType) {
@@ -2063,10 +2109,13 @@ export function createSupabaseRepository(
         const reviewByBookingId = new Map(
           paramsHydrate.reviews.map((r) => [r.bookingId, r]),
         );
+        const addonsByBookingId = indexBookingAddonsByBookingId(
+          paramsHydrate.bookingAddonRows,
+        );
 
         return paramsHydrate.bookingRows
           .map((row) => {
-            const mapped = mapBookingRow(row, paramsHydrate.bookingAddonRows);
+            const mapped = mapBookingRow(row, addonsByBookingId);
             const service =
               servicesById.get(mapped.serviceId) ?? buildFallbackServiceForBooking(mapped);
             const staffMember =
@@ -2832,6 +2881,29 @@ export function createSupabaseRepository(
       const nowIso = new Date(nowMs).toISOString();
       const isSpecialist = params?.role === 'specialist';
       const staffMemberId = params?.staffMemberId ?? null;
+      if (isSpecialist && !staffMemberId) {
+        return {
+          workflows: [],
+          queue: [],
+          history: [],
+          outboxSummary: {
+            pendingCount: 0,
+            processingCount: 0,
+            failedCount: 0,
+            processedCount: 0,
+          },
+          metrics: {
+            pendingCount: 0,
+            sentCount: 0,
+            deliveredCount: 0,
+            readCount: 0,
+            failedCount: 0,
+            canceledCount: 0,
+            skippedCascadeCount: 0,
+            bookingsWithoutRemindersCount: 0,
+          },
+        };
+      }
 
       const [workflowsRes, notifsRes, servicesRes, staffRes, outboxSummary] =
         await Promise.all([
@@ -2943,6 +3015,20 @@ export function createSupabaseRepository(
         (staffRes.data ?? []).map((s) => [s.id, s.name]),
       );
 
+      const visible = notifications.filter((item) => {
+        if (!isSpecialist) return true;
+        if (!staffMemberId) return false;
+        if (item.bookingId) {
+          return bookingById.get(item.bookingId)?.staffId === staffMemberId;
+        }
+        if (item.clientId) {
+          return bookings.some(
+            (b) => b.clientId === item.clientId && b.staffId === staffMemberId,
+          );
+        }
+        return false;
+      });
+
       let pendingCount = 0;
       let sentCount = 0;
       let deliveredCount = 0;
@@ -2952,7 +3038,7 @@ export function createSupabaseRepository(
       let skippedCascadeCount = 0;
       const coveredBookingIds = new Set<string>();
 
-      for (const n of notifications) {
+      for (const n of visible) {
         if (n.status === 'pending') pendingCount += 1;
         else if (n.status === 'sent') {
           sentCount += 1;
@@ -2988,20 +3074,6 @@ export function createSupabaseRepository(
           Date.parse(b.startAt) > nowMs &&
           !coveredBookingIds.has(b.id),
       ).length;
-
-      const visible = notifications.filter((item) => {
-        if (!isSpecialist) return true;
-        if (!staffMemberId) return false;
-        if (item.bookingId) {
-          return bookingById.get(item.bookingId)?.staffId === staffMemberId;
-        }
-        if (item.clientId) {
-          return bookings.some(
-            (b) => b.clientId === item.clientId && b.staffId === staffMemberId,
-          );
-        }
-        return false;
-      });
 
       const toReminderItem = (item: ScheduledNotification): WhatsAppReminderItemDTO => {
         const booking = item.bookingId ? bookingById.get(item.bookingId) : undefined;
@@ -3885,7 +3957,7 @@ export function createSupabaseRepository(
       let bookingsQuery = supabase
         .from('bookings')
         .select(
-          'id, booking_code, service_id, staff_id, client_id, start_at, end_at, occupied_start_at, occupied_end_at, total_duration_minutes, subtotal_cents, discount_cents, total_price_cents, deposit_amount_cents, status, source, utm_source, utm_medium, utm_campaign, cancellation_reason, created_at, updated_at',
+          'id, booking_code, service_id, extra_service_ids, staff_id, client_id, start_at, end_at, occupied_start_at, occupied_end_at, total_duration_minutes, subtotal_cents, discount_cents, total_price_cents, deposit_amount_cents, status, source, utm_source, utm_medium, utm_campaign, cancellation_reason, created_at, updated_at',
         );
       if (scopeStaffId) bookingsQuery = bookingsQuery.eq('staff_id', scopeStaffId);
       if (bufferedToIso) bookingsQuery = bookingsQuery.lte('start_at', bufferedToIso);
@@ -4199,29 +4271,50 @@ export function createSupabaseRepository(
         conflictMessage: 'Ese horario acaba de ser apartado hace unos segundos.',
       });
 
-      await supabase.rpc('purge_expired_slot_holds');
-      await supabase
-        .from('slot_holds')
-        .delete()
-        .eq('session_token', params.sessionToken);
-
       const holdMinutes = settings.slotHoldMinutes || 5;
       const expiresAt = new Date(clock.nowMs() + holdMinutes * 60_000).toISOString();
       const heldRange = `[${slot.occupiedStartAt},${slot.occupiedEndAt})`;
 
-      const { data, error } = await supabase
-        .from('slot_holds')
-        .insert({
-          staff_id: slot.staffId,
-          service_id: params.serviceId,
-          session_token: params.sessionToken,
-          start_at: slot.occupiedStartAt,
-          end_at: slot.occupiedEndAt,
-          held_range: heldRange,
-          expires_at: expiresAt,
-        })
-        .select('*')
-        .single();
+      const atomicHoldRes = await supabase.rpc('upsert_slot_hold_atomic', {
+        p_staff_id: slot.staffId,
+        p_service_id: params.serviceId,
+        p_session_token: params.sessionToken,
+        p_start_at: slot.occupiedStartAt,
+        p_end_at: slot.occupiedEndAt,
+        p_expires_at: expiresAt,
+      });
+
+      let data: Tables['slot_holds']['Row'] | null = null;
+      let error: { code?: string; message?: string; details?: string; hint?: string } | null =
+        null;
+
+      if (!atomicHoldRes.error && isRecord(atomicHoldRes.data) && typeof atomicHoldRes.data.id === 'string') {
+        data = atomicHoldRes.data as Tables['slot_holds']['Row'];
+      } else if (atomicHoldRes.error && isSlotConflictPgError(atomicHoldRes.error)) {
+        error = atomicHoldRes.error;
+      } else {
+        await supabase.rpc('purge_expired_slot_holds');
+        await supabase
+          .from('slot_holds')
+          .delete()
+          .eq('session_token', params.sessionToken);
+
+        const fallbackRes = await supabase
+          .from('slot_holds')
+          .insert({
+            staff_id: slot.staffId,
+            service_id: params.serviceId,
+            session_token: params.sessionToken,
+            start_at: slot.occupiedStartAt,
+            end_at: slot.occupiedEndAt,
+            held_range: heldRange,
+            expires_at: expiresAt,
+          })
+          .select('*')
+          .single();
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (error || !data) {
         if (isSlotConflictPgError(error)) {
@@ -4268,6 +4361,23 @@ export function createSupabaseRepository(
       params: CreateBookingAtomicInput,
     ): Promise<BookingWithRelations> {
       const supabase = getClient();
+      const phoneE164 = normalizePhoneE164(params.clientPhone);
+
+      const assertCompatibleIdempotentBooking = (
+        existing: BookingWithRelations,
+      ): BookingWithRelations => {
+        const sameService = existing.serviceId === params.serviceId;
+        const sameStart =
+          Date.parse(existing.startAt) === Date.parse(params.startAt);
+        const sameClient = phonesMatchE164(existing.client.phoneE164, phoneE164);
+        if (!sameService || !sameStart || !sameClient) {
+          throw new PolicyError(
+            'IDEMPOTENCY_CONFLICT',
+            'La clave de confirmación ya corresponde a otra cita. Actualiza la página e intenta de nuevo.',
+          );
+        }
+        return existing;
+      };
 
       if (params.idempotencyKey) {
         const existingRes = await supabase
@@ -4276,12 +4386,29 @@ export function createSupabaseRepository(
           .eq('idempotency_key', params.idempotencyKey)
           .maybeSingle();
         if (existingRes.data?.id) {
-          return getBookingByIdHydrated(existingRes.data.id);
+          const existing = await getBookingByIdHydrated(existingRes.data.id);
+          return assertCompatibleIdempotentBooking(existing);
         }
       }
 
-      const validatedInspo = validateBookingMediaField(params.inspoPhotoUrl, 'inspo');
-      const validatedProof = validateBookingMediaField(params.paymentProofUrl, 'proofs');
+      if (params.couponCode?.trim() && params.redeemClientPackageId?.trim()) {
+        throw new PolicyError(
+          'DISCOUNT_STACKING_NOT_ALLOWED',
+          'No es posible combinar un cupón o tarjeta de regalo con un paquete de sesiones en la misma cita.',
+        );
+      }
+
+      const allowInternalMediaPath = params.source !== 'web';
+      const validatedInspo = validateBookingMediaField(
+        params.inspoPhotoUrl,
+        'inspo',
+        allowInternalMediaPath,
+      );
+      const validatedProof = validateBookingMediaField(
+        params.paymentProofUrl,
+        'proofs',
+        allowInternalMediaPath,
+      );
 
       const { settings, service, extraServices, addons, ctx } =
         await loadPublicAvailabilityContext({
@@ -4328,7 +4455,6 @@ export function createSupabaseRepository(
             }
           : ctx;
 
-      const phoneE164 = normalizePhoneE164(params.clientPhone);
       const normalizedInstagram = normalizeInstagramHandle(params.clientInstagram) ?? null;
       const nowIso = clock.now().toISOString();
       const existingClientRes = await supabase
@@ -4338,6 +4464,14 @@ export function createSupabaseRepository(
       const existingClientRow = (existingClientRes.data ?? []).find((row) =>
         phonesMatchE164(row.phone_e164, phoneE164),
       );
+
+      const callerOwnsClient =
+        params.source === 'manual' ||
+        params.source === 'walk_in' ||
+        Boolean(
+          params.authenticatedClientPhoneE164 &&
+            phonesMatchE164(params.authenticatedClientPhoneE164, phoneE164),
+        );
 
       if (params.enforceMaxActiveBookings && existingClientRow) {
         const maxActive = settings.maxActiveBookingsPerClient ?? 3;
@@ -4352,38 +4486,41 @@ export function createSupabaseRepository(
           (b) => isActiveBookingStatus(b.status) && Date.parse(b.end_at) > clock.nowMs(),
         );
         if (activeFutureBookings.length >= maxActive) {
-          const serviceNameMap = new Map<string, string>([
-            [service.id, service.name],
-            ...extraServices.map((s) => [s.id, s.name] as const),
-          ]);
-          const missingServiceIds = Array.from(
-            new Set(
-              activeFutureBookings
-                .map((b) => b.service_id)
-                .filter((id) => !serviceNameMap.has(id)),
-            ),
-          );
-          if (missingServiceIds.length > 0) {
-            const srvRes = await supabase
-              .from('services')
-              .select('id, name')
-              .in('id', missingServiceIds);
-            for (const srvRow of srvRes.data ?? []) {
-              serviceNameMap.set(srvRow.id, srvRow.name);
+          let activeBookings: ActiveBookingRecoveryItem[] = [];
+          if (callerOwnsClient) {
+            const serviceNameMap = new Map<string, string>([
+              [service.id, service.name],
+              ...extraServices.map((s) => [s.id, s.name] as const),
+            ]);
+            const missingServiceIds = Array.from(
+              new Set(
+                activeFutureBookings
+                  .map((b) => b.service_id)
+                  .filter((id) => !serviceNameMap.has(id)),
+              ),
+            );
+            if (missingServiceIds.length > 0) {
+              const srvRes = await supabase
+                .from('services')
+                .select('id, name')
+                .in('id', missingServiceIds);
+              for (const srvRow of srvRes.data ?? []) {
+                serviceNameMap.set(srvRow.id, srvRow.name);
+              }
             }
+            const staffNameMap = new Map(ctx.staffMembers.map((st) => [st.id, st.name] as const));
+            activeBookings = activeFutureBookings.map((b) => ({
+              bookingCode: b.booking_code,
+              serviceName: serviceNameMap.get(b.service_id) ?? 'Servicio',
+              staffName: staffNameMap.get(b.staff_id) ?? 'Profesional',
+              startAt: b.start_at,
+              manageUrl: `/cita/${b.manage_token}`,
+            }));
           }
-          const staffNameMap = new Map(ctx.staffMembers.map((st) => [st.id, st.name] as const));
-          const activeBookings: ActiveBookingRecoveryItem[] = activeFutureBookings.map((b) => ({
-            bookingCode: b.booking_code,
-            serviceName: serviceNameMap.get(b.service_id) ?? 'Servicio',
-            staffName: staffNameMap.get(b.staff_id) ?? 'Profesional',
-            startAt: b.start_at,
-            manageUrl: `/cita/${b.manage_token}`,
-          }));
-          throw new MaxActiveBookingsError(
-            `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Cancela o reagenda una cita existente antes de agendar otra.`,
-            activeBookings,
-          );
+          const limitMessage = callerOwnsClient
+            ? `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Cancela o reagenda una cita existente antes de agendar otra.`
+            : `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Verifica tu WhatsApp en "Mis citas" para reprogramar o cancelar una cita existente.`;
+          throw new MaxActiveBookingsError(limitMessage, activeBookings);
         }
       }
 
@@ -4424,6 +4561,7 @@ export function createSupabaseRepository(
           clientBirthday: params.clientBirthday,
           normalizedInstagram,
           nowIso,
+          allowOverwrite: callerOwnsClient,
         });
         await supabase.from('clients').update(clientPatch).eq('id', row.id);
         return {
@@ -4520,6 +4658,7 @@ export function createSupabaseRepository(
         discountCents += packageDiscountCents;
       }
 
+      const totalPriceCents = Math.max(0, subtotalCents - discountCents);
       const { depositAmountCents, status, noShowPolicy } = resolveInitialBookingPolicy({
         paymentMode: settings.paymentMode,
         settingsDepositAmountCents: settings.depositAmountCents,
@@ -4528,11 +4667,11 @@ export function createSupabaseRepository(
         extraServices,
         clientNoShowCount: clientProfile.noShowCount,
         hasRedeemedPackage: Boolean(redeemedPackage),
+        totalPriceCents,
         forceConfirmed: params.forceConfirmed,
       });
       let bookingCode = generateBookingCode(clock);
       let manageToken = clock.randomUUID().replace(/-/g, '');
-      const totalPriceCents = Math.max(0, subtotalCents - discountCents);
 
       const initialInspoPhotoUrl =
         validatedInspo.kind === 'url' ? validatedInspo.url : null;
@@ -4582,6 +4721,17 @@ export function createSupabaseRepository(
           break;
         }
         if (isSlotConflictPgError(rpcError)) {
+          if (params.idempotencyKey) {
+            const racedByKey = await supabase
+              .from('bookings')
+              .select('id')
+              .eq('idempotency_key', params.idempotencyKey)
+              .maybeSingle();
+            if (racedByKey.data?.id) {
+              const existing = await getBookingByIdHydrated(racedByKey.data.id);
+              return assertCompatibleIdempotentBooking(existing);
+            }
+          }
           const suggestions = findNearestAfterConflict(ctxForSlot, slot, slot.staffId);
           throw new SlotConflictError(
             'Ese horario acaba de ser reservado hace unos segundos. Elige uno de los horarios más cercanos sin perder tus datos.',
@@ -4598,7 +4748,8 @@ export function createSupabaseRepository(
             .eq('idempotency_key', params.idempotencyKey)
             .maybeSingle();
           if (existingByKey.data?.id) {
-            return getBookingByIdHydrated(existingByKey.data.id);
+            const existing = await getBookingByIdHydrated(existingByKey.data.id);
+            return assertCompatibleIdempotentBooking(existing);
           }
         }
         if (attempt + 1 < MAX_BOOKING_ATOMIC_ATTEMPTS) {
@@ -4626,10 +4777,12 @@ export function createSupabaseRepository(
           postRpcRow.data.idempotency_key === params.idempotencyKey &&
           postRpcRow.data.manage_token !== manageToken
         ) {
-          return getBookingByIdHydrated(createdBookingId);
+          const existing = await getBookingByIdHydrated(createdBookingId);
+          return assertCompatibleIdempotentBooking(existing);
         }
       }
 
+      let packageSessionRedeemed = false;
       if (redeemedPackage) {
         const nextUsed = redeemedPackage.usedSessions + 1;
         const nextIds = Array.from(
@@ -4652,6 +4805,7 @@ export function createSupabaseRepository(
             .from('bookings')
             .update({
               status: 'canceled',
+              idempotency_key: null,
               cancellation_reason: 'Sesión de paquete no disponible',
               updated_at: nowIso,
             })
@@ -4661,6 +4815,7 @@ export function createSupabaseRepository(
             'La sesión de tu paquete ya fue utilizada. Elige otra opción de pago.',
           );
         }
+        packageSessionRedeemed = true;
       }
 
       const uploadedMedia: Array<{
@@ -4702,6 +4857,61 @@ export function createSupabaseRepository(
       } catch (err) {
         for (const item of uploadedMedia) {
           await deleteStoredMedia(item.storagePath).catch(() => {});
+        }
+        await supabase
+          .from('bookings')
+          .update({
+            status: 'canceled',
+            idempotency_key: null,
+            package_redemption_id: null,
+            cancellation_reason: 'Error al subir archivo adjunto',
+            updated_at: nowIso,
+          })
+          .eq('id', createdBookingId);
+        if (packageSessionRedeemed && redeemedPackage) {
+          await supabase
+            .from('client_packages')
+            .update({
+              used_sessions: redeemedPackage.usedSessions,
+              redeemed_booking_ids: redeemedPackage.redeemedBookingIds ?? [],
+              status: redeemedPackage.status,
+            })
+            .eq('id', redeemedPackage.id)
+            .eq('used_sessions', redeemedPackage.usedSessions + 1);
+        }
+        if (appliedCouponId && discountCents > 0) {
+          const releasedRes = await supabase
+            .from('coupon_redemptions')
+            .update({ status: 'released', released_at: nowIso })
+            .eq('booking_id', createdBookingId)
+            .eq('coupon_id', appliedCouponId)
+            .eq('status', 'active')
+            .select('id, amount_cents');
+          const releasedRows = releasedRes.data ?? [];
+          if (releasedRows.length > 0) {
+            const couponRowRes = await supabase
+              .from('coupons')
+              .select('*')
+              .eq('id', appliedCouponId)
+              .maybeSingle();
+            if (couponRowRes.data) {
+              const coupon = mapCouponRow(couponRowRes.data);
+              const releasedAmount = releasedRows.reduce((s, r) => s + r.amount_cents, 0);
+              await supabase
+                .from('coupons')
+                .update({
+                  used_count: Math.max(0, coupon.usedCount - 1),
+                  remaining_balance_cents:
+                    coupon.kind === 'gift_card'
+                      ? Math.min(
+                          coupon.discountValue,
+                          (coupon.remainingBalanceCents ?? 0) + releasedAmount,
+                        )
+                      : coupon.remainingBalanceCents,
+                })
+                .eq('id', coupon.id);
+            }
+          }
         }
         if (err instanceof MediaValidationError) {
           throw new PolicyError(err.code, err.message);
@@ -4965,14 +5175,23 @@ export function createSupabaseRepository(
         updatePatch.package_redemption_id = null;
       }
 
-      const { error: updateError } = await supabase
+      const { data: updatedRow, error: updateError } = await supabase
         .from('bookings')
         .update(updatePatch)
-        .eq('id', hydratedBefore.id);
+        .eq('id', hydratedBefore.id)
+        .eq('status', prevStatus)
+        .select('id')
+        .maybeSingle();
       if (updateError) {
         throw new PolicyError(
           'UPDATE_FAILED',
           humanizeError(updateError.message, 'No se pudo actualizar la cita.'),
+        );
+      }
+      if (!updatedRow) {
+        throw new PolicyError(
+          'INVALID_TRANSITION',
+          'El estado de la cita cambió hace un momento. Actualiza la vista e intenta de nuevo.',
         );
       }
 
@@ -5021,7 +5240,8 @@ export function createSupabaseRepository(
                 redeemed_booking_ids: nextIds,
                 status: restoredStatus,
               })
-              .eq('id', pkg.id);
+              .eq('id', pkg.id)
+              .eq('used_sessions', pkg.usedSessions);
           }
         }
         hydrated.packageRedemptionId = null;
@@ -5194,11 +5414,33 @@ export function createSupabaseRepository(
             );
             const tipCents = params.tipCents ?? 0;
             const amountToRecord = balance.remainingCents;
+            const pct =
+              hydrated.staff.commissionPercent ?? settings.defaultCommissionPercent;
+            const unsettledDeposits = existingCash.filter(
+              (entry) =>
+                entry.entryType === 'deposit' &&
+                entry.amountCents > 0 &&
+                entry.commissionCents === 0,
+            );
+            const recordWrites: Array<PromiseLike<unknown>> = [];
+            for (const dep of unsettledDeposits) {
+              const depCommission = Math.round((dep.amountCents * pct) / 100);
+              if (depCommission > 0) {
+                recordWrites.push(
+                  supabase
+                    .from('cash_register_entries')
+                    .update({
+                      commission_cents: depCommission,
+                      staff_id: dep.staffId ?? effect.staffId,
+                    })
+                    .eq('id', dep.id)
+                    .eq('commission_cents', 0),
+                );
+              }
+            }
             if (!hasServiceIncome && (amountToRecord > 0 || tipCents > 0)) {
               const paymentMethod = params.paymentMethod ?? 'card';
               const splitMethod = paymentMethod === 'gift_card' ? 'giftcard' : paymentMethod;
-              const pct =
-                hydrated.staff.commissionPercent ?? settings.defaultCommissionPercent;
               const commissionCents = Math.round((amountToRecord * pct) / 100);
               const existingSplitsPaid = existingSplits
                 .filter((s) => s.amountCents > 0)
@@ -5207,7 +5449,7 @@ export function createSupabaseRepository(
                 0,
                 hydrated.totalPriceCents - existingSplitsPaid,
               );
-              const recordWrites: Array<PromiseLike<unknown>> = [
+              recordWrites.push(
                 supabase.from('cash_register_entries').insert({
                   booking_id: effect.bookingId,
                   staff_id: effect.staffId,
@@ -5220,7 +5462,7 @@ export function createSupabaseRepository(
                   occurred_at: nowIso,
                   recorded_by: params.recordedBy ?? 'Admin',
                 }),
-              ];
+              );
               if (splitAmountNeeded > 0 || tipCents > 0) {
                 recordWrites.push(
                   supabase.from('payment_splits').insert([
@@ -5235,6 +5477,8 @@ export function createSupabaseRepository(
                   ]),
                 );
               }
+            }
+            if (recordWrites.length > 0) {
               await Promise.all(recordWrites);
             }
           }
@@ -5246,24 +5490,33 @@ export function createSupabaseRepository(
             .maybeSingle();
           if (couponRes.data) {
             const coupon = mapCouponRow(couponRes.data);
-            await supabase
+            const releasedRes = await supabase
               .from('coupon_redemptions')
               .update({ status: 'released', released_at: nowIso })
               .eq('booking_id', hydrated.id)
-              .eq('coupon_id', coupon.id);
-            await supabase
-              .from('coupons')
-              .update({
-                used_count: Math.max(0, coupon.usedCount - 1),
-                remaining_balance_cents:
-                  coupon.kind === 'gift_card'
-                    ? Math.min(
-                        coupon.discountValue,
-                        (coupon.remainingBalanceCents ?? 0) + effect.discountCents,
-                      )
-                    : coupon.remainingBalanceCents,
-              })
-              .eq('id', coupon.id);
+              .eq('coupon_id', coupon.id)
+              .eq('status', 'active')
+              .select('id, amount_cents');
+            const releasedRows = releasedRes.data ?? [];
+            if (releasedRows.length > 0) {
+              const releasedAmount = releasedRows.reduce(
+                (sum, row) => sum + Math.max(0, row.amount_cents),
+                0,
+              );
+              await supabase
+                .from('coupons')
+                .update({
+                  used_count: Math.max(0, coupon.usedCount - 1),
+                  remaining_balance_cents:
+                    coupon.kind === 'gift_card'
+                      ? Math.min(
+                          coupon.discountValue,
+                          (coupon.remainingBalanceCents ?? 0) + releasedAmount,
+                        )
+                      : coupon.remainingBalanceCents,
+                })
+                .eq('id', coupon.id);
+            }
           }
         } else if (effect.type === 'IncrementNoShow') {
           const nextNoShowCount = hydrated.client.noShowCount + 1;
@@ -5390,7 +5643,7 @@ export function createSupabaseRepository(
         .select('*')
         .eq('manage_token', params.token)
         .maybeSingle();
-      if (!bookingRes.data) {
+      if (!bookingRes.data || isManageLinkExpired(bookingRes.data.end_at, clock.nowMs())) {
         throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
       }
       const hydratedBefore = await hydrateBookingRowTargeted(bookingRes.data);
@@ -5470,6 +5723,20 @@ export function createSupabaseRepository(
           persistedProofUrl = rawProof;
           proofDeliveryMethod = 'web_link';
         } else if (isSafeInternalBookingMediaPath(rawProof, 'proofs')) {
+          const normalizedPath = normalizeMediaStoragePath(rawProof);
+          const ownerCheck = normalizedPath
+            ? await supabase
+                .from('media_assets')
+                .select('booking_id')
+                .eq('storage_path', normalizedPath)
+                .maybeSingle()
+            : { data: null };
+          if (!ownerCheck.data || ownerCheck.data.booking_id !== hydratedBefore.id) {
+            throw new PolicyError(
+              'INVALID_MEDIA_URL',
+              'Sube una foto desde tu celular o pega un enlace seguro a tu comprobante.',
+            );
+          }
           persistedProofUrl = rawProof.startsWith('/api/media/')
             ? rawProof
             : `/api/media/${rawProof}`;
@@ -5606,7 +5873,8 @@ export function createSupabaseRepository(
       });
 
       const nowIso = clock.now().toISOString();
-      const { error: rescheduleError } = await supabase
+      const staffChanged = slot.staffId !== hydratedBefore.staffId;
+      const { data: rescheduledRow, error: rescheduleError } = await supabase
         .from('bookings')
         .update({
           staff_id: slot.staffId,
@@ -5617,9 +5885,13 @@ export function createSupabaseRepository(
           occupied_range: `[${slot.occupiedStartAt},${slot.occupiedEndAt})`,
           attendance_status: 'rescheduled',
           attendance_confirmed_at: null,
+          ...(staffChanged ? { google_event_id: null } : {}),
           updated_at: nowIso,
         })
-        .eq('id', hydratedBefore.id);
+        .eq('id', hydratedBefore.id)
+        .in('status', ['pending_payment', 'pending_confirmation', 'confirmed'])
+        .select('id')
+        .maybeSingle();
 
       if (rescheduleError) {
         if (isSlotConflictPgError(rescheduleError)) {
@@ -5632,6 +5904,12 @@ export function createSupabaseRepository(
         throw new PolicyError(
           'RESCHEDULE_FAILED',
           humanizeError(rescheduleError.message, 'No se pudo reprogramar la cita.'),
+        );
+      }
+      if (!rescheduledRow) {
+        throw new PolicyError(
+          'INVALID_STATE',
+          'Esta cita ya cambió de estado y no puede reprogramarse.',
         );
       }
 
@@ -5656,8 +5934,14 @@ export function createSupabaseRepository(
         occupiedEndAt: slot.occupiedEndAt,
         attendanceStatus: 'rescheduled',
         attendanceConfirmedAt: null,
+        googleEventId: staffChanged ? null : hydratedBefore.googleEventId,
         updatedAt: nowIso,
       };
+      const prevConnection = staffChanged
+        ? ctx.calendarConnections.find(
+            (c) => c.staffId === hydratedBefore.staffId && c.isConnected,
+          )
+        : undefined;
       const connection = ctx.calendarConnections.find(
         (c) => c.staffId === hydrated.staffId && c.isConnected,
       );
@@ -5681,12 +5965,22 @@ export function createSupabaseRepository(
         ]);
         const enabledWorkflows = (workflowsRes.data ?? []).map(mapWorkflowRow);
 
+        if (staffChanged && hydratedBefore.googleEventId && prevConnection) {
+          await dispatchOutboxEvent({
+            type: 'SyncCalendar',
+            booking: hydratedBefore,
+            connection: prevConnection,
+            settings,
+            action: 'delete',
+          });
+        }
+
         await dispatchOutboxEvent({
           type: 'SyncCalendar',
           booking: hydrated,
           connection,
           settings,
-          action: hydrated.googleEventId ? 'update' : 'create',
+          action: !staffChanged && hydrated.googleEventId ? 'update' : 'create',
           onSynced: async (googleEventId) => {
             hydrated.googleEventId = googleEventId;
             await supabase
@@ -5834,7 +6128,9 @@ export function createSupabaseRepository(
 
       const workflows = (workflowsRes.data ?? []).map(mapWorkflowRow);
       const workflowById = new Map(workflows.map((w) => [w.id, w]));
-      const bookingAddonRows = bookingAddonsRes.data ?? [];
+      const bookingAddonRows = indexBookingAddonsByBookingId(
+        bookingAddonsRes.data ?? [],
+      );
       const bookingRows = bookingsRes.data ?? [];
       const bookingById = new Map(
         bookingRows.map((row) => {
@@ -5869,7 +6165,7 @@ export function createSupabaseRepository(
           return [mapped.id, mapped] as const;
         }),
       );
-      const staffLinks = staffServicesRes.data ?? [];
+      const staffLinks = indexStaffServicesByStaffId(staffServicesRes.data ?? []);
       const staffById = new Map(
         (staffRes.data ?? []).map((row) => {
           const mapped = mapStaffRow(row, staffLinks);
@@ -6007,15 +6303,31 @@ export function createSupabaseRepository(
             buildFallbackClientForBooking(rawBooking),
           review: null,
         };
-        const res = await dispatcher({
-          notification: { ...item, bodyText: item.bodyText || item.previewText },
-          booking: hydrated,
-          settings,
-          whatsappServiceWindow:
-            item.channel === 'whatsapp'
-              ? resolvePrefetchedWaWindow(item.recipient)
-              : undefined,
-        });
+        let res: {
+          status: 'sent' | 'failed';
+          providerMessageId: string | null;
+          errorMessage: string | null;
+        };
+        try {
+          res = await dispatcher({
+            notification: { ...item, bodyText: item.bodyText || item.previewText },
+            booking: hydrated,
+            settings,
+            whatsappServiceWindow:
+              item.channel === 'whatsapp'
+                ? resolvePrefetchedWaWindow(item.recipient)
+                : undefined,
+          });
+        } catch (dispatchErr) {
+          res = {
+            status: 'failed',
+            providerMessageId: null,
+            errorMessage:
+              dispatchErr instanceof Error
+                ? dispatchErr.message
+                : String(dispatchErr),
+          };
+        }
 
         const attemptIso = new Date(nowMs).toISOString();
         const nextRetryAt =
@@ -6485,6 +6797,19 @@ export function createSupabaseRepository(
           humanizeError(error?.message, 'No se pudo crear el servicio.'),
         );
       }
+      const activeStaffRes = await supabase
+        .from('staff_members')
+        .select('id')
+        .eq('is_active', true);
+      const activeStaffIds = (activeStaffRes.data ?? []).map((row) => row.id);
+      if (activeStaffIds.length > 0) {
+        await supabase.from('staff_services').insert(
+          activeStaffIds.map((staffId) => ({
+            staff_id: staffId,
+            service_id: data.id,
+          })),
+        );
+      }
       await dispatchOutboxEvent({ type: 'Realtime', eventType: 'schedule_changed' });
       return mapServiceRow(data);
     },
@@ -6579,6 +6904,26 @@ export function createSupabaseRepository(
 
     async addDateOverride(override: Omit<DateOverride, 'id'>): Promise<DateOverride> {
       const supabase = getClient();
+      const redirectStaffId = override.redirectStaffId?.trim() || null;
+      if (redirectStaffId) {
+        if (redirectStaffId === override.staffId) {
+          throw new PolicyError(
+            'INVALID_REDIRECT_STAFF',
+            'Elige una especialista diferente para redirigir citas en esta ausencia.',
+          );
+        }
+        const redirectStaffRes = await supabase
+          .from('staff_members')
+          .select('id, is_active')
+          .eq('id', redirectStaffId)
+          .maybeSingle();
+        if (!redirectStaffRes.data || !redirectStaffRes.data.is_active) {
+          throw new PolicyError(
+            'INVALID_REDIRECT_STAFF',
+            'La especialista seleccionada para redirigir citas no está activa.',
+          );
+        }
+      }
       await supabase
         .from('date_overrides')
         .delete()
@@ -6595,7 +6940,7 @@ export function createSupabaseRepository(
           end_time: override.endTime,
           reason: override.reason,
           public_note: override.publicNote?.trim() || null,
-          redirect_staff_id: override.redirectStaffId ?? null,
+          redirect_staff_id: redirectStaffId,
         })
         .select('*')
         .single();
@@ -6628,6 +6973,10 @@ export function createSupabaseRepository(
         input.notificationEmail === undefined
           ? undefined
           : (input.notificationEmail ?? '').trim().toLowerCase() || null;
+      const defaultCommissionPct =
+        !input.id && input.commissionPercent === undefined
+          ? (await getSalonSettings()).defaultCommissionPercent
+          : input.commissionPercent;
       const query = input.id
         ? supabase
             .from('staff_members')
@@ -6662,7 +7011,7 @@ export function createSupabaseRepository(
               ...(normalizedNotificationEmail !== undefined
                 ? { notification_email: normalizedNotificationEmail }
                 : {}),
-              commission_percent: input.commissionPercent ?? 30,
+              commission_percent: defaultCommissionPct ?? 35,
               is_active: input.isActive ?? true,
               display_order: input.displayOrder ?? 0,
             })
@@ -6687,6 +7036,44 @@ export function createSupabaseRepository(
             input.serviceIds.map((serviceId) => ({
               staff_id: data.id,
               service_id: serviceId,
+            })),
+          );
+        }
+      } else if (!input.id) {
+        const activeServicesRes = await supabase
+          .from('services')
+          .select('id')
+          .eq('is_active', true);
+        const activeServiceIds = (activeServicesRes.data ?? []).map((row) => row.id);
+        if (activeServiceIds.length > 0) {
+          await supabase.from('staff_services').insert(
+            activeServiceIds.map((serviceId) => ({
+              staff_id: data.id,
+              service_id: serviceId,
+            })),
+          );
+        }
+      }
+
+      if (!input.id) {
+        const createdSchedule = await supabase
+          .from('availability_schedules')
+          .insert({
+            staff_id: data.id,
+            name: 'Horario habitual',
+            is_default: true,
+          })
+          .select('id')
+          .maybeSingle();
+        const createdScheduleId = createdSchedule.data?.id;
+        if (createdScheduleId) {
+          await supabase.from('availability_rules').insert(
+            [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+              schedule_id: createdScheduleId,
+              day_of_week: dayOfWeek,
+              start_time: '10:00',
+              end_time: '19:00',
+              fixed_start_times: null,
             })),
           );
         }
@@ -7257,10 +7644,10 @@ export function createSupabaseRepository(
       const supabase = getClient();
       const bookingRes = await supabase
         .from('bookings')
-        .select('id, client_id, staff_id, status')
+        .select('id, client_id, staff_id, status, end_at')
         .eq('manage_token', params.manageToken)
         .maybeSingle();
-      if (!bookingRes.data) {
+      if (!bookingRes.data || isManageLinkExpired(bookingRes.data.end_at, clock.nowMs())) {
         throw new PolicyError('BOOKING_NOT_FOUND', 'Cita no encontrada.');
       }
       if (
@@ -7330,15 +7717,35 @@ export function createSupabaseRepository(
         );
       }
 
+      let resolvedRemainingBalance: number | null = null;
+      if (input.kind === 'gift_card') {
+        if (input.remainingBalanceCents !== undefined && input.remainingBalanceCents !== null) {
+          resolvedRemainingBalance = Math.min(
+            input.discountValue,
+            Math.max(0, input.remainingBalanceCents),
+          );
+        } else if (input.id) {
+          const existingCouponRes = await supabase
+            .from('coupons')
+            .select('remaining_balance_cents, discount_value')
+            .eq('id', input.id)
+            .maybeSingle();
+          const currentBalance =
+            existingCouponRes.data?.remaining_balance_cents ??
+            existingCouponRes.data?.discount_value ??
+            input.discountValue;
+          resolvedRemainingBalance = Math.min(input.discountValue, Math.max(0, currentBalance));
+        } else {
+          resolvedRemainingBalance = input.discountValue;
+        }
+      }
+
       const payload = {
         code: normalizedCode,
         kind: input.kind,
         discount_type: input.discountType,
         discount_value: input.discountValue,
-        remaining_balance_cents:
-          input.kind === 'gift_card'
-            ? (input.remainingBalanceCents ?? input.discountValue)
-            : null,
+        remaining_balance_cents: resolvedRemainingBalance,
         max_uses: input.maxUses,
         min_subtotal_cents: input.minSubtotalCents,
         expires_at: input.expiresAt,
@@ -7480,68 +7887,96 @@ export function createSupabaseRepository(
       if (!params.itemId) {
         throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
       }
-      const existingRes = await supabase
-        .from('inventory_items')
-        .select('*')
-        .eq('id', params.itemId)
-        .maybeSingle();
-      if (!existingRes.data) {
-        throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
-      }
 
       const delta = params.delta ?? 0;
-      const nextStock = Math.max(
-        0,
-        Number((Number(existingRes.data.stock_quantity) + delta).toFixed(2)),
-      );
-      const updatedRes = await supabase
-        .from('inventory_items')
-        .update({ stock_quantity: nextStock, updated_at: nowIso })
-        .eq('id', params.itemId)
-        .select('*')
-        .single();
-      if (updatedRes.error || !updatedRes.data) {
-        throw new PolicyError(
-          'INVENTORY_UPDATE_FAILED',
-          humanizeError(updatedRes.error?.message, 'No se pudo ajustar el inventario.'),
-        );
-      }
+      const reason = params.reason ?? 'adjustment';
+      const notes = params.notes ?? '';
+      const bookingId = params.bookingId ?? null;
+      const createdBy = params.createdBy ?? 'Admin';
 
-      await supabase.from('inventory_movements').insert({
-        item_id: params.itemId,
-        delta,
-        reason: params.reason ?? 'adjustment',
-        notes: params.notes ?? '',
-        booking_id: null,
-        created_by: params.createdBy ?? 'Admin',
+      const atomicRes = await supabase.rpc('adjust_inventory_item_atomic', {
+        p_item_id: params.itemId,
+        p_delta: delta,
+        p_reason: reason,
+        p_notes: notes,
+        p_booking_id: bookingId,
+        p_created_by: createdBy,
       });
 
+      let updatedRow: Tables['inventory_items']['Row'] | null = null;
       if (
-        params.reason === 'retail_sale' &&
+        !atomicRes.error &&
+        isRecord(atomicRes.data) &&
+        typeof atomicRes.data.id === 'string'
+      ) {
+        updatedRow = atomicRes.data as Tables['inventory_items']['Row'];
+      } else if (atomicRes.error?.message?.includes('ITEM_NOT_FOUND')) {
+        throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
+      } else {
+        const existingRes = await supabase
+          .from('inventory_items')
+          .select('*')
+          .eq('id', params.itemId)
+          .maybeSingle();
+        if (!existingRes.data) {
+          throw new PolicyError('ITEM_NOT_FOUND', 'Producto no encontrado.');
+        }
+
+        const nextStock = Math.max(
+          0,
+          Number((Number(existingRes.data.stock_quantity) + delta).toFixed(2)),
+        );
+        const updatedRes = await supabase
+          .from('inventory_items')
+          .update({ stock_quantity: nextStock, updated_at: nowIso })
+          .eq('id', params.itemId)
+          .select('*')
+          .single();
+        if (updatedRes.error || !updatedRes.data) {
+          throw new PolicyError(
+            'INVENTORY_UPDATE_FAILED',
+            humanizeError(updatedRes.error?.message, 'No se pudo ajustar el inventario.'),
+          );
+        }
+        updatedRow = updatedRes.data;
+
+        await supabase.from('inventory_movements').insert({
+          item_id: params.itemId,
+          delta,
+          reason,
+          notes,
+          booking_id: bookingId,
+          created_by: createdBy,
+        });
+      }
+
+      if (
+        !params.skipCashEntry &&
+        reason === 'retail_sale' &&
         delta < 0 &&
-        existingRes.data.retail_price_cents > 0
+        updatedRow.retail_price_cents > 0
       ) {
         const settings = await getSalonSettings();
         const retailCommissionPct = resolveCajaConfig(
           settings.landingContent,
         ).retailCommissionPercent;
         const qty = Math.abs(delta);
-        const amountCents = Math.round(existingRes.data.retail_price_cents * qty);
+        const amountCents = Math.round(updatedRow.retail_price_cents * qty);
         await supabase.from('cash_register_entries').insert({
-          booking_id: null,
+          booking_id: bookingId,
           staff_id: params.staffId ?? null,
           entry_type: 'product_sale',
-          description: `Venta producto: ${existingRes.data.name} (x${qty})`,
+          description: `Venta producto: ${updatedRow.name} (x${qty})`,
           amount_cents: amountCents,
           tip_cents: 0,
           commission_cents: Math.round((amountCents * retailCommissionPct) / 100),
           payment_method: params.paymentMethod ?? 'cash',
           occurred_at: nowIso,
-          recorded_by: params.createdBy ?? 'Admin',
+          recorded_by: createdBy,
         });
       }
 
-      return mapInventoryItemRow(updatedRes.data);
+      return mapInventoryItemRow(updatedRow);
     },
 
     async recordPaymentSplits(params: RecordPaymentSplitsInput): Promise<PaymentSplit[]> {
@@ -7692,6 +8127,10 @@ export function createSupabaseRepository(
       await assertStep(
         supabase.from('public_busy_intervals').delete().not('id', 'is', null),
       );
+      await assertStep(supabase.from('client_packages').delete().not('id', 'is', null));
+      await assertStep(
+        supabase.from('client_otp_challenges').delete().not('phone_e164', 'is', null),
+      );
       await assertStep(supabase.from('clients').delete().not('id', 'is', null));
       await assertStep(
         supabase
@@ -7828,7 +8267,7 @@ export function createSupabaseRepository(
       let candidateQuery = supabase
         .from('bookings')
         .select(
-          'id, deposit_amount_cents, payment_proof_url, package_redemption_id',
+          'id, deposit_amount_cents, payment_proof_url, proof_delivery_method, package_redemption_id',
         )
         .eq('source', 'web')
         .in('status', ['pending_payment', 'pending_confirmation'])
@@ -7843,7 +8282,15 @@ export function createSupabaseRepository(
       }
       const { data: candidates } = await candidateQuery;
 
-      const candidateIds = (candidates ?? []).map((row) => row.id);
+      const candidateIds = (candidates ?? [])
+        .filter(
+          (row) =>
+            !hasBookingProofSubmitted({
+              paymentProofUrl: row.payment_proof_url,
+              proofDeliveryMethod: row.proof_delivery_method,
+            }),
+        )
+        .map((row) => row.id);
       if (candidateIds.length === 0) {
         return { expiredCount: 0, bookingIds: [] };
       }

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -15,7 +14,6 @@ import type { AvailableSlot } from '@/lib/availability/engine';
 import { formatDateLongInTimezone } from '@/lib/format';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import { staffAvatar } from '../landing/landingContent';
-import { isOptimizableLocalRasterImage } from './bookingHelpers';
 
 const SpecialistProfileDialog = dynamic(
   () => import('../landing/SpecialistProfileDialog').then((mod) => mod.SpecialistProfileDialog),
@@ -62,6 +60,7 @@ export function StaffStep({
   onPickStaff,
 }: StaffStepProps) {
   const [profileMemberId, setProfileMemberId] = useState<string | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, true>>({});
   const time = timeFormat === '24h' ? slot.localTime24 : slot.localTime12;
   const freeIds = new Set(slot.availableStaffIds);
   const isFree = (staffId: string) => freeIds.has(staffId) && !takenStaffIds.has(staffId);
@@ -172,17 +171,15 @@ export function StaffStep({
                   disabled={!free || isBusy}
                   onClick={() => onPickStaff(member.id)}
                 >
-                  {isOptimizableLocalRasterImage(avatarSrc) ? (
-                    <Image
-                      className="rb-artist-photo"
-                      src={avatarSrc}
-                      alt=""
-                      width={68}
-                      height={68}
-                      sizes="4.25rem"
-                      loading="lazy"
-                      decoding="async"
-                    />
+                  {failedAvatars[member.id] ? (
+                    <Text color="inherit" weight="semibold" className="rb-artist-any" aria-hidden="true">
+                      {member.name
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0]?.toUpperCase() ?? '')
+                        .join('')}
+                    </Text>
                   ) : (
                     <img
                       className="rb-artist-photo"
@@ -190,8 +187,12 @@ export function StaffStep({
                       alt=""
                       width={68}
                       height={68}
-                      loading="lazy"
                       decoding="async"
+                      onError={() =>
+                        setFailedAvatars((prev) =>
+                          prev[member.id] ? prev : { ...prev, [member.id]: true },
+                        )
+                      }
                     />
                   )}
                   <VStack gap={0.5} className="rb-grow">

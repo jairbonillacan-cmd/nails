@@ -93,9 +93,17 @@ export function resolveInitialBookingPolicy(params: {
   }>;
   clientNoShowCount: number;
   hasRedeemedPackage: boolean;
+  totalPriceCents?: number | null;
   forceConfirmed?: boolean;
 }): InitialBookingPolicyResult {
   const settingsDepositCents = params.settingsDepositAmountCents ?? 0;
+  const normalizedTotalCents =
+    params.totalPriceCents !== undefined &&
+    params.totalPriceCents !== null &&
+    Number.isFinite(params.totalPriceCents)
+      ? Math.max(0, Math.round(params.totalPriceCents))
+      : null;
+  const isFullyCovered = normalizedTotalCents === 0;
   const anyRequiresConfirmation =
     params.service.requiresConfirmation ||
     params.extraServices.some((s) => s.requiresConfirmation);
@@ -112,10 +120,11 @@ export function resolveInitialBookingPolicy(params: {
     threshold: params.noShowDepositThreshold,
     baseDepositAmountCents: configuredDepositCents,
   });
-  const effectiveDepositRequired = params.hasRedeemedPackage
-    ? false
-    : anyDepositRequired || noShowPolicy.requiresMandatoryDeposit;
-  const depositAmountCents = effectiveDepositRequired
+  const baseDepositRequired =
+    params.hasRedeemedPackage || isFullyCovered
+      ? false
+      : anyDepositRequired || noShowPolicy.requiresMandatoryDeposit;
+  const rawDepositAmountCents = baseDepositRequired
     ? Math.max(
         anyDepositRequired
           ? Math.max(
@@ -129,10 +138,16 @@ export function resolveInitialBookingPolicy(params: {
         noShowPolicy.requiresMandatoryDeposit ? noShowPolicy.depositAmountCents : 0,
       )
     : 0;
+  const depositAmountCents =
+    normalizedTotalCents !== null
+      ? Math.min(rawDepositAmountCents, normalizedTotalCents)
+      : rawDepositAmountCents;
+  const effectiveDepositRequired = depositAmountCents > 0;
 
   const needsOnlinePayment =
     !params.forceConfirmed &&
     !params.hasRedeemedPackage &&
+    !isFullyCovered &&
     effectiveDepositRequired &&
     (params.paymentMode === 'mercadopago' || params.paymentMode === 'stripe');
   const needsManualConfirm =
@@ -140,6 +155,7 @@ export function resolveInitialBookingPolicy(params: {
     !needsOnlinePayment &&
     (anyRequiresConfirmation ||
       (!params.hasRedeemedPackage &&
+        !isFullyCovered &&
         ((effectiveDepositRequired && params.paymentMode === 'manual_transfer') ||
           noShowPolicy.requiresMandatoryDeposit)));
 

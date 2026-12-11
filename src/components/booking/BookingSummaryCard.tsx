@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { CalendarClock } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import type { PublicSettingsDTO } from '@/lib/public-dto';
-import { formatHoldClock } from './BookingChrome';
+import { BookingSummaryHoldSection } from './BookingHoldDisplays';
 import { formatServicePrice } from './bookingHelpers';
 
 export interface SummaryRow {
@@ -32,7 +32,8 @@ interface BookingSummaryCardProps {
   depositLabel?: string;
   codeBadge?: string | null;
   autoSelectedStaffName?: string | null;
-  holdRemainingSec: number;
+  holdExpiresAt?: number | null;
+  holdRemainingSec?: number;
   holdTotalSec: number;
   isHoldExpired?: boolean;
   onChangeSchedule?: (() => void) | null;
@@ -50,15 +51,13 @@ export const BookingSummaryCard = memo(function BookingSummaryCard({
   depositLabel = 'Anticipo para apartar',
   codeBadge = null,
   autoSelectedStaffName = null,
-  holdRemainingSec,
+  holdExpiresAt = null,
+  holdRemainingSec = 0,
   holdTotalSec,
   isHoldExpired = false,
   onChangeSchedule = null,
   headingId,
 }: BookingSummaryCardProps) {
-  const holdPercent = holdTotalSec > 0 ? Math.min(100, (holdRemainingSec / holdTotalSec) * 100) : 0;
-  const isUrgent = holdRemainingSec > 0 && holdRemainingSec <= 60;
-
   return (
     <VStack gap={4} className="rb-summary">
       <HStack justify="between" align="center" gap={2} wrap="wrap">
@@ -150,31 +149,12 @@ export const BookingSummaryCard = memo(function BookingSummaryCard({
         ) : null}
       </VStack>
 
-      {holdRemainingSec > 0 ? (
-        <VStack gap={1.5} className="rb-summary-hold fx-fade-up" data-urgent={isUrgent ? 'true' : 'false'}>
-          <HStack justify="between" align="center" gap={2}>
-            <HStack gap={1.5} align="center">
-              <BrandIcon name="duracion" size={1.125} />
-              <Text color="inherit" type="supporting" weight={isUrgent ? 'bold' : 'normal'}>
-                {isUrgent ? '¡Último minuto de apartado!' : 'Te guardamos el horario'}
-              </Text>
-            </HStack>
-            <Text color="inherit" weight="bold" hasTabularNumbers>
-              {formatHoldClock(holdRemainingSec)}
-            </Text>
-          </HStack>
-          <progress className="rb-hold-bar" aria-label="Tiempo restante de apartado" max={100} value={holdPercent} />
-        </VStack>
-      ) : isHoldExpired ? (
-        <VStack gap={0.5} className="rb-summary-hold fx-fade-up">
-          <Text color="inherit" type="supporting" weight="bold">
-            Apartado expirado
-          </Text>
-          <Text color="inherit" type="supporting" className="rb-summary-sub">
-            Reverifica tu horario arriba; tus datos siguen guardados.
-          </Text>
-        </VStack>
-      ) : null}
+      <BookingSummaryHoldSection
+        holdExpiresAt={holdExpiresAt}
+        holdRemainingSec={holdRemainingSec}
+        holdTotalSec={holdTotalSec}
+        isHoldExpired={isHoldExpired}
+      />
 
       {onChangeSchedule ? (
         <button

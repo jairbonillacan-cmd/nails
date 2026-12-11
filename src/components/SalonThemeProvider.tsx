@@ -185,19 +185,22 @@ export function SalonThemeProvider({
   const isAdminRoute = safePathname === '/admin' || safePathname.startsWith('/admin/');
   const effectiveMode: ThemeModePreference = isAdminRoute ? mode : 'light';
 
-  const resolvedTheme = useMemo<ResolvedSalonTheme>(
-    () => resolveSalonTheme(settings),
-    [settings],
+  const resolvedTheme = useMemo<ResolvedSalonTheme | null>(
+    () => (isAdminRoute ? null : resolveSalonTheme(settings)),
+    [isAdminRoute, settings],
   );
   const safeGa4Id = sanitizeGa4MeasurementId(settings.ga4MeasurementId);
   const safeMetaPixelId = sanitizeMetaPixelId(settings.metaPixelId);
 
-  const contextValue: AppearanceContextValue = {
-    mode,
-    setMode,
-    settings,
-    setSettingsOverride,
-  };
+  const contextValue = useMemo<AppearanceContextValue>(
+    () => ({
+      mode,
+      setMode,
+      settings,
+      setSettingsOverride,
+    }),
+    [mode, setMode, settings],
+  );
 
   const hasTrackers = !isAdminRoute && Boolean(safeGa4Id || safeMetaPixelId);
   const loadTrackers = hasTrackers && shouldLoadTrackers(consent);
@@ -240,7 +243,7 @@ export function SalonThemeProvider({
     <AppearanceContext.Provider value={contextValue}>
       <InternationalizationProvider locale="es-MX" messages={ASTRYX_MESSAGES}>
         <LinkProvider component={NextLinkAdapter}>
-          {!isAdminRoute && resolvedTheme.ssrStyleId && resolvedTheme.ssrCss ? (
+          {!isAdminRoute && resolvedTheme?.ssrStyleId && resolvedTheme.ssrCss ? (
             <style href={resolvedTheme.ssrStyleId} precedence="astryx-theme">
               {resolvedTheme.ssrCss}
             </style>
@@ -248,7 +251,7 @@ export function SalonThemeProvider({
           {isAdminRoute ? (
             <AdminAstryxTheme mode={effectiveMode}>{analyticsAndChildren}</AdminAstryxTheme>
           ) : (
-            <Theme theme={resolvedTheme.theme} mode={effectiveMode}>
+            <Theme theme={resolvedTheme?.theme ?? nailsTheme} mode={effectiveMode}>
               {analyticsAndChildren}
             </Theme>
           )}

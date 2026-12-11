@@ -551,6 +551,7 @@ export function CouponsSubSection({
         coupon={editingCoupon}
         existingCodes={existingCodes}
         todayKey={todayKey}
+        timezone={tz}
         currency={currency}
         onOpenChange={(open) => {
           setEditorOpen(open);

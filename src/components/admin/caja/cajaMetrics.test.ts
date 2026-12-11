@@ -508,7 +508,8 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
   });
 
   it('validates and normalizes coupon and gift card edit payloads', () => {
-    expect(formatExpiryDateInput('2026-12-31T23:59:59.000Z')).toBe('2026-12-31');
+    expect(formatExpiryDateInput('2027-01-01T05:59:59.000Z', TZ)).toBe('2026-12-31');
+    expect(formatExpiryDateInput('2026-12-31T23:59:59.000Z', 'UTC')).toBe('2026-12-31');
     expect(formatExpiryDateInput(null)).toBe('');
 
     expect(
@@ -569,7 +570,7 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
         remainingBalanceCents: null,
         maxUses: null,
         minSubtotalCents: 50000,
-        expiresAt: '2026-12-31T23:59:59.000Z',
+        expiresAt: '2027-01-01T05:59:59.000Z',
         recipientName: 'Clientas VIP',
         isActive: false,
       },
@@ -935,7 +936,7 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
       expect(validCoupon.data.code).toBe('BIENVENIDA15');
       expect(validCoupon.data.discountValue).toBe(15);
       expect(validCoupon.data.minSubtotalCents).toBe(30000);
-      expect(validCoupon.data.expiresAt).toBe('2026-12-31T23:59:59.000Z');
+      expect(validCoupon.data.expiresAt).toBe('2027-01-01T05:59:59.000Z');
     }
 
     const validGift = validateCouponEditorInput({

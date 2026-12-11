@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
+import { requireAdmin } from '@/lib/auth/admin-session';
 import {
   WhatsAppThreadsQuerySchema,
   type WhatsAppThreadsListResponseDTO,
@@ -22,16 +22,17 @@ export const dynamic = 'force-dynamic';
 const PRIVATE_NO_STORE = ADMIN_PRIVATE_HEADERS;
 
 export async function GET(request: NextRequest) {
-  const session = await requireAdmin(['owner', 'admin'], request);
+  const session = await requireAdmin(undefined, request);
   if (!session) {
-    const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      {
-        error: authenticated
-          ? 'No tienes permisos para acceder a la bandeja de WhatsApp.'
-          : ADMIN_ERROR_MESSAGES.unauthenticated,
-      },
-      { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
+      { status: 401, headers: PRIVATE_NO_STORE },
+    );
+  }
+  if (session.user.role !== 'owner' && session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: 'No tienes permisos para acceder a la bandeja de WhatsApp.' },
+      { status: 403, headers: PRIVATE_NO_STORE },
     );
   }
 

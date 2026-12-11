@@ -164,6 +164,25 @@ export function ClientPortalView({
         setErrorMessage(res.error || 'No pudimos cerrar tu sesión. Intenta de nuevo.');
         return;
       }
+      if (typeof window !== 'undefined') {
+        if ('caches' in window) {
+          void window.caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((key) => key.startsWith('laikona-pages-'))
+                  .map((key) => window.caches.delete(key)),
+              ),
+            )
+            .catch(() => undefined);
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({
+            type: 'CLEAR_PRIVATE_CACHES',
+          });
+        }
+      }
       profileState.reset();
       setSnapshot(null);
       setInfoMessage('Cerraste tu sesión correctamente.');

@@ -72,7 +72,7 @@ export function LandingHeroSlides({ desktopUrl, mobileUrl }: LandingHeroSlidesPr
         size="sm"
         isIconOnly
         icon={isPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-        className="lk-hero-pause"
+        className="lk-hero-pause lk-icon-touch"
         aria-pressed={isPaused}
         onClick={togglePause}
       />

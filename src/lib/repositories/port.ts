@@ -476,6 +476,8 @@ export interface AdjustInventoryInput {
   notes?: string;
   paymentMethod?: PaymentMethod;
   staffId?: string | null;
+  bookingId?: string | null;
+  skipCashEntry?: boolean;
   createdBy?: string;
 }
 

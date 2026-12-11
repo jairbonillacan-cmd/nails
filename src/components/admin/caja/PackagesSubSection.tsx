@@ -14,7 +14,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Check, Package, Pencil, Plus, UserPlus } from 'lucide-react';
+import { Check, Package, Pencil, Plus, RefreshCw, UserPlus } from 'lucide-react';
 import { fidelizacionHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import type { Service } from '@/lib/types';
@@ -36,6 +36,8 @@ const PACKAGE_EDITOR_FORM_ID = 'caja-package-editor-form';
 interface PackagesSubSectionProps {
   packagesCatalog: readonly ServicePackageCatalogRow[];
   packagesLoading: boolean;
+  packagesError?: string | null;
+  onRetryPackages?: () => void;
   packagesSupported?: boolean;
   services: readonly Service[];
   currency: 'MXN' | 'USD';
@@ -225,6 +227,8 @@ function PackageFormBody({
 export function PackagesSubSection({
   packagesCatalog,
   packagesLoading,
+  packagesError = null,
+  onRetryPackages,
   packagesSupported = true,
   services,
   currency,
@@ -283,7 +287,28 @@ export function PackagesSubSection({
             ) : undefined
           }
         >
-          {!packagesSupported ? (
+          {packagesError ? (
+            <VStack padding={4}>
+              <Banner
+                status="error"
+                role="alert"
+                collapsible={false}
+                title={packagesError}
+                endContent={
+                  onRetryPackages ? (
+                    <Button
+                      type="button"
+                      label="Reintentar"
+                      variant="secondary"
+                      size="sm"
+                      icon={<RefreshCw size={14} aria-hidden="true" />}
+                      onClick={onRetryPackages}
+                    />
+                  ) : undefined
+                }
+              />
+            </VStack>
+          ) : !packagesSupported ? (
             <VStack padding={4}>
               <Banner
                 status="info"

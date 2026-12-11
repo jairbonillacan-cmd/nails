@@ -94,7 +94,7 @@ export async function verifyTurnstileToken(
       };
     }
 
-    if (data.action && data.action !== params.expectedAction) {
+    if (params.expectedAction && data.action !== params.expectedAction) {
       return {
         ok: false,
         code: 'TURNSTILE_ACTION_MISMATCH',

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DayAvailabilitySummary } from '@/lib/availability/engine';
 import type { RealtimeEvent } from '@/lib/realtime';
 import {
+  AvailabilityRateLimitError,
   fetchAvailabilityWindow,
   type AvailabilityWindowQuery,
 } from '@/components/booking/bookingApi';
@@ -236,7 +237,7 @@ export function createBookingAvailabilityStore(options?: {
       }
     };
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const onAbort = () => {
         release(true);
         resolve(null);
@@ -255,11 +256,16 @@ export function createBookingAvailabilityStore(options?: {
           release(false);
           resolve(wasAborted ? null : days);
         },
-        () => {
+        (err: unknown) => {
           if (signal) {
             signal.removeEventListener('abort', onAbort);
           }
+          const wasAborted = Boolean(signal?.aborted);
           release(false);
+          if (!wasAborted && err instanceof AvailabilityRateLimitError) {
+            reject(err);
+            return;
+          }
           resolve(null);
         },
       );
@@ -322,7 +328,10 @@ export function createBookingAvailabilityStore(options?: {
         });
         pruneOverflow();
         return days;
-      } catch {
+      } catch (err) {
+        if (err instanceof AvailabilityRateLimitError) {
+          throw err;
+        }
         return null;
       } finally {
         if (inFlight.get(key) === record) {
@@ -347,7 +356,7 @@ export function createBookingAvailabilityStore(options?: {
     if (fresh) {
       return Promise.resolve(fresh);
     }
-    return load(query, { signal: prefetchOptions?.signal });
+    return load(query, { signal: prefetchOptions?.signal }).catch(() => null);
   };
 
   const invalidate = (filter?: AvailabilityInvalidationFilter): number => {
@@ -493,11 +502,17 @@ export function createBookingAvailabilityController(options: {
         : null;
 
     let days: DayAvailabilitySummary[] | null = null;
+    let loadErrorMessage: string | null = null;
     try {
       days = await store.load(query, {
         force: fetchOptions.force,
         signal: controller.signal,
       });
+    } catch (err) {
+      if (err instanceof AvailabilityRateLimitError) {
+        loadErrorMessage = err.message;
+      }
+      days = null;
     } finally {
       if (timeoutId !== null) {
         globalThis.clearTimeout(timeoutId);
@@ -520,7 +535,7 @@ export function createBookingAvailabilityController(options: {
         days: fetchOptions.preserveVisibleDays ? state.days : [],
         isLoading: false,
         isRevalidating: false,
-        error: AVAILABILITY_LOAD_ERROR_MESSAGE,
+        error: loadErrorMessage ?? AVAILABILITY_LOAD_ERROR_MESSAGE,
       });
       return;
     }

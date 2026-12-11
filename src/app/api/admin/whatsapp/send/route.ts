@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
+import { requireAdmin } from '@/lib/auth/admin-session';
 import {
   WhatsAppSendMessageSchema,
   type WhatsAppSendResponseDTO,
@@ -33,16 +33,17 @@ export const dynamic = 'force-dynamic';
 const PRIVATE_NO_STORE = ADMIN_PRIVATE_HEADERS;
 
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin(['owner', 'admin'], request);
+  const session = await requireAdmin(undefined, request);
   if (!session) {
-    const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      {
-        error: authenticated
-          ? 'No tienes permisos para enviar mensajes por WhatsApp.'
-          : ADMIN_ERROR_MESSAGES.unauthenticated,
-      },
-      { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
+      { status: 401, headers: PRIVATE_NO_STORE },
+    );
+  }
+  if (session.user.role !== 'owner' && session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: 'No tienes permisos para enviar mensajes por WhatsApp.' },
+      { status: 403, headers: PRIVATE_NO_STORE },
     );
   }
 
@@ -87,19 +88,20 @@ export async function POST(request: NextRequest) {
     const env = getRuntimeIntegrationStatus();
     const now = new Date();
     const nowMs = now.getTime();
-    const salonSettings = await repo.getSalonSettings();
+    const [salonSettings, existingDetail] = await Promise.all([
+      repo.getSalonSettings(),
+      repo.getWhatsAppThreadDetail({
+        threadId: input.threadId,
+        phoneE164: input.phoneE164,
+        clientId: input.clientId,
+        role: session.user.role,
+        staffMemberId: session.user.staffMemberId,
+        limit: 1,
+        nowMs,
+      }),
+    ]);
     const tz = salonSettings.timezone || 'America/Mexico_City';
     const monthKey = getWhatsAppMonthKey(now, tz);
-
-    const existingDetail = await repo.getWhatsAppThreadDetail({
-      threadId: input.threadId,
-      phoneE164: input.phoneE164,
-      clientId: input.clientId,
-      role: session.user.role,
-      staffMemberId: session.user.staffMemberId,
-      limit: 1,
-      nowMs,
-    });
 
     let resolvedPhone =
       existingDetail?.thread.phoneE164 ??
@@ -206,22 +208,21 @@ export async function POST(request: NextRequest) {
         errorMessage: dispatchRes.errorMessage,
       });
 
-      await repo.writeAuditLog({
-        actorId: session.user.id,
-        actorEmail: session.user.email,
-        actorRole: session.user.role,
-        action: 'whatsapp_message_sent',
-        entityType: 'whatsapp_message',
-        entityId: recorded.message.id,
-        metadata: {
-          mode: 'text',
-          deliveryStatus: recorded.message.deliveryStatus,
-          deliveryMode,
-          threadId: recorded.thread.id,
-        },
-      });
-
-      const [updatedDetail, updatedQuota] = await Promise.all([
+      const [, updatedDetail, updatedQuota] = await Promise.all([
+        repo.writeAuditLog({
+          actorId: session.user.id,
+          actorEmail: session.user.email,
+          actorRole: session.user.role,
+          action: 'whatsapp_message_sent',
+          entityType: 'whatsapp_message',
+          entityId: recorded.message.id,
+          metadata: {
+            mode: 'text',
+            deliveryStatus: recorded.message.deliveryStatus,
+            deliveryMode,
+            threadId: recorded.thread.id,
+          },
+        }),
         repo.getWhatsAppThreadDetail({
           threadId: recorded.thread.id,
           role: session.user.role,
@@ -347,24 +348,23 @@ export async function POST(request: NextRequest) {
       errorMessage: dispatchRes.errorMessage,
     });
 
-    await repo.writeAuditLog({
-      actorId: session.user.id,
-      actorEmail: session.user.email,
-      actorRole: session.user.role,
-      action: 'whatsapp_message_sent',
-      entityType: 'whatsapp_message',
-      entityId: recorded.message.id,
-      metadata: {
-        mode: 'template',
-        triggerKey: input.triggerKey,
-        templateName: resolvedTemplateName,
-        deliveryStatus: recorded.message.deliveryStatus,
-        deliveryMode,
-        threadId: recorded.thread.id,
-      },
-    });
-
-    const [updatedDetail, updatedQuota] = await Promise.all([
+    const [, updatedDetail, updatedQuota] = await Promise.all([
+      repo.writeAuditLog({
+        actorId: session.user.id,
+        actorEmail: session.user.email,
+        actorRole: session.user.role,
+        action: 'whatsapp_message_sent',
+        entityType: 'whatsapp_message',
+        entityId: recorded.message.id,
+        metadata: {
+          mode: 'template',
+          triggerKey: input.triggerKey,
+          templateName: resolvedTemplateName,
+          deliveryStatus: recorded.message.deliveryStatus,
+          deliveryMode,
+          threadId: recorded.thread.id,
+        },
+      }),
       repo.getWhatsAppThreadDetail({
         threadId: recorded.thread.id,
         role: session.user.role,

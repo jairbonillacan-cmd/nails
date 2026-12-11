@@ -57,7 +57,7 @@
 
 .lk-header > .lk-nav {
   position: relative;
-  top: 0.75rem;
+  top: max(0.75rem, env(safe-area-inset-top));
 }
 
 .lk-nav {
@@ -300,6 +300,7 @@
   background: var(--lk-cereza);
   color: var(--lk-blanco);
   min-height: 100%;
+  padding-top: env(safe-area-inset-top);
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
@@ -330,7 +331,7 @@ a.lk-hero-sub:focus-visible,
   overflow: hidden;
   min-height: max(40rem, 100svh);
   box-sizing: border-box;
-  padding: 8.75rem clamp(1.5rem, 6vw, 6rem) clamp(3.5rem, 7vh, 5.5rem);
+  padding: 8.75rem clamp(1.5rem, 6vw, 6rem) clamp(3.5rem, 7dvh, 5.5rem);
   color: var(--lk-blanco);
   background-color: var(--lk-tinta);
   contain: layout style;

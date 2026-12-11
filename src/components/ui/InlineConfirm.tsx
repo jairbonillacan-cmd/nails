@@ -69,7 +69,7 @@ export function InlineConfirm({
             type="button"
             label={cancelLabel}
             variant="secondary"
-            ref={focusOnMount}
+            ref={children ? undefined : focusOnMount}
             isDisabled={isLoading}
             onClick={onCancel}
           />

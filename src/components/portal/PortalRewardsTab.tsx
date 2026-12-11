@@ -34,7 +34,7 @@ export function PortalRewardsTab({
         <LoyaltyStampCard loyaltySummary={loyaltySummary} />
       ) : (
         <SurfaceCard
-          headingLevel={3}
+          headingLevel={2}
           title="Tarjeta de sellos"
           icon={<BrandIcon name="cupon" size={1.25} className="lk-cereza-text" />}
           padded
@@ -51,7 +51,7 @@ export function PortalRewardsTab({
 
       <SurfaceCard
         id="pt-pkg-title"
-        headingLevel={3}
+        headingLevel={2}
         title="Paquetes de sesiones"
         subtitle="Tus sesiones prepagadas vigentes"
         icon={<Package size={18} aria-hidden="true" className="lk-cereza-text" />}

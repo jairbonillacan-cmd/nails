@@ -1,7 +1,6 @@
 'use client';
 
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { Button } from '@astryxdesign/core/Button';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Check } from 'lucide-react';
@@ -36,7 +35,7 @@ export function OnboardingProgressCard({
           variant={stepIndex === 3 ? 'success' : 'accent'}
         />
 
-        <HStack as="nav" aria-label="Pasos de la guía inicial" gap={1.5} wrap="wrap">
+        <VStack as="nav" aria-label="Pasos de la guía inicial" className="ad-onb-steps" gap={0}>
           {WIZARD_STEPS.map((step, idx) => {
             const isCurrent = idx === stepIndex;
             const isCompleted = idx < stepIndex || stepIndex === 3;
@@ -48,6 +47,7 @@ export function OnboardingProgressCard({
                 type="button"
                 label={step.short}
                 size="sm"
+                width="100%"
                 variant={isCurrent ? 'secondary' : 'ghost'}
                 isDisabled={!canJump}
                 icon={
@@ -61,7 +61,7 @@ export function OnboardingProgressCard({
               />
             );
           })}
-        </HStack>
+        </VStack>
       </VStack>
     </SurfaceCard>
   );

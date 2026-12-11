@@ -11,7 +11,7 @@ import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
-import { TextInput } from '@astryxdesign/core/TextInput';
+import { TimeInput, type ISOTimeString } from '@astryxdesign/core/TimeInput';
 import { CalendarClock } from 'lucide-react';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { SkeletonBlock, SurfaceCard } from '@/components/ui';
@@ -22,8 +22,8 @@ import {
   getDateKeyInTimezone,
 } from '@/lib/format';
 import {
-  FORM_SUBMIT_OK,
   formSubmitError,
+  type FormSubmitResult,
 } from '@/lib/forms/form-submit';
 import type { BookingWithRelations, StaffMember } from '@/lib/types';
 import type { QuickSlotOption } from './NewBookingSlotStep';
@@ -37,10 +37,14 @@ import { useNewBookingSlots } from './useNewBookingSlots';
 
 const ADMIN_RESCHEDULE_FORM_ID = 'agenda-admin-reschedule-form';
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const HHMM_RE = /^\d{2}:\d{2}$/;
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function toIsoDateString(value: string): ISODateString | undefined {
   return ISO_DATE_RE.test(value) ? (value as ISODateString) : undefined;
+}
+
+function toIsoTimeString(value: string): ISOTimeString | undefined {
+  return HHMM_RE.test(value) ? (value as ISOTimeString) : undefined;
 }
 
 interface AdminRescheduleDialogProps {
@@ -57,7 +61,7 @@ interface AdminRescheduleDialogProps {
     staffId: string;
     durationMinutes: number;
     summaryLabel: string;
-  }) => Promise<boolean>;
+  }) => Promise<FormSubmitResult>;
 }
 
 function AdminRescheduleForm({
@@ -162,20 +166,15 @@ function AdminRescheduleForm({
               booking.staff.name;
             const dateLabel = formatDateShortInTimezone(`${dateKey}T18:00:00Z`, timezone);
             const summaryLabel = `Cita movida a ${dateLabel} ${timeSummary} con ${staffName}`;
-            controls.submit(async () => {
-              const ok = await onConfirmReschedule({
+            controls.submit(() =>
+              onConfirmReschedule({
                 bookingId: booking.id,
                 startAt: targetStartAt,
                 staffId: chosenSlot && !useManualTime ? chosenSlot.staffId : effectiveStaffId,
                 durationMinutes: booking.totalDurationMinutes,
                 summaryLabel,
-              });
-              return ok
-                ? FORM_SUBMIT_OK
-                : formSubmitError(
-                    'Ese horario choca con otra cita o bloqueo. Elige otro horario.',
-                  );
-            });
+              }),
+            );
           }}
         >
           <VStack gap={4}>
@@ -254,13 +253,12 @@ function AdminRescheduleForm({
             />
 
             {useManualTime ? (
-              <TextInput
+              <TimeInput
                 label="Hora manual (24 h)"
-                placeholder="14:30"
-                description="Formato HH:MM, por ejemplo 14:30."
-                inputMode="numeric"
-                value={manualHHMM}
-                onChange={setManualHHMM}
+                description="Formato 24 h (HH:MM), por ejemplo 14:30."
+                hourFormat="24h"
+                value={toIsoTimeString(manualHHMM)}
+                onChange={(next) => setManualHHMM(next ?? '')}
                 isRequired
               />
             ) : null}

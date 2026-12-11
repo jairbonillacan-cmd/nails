@@ -5,6 +5,7 @@ import { readClientSessionToken } from '@/lib/auth/client-session';
 import { evaluateClientNoShowPolicy } from '@/lib/booking/no-show-policy';
 import { PublicCreateBookingSchema } from '@/lib/contracts';
 import { humanizeZodError } from '@/lib/errors/humanize';
+import { normalizePhoneE164, phonesMatchE164 } from '@/lib/format';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { createDepositCheckout } from '@/lib/integrations/payments';
 import { notifyTeamWebPush } from '@/lib/integrations/web-push';
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
     'X-RateLimit-Remaining': String(rate.remaining),
   };
 
+  let callerVerifiedOwnPhone = false;
+
   try {
     const parsed = PublicCreateBookingSchema.parse(await request.json());
     if (!parsed.privacyConsentAccepted) {
@@ -89,6 +92,12 @@ export async function POST(request: NextRequest) {
       readClientSessionToken(request),
       readClientPortalSession(request),
     ]);
+    const submittedPhoneE164 = normalizePhoneE164(parsed.clientPhone);
+    callerVerifiedOwnPhone = Boolean(
+      portalSession?.phoneE164 &&
+        submittedPhoneE164 &&
+        phonesMatchE164(portalSession.phoneE164, submittedPhoneE164),
+    );
 
     const rawProof = parsed.paymentProofUrl?.trim() || null;
     const proofDeliveryMethod =
@@ -156,12 +165,35 @@ export async function POST(request: NextRequest) {
         .catch(() => {}),
     );
 
+    const publicBooking = toPublicBookingDTO(booking, [booking.service, ...extraServices]);
+    const safeBookingResponse = callerVerifiedOwnPhone
+      ? publicBooking
+      : {
+          ...publicBooking,
+          client: {
+            ...publicBooking.client,
+            fullName: parsed.clientName.trim() || publicBooking.client.fullName,
+            email: parsed.clientEmail?.trim() || null,
+            instagramHandle: parsed.clientInstagram?.trim()
+              ? publicBooking.client.instagramHandle
+              : undefined,
+            birthday: parsed.clientBirthday || null,
+            noShowCount: 0,
+          },
+        };
+    const safeNoShowPolicy = callerVerifiedOwnPhone
+      ? noShowPolicy
+      : {
+          ...noShowPolicy,
+          noShowCount: 0,
+        };
+
     return NextResponse.json(
       {
-        booking: toPublicBookingDTO(booking, [booking.service, ...extraServices]),
+        booking: safeBookingResponse,
         manageUrl,
         checkout,
-        noShowPolicy,
+        noShowPolicy: safeNoShowPolicy,
       },
       {
         status: 201,
@@ -190,7 +222,7 @@ export async function POST(request: NextRequest) {
         {
           error: err.message,
           code: err.code,
-          activeBookings: err.activeBookings,
+          activeBookings: callerVerifiedOwnPhone ? err.activeBookings : [],
         },
         { status: 409, headers: baseHeaders },
       );

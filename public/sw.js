@@ -6,16 +6,17 @@ const ALLOWED_CACHES = [PAGE_CACHE, STATIC_CACHE];
 const PRECACHE_ASSETS = [
   '/manifest.webmanifest',
   '/brand/laikona-avatar.svg',
+  '/brand/laikona-app-192.png',
   '/landing/logo-negro.svg',
   '/landing/logo-blanco.svg',
 ];
 
 const CACHEABLE_NAV_PREFIXES = [
-  '/cita/',
-  '/mis-citas',
   '/links',
   '/aviso-de-privacidad',
 ];
+
+const IMMUTABLE_STATIC_PREFIX = '/_next/static/';
 
 const STATIC_ASSET_PREFIXES = [
   '/landing/',
@@ -89,26 +90,53 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isCacheControlPrivateOrNoStore(response) {
+  const cc = (response.headers.get('cache-control') || '').toLowerCase();
+  return cc.includes('no-store') || cc.includes('private');
+}
+
 async function networkFirstNavigation(request, pathname) {
   const cache = await caches.open(PAGE_CACHE);
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+    if (
+      networkResponse &&
+      networkResponse.ok &&
+      networkResponse.type === 'basic' &&
+      !isCacheControlPrivateOrNoStore(networkResponse)
+    ) {
       await cache.put(request, networkResponse.clone());
     }
     return networkResponse;
   } catch {
     const exactMatch = await cache.match(request);
     if (exactMatch) return exactMatch;
-    const pathMatch = await cache.match(pathname);
-    if (pathMatch) return pathMatch;
+    if (!request.url.includes('?')) {
+      const pathMatch = await cache.match(pathname);
+      if (pathMatch) return pathMatch;
+    }
     return new Response(
-      '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sin conexión · LAIKONA NAILS</title></head><body style="margin:0;min-height:100dvh;display:grid;place-items:center;padding:1.5rem;font-family:system-ui,-apple-system,sans-serif;background:#fdf7f8;color:#1c1917"><main style="max-width:28rem;width:100%;background:#fff;border:1px solid #f0dde1;border-radius:1.5rem;overflow:hidden;text-align:center;box-shadow:0 20px 40px -28px rgba(134,30,47,.35)"><header style="background:#861e2f;color:#fff;padding:1.75rem 1.5rem"><strong style="letter-spacing:.12em;font-size:.75rem;text-transform:uppercase;opacity:.9">LAIKONA NAILS</strong><h1 style="margin:.5rem 0 0;font-family:Georgia,serif;font-size:1.75rem;font-weight:500">Sin conexión</h1></header><section style="padding:1.5rem"><p style="margin:0 0 1.25rem;color:#57534e;line-height:1.5">No pudimos abrir esta vista sin internet. Tus citas siguen a salvo; intenta de nuevo al reconectarte.</p><a href="/" style="display:inline-block;padding:.75rem 1.5rem;border-radius:999px;background:#861e2f;color:#fff;font-weight:600;text-decoration:none">Reintentar</a></section></main></body></html>',
+      '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sin conexión · LAIKONA NAILS</title></head><body style="margin:0;min-height:100dvh;display:grid;place-items:center;padding:1.5rem;font-family:system-ui,-apple-system,sans-serif;background:#fdf7f8;color:#1c1917"><main style="max-width:28rem;width:100%;background:#fff;border:1px solid #f0dde1;border-radius:1.5rem;overflow:hidden;text-align:center;box-shadow:0 20px 40px -28px rgba(134,30,47,.35)"><header style="background:#861e2f;color:#fff;padding:1.75rem 1.5rem"><strong style="letter-spacing:.12em;font-size:.75rem;text-transform:uppercase;opacity:.9">LAIKONA NAILS</strong><h1 style="margin:.5rem 0 0;font-family:Georgia,serif;font-size:1.75rem;font-weight:500">Sin conexión</h1></header><section style="padding:1.5rem"><p style="margin:0 0 1.25rem;color:#57534e;line-height:1.5">No pudimos abrir esta vista sin internet. Tus citas siguen a salvo; intenta de nuevo al reconectarte.</p><a href="" style="display:inline-block;padding:.75rem 1.5rem;border-radius:999px;background:#861e2f;color:#fff;font-weight:600;text-decoration:none">Reintentar</a></section></main></body></html>',
       {
         status: 503,
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
       },
     );
+  }
+}
+
+async function cacheFirstImmutableAsset(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const networkResponse = await fetch(request);
+    if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+      void cache.put(request, networkResponse.clone());
+    }
+    return networkResponse;
+  } catch {
+    return new Response('', { status: 504 });
   }
 }
 
@@ -154,8 +182,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname.startsWith(IMMUTABLE_STATIC_PREFIX)) {
+    event.respondWith(cacheFirstImmutableAsset(request));
+    return;
+  }
+
   if (isStaticAsset(url.pathname)) {
     event.respondWith(staleWhileRevalidateAsset(request, event));
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_PRIVATE_CACHES') {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith('laikona-pages-'))
+              .map((key) => caches.delete(key)),
+          ),
+        ),
+    );
   }
 });
 
@@ -176,7 +225,7 @@ self.addEventListener('push', (event) => {
       ? data.body.trim()
       : 'Tienes una actualización reciente en tu agenda.';
   const targetUrl =
-    typeof data.url === 'string' && data.url.startsWith('/')
+    typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')
       ? data.url
       : '/admin/citas';
   const tag =
@@ -187,8 +236,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/brand/laikona-app-192.png',
+      badge: '/brand/laikona-app-192.png',
       tag,
       renotify: true,
       data: { url: targetUrl },

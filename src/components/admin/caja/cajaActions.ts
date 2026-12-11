@@ -190,11 +190,7 @@ function applyOptimisticDepositRejection(
     ),
     pendingDeposits: overview.pendingDeposits.map((dep) =>
       dep.bookingId === bookingId
-        ? {
-            ...dep,
-            paymentProofUrl: null,
-            proofDeliveryMethod: 'none',
-          }
+        ? { ...dep, paymentProofUrl: null, proofDeliveryMethod: 'none', proofSubmitted: false, awaitingReview: false, missingProof: true }
         : dep,
     ),
   };
@@ -312,7 +308,6 @@ export async function recordCajaCashEntry(
           description: input.description,
           amountCents: Math.round(input.amountMxn * 100),
           tipCents: 0,
-          commissionCents: 0,
           paymentMethod: input.method,
         },
       };

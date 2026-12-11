@@ -92,7 +92,8 @@ export default function AdminOnboardingPage() {
 
   if (!isOwner) {
     return (
-      <VStack className="ad-page ad-wizard-shell">
+      <VStack className="ad-page ad-wizard-shell" gap={4}>
+        <PageHeader title="Guía inicial" />
         <Banner
           status="warning"
           role="status"

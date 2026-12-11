@@ -44,7 +44,13 @@ const AdminQuickSearchDialog = dynamic(
   { ssr: false },
 );
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({
+  initialSidebarCollapsed = false,
+  children,
+}: {
+  initialSidebarCollapsed?: boolean;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const {
@@ -62,7 +68,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [dismissedCacheError, setDismissedCacheError] = useState<string | null>(null);
-  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed(
+    initialSidebarCollapsed,
+  );
 
   const isLoginRoute = pathname === '/admin/login';
   const sessionScopeKey =
@@ -150,13 +158,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             (item.id === 'bookings' ||
               item.id === 'whatsapp' ||
               item.id === 'cash' ||
-              item.id === 'clients' ||
-              item.id === 'reports' ||
-              item.id === 'services' ||
-              item.id === 'availability' ||
-              item.id === 'inventory' ||
-              item.id === 'loyalty' ||
-              item.id === 'overview'),
+              item.id === 'clients'),
         )
         .map((item) => item.href),
     [primaryNavGroups, pathname],

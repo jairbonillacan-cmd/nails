@@ -39,6 +39,16 @@ export type SlotHoldResult =
 const SLOT_HOLD_TIMEOUT_MS = 15_000;
 const BOOKING_SUBMIT_TIMEOUT_MS = 25_000;
 
+export class AvailabilityRateLimitError extends Error {
+  readonly retryAfterSeconds?: number;
+
+  constructor(message: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = 'AvailabilityRateLimitError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export async function fetchAvailabilityWindow(
   input: AvailabilityWindowQuery & { signal?: AbortSignal },
 ): Promise<DayAvailabilitySummary[] | null> {
@@ -64,14 +74,27 @@ export async function fetchAvailabilityWindow(
   if (cleanOffer) {
     qs.set('offer', cleanOffer);
   }
-  const res = await fetchJsonWithTimeout<{ days?: DayAvailabilitySummary[] }>(
+  const res = await fetchJsonWithTimeout<{ days?: DayAvailabilitySummary[]; error?: string }>(
     `/api/availability?${qs.toString()}`,
     {
       cache: 'no-store',
       signal: input.signal,
     },
   );
-  if (input.signal?.aborted || res.aborted || !res.ok) return null;
+  if (input.signal?.aborted || res.aborted) return null;
+  if (!res.ok) {
+    if (res.status === 429) {
+      const retryNote = res.retryAfterSeconds
+        ? ` Intenta de nuevo en ${res.retryAfterSeconds} s.`
+        : ' Espera unos segundos e intenta de nuevo.';
+      const rawErr =
+        res.data && typeof res.data === 'object' && 'error' in res.data && typeof res.data.error === 'string'
+          ? res.data.error
+          : `Muchas consultas seguidas de horarios.${retryNote}`;
+      throw new AvailabilityRateLimitError(rawErr, res.retryAfterSeconds);
+    }
+    return null;
+  }
   return Array.isArray(res.data.days) ? res.data.days : null;
 }
 

@@ -1,7 +1,12 @@
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import type { FilterPillOption } from '@/components/ui/FilterPillBar';
 import type { StatusTagTone } from '@/components/ui/StatusTag';
-import { formatCurrency, formatDateKeyDisplay } from '@/lib/format';
+import { zonedDateTimeToUtc } from '@/lib/availability/engine';
+import {
+  formatCurrency,
+  formatDateKeyDisplay,
+  getDateKeyInTimezone,
+} from '@/lib/format';
 import {
   UNIFIED_PERIOD_OPTIONS,
   computeCashDrawer,
@@ -155,7 +160,14 @@ export function filterSplitDetails(
 
   return splits.filter((row) => {
     if (!isIsoInMetricRange(row.createdAt, range, tz)) return false;
-    if (method !== 'all' && row.method !== method) return false;
+    if (
+      method !== 'all' &&
+      !(method === 'card'
+        ? row.method === 'card' || row.method === 'online'
+        : row.method === method)
+    ) {
+      return false;
+    }
     if (!cleanQuery) return true;
     const haystack = normalizeSearchToken(
       [row.clientName, row.bookingCode, row.reference ?? '', row.tipStaffName ?? ''].join(' '),
@@ -337,9 +349,17 @@ export interface CouponPayloadData {
   paymentMethod?: 'cash' | 'card' | 'transfer';
 }
 
-export function formatExpiryDateInput(expiresAt: string | null): string {
+export function formatExpiryDateInput(
+  expiresAt: string | null,
+  tz = 'America/Mexico_City',
+): string {
   if (!expiresAt) return '';
-  const match = /^(\d{4}-\d{2}-\d{2})/.exec(expiresAt.trim());
+  const trimmed = expiresAt.trim();
+  const parsedMs = Date.parse(trimmed);
+  if (Number.isFinite(parsedMs)) {
+    return getDateKeyInTimezone(new Date(parsedMs), tz);
+  }
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
   return match?.[1] ?? '';
 }
 
@@ -386,6 +406,7 @@ export function describeCouponPreview(
 
 export function validateCouponEditorInput(
   input: CouponEditorInput,
+  tz = 'America/Mexico_City',
 ): { ok: true; data: CouponPayloadData } | { ok: false; error: string } {
   const cleanCode = input.code.trim().toUpperCase();
   if (cleanCode.length < 2) {
@@ -440,11 +461,12 @@ export function validateCouponEditorInput(
     if (!DATE_KEY_RE.test(trimmedDate)) {
       return { ok: false, error: 'Elige una fecha de vencimiento válida.' };
     }
-    const parsed = Date.parse(`${trimmedDate}T23:59:59.000Z`);
+    const utcMinute = zonedDateTimeToUtc(trimmedDate, '23:59', tz);
+    const parsed = utcMinute.getTime();
     if (Number.isNaN(parsed)) {
       return { ok: false, error: 'Ingresa una fecha de vencimiento válida.' };
     }
-    expiresAt = `${trimmedDate}T23:59:59.000Z`;
+    expiresAt = new Date(parsed + 59_000).toISOString();
   }
 
   const data: CouponPayloadData = {

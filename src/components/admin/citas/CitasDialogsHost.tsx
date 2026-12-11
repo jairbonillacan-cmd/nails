@@ -5,6 +5,7 @@ import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
 import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
+import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { roleCanAccess } from '@/lib/rbac';
 import type {
@@ -111,7 +112,7 @@ interface CitasDialogHandlers {
     staffId: string;
     durationMinutes: number;
     summaryLabel: string;
-  }) => Promise<boolean>;
+  }) => Promise<FormSubmitResult>;
   onBlockOpenChange: (open: boolean) => void;
   onWaitlistOpenChange: (open: boolean) => void;
   onDismissCancelPin: () => void;

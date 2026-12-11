@@ -10,16 +10,27 @@ export interface HeroNavPhase {
 }
 
 function subscribeToScroll(onChange: () => void): () => void {
-  window.addEventListener('scroll', onChange, { passive: true });
-  window.addEventListener('resize', onChange, { passive: true });
+  let rafId: number | null = null;
+  const schedule = () => {
+    if (rafId !== null) return;
+    rafId = window.requestAnimationFrame(() => {
+      rafId = null;
+      onChange();
+    });
+  };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
   return () => {
-    window.removeEventListener('scroll', onChange);
-    window.removeEventListener('resize', onChange);
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+    }
+    window.removeEventListener('scroll', schedule);
+    window.removeEventListener('resize', schedule);
   };
 }
 
 function getServerSnapshot(): HeroScrollState {
-  return 'pending';
+  return 'top';
 }
 
 export function resolveHeroScrollState(input: {

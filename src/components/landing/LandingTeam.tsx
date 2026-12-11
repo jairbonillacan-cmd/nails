@@ -4,7 +4,6 @@ import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import type { PublicServiceDTO, PublicSettingsDTO, PublicStaffDTO } from '@/lib/public-dto';
 import { getStaffScheduleLabel } from '../booking/bookingHelpers';
@@ -122,14 +121,14 @@ export function LandingTeam({
                   <Text className="lk-artist-chip" color="inherit">
                     ✿ {roleLabel}
                   </Text>
-                  <Heading
-                    level={3}
+                  <Text
                     color="inherit"
+                    weight="semibold"
                     className="lk-serif"
-                    style={{ marginTop: '0.875rem', fontSize: '2rem' }}
+                    style={{ marginTop: '0.875rem', fontSize: '2rem', display: 'block' }}
                   >
                     {person.name}
-                  </Heading>
+                  </Text>
                   {personSchedule ? (
                     <Text type="supporting" color="inherit" className="lk-soft" hasTabularNumbers>
                       {personSchedule}

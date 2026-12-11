@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Link } from '@astryxdesign/core/Link';
-import { Cake, CalendarPlus, FileText, MessageCircle, Scissors, Sparkles } from 'lucide-react';
+import { Cake, CalendarPlus, FileText, MessageCircle, RefreshCw, Scissors, Sparkles } from 'lucide-react';
 import { whatsappHref } from '@/lib/admin-links';
 import {
   buildWhatsAppLink,
@@ -54,6 +54,8 @@ interface ClientRetentionTabProps {
   inactiveError: string | null;
   campaigns: CampaignsPayload | null;
   campaignsLoading: boolean;
+  campaignsError?: string | null;
+  onRetryCampaigns?: () => void;
   dispatchedTodayKeys: ReadonlySet<string>;
   dispatchingKey: string | null;
   nearRewardCount: number;
@@ -103,6 +105,8 @@ export function ClientRetentionTab({
   inactiveError,
   campaigns,
   campaignsLoading,
+  campaignsError = null,
+  onRetryCampaigns,
   dispatchedTodayKeys,
   dispatchingKey,
   nearRewardCount,
@@ -160,7 +164,28 @@ export function ClientRetentionTab({
           icon={<Cake size={16} aria-hidden="true" />}
           count={campaigns?.birthdays.length ?? 0}
         >
-          {campaignsLoading && !campaigns ? (
+          {campaignsError ? (
+            <VStack padding={4}>
+              <Banner
+                status="error"
+                role="alert"
+                collapsible={false}
+                title={campaignsError}
+                endContent={
+                  onRetryCampaigns ? (
+                    <Button
+                      type="button"
+                      label="Reintentar"
+                      variant="secondary"
+                      size="sm"
+                      icon={<RefreshCw size={14} aria-hidden="true" />}
+                      onClick={onRetryCampaigns}
+                    />
+                  ) : undefined
+                }
+              />
+            </VStack>
+          ) : campaignsLoading && !campaigns ? (
             <VStack padding={4} gap={2} role="status" aria-busy="true">
               <SkeletonBlock width="100%" height="3.5rem" radius={2} index={0} />
             </VStack>

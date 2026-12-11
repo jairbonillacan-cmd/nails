@@ -52,12 +52,16 @@ interface CouponEditorDialogProps {
   coupon: Coupon | null;
   existingCodes: readonly string[];
   todayKey: string;
+  timezone?: string;
   currency: 'MXN' | 'USD';
   onOpenChange: (open: boolean) => void;
   onSaveCoupon: (data: CouponPayloadData) => Promise<FormSubmitResult>;
 }
 
-function initialEditorInput(coupon: Coupon | null): CouponEditorInput {
+function initialEditorInput(
+  coupon: Coupon | null,
+  timezone = 'America/Mexico_City',
+): CouponEditorInput {
   if (!coupon) {
     return {
       code: '',
@@ -84,7 +88,7 @@ function initialEditorInput(coupon: Coupon | null): CouponEditorInput {
     remainingBalanceMxn: Number(((coupon.remainingBalanceCents ?? 0) / 100).toFixed(2)),
     minSubtotalMxn: Number((coupon.minSubtotalCents / 100).toFixed(2)),
     maxUses: coupon.maxUses ?? 0,
-    expiresDate: formatExpiryDateInput(coupon.expiresAt),
+    expiresDate: formatExpiryDateInput(coupon.expiresAt, timezone),
     recipientName: coupon.recipientName ?? '',
     isActive: coupon.isActive,
     recordPayment: false,
@@ -96,12 +100,15 @@ function CouponEditorForm({
   coupon,
   existingCodes,
   todayKey,
+  timezone = 'America/Mexico_City',
   currency,
   onOpenChange,
   onSaveCoupon,
 }: Omit<CouponEditorDialogProps, 'isOpen'>) {
   const isEditing = Boolean(coupon);
-  const [input, setInput] = useState<CouponEditorInput>(() => initialEditorInput(coupon));
+  const [input, setInput] = useState<CouponEditorInput>(() =>
+    initialEditorInput(coupon, timezone),
+  );
   const update = (patch: Partial<CouponEditorInput>) =>
     setInput((current) => ({ ...current, ...patch }));
   const isGiftCard = input.kind === 'gift_card';
@@ -156,7 +163,7 @@ function CouponEditorForm({
           id={COUPON_EDITOR_FORM_ID}
           onSubmit={(e: React.FormEvent) => {
             e.preventDefault();
-            const validation = validateCouponEditorInput(input);
+            const validation = validateCouponEditorInput(input, timezone);
             if (!validation.ok) {
               controls.submit(async () => formSubmitError(validation.error));
               return;

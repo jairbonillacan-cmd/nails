@@ -10,6 +10,10 @@ import {
   createGoogleOAuthState,
   GOOGLE_OAUTH_STATE_COOKIE,
 } from '@/lib/auth/admin-session';
+import {
+  CLIENT_PORTAL_COOKIE,
+  createClientPortalSessionToken,
+} from '@/lib/auth/client-portal-otp';
 import { verifyMetaWebhookSignature } from '@/lib/integrations/whatsapp-booking';
 import {
   decryptOAuthToken,
@@ -3058,10 +3062,41 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
         booking: { bookingCode: string };
       };
 
-      const conflictRes = await postPublicBooking(
+      const unauthConflictRes = await postPublicBooking(
         makeRequest('http://localhost:3000/api/bookings', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            serviceId: 'srv-rubber',
+            addonIds: [],
+            staffId: slot3.staffId,
+            startAt: slot3.startAt,
+            clientName: 'Clienta Alfa',
+            clientPhone: '+522229440001',
+            privacyConsentAccepted: true,
+          }),
+        }),
+      );
+      expect(unauthConflictRes.status).toBe(409);
+      const unauthConflictJson = (await unauthConflictRes.json()) as {
+        code: string;
+        activeBookings: Array<{ bookingCode: string; manageUrl: string; serviceName: string }>;
+      };
+      expect(unauthConflictJson.code).toBe('MAX_ACTIVE_BOOKINGS');
+      expect(unauthConflictJson.activeBookings).toHaveLength(0);
+      expect(JSON.stringify(unauthConflictJson)).not.toContain(
+        clientAJson.booking.manageToken,
+      );
+
+      const portalTokenA = createClientPortalSessionToken('+522229440001');
+      if (!portalTokenA) throw new Error('Expected portal session token');
+      const conflictRes = await postPublicBooking(
+        makeRequest('http://localhost:3000/api/bookings', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            cookie: `${CLIENT_PORTAL_COOKIE}=${portalTokenA}`,
+          },
           body: JSON.stringify({
             serviceId: 'srv-rubber',
             addonIds: [],

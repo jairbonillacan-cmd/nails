@@ -3,6 +3,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { resolveSafeHttpsHref } from '@/lib/contracts';
 import type { ResolvedLandingSections } from '@/lib/landing-config';
 import { WaveTop } from './LandingParts';
 import { LANDING_ASSETS } from './landingContent';
@@ -43,6 +44,11 @@ export function LandingFooter({
   const visibleExploreLinks = EXPLORE_LINKS.filter((link) =>
     sections ? sections[link.key] : true,
   );
+  const safeMapsUrl =
+    resolveSafeHttpsHref(mapsUrl) ??
+    `https://maps.google.com/?q=${encodeURIComponent(address || 'Puebla Mexico')}`;
+  const safeInstagramUrl =
+    resolveSafeHttpsHref(instagramUrl) ?? 'https://www.instagram.com/';
   return (
     <VStack as="footer" className="lk-cereza">
       <WaveTop />
@@ -106,7 +112,7 @@ export function LandingFooter({
           <VStack gap={1}>
             <Text color="inherit" className="lk-eyebrow lk-soft">Dirección</Text>
             <Text color="inherit" textWrap="pretty">{address}</Text>
-            <a className="lk-footer-link" href={mapsUrl} target="_blank" rel="noopener noreferrer">
+            <a className="lk-footer-link" href={safeMapsUrl} target="_blank" rel="noopener noreferrer">
               Google Maps →
             </a>
           </VStack>
@@ -117,7 +123,7 @@ export function LandingFooter({
           </VStack>
           <VStack gap={0}>
             <Text color="inherit" className="lk-eyebrow lk-soft">Síguenos</Text>
-            <a className="lk-footer-link" href={instagramUrl} target="_blank" rel="noopener noreferrer">
+            <a className="lk-footer-link" href={safeInstagramUrl} target="_blank" rel="noopener noreferrer">
               <img
                 src={LANDING_ASSETS.iconInstagramLight}
                 alt=""

@@ -136,6 +136,34 @@ function formatWeekTitle(days: readonly WeekStripDay[]): { primary: string; year
   };
 }
 
+export type CalendarDayState = 'selected' | 'available' | 'notice' | 'off';
+
+export function buildNoticeDateSet(
+  availabilityDays: readonly DayAvailabilitySummary[],
+): Set<string> {
+  const set = new Set<string>();
+  for (const day of availabilityDays) {
+    if (Boolean(day.publicNote?.trim()) || Boolean(day.redirectStaffId)) {
+      set.add(day.date);
+    }
+  }
+  return set;
+}
+
+export function resolveCalendarDayState(params: {
+  date: string;
+  todayKey: string;
+  selectedDate: string;
+  availableDateSet: ReadonlySet<string>;
+  noticeDateSet: ReadonlySet<string>;
+}): CalendarDayState {
+  if (params.date === params.selectedDate) return 'selected';
+  if (params.date < params.todayKey) return 'off';
+  if (params.availableDateSet.has(params.date)) return 'available';
+  if (params.noticeDateSet.has(params.date)) return 'notice';
+  return 'off';
+}
+
 function pickFirstAvailableOrFallback(
   startDate: string,
   daysCount: number,
@@ -184,6 +212,7 @@ export function ScheduleCalendarView({
   children,
 }: ScheduleCalendarViewProps) {
   const isWeekLayout = layout === 'week';
+  const noticeDateSet = buildNoticeDateSet(availabilityDays);
   const cells = isWeekLayout ? [] : buildMonthGrid(selectedDate);
   const weekDays = isWeekLayout
     ? buildWeekStrip({ anchorDate: selectedDate, todayKey, daysCount: 7 })
@@ -286,10 +315,20 @@ export function ScheduleCalendarView({
         {isWeekLayout ? (
           <ol className="rb-cal-grid rb-week-grid" aria-label="Días de la semana">
             {weekDays.map((cell) => {
-              const isAvailable = availableDateSet.has(cell.date);
               const isSelected = cell.date === selectedDate;
-              const isPast = cell.date < todayKey;
-              const state = isSelected ? 'selected' : isAvailable && !isPast ? 'available' : 'off';
+              const state = resolveCalendarDayState({
+                date: cell.date,
+                todayKey,
+                selectedDate,
+                availableDateSet,
+                noticeDateSet,
+              });
+              const statusSuffix =
+                state === 'off'
+                  ? ', sin lugares'
+                  : state === 'notice'
+                    ? ', aviso del salón'
+                    : '';
               return (
                 <li key={cell.date} className="rb-week-cell">
                   <button
@@ -298,9 +337,7 @@ export function ScheduleCalendarView({
                     data-state={state}
                     data-today={cell.date === todayKey ? 'true' : 'false'}
                     aria-pressed={isSelected}
-                    aria-label={`${formatDateLongInTimezone(`${cell.date}T18:00:00Z`, timezone)}${
-                      state === 'off' ? ', sin lugares' : ''
-                    }`}
+                    aria-label={`${formatDateLongInTimezone(`${cell.date}T18:00:00Z`, timezone)}${statusSuffix}`}
                     disabled={state === 'off' || isBusy}
                     onClick={() => onSelectDate(cell.date)}
                   >
@@ -327,15 +364,25 @@ export function ScheduleCalendarView({
 
             <ol className="rb-cal-grid" aria-label="Días del mes">
               {cells.map((cell) => {
-                const isAvailable = availableDateSet.has(cell.date);
                 const isSelected = cell.date === selectedDate;
-                const isPast = cell.date < todayKey;
                 const isLoaded = cell.date <= loadedEnd;
                 const showCell = cell.isInMonth || (cell.date > selectedDate && isLoaded);
                 if (!showCell) {
                   return <li key={cell.date} className="rb-cal-cell" aria-hidden="true" />;
                 }
-                const state = isSelected ? 'selected' : isAvailable && !isPast ? 'available' : 'off';
+                const state = resolveCalendarDayState({
+                  date: cell.date,
+                  todayKey,
+                  selectedDate,
+                  availableDateSet,
+                  noticeDateSet,
+                });
+                const statusSuffix =
+                  state === 'off'
+                    ? ', sin lugares'
+                    : state === 'notice'
+                      ? ', aviso del salón'
+                      : '';
                 return (
                   <li key={cell.date} className="rb-cal-cell">
                     <button
@@ -344,9 +391,7 @@ export function ScheduleCalendarView({
                       data-state={state}
                       data-today={cell.date === todayKey ? 'true' : 'false'}
                       aria-pressed={isSelected}
-                      aria-label={`${formatDateLongInTimezone(`${cell.date}T18:00:00Z`, timezone)}${
-                        state === 'off' ? ', sin lugares' : ''
-                      }`}
+                      aria-label={`${formatDateLongInTimezone(`${cell.date}T18:00:00Z`, timezone)}${statusSuffix}`}
                       disabled={state === 'off' || isBusy}
                       onClick={() => onSelectDate(cell.date)}
                     >

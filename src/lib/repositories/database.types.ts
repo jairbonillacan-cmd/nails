@@ -1024,6 +1024,25 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['funnel_events']['Row']>;
         Relationships: TableRelationship[];
       };
+      client_otp_challenges: {
+        Row: {
+          phone_e164: string;
+          salt: string;
+          digest_hex: string;
+          failed_attempts: number;
+          expires_at: string;
+          consumed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Pick<
+          Database['public']['Tables']['client_otp_challenges']['Row'],
+          'phone_e164' | 'salt' | 'digest_hex' | 'expires_at'
+        > &
+          Partial<Database['public']['Tables']['client_otp_challenges']['Row']>;
+        Update: Partial<Database['public']['Tables']['client_otp_challenges']['Row']>;
+        Relationships: TableRelationship[];
+      };
       web_vital_samples: {
         Row: {
           id: string;
@@ -1224,6 +1243,47 @@ export interface Database {
           p_buffered_from: string | null;
           p_buffered_to: string | null;
           p_deposit_lookback_from: string | null;
+        };
+        Returns: Json;
+      };
+      upsert_client_otp_challenge: {
+        Args: {
+          p_phone_e164: string;
+          p_salt: string;
+          p_digest_hex: string;
+          p_expires_at: string;
+        };
+        Returns: undefined;
+      };
+      verify_client_otp_challenge: {
+        Args: {
+          p_phone_e164: string;
+          p_salt: string;
+          p_candidate_digest_hex: string;
+          p_max_attempts?: number;
+          p_now?: string;
+        };
+        Returns: Json;
+      };
+      upsert_slot_hold_atomic: {
+        Args: {
+          p_staff_id: string;
+          p_service_id: string;
+          p_session_token: string;
+          p_start_at: string;
+          p_end_at: string;
+          p_expires_at: string;
+        };
+        Returns: Json;
+      };
+      adjust_inventory_item_atomic: {
+        Args: {
+          p_item_id: string;
+          p_delta: number;
+          p_reason?: string;
+          p_notes?: string;
+          p_booking_id?: string | null;
+          p_created_by?: string;
         };
         Returns: Json;
       };

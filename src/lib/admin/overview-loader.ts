@@ -210,12 +210,18 @@ export async function buildAdminOverviewPayload(
       ? data.services.find((s) => s.id === activeLoyaltyProgram.rewardServiceId)?.name ??
         null
       : null;
+    const stampsByClientId = new Map<string, typeof loyaltyStamps>();
+    for (const stamp of loyaltyStamps) {
+      const list = stampsByClientId.get(stamp.clientId);
+      if (list) list.push(stamp);
+      else stampsByClientId.set(stamp.clientId, [stamp]);
+    }
     const collected: AdminOverviewPayload['nearRewardClients'] = [];
     for (const client of scopedClients) {
       const summary = PublicLoyaltySummarySchema.parse(
         computeClientLoyaltySummary(
           activeLoyaltyProgram,
-          loyaltyStamps,
+          stampsByClientId.get(client.id) ?? [],
           client.id,
           rewardServiceName,
         ),

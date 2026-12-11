@@ -24,7 +24,7 @@ import { useBookingUrlSync } from '@/lib/hooks/useBookingUrlSync';
 import { useClientAccount } from '@/lib/hooks/useClientAccount';
 import { isClientAuthMethodEnabled } from '@/lib/client-account';
 import type { ClientPortalProfile } from '@/lib/contracts';
-import { useCountdownTimer } from '@/lib/hooks/useCountdownTimer';
+import { useHoldExpirationWatcher } from '@/lib/hooks/useCountdownTimer';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { usePendingNavigationFallback } from '@/lib/hooks/useRouteProgress';
@@ -37,11 +37,15 @@ import type { BookingLayoutView, ServiceAddon, ServiceCategory } from '@/lib/typ
 import { JsonLdScript } from './seo/JsonLdScript';
 import { BookingHeader, BookingHero, STEP_LABELS } from './booking/BookingChrome';
 import { BookingConflictBanner } from './booking/BookingConflictBanner';
+import {
+  BookingHoldExtendHost,
+  BookingHoldLiveAnnouncer,
+} from './booking/BookingHoldDisplays';
 import { BookingStepRouter, prefetchBookingNextStep } from './booking/BookingStepRouter';
 import { BookingDesktopActions, BookingStickyBar } from './booking/BookingStickyBar';
 import { BookingSummaryCard } from './booking/BookingSummaryCard';
 import { HoldExpiredBanner } from './booking/HoldExpiredBanner';
-import { resolveEffectiveSelectedDate, shouldPromptHoldExtension } from './booking/bookingHelpers';
+import { resolveEffectiveSelectedDate } from './booking/bookingHelpers';
 import type { ClientAccountBinding } from './booking/ClientConfirmStep';
 import type { ClientSignInIntent } from './booking/ClientSignInDialog';
 import {
@@ -73,11 +77,6 @@ const WaitlistDialog = dynamic(
 
 const ClientSignInDialog = dynamic(
   () => import('./booking/ClientSignInDialog').then((mod) => mod.ClientSignInDialog),
-  { ssr: false },
-);
-
-const HoldExtendDialog = dynamic(
-  () => import('./booking/HoldExtendDialog').then((mod) => mod.HoldExtendDialog),
   { ssr: false },
 );
 
@@ -212,7 +211,6 @@ export function BookingWidget(props: BookingWidgetProps) {
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [hasOpenedWaitlist, setHasOpenedWaitlist] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [holdPromptDismissedFor, setHoldPromptDismissedFor] = useState<number | null>(null);
   const [stepMotion, setStepMotion] = useState<{ step: BookingStep; direction: 'forward' | 'back' }>({
     step: flow.step,
     direction: 'forward',
@@ -319,8 +317,10 @@ export function BookingWidget(props: BookingWidgetProps) {
     flow.step !== 'service' && !isSubmittingOrConfirmed,
   );
 
-  const holdRemainingSec = useCountdownTimer(
-    isSubmittingOrConfirmed ? null : flow.holdExpiresAt,
+  const activeHoldExpiresAt = isSubmittingOrConfirmed ? null : flow.holdExpiresAt;
+
+  useHoldExpirationWatcher(
+    activeHoldExpiresAt,
     useCallback(() => {
       dispatch({
         type: 'HOLD_EXPIRED',
@@ -472,8 +472,8 @@ export function BookingWidget(props: BookingWidgetProps) {
     packageDiscountCents + couponDiscountCents,
   );
   const totalPriceCents = Math.max(0, selection.subtotalCents - discountCents);
-  const effectiveDepositAmountCents = selectedPackage ? 0 : selection.depositAmountCents;
-  const effectiveShowsDeposit = selectedPackage ? false : selection.showsDeposit;
+  const effectiveDepositAmountCents = selectedPackage || totalPriceCents === 0 ? 0 : Math.min(selection.depositAmountCents, totalPriceCents);
+  const effectiveShowsDeposit = selectedPackage || effectiveDepositAmountCents <= 0 ? false : selection.showsDeposit;
   const availableDateSet = useMemo(
     () => new Set(availabilityDays.filter((d) => d.hasSlots).map((d) => d.date)),
     [availabilityDays],
@@ -487,7 +487,7 @@ export function BookingWidget(props: BookingWidgetProps) {
     () =>
       buildLiveAnnouncement({
         flow,
-        holdRemainingSec,
+        holdRemainingSec: 0,
         holdTotalSec,
         slotHoldMinutes: settings.slotHoldMinutes || 5,
         realtimeMessage: realtimePing.message,
@@ -495,7 +495,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         selectedDaySummary,
         timezone,
       }),
-    [flow, holdRemainingSec, holdTotalSec, settings.slotHoldMinutes, realtimePing.message, loadingAvail, selectedDaySummary, timezone],
+    [flow, holdTotalSec, settings.slotHoldMinutes, realtimePing.message, loadingAvail, selectedDaySummary, timezone],
   );
 
   const nav = computeStepNavigation({
@@ -583,19 +583,8 @@ export function BookingWidget(props: BookingWidgetProps) {
     hasStartingPrice: selection.hasStartingPrice, discountCents,
     depositAmountCents: effectiveShowsDeposit ? effectiveDepositAmountCents : 0,
     autoSelectedStaffName,
-    holdRemainingSec, holdTotalSec, isHoldExpired: flow.holdExpired,
+    holdExpiresAt: activeHoldExpiresAt, holdTotalSec, isHoldExpired: flow.holdExpired,
     onChangeSchedule: handleChangeSchedule,
-  };
-  const isHoldPromptOpen = shouldPromptHoldExtension({
-    holdRemainingSec,
-    holdExpiresAt: flow.holdExpiresAt,
-    dismissedForExpiresAt: holdPromptDismissedFor,
-    isSubmitting: actions.isSubmittingBooking,
-  });
-  const handleExtendHold = async () => {
-    const expiresAt = flow.holdExpiresAt;
-    const extended = await actions.handleExtendHold();
-    if (!extended) setHoldPromptDismissedFor(expiresAt);
   };
   const ctaProps = {
     step: flow.step, formId: FORM_ID, nextLabel: nav.nextLabel, canContinue: nav.canContinue,
@@ -604,18 +593,73 @@ export function BookingWidget(props: BookingWidgetProps) {
   const bookingBreadcrumbData =
     emitBookingBreadcrumb && !isEmbed ? buildBookingBreadcrumbStructuredData({ siteOrigin }) : null;
 
+  const isClientHydratedTopNotice =
+    topNotice === 'draft' ||
+    (topNotice === 'repeat' && !account.profile?.lastServiceSlug);
+
+  const topNoticeNode =
+    topNotice === 'offer' ? (
+      <Banner
+        status="info"
+        title="Tu lugar prioritario de lista de espera está activo"
+        description={`Tienes ${WAITLIST_OFFER_TTL_MINUTES} minutos para elegir el horario liberado y confirmar tu cita antes de que pase al siguiente lugar.`}
+      />
+    ) : topNotice === 'draft' ? (
+      <Banner
+        status="info"
+        title="Seguimos donde te quedaste"
+        description="Guardamos lo que llevabas para que no lo vuelvas a llenar."
+        endContent={<Button type="button" variant="secondary" size="sm" label="Empezar de nuevo" onClick={handleStartFresh} />}
+        isDismissable
+        onDismiss={bookingDraft.dismissRestoredBanner}
+      />
+    ) : topNotice === 'repeat' && repeatCandidate ? (
+      <HStack gap={3} align="center" className="rb-signin-card fx-sheet-in">
+        <VStack className="rb-signin-card-icon" align="center" justify="center" aria-hidden="true">
+          <RotateCcw size={18} aria-hidden="true" />
+        </VStack>
+        <VStack gap={0.5} className="rb-grow">
+          <Text weight="semibold">Repetir tu última cita</Text>
+          <Text type="supporting" color="secondary" textWrap="pretty">
+            {repeatCandidate.service.name}
+            {repeatCandidate.staff ? ` con ${repeatCandidate.staff.name}` : ''} · Ir directo a día y hora.
+          </Text>
+        </VStack>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          label="Repetir"
+          className="rb-signin-card-cta fx-press"
+          onClick={handleRepeatLastBooking}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          label="Cerrar sugerencia"
+          icon={<X size={16} aria-hidden="true" />}
+          className="rb-signin-card-close"
+          onClick={() => setIsRepeatDismissed(true)}
+        />
+      </HStack>
+    ) : null;
+
   return (
     <VStack className={isEmbed ? 'lk-root rb-root rb-embed' : 'lk-root rb-root'}>
       <a href="#main-content" className="lk-skip-link">
         Saltar al contenido principal
       </a>
       <JsonLdScript id="jsonld-reservar" data={bookingBreadcrumbData} />
-      <p role="status" aria-live="polite" aria-atomic="true" className="rb-sr-only">
-        {liveAnnouncement}
-      </p>
+      <BookingHoldLiveAnnouncer
+        holdExpiresAt={activeHoldExpiresAt}
+        slotHoldMinutes={settings.slotHoldMinutes || 5}
+        fallbackAnnouncement={liveAnnouncement}
+      />
 
       {!isEmbed ? (
-        <BookingHeader settings={settings} holdRemainingSec={holdRemainingSec} onBack={handleBack} />
+        <BookingHeader settings={settings} holdExpiresAt={activeHoldExpiresAt} onBack={handleBack} />
       ) : null}
       <BookingHero
         step={flow.step}
@@ -623,7 +667,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         skippedSteps={nav.skippedSteps}
         onGoToStep={handleGoToStep}
         isCompact={isEmbed}
-        holdRemainingSec={holdRemainingSec}
+        holdExpiresAt={activeHoldExpiresAt}
       />
 
       <VStack as="main" id="main-content" tabIndex={-1} className="rb-wrap rb-main">
@@ -635,53 +679,7 @@ export function BookingWidget(props: BookingWidgetProps) {
               </HStack>
             ) : null}
 
-            {topNotice === 'offer' ? (
-              <Banner
-                status="info"
-                title="Tu lugar prioritario de lista de espera está activo"
-                description={`Tienes ${WAITLIST_OFFER_TTL_MINUTES} minutos para elegir el horario liberado y confirmar tu cita antes de que pase al siguiente lugar.`}
-              />
-            ) : topNotice === 'draft' ? (
-              <Banner
-                status="info"
-                title="Seguimos donde te quedaste"
-                description="Guardamos lo que llevabas para que no lo vuelvas a llenar."
-                endContent={<Button type="button" variant="secondary" size="sm" label="Empezar de nuevo" onClick={handleStartFresh} />}
-                isDismissable
-                onDismiss={bookingDraft.dismissRestoredBanner}
-              />
-            ) : topNotice === 'repeat' && repeatCandidate ? (
-              <HStack gap={3} align="center" className="rb-signin-card fx-sheet-in">
-                <VStack className="rb-signin-card-icon" align="center" justify="center" aria-hidden="true">
-                  <RotateCcw size={18} aria-hidden="true" />
-                </VStack>
-                <VStack gap={0.5} className="rb-grow">
-                  <Text weight="semibold">Repetir tu última cita</Text>
-                  <Text type="supporting" color="secondary" textWrap="pretty">
-                    {repeatCandidate.service.name}
-                    {repeatCandidate.staff ? ` con ${repeatCandidate.staff.name}` : ''} · Ir directo a día y hora.
-                  </Text>
-                </VStack>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  label="Repetir"
-                  className="rb-signin-card-cta fx-press"
-                  onClick={handleRepeatLastBooking}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  label="Cerrar sugerencia"
-                  icon={<X size={16} aria-hidden="true" />}
-                  className="rb-signin-card-close"
-                  onClick={() => setIsRepeatDismissed(true)}
-                />
-              </HStack>
-            ) : null}
+            {!isClientHydratedTopNotice ? topNoticeNode : null}
 
             <BookingConflictBanner
               formErrorCode={flow.formErrorCode}
@@ -813,6 +811,10 @@ export function BookingWidget(props: BookingWidgetProps) {
         </VStack>
       </VStack>
 
+      {isClientHydratedTopNotice && topNoticeNode ? (
+        <VStack className="rb-float-notice">{topNoticeNode}</VStack>
+      ) : null}
+
       <BookingStickyBar
         {...ctaProps}
         currency={settings.currency}
@@ -825,16 +827,13 @@ export function BookingWidget(props: BookingWidgetProps) {
         onSummaryOpenChange={setSummaryOpen}
       />
 
-      {isHoldPromptOpen ? (
-        <HoldExtendDialog
-          isOpen
-          holdRemainingSec={holdRemainingSec}
-          extraMinutes={settings.slotHoldMinutes || 5}
-          isExtending={actions.isExtendingHold}
-          onExtend={() => void handleExtendHold()}
-          onDecline={() => setHoldPromptDismissedFor(flow.holdExpiresAt)}
-        />
-      ) : null}
+      <BookingHoldExtendHost
+        holdExpiresAt={activeHoldExpiresAt}
+        extraMinutes={settings.slotHoldMinutes || 5}
+        isSubmitting={actions.isSubmittingBooking}
+        isExtending={actions.isExtendingHold}
+        onExtend={actions.handleExtendHold}
+      />
 
       {signInRequest ? (
         <ClientSignInDialog

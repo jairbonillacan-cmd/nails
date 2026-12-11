@@ -1,4 +1,3 @@
-import { cache } from 'react';
 import type { Metadata } from 'next';
 import '../cita.css';
 import { Button } from '@astryxdesign/core/Button';
@@ -17,8 +16,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { buildWhatsAppLink } from '@/lib/format';
-import { toPublicSettingsDTO } from '@/lib/public-dto';
-import { getRepository } from '@/lib/repositories/db';
+import { getCachedPublicSettings } from '@/lib/public/bootstrap';
 import { PublicShell } from '@/components/PublicShell';
 import { LANDING_ASSETS } from '@/components/landing/landingContent';
 import { normalizeInstagramHandle } from '@/components/booking/bookingHelpers';
@@ -39,12 +37,8 @@ const PROCESSORS: ReadonlyArray<{ name: string; purpose: string }> = [
   { name: 'Mercado Pago', purpose: 'Cobro de anticipos con tarjeta cuando está activo.' },
 ];
 
-const getPrivacySettings = cache(async () =>
-  toPublicSettingsDTO(await getRepository().getSalonSettings()),
-);
-
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getPrivacySettings();
+  const settings = await getCachedPublicSettings();
   const title = 'Aviso de Privacidad';
   const description = `Aviso de Privacidad Integral de ${settings.name} conforme a la LFPDPPP en Puebla, México. Consulta finalidades, conservación y ejercicio de derechos ARCO.`;
   const socialTitle = `${title} · ${settings.name}`;
@@ -79,7 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AvisoDePrivacidadPage() {
-  const settings = await getPrivacySettings();
+  const settings = await getCachedPublicSettings();
 
   const cityLabel = settings.city || 'Puebla, México';
   const instagramHandle = normalizeInstagramHandle(settings.instagramHandle);
@@ -337,7 +331,7 @@ export default async function AvisoDePrivacidadPage() {
             <HStack gap={2} wrap="wrap">
               <Button
                 label="Solicitar por correo"
-                aria-label={`Solicitar derechos ARCO por correo a ${settings.contactEmail}`}
+                aria-label={`Solicitar por correo derechos ARCO a ${settings.contactEmail}`}
                 variant="primary"
                 size="lg"
                 className="fx-press"

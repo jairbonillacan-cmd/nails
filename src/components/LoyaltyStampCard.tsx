@@ -63,6 +63,7 @@ export function LoyaltyStampCard({ loyaltySummary }: LoyaltyStampCardProps) {
                 gap={1}
                 align="center"
                 justify="center"
+                role="img"
                 aria-label={`Sello ${slotNumber}: ${isFilled ? 'obtenido' : isRewardSlot ? 'premio' : 'pendiente'}`}
               >
                 {isFilled ? (

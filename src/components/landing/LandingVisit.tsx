@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Link } from '@astryxdesign/core/Link';
 import { MapPin } from 'lucide-react';
+import { resolveSafeHttpsHref } from '@/lib/contracts';
 import { SectionHeading } from './LandingParts';
 import { LANDING_ASSETS } from './landingContent';
 
@@ -38,6 +39,11 @@ export function LandingVisit({
   instagramHandle,
 }: LandingVisitProps) {
   const [mapLoaded, setMapLoaded] = useState(false);
+  const safeMapsUrl =
+    resolveSafeHttpsHref(mapsUrl) ??
+    `https://maps.google.com/?q=${encodeURIComponent(address || 'Puebla Mexico')}`;
+  const safeInstagramUrl =
+    resolveSafeHttpsHref(instagramUrl) ?? 'https://www.instagram.com/';
 
   return (
     <VStack as="section" id="visitanos" aria-labelledby="visita-t" className="lk-section">
@@ -102,7 +108,7 @@ export function LandingVisit({
               </dt>
               <VStack as="dd" gap={0.5} style={{ margin: 0, minWidth: 0 }}>
                 <Text size="lg">WhatsApp e Instagram</Text>
-                <Link href={instagramUrl} isExternalLink>
+                <Link href={safeInstagramUrl} isExternalLink>
                   {instagramHandle}
                 </Link>
               </VStack>
@@ -114,7 +120,7 @@ export function LandingVisit({
               variant="primary"
               size="lg"
               className="fx-press"
-              href={mapsUrl}
+              href={safeMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
             />
@@ -176,7 +182,7 @@ export function LandingVisit({
                     variant="secondary"
                     size="lg"
                     className="fx-press"
-                    href={mapsUrl}
+                    href={safeMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                   />

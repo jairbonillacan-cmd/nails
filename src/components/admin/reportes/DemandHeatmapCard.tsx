@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
@@ -19,11 +19,38 @@ interface DemandHeatmapCardProps {
 const LEGEND_LEVELS: ReadonlyArray<0 | 1 | 2 | 3 | 4> = [0, 1, 2, 3, 4];
 
 export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
+  const [activeCellIdx, setActiveCellIdx] = useState(0);
+  const rowCount = heatmap.days.length;
+  const colCount = heatmap.hours.length;
+
+  const handleCellKeyDown = (
+    e: React.KeyboardEvent<HTMLElement>,
+    dayIdx: number,
+    hourIdx: number,
+  ) => {
+    if (rowCount === 0 || colCount === 0) return;
+    let nextRow = dayIdx;
+    let nextCol = hourIdx;
+    if (e.key === 'ArrowRight') nextCol = Math.min(colCount - 1, hourIdx + 1);
+    else if (e.key === 'ArrowLeft') nextCol = Math.max(0, hourIdx - 1);
+    else if (e.key === 'ArrowDown') nextRow = Math.min(rowCount - 1, dayIdx + 1);
+    else if (e.key === 'ArrowUp') nextRow = Math.max(0, dayIdx - 1);
+    else if (e.key === 'Home') nextCol = 0;
+    else if (e.key === 'End') nextCol = colCount - 1;
+    else return;
+    e.preventDefault();
+    const nextIdx = nextRow * colCount + nextCol;
+    setActiveCellIdx(nextIdx);
+    const grid = e.currentTarget.closest('.ad-heatmap');
+    const target = grid?.querySelector<HTMLElement>(`[data-heatmap-idx="${nextIdx}"]`);
+    target?.focus();
+  };
+
   return (
     <SurfaceCard
       id="reports-heatmap-heading"
       title="Días y horas con más citas"
-      subtitle="Cuántas citas se agendan cada día entre las 9:00 a.m. y las 8:00 p.m.."
+      subtitle="Cuántas citas se agendan cada día entre las 9:00 a.m. y las 8:00 p.m."
     >
       {heatmap.totalBookings === 0 ? (
         <VStack className="ad-empty" gap={2}>
@@ -85,7 +112,7 @@ export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
                 </Text>
               ))}
 
-              {heatmap.days.map((day) => (
+              {heatmap.days.map((day, dayIdx) => (
                 <React.Fragment key={day.dayOfWeek}>
                   <Text
                     type="supporting"
@@ -96,7 +123,8 @@ export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
                     {day.dayShort}
                   </Text>
 
-                  {day.cells.map((cell) => {
+                  {day.cells.map((cell, hourIdx) => {
+                    const cellIdx = dayIdx * colCount + hourIdx;
                     const isPeak = Boolean(
                       heatmap.peakSlot &&
                         heatmap.peakSlot.dayOfWeek === cell.dayOfWeek &&
@@ -117,8 +145,11 @@ export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
                         <VStack
                           align="center"
                           justify="center"
-                          tabIndex={0}
+                          tabIndex={cellIdx === activeCellIdx ? 0 : -1}
+                          onFocus={() => setActiveCellIdx(cellIdx)}
+                          onKeyDown={(e) => handleCellKeyDown(e, dayIdx, hourIdx)}
                           className="ad-heatmap-cell"
+                          data-heatmap-idx={String(cellIdx)}
                           data-level={String(cell.level)}
                           data-peak={isPeak ? 'true' : undefined}
                           aria-label={ariaLabel}

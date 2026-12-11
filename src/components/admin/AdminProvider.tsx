@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AdminOverviewPayload } from '@/lib/admin/overview-types';
 import { buildAdminLoginHref } from '@/lib/admin-return-path';
@@ -18,6 +18,7 @@ import {
 import { useAdminProviderSync } from '@/lib/hooks/useAdminProviderSync';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
+import { useVisibilityChange } from '@/lib/hooks/useVisibilityChange';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { BookingWithRelations } from '@/lib/types';
 import { useSalonAppearance } from '../SalonThemeProvider';
@@ -67,6 +68,7 @@ export function AdminProvider({
   const [loading, setLoading] = useState(!initialData && !isLoginRoute);
   const [error, setError] = useState<string | null>(null);
   const [bookingEventSeq, setBookingEventSeq] = useState(0);
+  const pendingRealtimeRefreshRef = useRef(false);
 
   const applyPayload = useCallback(
     (next: AdminOverviewPayload) => {
@@ -157,10 +159,24 @@ export function AdminProvider({
     ),
   );
 
+  const handleVisibleRefresh = useCallback(() => {
+    if (!pendingRealtimeRefreshRef.current) return;
+    pendingRealtimeRefreshRef.current = false;
+    void refresh();
+  }, [refresh]);
+
+  useVisibilityChange(handleVisibleRefresh, !isLoginRoute && Boolean(data));
+
   useRealtimeSubscription(
     useCallback(
       (evt) => {
-        if (evt.type === 'connected') return;
+        if (
+          evt.type === 'connected' ||
+          evt.type === 'hold_changed' ||
+          evt.type === 'slot_hold_updated'
+        ) {
+          return;
+        }
         if (
           evt.type === 'slot_changed' ||
           evt.type === 'booking_created' ||
@@ -178,6 +194,11 @@ export function AdminProvider({
         } else {
           invalidateAdminDomain('bookings');
         }
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          pendingRealtimeRefreshRef.current = true;
+          return;
+        }
+        pendingRealtimeRefreshRef.current = false;
         void refresh();
       },
       [refresh],

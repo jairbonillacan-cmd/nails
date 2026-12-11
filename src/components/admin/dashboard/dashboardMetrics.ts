@@ -94,7 +94,6 @@ export interface DashboardMetrics {
   staffTodayLoad: StaffTodayLoad[];
 }
 
-const DAY_MS = 86_400_000;
 
 function capitalizeFirst(value: string): string {
   if (!value) return value;
@@ -152,7 +151,7 @@ export function buildDashboardMetrics(
   const serverNowDate = new Date(data.serverNowIso);
   const serverNowMs = serverNowDate.getTime();
   const todayKey = data.serverTodayKey || getDateKeyInTimezone(serverNowDate, tz);
-  const tomorrowKey = getDateKeyInTimezone(new Date(serverNowMs + DAY_MS), tz);
+  const tomorrowKey = shiftMetricDateKey(todayKey, 1);
   const role = data.session.user.role;
 
   const activeStaff = data.staff

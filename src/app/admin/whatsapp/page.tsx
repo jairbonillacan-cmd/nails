@@ -209,7 +209,8 @@ export default function AdminWhatsAppPage() {
           }
         />
 
-        <Grid columns={{ minWidth: 150, max: 4 }} gap={2} aria-label="Resumen de WhatsApp">
+        <VStack as="section" aria-label="Resumen de WhatsApp" gap={0}>
+          <Grid columns={{ minWidth: 150, max: 4 }} gap={2}>
           {[
             {
               key: 'unread',
@@ -268,7 +269,8 @@ export default function AdminWhatsAppPage() {
               </HStack>
             </ClickableCard>
           ))}
-        </Grid>
+          </Grid>
+        </VStack>
 
         {workspace.banner ? (
           <Banner

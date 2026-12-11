@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     providerPaymentId: payment.providerPaymentId,
     bookingReference: payment.externalReference,
     amountCents: payment.amountCents,
-    currency: payment.currency === 'USD' ? 'USD' : 'MXN',
+    currency: payment.currency.trim().toUpperCase(),
   });
 
   if (result.status === 'not_found') {
@@ -157,6 +157,18 @@ export async function POST(request: NextRequest) {
         ok: true,
         ignored: true,
         reason: 'booking_not_found',
+      },
+      { headers: NO_STORE_HEADERS },
+    );
+  }
+
+  if (result.status === 'mismatch' || result.status === 'ignored_terminal') {
+    return NextResponse.json(
+      {
+        ok: true,
+        ignored: true,
+        reason: result.reason,
+        bookingId: result.bookingId,
       },
       { headers: NO_STORE_HEADERS },
     );

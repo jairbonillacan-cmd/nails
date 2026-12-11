@@ -157,6 +157,7 @@ export function useBookingFlowActions({
   const resetSelection = () => {
     if (flow.holdId) sendBestEffortRequest('/api/slot-holds', { method: 'DELETE' });
     lastFailedHoldRef.current = null;
+    idempotencyKeyRef.current = '';
     setAppliedCoupon(null);
     setCouponError(null);
     dispatch({ type: 'SELECTION_CHANGED' });
@@ -257,6 +258,7 @@ export function useBookingFlowActions({
   const handleExtendHold = async (): Promise<boolean> => {
     const slot = flow.selectedSlot;
     if (!slot || flow.holdExpired || isExtendingHold || busyLockRef.current) return false;
+    busyLockRef.current = true;
     setIsExtendingHold(true);
     try {
       const result = await holdSlot(slot, slot.staffId);
@@ -276,6 +278,7 @@ export function useBookingFlowActions({
       dispatch({ type: 'HOLD_EXTENDED', holdId: result.holdId, holdExpiresAt: result.holdExpiresAt });
       return true;
     } finally {
+      busyLockRef.current = false;
       setIsExtendingHold(false);
     }
   };
@@ -287,6 +290,7 @@ export function useBookingFlowActions({
     const member = staff.find((item) => item.id === staffId);
     if (staffId === 'any' || !member || staffId === slot.staffId) {
       lastFailedHoldRef.current = null;
+      idempotencyKeyRef.current = buildIdempotencyKey(staffId);
       setChosenStaffId(staffId);
       dispatch({ type: 'STAFF_ASSIGNED', slot, holdId: null, holdExpiresAt: null });
       return;
@@ -309,6 +313,7 @@ export function useBookingFlowActions({
         return;
       }
       lastFailedHoldRef.current = null;
+      idempotencyKeyRef.current = buildIdempotencyKey(staffId);
       setChosenStaffId(staffId);
       dispatch({
         type: 'STAFF_ASSIGNED',

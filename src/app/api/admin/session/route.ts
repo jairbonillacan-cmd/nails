@@ -17,6 +17,7 @@ import {
 import { getRepository } from '@/lib/repositories/db';
 import {
   createSupabaseServerClient,
+  enforceSecureSupabaseCookieOptions,
   isSupabaseEnabled,
   type RecordedSupabaseCookie,
 } from '@/lib/repositories/supabase-client';
@@ -31,7 +32,11 @@ function applyRecordedSupabaseCookies(
   recordedHeaders: Record<string, string>,
 ): void {
   for (const cookie of recordedCookies) {
-    response.cookies.set(cookie.name, cookie.value, cookie.options);
+    response.cookies.set(
+      cookie.name,
+      cookie.value,
+      enforceSecureSupabaseCookieOptions(cookie.options),
+    );
   }
   for (const [key, value] of Object.entries(recordedHeaders)) {
     response.headers.set(key, value);

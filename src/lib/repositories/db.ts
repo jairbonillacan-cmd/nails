@@ -34,7 +34,8 @@ import {
   transitionBookingStatus,
   type BookingTransitionEffect,
 } from '../booking/state-machine';
-import { computeBookingBalance } from '../booking/balance';
+import { isManageLinkExpired } from '../cita/manage-link';
+import { computeBookingBalance, hasBookingProofSubmitted } from '../booking/balance';
 import {
   evaluateClientNoShowPolicy,
   resolveInitialBookingPolicy,
@@ -157,6 +158,7 @@ import {
   fetchSupabaseTouchUpContext,
 } from './supabase-lookups';
 import {
+  mapCashEntryRow,
   mapWorkflowRow,
   needsSupabaseStaffAdminEmailFallback,
 } from './supabase-mappers';
@@ -666,6 +668,18 @@ function linkMediaAssetToBookingInLock(
   const cols = ensurePhase3Collections(db);
   const existing = cols.mediaAssets.find((a) => a.storagePath === storagePath);
   if (existing) {
+    if (existing.bookingId && existing.bookingId !== bookingId) {
+      throw new PolicyError(
+        'INVALID_MEDIA_URL',
+        'Este archivo ya pertenece a otra cita. Sube una imagen nueva.',
+      );
+    }
+    if (existing.clientId && existing.clientId !== clientId) {
+      throw new PolicyError(
+        'INVALID_MEDIA_URL',
+        'Este archivo pertenece a otra clienta. Sube una imagen nueva.',
+      );
+    }
     existing.bookingId = bookingId;
     existing.clientId = clientId;
     return;
@@ -764,7 +778,7 @@ function awardLoyaltyStampInLock(db: DemoDatabase, booking: Booking): LoyaltySta
   const activeProgram = cols.loyaltyPrograms.find((p) => p.isActive);
   if (!activeProgram) return null;
   const tz = db.settings.timezone || 'America/Mexico_City';
-  const stampedDate = getDateKeyInTimezone(new Date(), tz);
+  const stampedDate = getDateKeyInTimezone(new Date(booking.startAt), tz);
   if (
     !canAwardStamp(cols.loyaltyStamps, {
       clientId: booking.clientId,
@@ -1387,11 +1401,24 @@ function applyInLockTransitionEffects(
       const balance = computeBookingBalance(booking, cols.paymentSplits, db.cashEntries);
       const tipCents = options.tipCents ?? 0;
       const amountToRecord = balance.remainingCents;
+      const staff = db.staff.find((s) => s.id === effect.staffId);
+      const pct = staff?.commissionPercent ?? db.settings.defaultCommissionPercent;
+      for (const entry of db.cashEntries) {
+        if (
+          entry.bookingId === effect.bookingId &&
+          entry.entryType === 'deposit' &&
+          entry.amountCents > 0 &&
+          entry.commissionCents === 0
+        ) {
+          entry.commissionCents = Math.round((entry.amountCents * pct) / 100);
+          if (!entry.staffId) {
+            entry.staffId = effect.staffId;
+          }
+        }
+      }
       if (!hasServiceIncome && (amountToRecord > 0 || tipCents > 0)) {
         const nowIso = new Date().toISOString();
         const paymentMethod = options.paymentMethod ?? 'card';
-        const staff = db.staff.find((s) => s.id === effect.staffId);
-        const pct = staff?.commissionPercent ?? db.settings.defaultCommissionPercent;
         const commissionCents = Math.round((amountToRecord * pct) / 100);
         db.cashEntries.unshift({
           id: generateId('cash'),
@@ -1481,6 +1508,7 @@ type ValidatedBookingMediaField =
 function validateBookingMediaField(
   value: string | null | undefined,
   folder: 'inspo' | 'proofs',
+  allowInternalMediaPath = false,
 ): ValidatedBookingMediaField {
   const trimmed = value?.trim();
   if (!trimmed) return { kind: 'none' };
@@ -1498,7 +1526,7 @@ function validateBookingMediaField(
   if (folder === 'proofs' && isSafeExternalProofUrl(trimmed)) {
     return { kind: 'url', url: trimmed };
   }
-  if (isSafeInternalBookingMediaPath(trimmed, folder)) {
+  if (allowInternalMediaPath && isSafeInternalBookingMediaPath(trimmed, folder)) {
     return {
       kind: 'url',
       url: trimmed.startsWith('/api/media/') ? trimmed : `/api/media/${trimmed}`,
@@ -1670,8 +1698,17 @@ export async function createBookingAtomic(
     return createSupabaseRepository().createBookingAtomic(params);
   }
   const normalizedInstagram = normalizeInstagramHandle(params.clientInstagram);
-  const validatedInspo = validateBookingMediaField(params.inspoPhotoUrl, 'inspo');
-  const validatedProof = validateBookingMediaField(params.paymentProofUrl, 'proofs');
+  const allowInternalMediaPath = params.source !== 'web';
+  const validatedInspo = validateBookingMediaField(
+    params.inspoPhotoUrl,
+    'inspo',
+    allowInternalMediaPath,
+  );
+  const validatedProof = validateBookingMediaField(
+    params.paymentProofUrl,
+    'proofs',
+    allowInternalMediaPath,
+  );
   const initialInspoPhotoUrl =
     validatedInspo.kind === 'url' ? validatedInspo.url : null;
   const initialPaymentProofUrl =
@@ -1689,19 +1726,42 @@ export async function createBookingAtomic(
   const committed = await withWriteLock((db) => {
     const cols = ensurePhase3Collections(db);
 
+    const phoneE164 = normalizePhoneE164(params.clientPhone);
+
     if (params.idempotencyKey) {
       const existing = db.bookings.find(
         (b) => b.idempotencyKey === params.idempotencyKey,
       );
       if (existing) {
+        const hydratedExisting = hydrateBooking(db, existing);
+        const sameService = hydratedExisting.serviceId === params.serviceId;
+        const sameStart =
+          Date.parse(hydratedExisting.startAt) === Date.parse(params.startAt);
+        const sameClient = phonesMatchE164(
+          hydratedExisting.client.phoneE164,
+          phoneE164,
+        );
+        if (!sameService || !sameStart || !sameClient) {
+          throw new PolicyError(
+            'IDEMPOTENCY_CONFLICT',
+            'La clave de confirmación ya corresponde a otra cita. Actualiza la página e intenta de nuevo.',
+          );
+        }
         return {
-          hydrated: hydrateBooking(db, existing),
+          hydrated: hydratedExisting,
           outboxEvents: [] as OutboxEventInput[],
           isReplay: true,
           bookingId: existing.id,
           clientId: existing.clientId,
         };
       }
+    }
+
+    if (params.couponCode?.trim() && params.redeemClientPackageId?.trim()) {
+      throw new PolicyError(
+        'DISCOUNT_STACKING_NOT_ALLOWED',
+        'No es posible combinar un cupón o tarjeta de regalo con un paquete de sesiones en la misma cita.',
+      );
     }
 
     const service = db.services.find((s) => s.id === params.serviceId);
@@ -1725,8 +1785,14 @@ export async function createBookingAtomic(
 
     const now = new Date();
     const nowIso = now.toISOString();
-    const phoneE164 = normalizePhoneE164(params.clientPhone);
-    const existingClient = db.clients.find((c) => c.phoneE164 === phoneE164);
+    const existingClient = db.clients.find((c) => phonesMatchE164(c.phoneE164, phoneE164));
+    const callerOwnsClient =
+      params.source === 'manual' ||
+      params.source === 'walk_in' ||
+      Boolean(
+        params.authenticatedClientPhoneE164 &&
+          phonesMatchE164(params.authenticatedClientPhoneE164, phoneE164),
+      );
 
     if (params.enforceMaxActiveBookings && existingClient) {
       const maxActive = db.settings.maxActiveBookingsPerClient ?? 3;
@@ -1739,21 +1805,23 @@ export async function createBookingAtomic(
         )
         .toSorted((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
       if (activeFutureBookings.length >= maxActive) {
-        const activeBookings: ActiveBookingRecoveryItem[] = activeFutureBookings.map((b) => {
-          const svc = db.services.find((s) => s.id === b.serviceId);
-          const st = db.staff.find((s) => s.id === b.staffId);
-          return {
-            bookingCode: b.bookingCode,
-            serviceName: svc?.name ?? 'Servicio',
-            staffName: st?.name ?? 'Profesional',
-            startAt: b.startAt,
-            manageUrl: `/cita/${b.manageToken}`,
-          };
-        });
-        throw new MaxActiveBookingsError(
-          `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Cancela o reagenda una cita existente antes de agendar otra.`,
-          activeBookings,
-        );
+        const activeBookings: ActiveBookingRecoveryItem[] = callerOwnsClient
+          ? activeFutureBookings.map((b) => {
+              const svc = db.services.find((s) => s.id === b.serviceId);
+              const st = db.staff.find((s) => s.id === b.staffId);
+              return {
+                bookingCode: b.bookingCode,
+                serviceName: svc?.name ?? 'Servicio',
+                staffName: st?.name ?? 'Profesional',
+                startAt: b.startAt,
+                manageUrl: `/cita/${b.manageToken}`,
+              };
+            })
+          : [];
+        const limitMessage = callerOwnsClient
+          ? `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Cancela o reagenda una cita existente antes de agendar otra.`
+          : `Ya cuentas con ${activeFutureBookings.length} citas activas (límite máximo: ${maxActive}). Verifica tu WhatsApp en "Mis citas" para reprogramar o cancelar una cita existente.`;
+        throw new MaxActiveBookingsError(limitMessage, activeBookings);
       }
     }
 
@@ -1793,6 +1861,7 @@ export async function createBookingAtomic(
         Boolean(params.sessionToken) &&
         matchingHold?.sessionToken === params.sessionToken &&
         matchingHold?.staffId === chosenStaff.id &&
+        new Date(matchingHold.expiresAt).getTime() > now.getTime() &&
         new Date(matchingHold.startAt).getTime() <= slotOccStartMs &&
         new Date(matchingHold.endAt).getTime() >= slotOccEndMs;
 
@@ -1899,13 +1968,26 @@ export async function createBookingAtomic(
       };
       db.clients.push(client);
     } else {
-      client.fullName = params.clientName.trim() || client.fullName;
-      if (params.clientEmail?.trim()) client.email = params.clientEmail.trim();
-      if (normalizedInstagram) client.instagramHandle = normalizedInstagram;
-      if (params.clientBirthday) client.birthday = params.clientBirthday;
+      if (callerOwnsClient) {
+        client.fullName = params.clientName.trim() || client.fullName;
+        if (params.clientEmail?.trim()) client.email = params.clientEmail.trim();
+        if (normalizedInstagram) client.instagramHandle = normalizedInstagram;
+        if (params.clientBirthday) client.birthday = params.clientBirthday;
+      } else {
+        if (!client.email && params.clientEmail?.trim()) {
+          client.email = params.clientEmail.trim();
+        }
+        if (!client.instagramHandle && normalizedInstagram) {
+          client.instagramHandle = normalizedInstagram;
+        }
+        if (!client.birthday && params.clientBirthday) {
+          client.birthday = params.clientBirthday;
+        }
+      }
       client.updatedAt = nowIso;
     }
 
+    const totalPriceCents = Math.max(0, subtotalCents - discountCents);
     const { depositAmountCents, status, noShowPolicy } =
       resolveInitialBookingPolicy({
         paymentMode: db.settings.paymentMode,
@@ -1915,6 +1997,7 @@ export async function createBookingAtomic(
         extraServices,
         clientNoShowCount: client.noShowCount,
         hasRedeemedPackage: Boolean(redeemedPackage),
+        totalPriceCents,
         forceConfirmed: params.forceConfirmed,
       });
     const bookingCode = generateBookingCode();
@@ -1939,7 +2022,7 @@ export async function createBookingAtomic(
       ...(hasCustomDuration ? { customDurationMinutes: totalDurationMinutes } : {}),
       subtotalCents,
       discountCents,
-      totalPriceCents: Math.max(0, subtotalCents - discountCents),
+      totalPriceCents,
       ...(typeof params.customPriceCents === 'number'
         ? { customPriceCents: params.customPriceCents }
         : {}),
@@ -2375,14 +2458,17 @@ export async function confirmBookingDepositFromWebhook(params: {
   providerPaymentId: string;
   bookingReference: string;
   amountCents: number;
-  currency: 'MXN' | 'USD';
+  currency: string;
 }): Promise<
   | { status: 'not_found' }
+  | { status: 'mismatch'; reason: 'currency_mismatch' | 'amount_mismatch'; bookingId: string }
+  | { status: 'ignored_terminal'; reason: 'booking_terminal'; bookingId: string }
   | { status: 'ok'; idempotent: boolean; bookingId: string }
 > {
   const trimmedPaymentId = params.providerPaymentId.trim();
   const trimmedRef = params.bookingReference.trim();
   const normalizedRef = trimmedRef.toUpperCase();
+  const normalizedCurrency = params.currency.trim().toUpperCase();
 
   if (isSupabaseEnabled()) {
     const supabase = createSupabaseAdminClient();
@@ -2402,11 +2488,14 @@ export async function confirmBookingDepositFromWebhook(params: {
       };
     }
 
-    const byCodeRes = await supabase
-      .from('bookings')
-      .select('id, booking_code, status, staff_id, deposit_amount_cents')
-      .eq('booking_code', normalizedRef)
-      .maybeSingle();
+    const [byCodeRes, settings] = await Promise.all([
+      supabase
+        .from('bookings')
+        .select('id, booking_code, status, staff_id, deposit_amount_cents')
+        .eq('booking_code', normalizedRef)
+        .maybeSingle(),
+      repo.getSalonSettings(),
+    ]);
     let bookingRow = byCodeRes.data;
     if (!bookingRow && /^[0-9a-f-]{36}$/i.test(trimmedRef)) {
       const byIdRes = await supabase
@@ -2428,20 +2517,97 @@ export async function confirmBookingDepositFromWebhook(params: {
       checkoutUrl: null as string | null,
     };
 
-    const nowIso = new Date().toISOString();
-    const effectiveAmountCents =
-      params.amountCents > 0 ? params.amountCents : booking.depositAmountCents;
+    const expectedCurrency = settings.currency.trim().toUpperCase();
+    if (normalizedCurrency !== expectedCurrency) {
+      await repo.writeAuditLog({
+        actorId: 'system-mercadopago',
+        actorEmail: 'webhook@mercadopago.system',
+        actorRole: 'owner',
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'currency_mismatch',
+          expectedCurrency,
+          receivedCurrency: normalizedCurrency,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+          amountCents: params.amountCents,
+        },
+      });
+      return { status: 'mismatch', reason: 'currency_mismatch', bookingId: booking.id };
+    }
 
-    await supabase.from('booking_payments').insert({
+    if (
+      (booking.depositAmountCents > 0 && params.amountCents <= 0) ||
+      params.amountCents < booking.depositAmountCents
+    ) {
+      await repo.writeAuditLog({
+        actorId: 'system-mercadopago',
+        actorEmail: 'webhook@mercadopago.system',
+        actorRole: 'owner',
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'amount_mismatch',
+          requiredDepositCents: booking.depositAmountCents,
+          receivedAmountCents: params.amountCents,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+        },
+      });
+      return { status: 'mismatch', reason: 'amount_mismatch', bookingId: booking.id };
+    }
+
+    if (booking.status === 'canceled' || booking.status === 'no_show') {
+      await repo.writeAuditLog({
+        actorId: 'system-mercadopago',
+        actorEmail: 'webhook@mercadopago.system',
+        actorRole: 'owner',
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'manual_refund_required',
+          bookingStatus: booking.status,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+          amountCents: params.amountCents,
+        },
+      });
+      return {
+        status: 'ignored_terminal',
+        reason: 'booking_terminal',
+        bookingId: booking.id,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const effectiveAmountCents = params.amountCents;
+
+    const { error: paymentInsertError } = await supabase.from('booking_payments').insert({
       booking_id: booking.id,
       provider: params.provider,
       amount_cents: effectiveAmountCents,
-      currency: params.currency,
+      currency: expectedCurrency === 'USD' ? 'USD' : 'MXN',
       status: 'paid',
       paid_at: nowIso,
       provider_payment_id: trimmedPaymentId,
       checkout_url: booking.checkoutUrl ?? null,
     });
+    if (paymentInsertError) {
+      if (paymentInsertError.code === '23505') {
+        return {
+          status: 'ok',
+          idempotent: true,
+          bookingId: booking.id,
+        };
+      }
+      throw new Error(
+        humanizeError(paymentInsertError.message, 'No se pudo registrar el pago del anticipo.'),
+      );
+    }
 
     if (
       booking.status === 'pending_payment' ||
@@ -2549,15 +2715,98 @@ export async function confirmBookingDepositFromWebhook(params: {
     }
 
     const nowIso = new Date().toISOString();
-    const effectiveAmountCents =
-      params.amountCents > 0 ? params.amountCents : booking.depositAmountCents;
+    const expectedCurrency = db.settings.currency.trim().toUpperCase();
+    if (normalizedCurrency !== expectedCurrency) {
+      appendAuditLog(db, {
+        actor: {
+          id: 'system-mercadopago',
+          email: 'webhook@mercadopago.system',
+          role: 'owner',
+        },
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'currency_mismatch',
+          expectedCurrency,
+          receivedCurrency: normalizedCurrency,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+          amountCents: params.amountCents,
+        },
+      });
+      return {
+        status: 'mismatch' as const,
+        reason: 'currency_mismatch' as const,
+        idempotent: false,
+        bookingId: booking.id,
+        outboxEvents: [] as OutboxEventInput[],
+      };
+    }
+    if (
+      (booking.depositAmountCents > 0 && params.amountCents <= 0) ||
+      params.amountCents < booking.depositAmountCents
+    ) {
+      appendAuditLog(db, {
+        actor: {
+          id: 'system-mercadopago',
+          email: 'webhook@mercadopago.system',
+          role: 'owner',
+        },
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'amount_mismatch',
+          requiredDepositCents: booking.depositAmountCents,
+          receivedAmountCents: params.amountCents,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+        },
+      });
+      return {
+        status: 'mismatch' as const,
+        reason: 'amount_mismatch' as const,
+        idempotent: false,
+        bookingId: booking.id,
+        outboxEvents: [] as OutboxEventInput[],
+      };
+    }
+    if (booking.status === 'canceled' || booking.status === 'no_show') {
+      appendAuditLog(db, {
+        actor: {
+          id: 'system-mercadopago',
+          email: 'webhook@mercadopago.system',
+          role: 'owner',
+        },
+        action: 'deposit_rejected',
+        entityType: 'booking',
+        entityId: booking.id,
+        metadata: {
+          reason: 'manual_refund_required',
+          bookingStatus: booking.status,
+          provider: params.provider,
+          providerPaymentId: trimmedPaymentId,
+          amountCents: params.amountCents,
+        },
+      });
+      return {
+        status: 'ignored_terminal' as const,
+        reason: 'booking_terminal' as const,
+        idempotent: false,
+        bookingId: booking.id,
+        outboxEvents: [] as OutboxEventInput[],
+      };
+    }
+
+    const effectiveAmountCents = params.amountCents;
 
     const paymentRecord: BookingPayment = {
       id: generateId('pay'),
       bookingId: booking.id,
       provider: params.provider,
       amountCents: effectiveAmountCents,
-      currency: params.currency,
+      currency: expectedCurrency === 'USD' ? 'USD' : 'MXN',
       status: 'approved',
       providerPaymentId: trimmedPaymentId,
       checkoutUrl: booking.checkoutUrl ?? null,
@@ -2660,6 +2909,20 @@ export async function confirmBookingDepositFromWebhook(params: {
   if (committed.status === 'not_found') {
     return { status: 'not_found' };
   }
+  if (committed.status === 'mismatch') {
+    return {
+      status: 'mismatch',
+      reason: committed.reason,
+      bookingId: committed.bookingId,
+    };
+  }
+  if (committed.status === 'ignored_terminal') {
+    return {
+      status: 'ignored_terminal',
+      reason: committed.reason,
+      bookingId: committed.bookingId,
+    };
+  }
 
   await dispatchPostCommitOutbox(committed.outboxEvents);
   return {
@@ -2687,23 +2950,49 @@ export async function recordBookingCheckoutAtomic(params: {
   if (isSupabaseEnabled()) {
     const repo = createSupabaseRepository();
     const supabase = createSupabaseAdminClient();
-    const [hydratedBeforeCash, settings, extraInventoryItem, activeProgram] =
-      await Promise.all([
-        fetchSupabaseBookingById(params.bookingId),
-        repo.getSalonSettings(),
-        params.extraItem
-          ? fetchSupabaseActiveInventoryItemById(params.extraItem.inventoryItemId)
-          : Promise.resolve(null),
-        params.redeemLoyaltyReward || params.markCompleted !== false
-          ? fetchSupabaseActiveLoyaltyProgram()
-          : Promise.resolve(null),
-      ]);
+    const [
+      hydratedBeforeCash,
+      settings,
+      extraInventoryItem,
+      activeProgram,
+      existingCashRes,
+      existingSplitsBefore,
+    ] = await Promise.all([
+      fetchSupabaseBookingById(params.bookingId),
+      repo.getSalonSettings(),
+      params.extraItem
+        ? fetchSupabaseActiveInventoryItemById(params.extraItem.inventoryItemId)
+        : Promise.resolve(null),
+      params.redeemLoyaltyReward || params.markCompleted !== false
+        ? fetchSupabaseActiveLoyaltyProgram()
+        : Promise.resolve(null),
+      supabase
+        .from('cash_register_entries')
+        .select('*')
+        .eq('booking_id', params.bookingId),
+      fetchSupabaseBookingPaymentSplits(params.bookingId),
+    ]);
     const booking = hydratedBeforeCash;
     if (!booking) throw new PolicyError('BOOKING_NOT_FOUND', 'Cita no encontrada.');
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'INVALID_STATE',
         'No se puede registrar cobro en una cita cancelada o a la que la clienta no llegó.',
+      );
+    }
+    const existingCashEntries = (existingCashRes.data ?? []).map(mapCashEntryRow);
+    const existingBalance = computeBookingBalance(
+      booking,
+      existingSplitsBefore,
+      existingCashEntries,
+    );
+    const alreadyCheckedOut =
+      existingCashEntries.some((entry) => entry.entryType === 'service_income') &&
+      existingBalance.remainingCents <= 0;
+    if (alreadyCheckedOut) {
+      throw new PolicyError(
+        'BOOKING_ALREADY_PAID',
+        'Esta cita ya fue cobrada anteriormente.',
       );
     }
 
@@ -2806,96 +3095,143 @@ export async function recordBookingCheckoutAtomic(params: {
       });
     }
 
-    if (extraInventoryItem && params.extraItem) {
-      await repo.adjustInventoryItem({
-        itemId: extraInventoryItem.id,
-        delta: -params.extraItem.quantity,
-        reason: 'retail_sale',
-        notes: `Checkout cita ${booking.bookingCode}`,
-        createdBy: recordedBy,
-      });
-      await supabase
-        .from('bookings')
-        .update({
-          subtotal_cents: booking.subtotalCents + extraRetailTotalCents,
-          total_price_cents: effectiveTotalCents,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', booking.id);
-    }
-
-    const createdSplits = await repo.recordPaymentSplits({
-      bookingId: booking.id,
-      splits: params.splits.map((s) => ({
-        method: s.method,
-        amountCents: s.amountCents,
-        tipCents: s.tipCents ?? 0,
-        tipStaffId:
-          s.tipStaffId !== undefined
-            ? s.tipStaffId
-            : (s.tipCents ?? 0) > 0
-              ? booking.staffId
-              : null,
-        reference: s.reference ?? null,
-      })),
-    });
-
-    const extraSuffix =
-      extraInventoryItem && params.extraItem
-        ? ` + ${extraInventoryItem.name} (x${params.extraItem.quantity})`
-        : '';
-    const commissionPct =
-      booking.staff.commissionPercent ?? settings.defaultCommissionPercent;
-
-    for (const splitRecord of createdSplits) {
-      if (splitRecord.amountCents === 0 && splitRecord.tipCents === 0) continue;
-      const commissionCents = Math.round((splitRecord.amountCents * commissionPct) / 100);
-      const isCrossStaffTip =
-        splitRecord.tipCents > 0 &&
-        Boolean(splitRecord.tipStaffId) &&
-        splitRecord.tipStaffId !== booking.staffId;
-
-      await repo.addCashEntry({
-        bookingId: booking.id,
-        staffId: booking.staffId,
-        entryType: 'service_income',
-        description: `${booking.service.name}${extraSuffix} — ${booking.client.fullName}`,
-        amountCents: splitRecord.amountCents,
-        tipCents: isCrossStaffTip ? 0 : splitRecord.tipCents,
-        commissionCents,
-        paymentMethod: mapSplitMethodToCashMethod(splitRecord.method),
-        recordedBy,
-      });
-
-      if (isCrossStaffTip && splitRecord.tipStaffId) {
-        await repo.addCashEntry({
-          bookingId: booking.id,
-          staffId: splitRecord.tipStaffId,
-          entryType: 'service_income',
-          description: `Propina (${booking.service.name} — ${booking.client.fullName})`,
-          amountCents: 0,
-          tipCents: splitRecord.tipCents,
-          commissionCents: 0,
-          paymentMethod: mapSplitMethodToCashMethod(splitRecord.method),
-          recordedBy,
-        });
-      }
-    }
-
     if (params.redeemClientPackageId) {
       redeemedPackage = await repo.redeemClientPackageSession({
         clientPackageId: params.redeemClientPackageId,
         bookingId: booking.id,
       });
-      await supabase
-        .from('bookings')
-        .update({
-          discount_cents: booking.discountCents + booking.totalPriceCents,
-          total_price_cents: effectiveTotalCents,
-          package_redemption_id: redeemedPackage.id,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', booking.id);
+    }
+
+    let createdSplits: PaymentSplit[] = [];
+    try {
+      if (extraInventoryItem && params.extraItem) {
+        await repo.adjustInventoryItem({
+          itemId: extraInventoryItem.id,
+          delta: -params.extraItem.quantity,
+          reason: 'retail_sale',
+          notes: `Checkout cita ${booking.bookingCode}`,
+          bookingId: booking.id,
+          skipCashEntry: true,
+          createdBy: recordedBy,
+        });
+        await supabase
+          .from('bookings')
+          .update({
+            subtotal_cents: booking.subtotalCents + extraRetailTotalCents,
+            total_price_cents: effectiveTotalCents,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', booking.id);
+      }
+
+      createdSplits = await repo.recordPaymentSplits({
+        bookingId: booking.id,
+        splits: params.splits.map((s) => ({
+          method: s.method,
+          amountCents: s.amountCents,
+          tipCents: s.tipCents ?? 0,
+          tipStaffId:
+            s.tipStaffId !== undefined
+              ? s.tipStaffId
+              : (s.tipCents ?? 0) > 0
+                ? booking.staffId
+                : null,
+          reference: s.reference ?? null,
+        })),
+      });
+
+      const extraSuffix =
+        extraInventoryItem && params.extraItem
+          ? ` + ${extraInventoryItem.name} (x${params.extraItem.quantity})`
+          : '';
+      const commissionPct =
+        booking.staff.commissionPercent ?? settings.defaultCommissionPercent;
+
+      for (const splitRecord of createdSplits) {
+        if (splitRecord.amountCents === 0 && splitRecord.tipCents === 0) continue;
+        const commissionCents = Math.round((splitRecord.amountCents * commissionPct) / 100);
+        const isCrossStaffTip =
+          splitRecord.tipCents > 0 &&
+          Boolean(splitRecord.tipStaffId) &&
+          splitRecord.tipStaffId !== booking.staffId;
+
+        await repo.addCashEntry({
+          bookingId: booking.id,
+          staffId: booking.staffId,
+          entryType: 'service_income',
+          description: `${booking.service.name}${extraSuffix} — ${booking.client.fullName}`,
+          amountCents: splitRecord.amountCents,
+          tipCents: isCrossStaffTip ? 0 : splitRecord.tipCents,
+          commissionCents,
+          paymentMethod: mapSplitMethodToCashMethod(splitRecord.method),
+          recordedBy,
+        });
+
+        if (isCrossStaffTip && splitRecord.tipStaffId) {
+          await repo.addCashEntry({
+            bookingId: booking.id,
+            staffId: splitRecord.tipStaffId,
+            entryType: 'service_income',
+            description: `Propina (${booking.service.name} — ${booking.client.fullName})`,
+            amountCents: 0,
+            tipCents: splitRecord.tipCents,
+            commissionCents: 0,
+            paymentMethod: mapSplitMethodToCashMethod(splitRecord.method),
+            recordedBy,
+          });
+        }
+      }
+
+      if (params.markCompleted !== false) {
+        const unsettledDeposits = existingCashEntries.filter(
+          (entry) =>
+            entry.entryType === 'deposit' &&
+            entry.amountCents > 0 &&
+            entry.commissionCents === 0,
+        );
+        for (const dep of unsettledDeposits) {
+          const depCommission = Math.round((dep.amountCents * commissionPct) / 100);
+          if (depCommission > 0) {
+            await supabase
+              .from('cash_register_entries')
+              .update({
+                commission_cents: depCommission,
+                staff_id: dep.staffId ?? booking.staffId,
+              })
+              .eq('id', dep.id)
+              .eq('commission_cents', 0);
+          }
+        }
+      }
+
+      if (redeemedPackage) {
+        await supabase
+          .from('bookings')
+          .update({
+            discount_cents: booking.discountCents + booking.totalPriceCents,
+            total_price_cents: effectiveTotalCents,
+            package_redemption_id: redeemedPackage.id,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', booking.id);
+      }
+    } catch (checkoutErr) {
+      if (redeemedPackage) {
+        const prevIds = (redeemedPackage.redeemedBookingIds ?? []).filter(
+          (id) => id !== booking.id,
+        );
+        const restoredUsed = Math.max(0, redeemedPackage.usedSessions - 1);
+        await supabase
+          .from('client_packages')
+          .update({
+            used_sessions: restoredUsed,
+            redeemed_booking_ids: prevIds,
+            status: restoredUsed < redeemedPackage.totalSessions ? 'active' : 'exhausted',
+          })
+          .eq('id', redeemedPackage.id)
+          .eq('used_sessions', redeemedPackage.usedSessions);
+      }
+      throw checkoutErr;
     }
 
     if (loyaltyProgramForRedemption) {
@@ -2984,6 +3320,22 @@ export async function recordBookingCheckoutAtomic(params: {
       throw new PolicyError(
         'INVALID_STATE',
         'No se puede registrar cobro en una cita cancelada o a la que la clienta no llegó.',
+      );
+    }
+    const demoBalance = computeBookingBalance(
+      booking,
+      cols.paymentSplits,
+      db.cashEntries,
+    );
+    const demoAlreadyCheckedOut =
+      db.cashEntries.some(
+        (entry) =>
+          entry.bookingId === booking.id && entry.entryType === 'service_income',
+      ) && demoBalance.remainingCents <= 0;
+    if (demoAlreadyCheckedOut) {
+      throw new PolicyError(
+        'BOOKING_ALREADY_PAID',
+        'Esta cita ya fue cobrada anteriormente.',
       );
     }
 
@@ -3247,6 +3599,22 @@ export async function recordBookingCheckoutAtomic(params: {
     if (completionTransition && completionTransition.ok) {
       booking.status = completionTransition.nextStatus;
       booking.updatedAt = nowIso;
+      const completedStaff = db.staff.find((st) => st.id === booking.staffId);
+      const completedPct =
+        completedStaff?.commissionPercent ?? db.settings.defaultCommissionPercent;
+      for (const entry of db.cashEntries) {
+        if (
+          entry.bookingId === booking.id &&
+          entry.entryType === 'deposit' &&
+          entry.amountCents > 0 &&
+          entry.commissionCents === 0
+        ) {
+          entry.commissionCents = Math.round((entry.amountCents * completedPct) / 100);
+          if (!entry.staffId) {
+            entry.staffId = booking.staffId;
+          }
+        }
+      }
       const hydrated = hydrateBooking(db, booking);
       const nonCashEffects = completionTransition.effects.filter(
         (effect) => effect.type !== 'RecordCash',
@@ -3314,7 +3682,9 @@ export async function manageClientBookingAction(params: {
   if (params.action === 'confirm_attendance') {
     const committedConfirm = await withWriteLock((db) => {
       const booking = db.bookings.find((b) => b.manageToken === params.token);
-      if (!booking) throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+      if (!booking || isManageLinkExpired(booking.endAt, Date.now())) {
+        throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+      }
       if (isTerminalBookingStatus(booking.status)) {
         throw new PolicyError('INVALID_STATE', 'Esta cita ya no admite confirmación.');
       }
@@ -3352,7 +3722,9 @@ export async function manageClientBookingAction(params: {
     const isExternalLink = storedProofUrl.startsWith('https://');
     const committedProof = await withWriteLock((db) => {
       const booking = db.bookings.find((b) => b.manageToken === params.token);
-      if (!booking) throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+      if (!booking || isManageLinkExpired(booking.endAt, Date.now())) {
+        throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+      }
       if (isTerminalBookingStatus(booking.status)) {
         throw new PolicyError('INVALID_STATE', 'Esta cita ya no admite cambios.');
       }
@@ -3407,7 +3779,9 @@ export async function manageClientBookingAction(params: {
 
   const committed = await withWriteLock((db) => {
     const booking = db.bookings.find((b) => b.manageToken === params.token);
-    if (!booking) throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+    if (!booking || isManageLinkExpired(booking.endAt, Date.now())) {
+      throw new PolicyError('BOOKING_NOT_FOUND', 'No encontramos esta cita.');
+    }
     if (isTerminalBookingStatus(booking.status)) {
       throw new PolicyError('INVALID_STATE', 'Esta cita ya no puede modificarse.');
     }
@@ -3677,7 +4051,8 @@ export async function rescheduleBookingAdmin(params: {
     }
 
     const nowIso = new Date().toISOString();
-    const { error } = await supabase
+    const staffChanged = booking.staffId !== targetStaff.id;
+    const { data: updatedBookingRow, error } = await supabase
       .from('bookings')
       .update({
         staff_id: targetStaff.id,
@@ -3690,9 +4065,13 @@ export async function rescheduleBookingAdmin(params: {
         ...(params.durationMinutes !== undefined
           ? { custom_duration_minutes: nextDurationMinutes }
           : {}),
+        ...(staffChanged ? { google_event_id: null } : {}),
         updated_at: nowIso,
       })
-      .eq('id', booking.id);
+      .eq('id', booking.id)
+      .in('status', ['pending_payment', 'pending_confirmation', 'confirmed'])
+      .select('id')
+      .maybeSingle();
 
     if (error) {
       if (error.code === '23P01') {
@@ -3704,6 +4083,12 @@ export async function rescheduleBookingAdmin(params: {
       throw new PolicyError(
         'RESCHEDULE_FAILED',
         humanizeError(error.message, 'No pudimos mover la cita. Intenta de nuevo.'),
+      );
+    }
+    if (!updatedBookingRow) {
+      throw new PolicyError(
+        'INVALID_STATE',
+        'Esta cita ya cambió de estado y no puede reprogramarse.',
       );
     }
 
@@ -3740,6 +4125,7 @@ export async function rescheduleBookingAdmin(params: {
       occupiedStartAt: occStartIso,
       occupiedEndAt: occEndIso,
       totalDurationMinutes: nextDurationMinutes,
+      googleEventId: staffChanged ? null : booking.googleEventId,
       ...(params.durationMinutes !== undefined
         ? { customDurationMinutes: nextDurationMinutes }
         : {}),
@@ -3755,19 +4141,31 @@ export async function rescheduleBookingAdmin(params: {
     const postCommitTask = (async () => {
       const needsAdminFallback = needsSupabaseStaffAdminEmailFallback([
         hydrated.staff,
-        booking.staffId !== hydrated.staffId ? booking.staff : null,
+        staffChanged ? booking.staff : null,
       ]);
-      const [conn, workflowsRes, activeAdmins] = await Promise.all([
+      const [conn, prevConn, workflowsRes, activeAdmins] = await Promise.all([
         fetchSupabaseStaffCalendarConnection(hydrated.staffId),
+        staffChanged && booking.googleEventId
+          ? fetchSupabaseStaffCalendarConnection(booking.staffId)
+          : Promise.resolve(null),
         supabase.from('notification_workflows').select('*').eq('is_enabled', true),
         needsAdminFallback ? repo.listActiveAdminUsers() : Promise.resolve([]),
       ]);
+      if (staffChanged && booking.googleEventId && prevConn) {
+        await dispatchOutboxEvent({
+          type: 'SyncCalendar',
+          booking,
+          connection: { ...prevConn },
+          settings,
+          action: 'delete',
+        });
+      }
       await dispatchOutboxEvent({
         type: 'SyncCalendar',
         booking: hydrated,
         connection: conn ? { ...conn } : undefined,
         settings,
-        action: hydrated.googleEventId ? 'update' : 'create',
+        action: !staffChanged && hydrated.googleEventId ? 'update' : 'create',
         onSynced: async (googleEventId) => {
           if (!googleEventId) return;
           hydrated.googleEventId = googleEventId;
@@ -3852,6 +4250,8 @@ export async function rescheduleBookingAdmin(params: {
     }
 
     const prevStaffId = booking.staffId;
+    const prevHydrated = hydrateBooking(db, booking);
+    const staffChanged = prevStaffId !== targetStaff.id;
     const nowIso = new Date().toISOString();
     booking.staffId = targetStaff.id;
     booking.startAt = new Date(newStartMs).toISOString();
@@ -3861,6 +4261,9 @@ export async function rescheduleBookingAdmin(params: {
     booking.totalDurationMinutes = nextDurationMinutes;
     if (params.durationMinutes !== undefined) {
       booking.customDurationMinutes = nextDurationMinutes;
+    }
+    if (staffChanged) {
+      booking.googleEventId = null;
     }
     booking.updatedAt = nowIso;
 
@@ -3890,6 +4293,9 @@ export async function rescheduleBookingAdmin(params: {
     const previousStaff = db.staff.find((s) => s.id === prevStaffId);
     const hydrated = hydrateBooking(db, booking);
     const bookingId = booking.id;
+    const prevConn = staffChanged
+      ? db.calendarConnections.find((c) => c.staffId === prevStaffId && c.isConnected)
+      : undefined;
     const conn = db.calendarConnections.find(
       (c) => c.staffId === booking.staffId && c.isConnected,
     );
@@ -3898,12 +4304,23 @@ export async function rescheduleBookingAdmin(params: {
     const adminUsersSnapshot = [...db.adminUsers];
 
     const outboxEvents: OutboxEventInput[] = [
+      ...(staffChanged && prevHydrated.googleEventId && prevConn
+        ? [
+            {
+              type: 'SyncCalendar' as const,
+              booking: prevHydrated,
+              connection: { ...prevConn },
+              settings: settingsSnapshot,
+              action: 'delete' as const,
+            },
+          ]
+        : []),
       {
         type: 'SyncCalendar',
         booking: hydrated,
         connection: conn ? { ...conn } : undefined,
         settings: settingsSnapshot,
-        action: booking.googleEventId ? 'update' : 'create',
+        action: !staffChanged && booking.googleEventId ? 'update' : 'create',
         onSynced: async (googleEventId) => {
           hydrated.googleEventId = googleEventId;
           await withWriteLock((liveDb) => {
@@ -4312,14 +4729,18 @@ export function verifyStoredOwnerPin(pin: string | null | undefined): {
   };
 }
 
-export async function verifyStoredOwnerPinAsync(pin: string | null | undefined): Promise<{
+export async function verifyStoredOwnerPinAsync(
+  pin: string | null | undefined,
+  preloadedSettings?: SalonSettings,
+): Promise<{
   required: boolean;
   valid: boolean;
 }> {
-  if (!isSupabaseEnabled()) {
-    return verifyStoredOwnerPin(pin);
-  }
-  const settings = await createSupabaseRepository().getSalonSettings();
+  const settings = preloadedSettings
+    ? preloadedSettings
+    : isSupabaseEnabled()
+      ? await createSupabaseRepository().getSalonSettings()
+      : readDbFromDisk().settings;
   const storedHash = settings.ownerPinHash ?? null;
   const required = Boolean(settings.ownerPinEnabled && storedHash);
   if (!required) {
@@ -5360,9 +5781,18 @@ export async function upsertAdminUser(
     isActive: input.isActive ?? true,
   };
   return withWriteLock((db) => {
+    const duplicateEmail = db.adminUsers.find(
+      (u) => u.email.toLowerCase() === safeInput.email && u.id !== safeInput.id,
+    );
+    if (duplicateEmail) {
+      throw new PolicyError(
+        'ADMIN_EMAIL_EXISTS',
+        'Ya existe un usuario con ese correo electrónico.',
+      );
+    }
     const existing = safeInput.id
       ? db.adminUsers.find((u) => u.id === safeInput.id)
-      : db.adminUsers.find((u) => u.email.toLowerCase() === safeInput.email);
+      : undefined;
     if (existing) {
       Object.assign(existing, {
         email: safeInput.email,
@@ -5613,7 +6043,9 @@ export async function submitBookingReview(params: {
   }
   return withWriteLock((db) => {
     const booking = db.bookings.find((b) => b.manageToken === params.manageToken);
-    if (!booking) throw new PolicyError('BOOKING_NOT_FOUND', 'Cita no encontrada.');
+    if (!booking || isManageLinkExpired(booking.endAt, Date.now())) {
+      throw new PolicyError('BOOKING_NOT_FOUND', 'Cita no encontrada.');
+    }
     if (booking.status === 'canceled' || booking.status === 'no_show') {
       throw new PolicyError(
         'BOOKING_REVIEW_NOT_ALLOWED',
@@ -5746,6 +6178,8 @@ export async function adjustInventoryItem(params: {
   notes?: string;
   paymentMethod?: PaymentMethod;
   staffId?: string | null;
+  bookingId?: string | null;
+  skipCashEntry?: boolean;
   createdBy?: string;
 }): Promise<InventoryItem> {
   if (isSupabaseEnabled()) {
@@ -5792,18 +6226,23 @@ export async function adjustInventoryItem(params: {
       delta,
       reason: params.reason ?? 'adjustment',
       notes: params.notes ?? '',
-      bookingId: null,
+      bookingId: params.bookingId ?? null,
       createdBy: params.createdBy ?? 'Admin',
       createdAt: nowIso,
     });
 
-    if (params.reason === 'retail_sale' && delta < 0 && item.retailPriceCents > 0) {
+    if (
+      !params.skipCashEntry &&
+      params.reason === 'retail_sale' &&
+      delta < 0 &&
+      item.retailPriceCents > 0
+    ) {
       const qty = Math.abs(delta);
       const retailAmountCents = Math.round(item.retailPriceCents * qty);
       const retailPct = resolveCajaConfig(db.settings.landingContent).retailCommissionPercent;
       db.cashEntries.unshift({
         id: `cash-${crypto.randomUUID().slice(0, 8)}`,
-        bookingId: null,
+        bookingId: params.bookingId ?? null,
         staffId: params.staffId ?? null,
         entryType: 'product_sale',
         description: `Venta producto: ${item.name} (x${qty})`,
@@ -6423,7 +6862,7 @@ export async function expireUnpaidDepositBookings(
       continue;
     }
     if (booking.depositAmountCents <= 0) continue;
-    if (booking.paymentProofUrl?.trim()) continue;
+    if (hasBookingProofSubmitted(booking)) continue;
     if (booking.packageRedemptionId) continue;
     const createdMs = new Date(booking.createdAt).getTime();
     const startMs = new Date(booking.startAt).getTime();
@@ -6433,7 +6872,10 @@ export async function expireUnpaidDepositBookings(
     const hasDepositCash = db.cashEntries.some(
       (e) => e.bookingId === booking.id && e.entryType === 'deposit' && e.amountCents > 0,
     );
-    if (hasPaidSplit || hasDepositCash) continue;
+    const hasPaidOnlinePayment = (db.bookingPayments ?? []).some(
+      (p) => p.bookingId === booking.id && p.status === 'approved',
+    );
+    if (hasPaidSplit || hasDepositCash || hasPaidOnlinePayment) continue;
     candidateIds.push(booking.id);
   }
   const limit =
@@ -6878,6 +7320,25 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
       const history = allItems.filter((item) => item.status !== 'pending');
       const workflowById = new Map(db.workflows.map((w) => [w.id, w]));
 
+      const isSpecialist = params?.role === 'specialist';
+      const staffMemberId = params?.staffMemberId ?? null;
+      const scopedBookings = isSpecialist
+        ? staffMemberId
+          ? db.bookings.filter((b) => b.staffId === staffMemberId)
+          : []
+        : db.bookings;
+      const scopedBookingIds = new Set(scopedBookings.map((b) => b.id));
+      const scopedClientIds = new Set(scopedBookings.map((b) => b.clientId));
+      const visibleNotifications = isSpecialist
+        ? staffMemberId
+          ? db.notifications.filter((n) =>
+              n.bookingId
+                ? scopedBookingIds.has(n.bookingId)
+                : Boolean(n.clientId && scopedClientIds.has(n.clientId)),
+            )
+          : []
+        : db.notifications;
+
       let pendingCount = 0;
       let sentCount = 0;
       let deliveredCount = 0;
@@ -6887,7 +7348,7 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
       let skippedCascadeCount = 0;
       const coveredBookingIds = new Set<string>();
 
-      for (const n of db.notifications) {
+      for (const n of visibleNotifications) {
         if (n.status === 'pending') pendingCount += 1;
         else if (n.status === 'sent') {
           sentCount += 1;
@@ -6916,7 +7377,7 @@ function createDemoRepository(clock: Clock = systemClock): SalonRepository {
         }
       }
 
-      const bookingsWithoutRemindersCount = db.bookings.filter(
+      const bookingsWithoutRemindersCount = scopedBookings.filter(
         (b) =>
           isActiveBookingStatus(b.status) &&
           Date.parse(b.startAt) > nowMs &&
@@ -7907,11 +8368,14 @@ export async function processExpiredWaitlistOffers(
       ...context.waiting.map((w) => ({ ...w })),
     ];
     for (const entry of context.overdue) {
-      await supabase
+      const expireClaimRes = await supabase
         .from('waitlist_entries')
         .update({ status: 'expired' })
         .eq('id', entry.id)
-        .eq('status', 'notified');
+        .eq('status', 'notified')
+        .select('id')
+        .maybeSingle();
+      if (expireClaimRes.error || !expireClaimRes.data) continue;
       const localEntry = mutableWaitlist.find((w) => w.id === entry.id);
       if (localEntry) localEntry.status = 'expired';
       expiredCount += 1;
@@ -7951,7 +8415,7 @@ export async function processExpiredWaitlistOffers(
         nextCandidate.preferredStaffId ??
         context.staff.find((s) => s.isActive)?.id ??
         '';
-      await supabase
+      const claimNextRes = await supabase
         .from('waitlist_entries')
         .update({
           status: 'notified',
@@ -7962,7 +8426,10 @@ export async function processExpiredWaitlistOffers(
           priority_offer_staff_id: resolvedStaffId || null,
         })
         .eq('id', nextCandidate.id)
-        .eq('status', 'waiting');
+        .eq('status', 'waiting')
+        .select('id')
+        .maybeSingle();
+      if (claimNextRes.error || !claimNextRes.data) continue;
 
       nextCandidate.status = 'notified';
       nextCandidate.notifiedAt = nowIso;
@@ -8187,6 +8654,15 @@ export async function processProactiveTouchUpInvites(
 
     let sentCount = 0;
     for (const target of targets) {
+      const claimRes = await supabase
+        .from('bookings')
+        .update({ touchup_invited_at: nowIso, updated_at: nowIso })
+        .eq('id', target.hydrated.id)
+        .is('touchup_invited_at', null)
+        .select('id')
+        .maybeSingle();
+      if (claimRes.error || !claimRes.data) continue;
+
       const dispatch = await dispatchTouchUpInviteNotification({
         booking: target.hydrated,
         settings: target.settings,
@@ -8197,11 +8673,6 @@ export async function processProactiveTouchUpInvites(
         dispatch.whatsapp.status === 'sent' || dispatch.email?.status === 'sent';
       if (delivered) {
         const bodyText = `Link sugerido: ${target.touchUpUrl}`;
-        await supabase
-          .from('bookings')
-          .update({ touchup_invited_at: nowIso, updated_at: nowIso })
-          .eq('id', target.hydrated.id)
-          .is('touchup_invited_at', null);
         await supabase.from('scheduled_notifications').insert({
           booking_id: target.hydrated.id,
           client_id: target.hydrated.clientId,
@@ -8224,6 +8695,12 @@ export async function processProactiveTouchUpInvites(
           sent_at: dispatch.whatsapp.status === 'sent' ? nowIso : null,
         });
         sentCount += 1;
+      } else {
+        await supabase
+          .from('bookings')
+          .update({ touchup_invited_at: null })
+          .eq('id', target.hydrated.id)
+          .eq('touchup_invited_at', nowIso);
       }
     }
     return { eligibleCount: targets.length, sentCount };

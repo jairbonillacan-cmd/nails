@@ -11,6 +11,7 @@ import type {
   PublicSettingsDTO,
   PublicStaffDTO,
 } from '@/lib/public-dto';
+import { resolveSafeHttpsHref } from '@/lib/contracts';
 import { buildWhatsAppLink, formatCurrency } from '@/lib/format';
 import { resolveLandingContent } from '@/lib/landing-config';
 import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
@@ -83,7 +84,10 @@ export function LandingView({
   ];
   const marquee = landing.marqueeItems.length > 0 ? landing.marqueeItems : autoMarquee;
   const ratingLabel = reviewsSummary.average.toFixed(1);
-  const reviewUrl = settings.googleReviewUrl?.trim() || settings.mapsUrl;
+  const safeMapsUrl =
+    resolveSafeHttpsHref(settings.mapsUrl) ??
+    `https://maps.google.com/?q=${encodeURIComponent(settings.address || settings.city || 'Puebla Mexico')}`;
+  const reviewUrl = resolveSafeHttpsHref(settings.googleReviewUrl) ?? safeMapsUrl;
   const salonFaqs = buildSalonFaqs(settings);
   const homeStructuredData = buildHomeStructuredData({
     siteOrigin,
@@ -273,7 +277,7 @@ export function LandingView({
             hoursText={landing.visitHoursText}
             showMapEmbed={sections.showMapEmbed}
             address={settings.address}
-            mapsUrl={settings.mapsUrl}
+            mapsUrl={safeMapsUrl}
             whatsappUrl={whatsappUrl}
             instagramUrl={instagramUrl}
             instagramHandle={instagramHandle}
@@ -288,7 +292,7 @@ export function LandingView({
         hoursText={landing.visitHoursText}
         sections={sections}
         address={settings.address}
-        mapsUrl={settings.mapsUrl}
+        mapsUrl={safeMapsUrl}
         instagramUrl={instagramUrl}
         whatsappUrl={whatsappUrl}
         year={settings.updatedAt.slice(0, 4)}

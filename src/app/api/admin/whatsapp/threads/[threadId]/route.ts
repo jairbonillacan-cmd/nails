@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
+import { requireAdmin } from '@/lib/auth/admin-session';
 import type { WhatsAppThreadDetailResponseDTO } from '@/lib/contracts';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { buildWhatsAppLink } from '@/lib/format';
@@ -23,16 +23,17 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ threadId: string }> },
 ) {
-  const session = await requireAdmin(['owner', 'admin'], request);
+  const session = await requireAdmin(undefined, request);
   if (!session) {
-    const authenticated = await getAdminSession(request);
     return NextResponse.json(
-      {
-        error: authenticated
-          ? 'No tienes permisos para ver conversaciones de WhatsApp.'
-          : ADMIN_ERROR_MESSAGES.unauthenticated,
-      },
-      { status: authenticated ? 403 : 401, headers: PRIVATE_NO_STORE },
+      { error: ADMIN_ERROR_MESSAGES.unauthenticated },
+      { status: 401, headers: PRIVATE_NO_STORE },
+    );
+  }
+  if (session.user.role !== 'owner' && session.user.role !== 'admin') {
+    return NextResponse.json(
+      { error: 'No tienes permisos para ver conversaciones de WhatsApp.' },
+      { status: 403, headers: PRIVATE_NO_STORE },
     );
   }
 
@@ -54,13 +55,17 @@ export async function GET(
     ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
     : 200;
 
-  const detail = await repo.getWhatsAppThreadDetail({
-    threadId: cleanThreadId,
-    role: session.user.role,
-    staffMemberId: session.user.staffMemberId,
-    limit,
-    nowMs,
-  });
+  const [detail, salonSettings, templates] = await Promise.all([
+    repo.getWhatsAppThreadDetail({
+      threadId: cleanThreadId,
+      role: session.user.role,
+      staffMemberId: session.user.staffMemberId,
+      limit,
+      nowMs,
+    }),
+    repo.getSalonSettings(),
+    repo.getWhatsAppTemplates(),
+  ]);
 
   if (!detail) {
     return NextResponse.json(
@@ -69,14 +74,9 @@ export async function GET(
     );
   }
 
-  const salonSettings = await repo.getSalonSettings();
   const tz = salonSettings.timezone || 'America/Mexico_City';
   const monthKey = getWhatsAppMonthKey(now, tz);
-
-  const [templates, quota] = await Promise.all([
-    repo.getWhatsAppTemplates(),
-    repo.getWhatsAppMonthlyUsage(monthKey),
-  ]);
+  const quota = await repo.getWhatsAppMonthlyUsage(monthKey);
 
   const quickReplies = buildWhatsAppQuickReplies({
     clientName: detail.client?.fullName ?? detail.thread.contactName,

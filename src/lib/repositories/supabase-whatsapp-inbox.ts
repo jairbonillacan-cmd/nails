@@ -235,10 +235,36 @@ export function createSupabaseWhatsAppInboxMethods(
       type ProjectedThreadClient = (typeof clients)[number];
       type ProjectedThreadBooking = (typeof bookings)[number];
 
+      const clientsById = new Map<string, ProjectedThreadClient>();
+      const clientsByCanonicalPhone = new Map<string, ProjectedThreadClient>();
+      for (const client of clients) {
+        clientsById.set(client.id, client);
+        const canonical = canonicalizeWhatsAppPhoneE164(client.phoneE164);
+        if (canonical && !clientsByCanonicalPhone.has(canonical)) {
+          clientsByCanonicalPhone.set(canonical, client);
+        }
+      }
+
+      const bookingsByClientId = new Map<string, ProjectedThreadBooking[]>();
+      const specialistClientIds = new Set<string>();
+      for (const booking of bookings) {
+        const list = bookingsByClientId.get(booking.clientId);
+        if (list) list.push(booking);
+        else bookingsByClientId.set(booking.clientId, [booking]);
+        if (isSpecialist && staffMemberId && booking.staffId === staffMemberId) {
+          specialistClientIds.add(booking.clientId);
+        }
+      }
+
       const findClientForThread = (thread: WhatsAppThread): ProjectedThreadClient | null => {
         if (thread.clientId) {
-          const byId = clients.find((c) => c.id === thread.clientId);
+          const byId = clientsById.get(thread.clientId);
           if (byId) return byId;
+        }
+        const canonical = canonicalizeWhatsAppPhoneE164(thread.phoneE164);
+        if (canonical) {
+          const byCanonical = clientsByCanonicalPhone.get(canonical);
+          if (byCanonical) return byCanonical;
         }
         return clients.find((c) => phonesMatchE164(c.phoneE164, thread.phoneE164)) ?? null;
       };
@@ -251,9 +277,7 @@ export function createSupabaseWhatsAppInboxMethods(
         if (!staffMemberId) return false;
         if (thread.assignedStaffId === staffMemberId) return true;
         if (!client) return false;
-        return bookings.some(
-          (b) => b.clientId === client.id && b.staffId === staffMemberId,
-        );
+        return specialistClientIds.has(client.id);
       };
 
       const toContext = (b: ProjectedThreadBooking): WhatsAppThreadBookingContextDTO => ({
@@ -275,10 +299,15 @@ export function createSupabaseWhatsAppInboxMethods(
       for (const thread of threads) {
         const client = findClientForThread(thread);
         if (!isVisibleThread(thread, client)) continue;
-        const clientIds = new Set<string>();
-        if (thread.clientId) clientIds.add(thread.clientId);
-        if (client) clientIds.add(client.id);
-        const clientBookings = bookings.filter((b) => clientIds.has(b.clientId));
+        const primaryBookings = client ? (bookingsByClientId.get(client.id) ?? []) : [];
+        const linkedBookings =
+          thread.clientId && thread.clientId !== client?.id
+            ? (bookingsByClientId.get(thread.clientId) ?? [])
+            : [];
+        const clientBookings =
+          linkedBookings.length > 0
+            ? [...primaryBookings, ...linkedBookings]
+            : primaryBookings;
         const upcomingActive = clientBookings
           .filter((b) => isActiveBookingStatus(b.status) && Date.parse(b.endAt) >= nowMs)
           .toSorted((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
@@ -329,12 +358,7 @@ export function createSupabaseWhatsAppInboxMethods(
           const b = n.booking_id ? bookingById.get(n.booking_id) : undefined;
           const visible = b
             ? b.staffId === staffMemberId
-            : Boolean(
-                n.client_id &&
-                  bookings.some(
-                    (bk) => bk.clientId === n.client_id && bk.staffId === staffMemberId,
-                  ),
-              );
+            : Boolean(n.client_id && specialistClientIds.has(n.client_id));
           if (!visible) continue;
         }
         if (n.status === 'failed') failedRemindersCount += 1;
@@ -1126,8 +1150,9 @@ export function createSupabaseWhatsAppInboxMethods(
         if (isSpecialist) {
           if (!staffId) continue;
           const visible =
-            (n.booking_id !== null && staffBookingIds.has(n.booking_id)) ||
-            (n.client_id !== null && staffClientIds.has(n.client_id));
+            n.booking_id !== null
+              ? staffBookingIds.has(n.booking_id)
+              : n.client_id !== null && staffClientIds.has(n.client_id);
           if (!visible) continue;
         }
         if (n.status === 'failed') failedRemindersCount += 1;

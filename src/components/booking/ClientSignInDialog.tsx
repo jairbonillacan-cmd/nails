@@ -61,7 +61,6 @@ export function ClientSignInDialog({
     : intent === 'register'
       ? 'Verificamos tu número y la próxima vez llenamos todo por ti.'
       : 'Sin contraseñas: te llega un código y llenamos tus datos por ti.';
-  const phoneDigits = otp.phone.replace(/\D/g, '');
 
   const close = () => {
     if (!otp.isBusy) onClose();
@@ -69,7 +68,6 @@ export function ClientSignInDialog({
 
   const handleRequest = (e: React.FormEvent) => {
     e.preventDefault();
-    if (phoneDigits.length !== 10) return;
     void otp.requestCode();
   };
 
@@ -174,7 +172,7 @@ export function ClientSignInDialog({
                   icon={<BrandIcon name="whatsapp" size={1.375} />}
                   className="fx-press"
                   isLoading={otp.isBusy}
-                  isDisabled={phoneDigits.length !== 10}
+                  isDisabled={otp.isBusy}
                 />
                 {turnstile.isEnabled ? <VStack ref={turnstile.containerRef} align="center" /> : null}
                 <HStack gap={2} align="start" className="rb-signin-note">

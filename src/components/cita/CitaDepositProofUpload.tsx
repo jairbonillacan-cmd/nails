@@ -193,6 +193,28 @@ export function CitaDepositProofUpload({
         </Banner>
       ) : null}
 
+      <Collapsible
+        className="rb-fold"
+        trigger={
+          <Text type="supporting" weight="semibold">
+            Agregar clave de rastreo SPEI (opcional)
+          </Text>
+        }
+      >
+        <VStack paddingBlockStart={2}>
+          <TextInput
+            label="Clave de rastreo SPEI"
+            placeholder="Ej. MBAN010026…"
+            hasAutoCorrect={false}
+            hasSpellCheck={false}
+            value={speiTrackingKey}
+            onChange={setSpeiTrackingKey}
+            isDisabled={isBusyUpload}
+            isOptional
+          />
+        </VStack>
+      </Collapsible>
+
       {mode === 'image' ? (
         <>
           <UploadDropzone
@@ -202,7 +224,7 @@ export function CitaDepositProofUpload({
             fileName={proofFile?.name ?? null}
             fileSizeLabel={
               proofFile
-                ? `${formatFileSize(proofFile.size)} · ${isUploading ? 'Enviando...' : 'Listo'}`
+                ? `${formatFileSize(proofFile.size)} · ${isUploading ? 'Enviando…' : 'Listo'}`
                 : null
             }
             progress={isUploading ? 85 : readProgress}
@@ -233,7 +255,7 @@ export function CitaDepositProofUpload({
           <TextInput
             label="Enlace de tu comprobante (HTTPS)"
             type="url"
-            placeholder="https://..."
+            placeholder="https://…"
             hasAutoCorrect={false}
             hasSpellCheck={false}
             value={proofLink}
@@ -253,35 +275,13 @@ export function CitaDepositProofUpload({
             width="100%"
             className="fx-press"
             icon={<Link2 size={15} aria-hidden="true" />}
-            label={isUploading ? 'Enviando enlace...' : 'Enviar enlace de comprobante'}
+            label={isUploading ? 'Enviando enlace…' : 'Enviar enlace de comprobante'}
             isLoading={isUploading}
             isDisabled={!proofLink.trim() || isBusyUpload}
             onClick={() => void handleSubmitLink()}
           />
         </VStack>
       )}
-
-      <Collapsible
-        className="rb-fold"
-        trigger={
-          <Text type="supporting" weight="semibold">
-            Agregar clave de rastreo SPEI (opcional)
-          </Text>
-        }
-      >
-        <VStack paddingBlockStart={2}>
-          <TextInput
-            label="Clave de rastreo SPEI"
-            placeholder="Ej. MBAN010026..."
-            hasAutoCorrect={false}
-            hasSpellCheck={false}
-            value={speiTrackingKey}
-            onChange={setSpeiTrackingKey}
-            isDisabled={isBusyUpload}
-            isOptional
-          />
-        </VStack>
-      </Collapsible>
     </VStack>
   );
 }

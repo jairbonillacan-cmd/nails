@@ -23,6 +23,8 @@ export async function hasPushSubscriptionForAdmin(
   );
 }
 
+const MAX_PUSH_SUBSCRIPTIONS_PER_ADMIN = 8;
+
 export async function upsertPushSubscription(
   input: Omit<PushSubscriptionRecord, 'id' | 'createdAt' | 'lastNotifiedAt'>,
 ): Promise<PushSubscriptionRecord> {
@@ -31,11 +33,12 @@ export async function upsertPushSubscription(
   }
   return withWriteLock((db) => {
     const cols = ensurePhase3Collections(db);
+    const normalizedEmail = input.adminEmail.trim().toLowerCase();
     const existing = cols.pushSubscriptions.find(
       (s) => s.endpoint === input.endpoint,
     );
     if (existing) {
-      existing.adminEmail = input.adminEmail;
+      existing.adminEmail = normalizedEmail;
       existing.adminRole = input.adminRole;
       existing.staffMemberId = input.staffMemberId;
       existing.p256dh = input.p256dh;
@@ -45,7 +48,7 @@ export async function upsertPushSubscription(
     }
     const created: PushSubscriptionRecord = {
       id: generateId('psh'),
-      adminEmail: input.adminEmail,
+      adminEmail: normalizedEmail,
       adminRole: input.adminRole,
       staffMemberId: input.staffMemberId,
       endpoint: input.endpoint,
@@ -56,6 +59,15 @@ export async function upsertPushSubscription(
       lastNotifiedAt: null,
     };
     cols.pushSubscriptions.push(created);
+    const sameAdmin = cols.pushSubscriptions
+      .filter((s) => s.adminEmail.trim().toLowerCase() === normalizedEmail)
+      .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    if (sameAdmin.length > MAX_PUSH_SUBSCRIPTIONS_PER_ADMIN) {
+      const dropIds = new Set(
+        sameAdmin.slice(MAX_PUSH_SUBSCRIPTIONS_PER_ADMIN).map((s) => s.id),
+      );
+      cols.pushSubscriptions = cols.pushSubscriptions.filter((s) => !dropIds.has(s.id));
+    }
     return { ...created };
   });
 }

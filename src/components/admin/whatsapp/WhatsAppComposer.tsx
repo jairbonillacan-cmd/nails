@@ -306,7 +306,11 @@ export function WhatsAppComposer({
           <SegmentedControlItem value="template" label="Mensaje preaprobado" />
         </SegmentedControl>
 
-        <Text type="supporting" color="secondary">
+        <Text
+          type="supporting"
+          color="secondary"
+          className={composerMode === 'text' && isWindowOpen ? 'ad-hide-touch' : undefined}
+        >
           {composerMode === 'text' && isWindowOpen
             ? 'Enter envía · Shift+Enter salto de línea'
             : 'Mensaje preaprobado para escribir después de 24 h'}

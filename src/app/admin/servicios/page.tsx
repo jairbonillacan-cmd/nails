@@ -37,6 +37,7 @@ import {
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import {
   FORM_SUBMIT_OK,
   formSubmitError,
@@ -159,30 +160,38 @@ export default function AdminServicesPage() {
     [data, optimisticActiveById],
   );
 
+  const orderedServices = useMemo(
+    () => (data ? data.services.toSorted((a, b) => a.displayOrder - b.displayOrder) : []),
+    [data],
+  );
+  const defaultDepositCents = data?.settings.depositAmountCents ?? 0;
+  const activeDraft: Partial<Service> =
+    editing ?? buildNewServiceDraft(defaultDepositCents, data?.categories[0]?.id ?? null);
+  const originalService =
+    data && activeDraft.id
+      ? (data.services.find((s) => s.id === activeDraft.id) ?? null)
+      : null;
+  const originalPosition = originalService
+    ? orderedServices.findIndex((s) => s.id === originalService.id) + 1
+    : null;
+  const positionChanged =
+    menuPosition !== null && originalPosition !== null && menuPosition !== originalPosition;
+  const isServiceDirty =
+    Boolean(data && editing) &&
+    (isServiceDraftDirty(activeDraft, originalService) || positionChanged);
+  useUnsavedChangesGuard(isServiceDirty);
+
   if (loading || !data) {
     return <PageSkeleton kpiCount={0} withSplit ariaLabel="Cargando servicios y extras" />;
   }
 
   const currency = data.settings.currency;
-  const defaultDepositCents = data.settings.depositAmountCents ?? 0;
-  const activeDraft: Partial<Service> =
-    editing ?? buildNewServiceDraft(defaultDepositCents, data.categories[0]?.id ?? null);
-  const originalService = activeDraft.id
-    ? (data.services.find((s) => s.id === activeDraft.id) ?? null)
-    : null;
 
   const hasCleanupTime =
     cleanupEnabledOverride !== null
       ? cleanupEnabledOverride
       : (activeDraft.bufferBeforeMinutes ?? 0) > 0 ||
         (activeDraft.bufferAfterMinutes ?? 0) > 0;
-  const orderedServices = data.services.toSorted((a, b) => a.displayOrder - b.displayOrder);
-  const originalPosition = originalService
-    ? orderedServices.findIndex((s) => s.id === originalService.id) + 1
-    : null;
-  const positionChanged =
-    menuPosition !== null && originalPosition !== null && menuPosition !== originalPosition;
-  const isServiceDirty = isServiceDraftDirty(activeDraft, originalService) || positionChanged;
 
   const startEditingService = (srv: Service) => {
     setSection('services');

@@ -1,14 +1,12 @@
 'use client';
 
-import { BrandIcon } from '@/components/brand/BrandIcon';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
-import { ChevronUp } from 'lucide-react';
-import { formatCurrency, formatDuration } from '@/lib/format';
-import { formatHoldClock } from './BookingChrome';
+import { formatCurrency } from '@/lib/format';
+import { BookingStickyHoldHint } from './BookingHoldDisplays';
 import { BookingSummaryCard, type SummaryRow } from './BookingSummaryCard';
 import { formatServicePrice } from './bookingHelpers';
 import type { BookingStep } from './bookingMachine';
@@ -108,7 +106,8 @@ interface BookingSummaryProps {
   depositAmountCents: number;
   hasSelectedService?: boolean;
   autoSelectedStaffName?: string | null;
-  holdRemainingSec: number;
+  holdExpiresAt?: number | null;
+  holdRemainingSec?: number;
   holdTotalSec: number;
   isHoldExpired: boolean;
   onChangeSchedule?: (() => void) | null;
@@ -161,15 +160,12 @@ export function BookingStickyBar({
                 ? formatCurrency(0, currency)
                 : formatServicePrice(totalPriceCents, hasStartingPrice, currency)}
           </Text>
-          <Text type="supporting" color="accent" weight="semibold" className="rb-bottom-hint" hasTabularNumbers>
-            {summaryProps.holdRemainingSec > 0 ? <BrandIcon name="duracion" size={1} label="Tiempo de apartado" /> : null}
-            {summaryProps.holdRemainingSec > 0
-              ? `${formatHoldClock(summaryProps.holdRemainingSec)} · Resumen`
-              : hasSelectedService && totalDurationMinutes > 0
-                ? `${formatDuration(totalDurationMinutes)} · Ver resumen`
-                : 'Toca un servicio para empezar'}
-            <ChevronUp size={14} aria-hidden="true" />
-          </Text>
+          <BookingStickyHoldHint
+            holdExpiresAt={summaryProps.holdExpiresAt}
+            holdRemainingSec={summaryProps.holdRemainingSec}
+            hasSelectedService={hasSelectedService}
+            totalDurationMinutes={totalDurationMinutes}
+          />
         </button>
         <BookingPrimaryCta {...ctaProps} />
       </HStack>

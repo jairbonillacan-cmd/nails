@@ -313,11 +313,34 @@ const WEEKDAYS_MON_FIRST: ReadonlyArray<{
   { dayOfWeek: 0, dayShort: 'Dom', dayLabel: 'Domingo' },
 ];
 
+const MAX_REPORT_TZ_FORMATTERS = 24;
+const reportDateHourFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getReportDateHourFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = reportDateHourFormatters.get(timeZone);
+  if (!formatter) {
+    if (reportDateHourFormatters.size >= MAX_REPORT_TZ_FORMATTERS) {
+      reportDateHourFormatters.clear();
+    }
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+    reportDateHourFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 function resolveTimezone(timezone: string): string {
   const trimmed = timezone.trim();
   if (!trimmed) return DEFAULT_TIMEZONE;
+  if (reportDateHourFormatters.has(trimmed)) return trimmed;
   try {
-    Intl.DateTimeFormat('en-US', { timeZone: trimmed }).resolvedOptions();
+    getReportDateHourFormatter(trimmed).resolvedOptions();
     return trimmed;
   } catch {
     return DEFAULT_TIMEZONE;
@@ -328,14 +351,7 @@ function getZonedDateAndHour(
   ms: number,
   timeZone: string,
 ): { dateKey: string; hour: number; dayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6 } {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(ms));
+  const parts = getReportDateHourFormatter(timeZone).formatToParts(new Date(ms));
 
   let year = 2026;
   let month = 1;
@@ -672,7 +688,7 @@ export function buildExecutiveReport(input: ExecutiveReportInput): ExecutiveRepo
     cancellationRatePercent,
     averageRating,
     reviewsCount,
-    totalTipsCents,
+    totalTipsCents: hasCashLedger ? cashSummary.tipsCents : totalTipsCents,
   };
 
   const staffClientVisitCounts = new Map<string, Map<string, number>>();

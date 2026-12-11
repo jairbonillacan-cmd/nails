@@ -13,7 +13,6 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
-import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, MapPin, Moon, Sun } from 'lucide-react';
 import { sanitizeAdminReturnPath } from '@/lib/admin-return-path';
 import type { AdminRole, AdminUser } from '@/lib/types';
@@ -307,6 +306,11 @@ export default function AdminLoginPage() {
                   hasAutoCorrect={false}
                   hasSpellCheck={false}
                   isDisabled={isFormDisabled}
+                  status={
+                    error && !email.trim()
+                      ? { type: 'error', message: error }
+                      : undefined
+                  }
                   isRequired
                 />
 
@@ -327,6 +331,11 @@ export default function AdminLoginPage() {
                       hasAutoCorrect={false}
                       hasSpellCheck={false}
                       isDisabled={isFormDisabled}
+                      status={
+                        error && email.trim().length > 0 && !password.trim()
+                          ? { type: 'error', message: error }
+                          : undefined
+                      }
                       isRequired
                     />
                     <HStack justify="end">
@@ -375,37 +384,38 @@ export default function AdminLoginPage() {
                       const displayName = cleanDemoDisplayName(u.fullName);
                       const isSigning = loadingEmail === u.email;
                       return (
-                        <ClickableCard
+                        <button
                           key={u.id}
-                          label={`${displayName} ${meta.label} ${isSigning ? 'Entrando…' : meta.hint}: entrar`}
-                          isDisabled={Boolean(loadingEmail)}
-                          padding={3}
+                          type="button"
+                          className="ad-demo-user-btn fx-press"
+                          aria-label={`${displayName} ${meta.label} ${isSigning ? 'Entrando…' : meta.hint}: entrar`}
+                          disabled={Boolean(loadingEmail)}
                           onClick={() => void signIn(u.email)}
                         >
-                          <HStack gap={3} align="center" justify="between" style={{ flexWrap: 'nowrap' }}>
-                          <HStack gap={3} align="center" className="rb-grow" style={{ flexWrap: 'nowrap' }}>
-                            <Avatar
-                              name={displayName}
-                              size="sm"
-                              tooltip={false}
-                              aria-hidden="true"
-                              style={{ flexShrink: 0 }}
-                            />
-                            <VStack gap={0.5} className="rb-grow">
-                              <HStack gap={1.5} align="center" wrap="wrap">
-                                <Text weight="semibold" size="sm">
-                                  {displayName}
+                          <HStack gap={3} align="center" justify="between" width="100%" style={{ flexWrap: 'nowrap' }}>
+                            <HStack gap={3} align="center" className="rb-grow" style={{ flexWrap: 'nowrap' }}>
+                              <Avatar
+                                name={displayName}
+                                size="sm"
+                                tooltip={false}
+                                aria-hidden="true"
+                                style={{ flexShrink: 0 }}
+                              />
+                              <VStack gap={0.5} className="rb-grow">
+                                <HStack gap={1.5} align="center" wrap="wrap">
+                                  <Text weight="semibold" size="sm">
+                                    {displayName}
+                                  </Text>
+                                  <StatusTag label={meta.label} tone={meta.tone} size="sm" />
+                                </HStack>
+                                <Text type="supporting" color="secondary" maxLines={1}>
+                                  {isSigning ? 'Entrando…' : meta.hint}
                                 </Text>
-                                <StatusTag label={meta.label} tone={meta.tone} size="sm" />
-                              </HStack>
-                              <Text type="supporting" color="secondary" maxLines={1}>
-                                {isSigning ? 'Entrando…' : meta.hint}
-                              </Text>
-                            </VStack>
+                              </VStack>
+                            </HStack>
+                            <ArrowRight size={15} aria-hidden="true" />
                           </HStack>
-                          <ArrowRight size={15} aria-hidden="true" />
-                          </HStack>
-                        </ClickableCard>
+                        </button>
                       );
                     })}
                 </VStack>

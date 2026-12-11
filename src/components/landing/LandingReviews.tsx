@@ -3,6 +3,7 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Carousel } from '@astryxdesign/core/Carousel';
 import { Link } from '@astryxdesign/core/Link';
+import { resolveSafeHttpsHref } from '@/lib/contracts';
 import type { PublicReviewDTO } from '@/lib/public-dto';
 import { SectionHeading } from './LandingParts';
 
@@ -59,8 +60,8 @@ export function LandingReviews({
             {summary.count > 0 ? (
               <>
                 <Text weight="bold" size="xl">EXCELENTE</Text>
-                <VStack className="lk-cereza-text">
-                  <Text size="3xl" color="inherit" aria-label={`${average} de 5 estrellas`}>★★★★★</Text>
+                <VStack className="lk-cereza-text" role="img" aria-label={`${average} de 5 estrellas`}>
+                  <Text size="3xl" color="inherit" aria-hidden="true">★★★★★</Text>
                 </VStack>
                 <Text hasTabularNumbers>
                   {average} ·{' '}
@@ -75,8 +76,8 @@ export function LandingReviews({
                 Comparte tu experiencia después de tu cita.
               </Text>
             )}
-            {reviewUrl ? (
-              <Link href={reviewUrl} isExternalLink>
+            {resolveSafeHttpsHref(reviewUrl) ? (
+              <Link href={resolveSafeHttpsHref(reviewUrl) ?? '#'} isExternalLink>
                 Escribir una reseña
               </Link>
             ) : null}
@@ -103,8 +104,8 @@ export function LandingReviews({
                         </Text>
                       </VStack>
                     </HStack>
-                    <VStack className="lk-cereza-text">
-                      <Text color="inherit" aria-label={`${review.rating} de 5 estrellas`}>
+                    <VStack className="lk-cereza-text" role="img" aria-label={`${review.rating} de 5 estrellas`}>
+                      <Text color="inherit" aria-hidden="true">
                         {'★'.repeat(review.rating)}
                       </Text>
                     </VStack>

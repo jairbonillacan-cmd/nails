@@ -684,29 +684,6 @@ export function useWhatsAppWorkspace({
         }
 
         invalidateAdminDomain('whatsapp');
-        if (nextThreadId) {
-          void fetchAdminJson<WhatsAppThreadDetailResponseDTO>(
-            ADMIN_CACHE_KEYS.whatsappThreadDetail(nextThreadId),
-          )
-            .then((fresh) => {
-              mutateAdminCache<WhatsAppThreadDetailResponseDTO>(
-                ADMIN_CACHE_KEYS.whatsappThreadDetail(nextThreadId),
-                (current) => {
-                  if (!current || !json.message) return fresh;
-                  const existsInFresh = fresh.messages.some(
-                    (m) => m.id === json.message!.id,
-                  );
-                  return existsInFresh
-                    ? fresh
-                    : {
-                        ...fresh,
-                        messages: [...fresh.messages, json.message],
-                      };
-                },
-              );
-            })
-            .catch(() => undefined);
-        }
         void refreshOverviewRef.current?.();
 
         if (json.deliveryMode === 'fallback_email_wame') {

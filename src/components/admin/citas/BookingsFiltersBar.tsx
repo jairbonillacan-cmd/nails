@@ -122,17 +122,13 @@ export function AgendaToolbar({
           ) : null}
         </HStack>
 
-        <FilterPillBar<AgendaViewParam | ''>
+        <FilterPillBar<AgendaViewParam>
           ariaLabel="Vista de agenda"
           mode="segmented"
           size="sm"
           className="ad-agenda-view-switch"
-          value={resolvedView ?? ''}
-          onChange={(next) => {
-            if (next === 'day' || next === 'week' || next === 'list') {
-              onChangeView(next);
-            }
-          }}
+          value={resolvedView ?? (isNarrow ? 'list' : 'day')}
+          onChange={onChangeView}
           options={[
             { value: 'day', label: 'Día' },
             { value: 'week', label: 'Semana' },

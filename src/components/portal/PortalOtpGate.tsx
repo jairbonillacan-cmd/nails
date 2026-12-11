@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
+import { Link } from '@astryxdesign/core/Link';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -327,12 +328,12 @@ export function PortalOtpGate({
             href="/reservar"
           />
         </HStack>
-        <Button
-          label="Tus datos están protegidos · Aviso de privacidad"
-          variant="ghost"
-          size="md"
-          href="/aviso-de-privacidad"
-        />
+        <HStack justify="center" align="center" gap={1.5} wrap="wrap">
+          <Text type="supporting" color="secondary">
+            Tus datos están protegidos ·
+          </Text>
+          <Link href="/aviso-de-privacidad">Aviso de privacidad</Link>
+        </HStack>
       </VStack>
     </VStack>
   );

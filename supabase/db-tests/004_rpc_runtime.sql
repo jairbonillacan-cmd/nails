@@ -173,11 +173,23 @@ BEGIN
   END IF;
 
   v_range := public.get_admin_bookings_range_bundle(
-    'owner', NULL, NULL, '2030-03-01', '2030-03-31', true
+    'owner', NULL, NULL, '2026-06-01', '2030-03-31', true
   );
-  IF NOT (v_range ? 'staff_services') OR jsonb_array_length(v_range->'bookings') < 1 THEN
-    RAISE EXCEPTION 'get_admin_bookings_range_bundle debe devolver bookings y staff_services';
+  IF NOT (v_range ? 'staff_services')
+     OR NOT (v_range ? 'reviews')
+     OR jsonb_array_length(v_range->'bookings') < 1
+     OR jsonb_array_length(v_range->'reviews') < 1 THEN
+    RAISE EXCEPTION 'get_admin_bookings_range_bundle debe devolver bookings, staff_services y reviews';
   END IF;
+
+  INSERT INTO public.payment_splits (booking_id, method, amount_cents, tip_cents, created_at)
+  VALUES (
+    'ffffffff-0000-4000-8000-000000000012',
+    'transfer',
+    15000,
+    0,
+    '2029-10-01 12:00+00'
+  );
 
   v_report := public.get_executive_report_bundle(
     '10000000-0000-4000-8000-000000000101',
@@ -188,6 +200,122 @@ BEGIN
   IF jsonb_array_length(v_report->'bookings') < 2 THEN
     RAISE EXCEPTION 'get_executive_report_bundle debe conservar historial previo para retención (% citas)', jsonb_array_length(v_report->'bookings');
   END IF;
+  IF NOT ((v_report->'bookings'->0) ? 'extra_service_ids') THEN
+    RAISE EXCEPTION 'get_executive_report_bundle debe proyectar extra_service_ids';
+  END IF;
+  IF jsonb_array_length(v_report->'payment_splits') < 1 THEN
+    RAISE EXCEPTION 'get_executive_report_bundle no debe recortar anticipos antiguos de citas del periodo';
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  v_hold_a jsonb;
+  v_hold_b jsonb;
+  v_kept_count integer;
+  v_item_id uuid;
+  v_inv_after jsonb;
+  v_mov_booking uuid;
+  v_coupon_id uuid;
+  v_booking_1 uuid;
+BEGIN
+  v_hold_a := public.upsert_slot_hold_atomic(
+    '10000000-0000-4000-8000-000000000101',
+    '10000000-0000-4000-8000-000000000301',
+    'rpc-hold-sess-1',
+    '2030-04-01 16:00+00'::timestamptz,
+    '2030-04-01 17:00+00'::timestamptz,
+    '2099-01-01 00:00+00'::timestamptz
+  );
+  v_hold_b := public.upsert_slot_hold_atomic(
+    '10000000-0000-4000-8000-000000000102',
+    '10000000-0000-4000-8000-000000000301',
+    'rpc-hold-sess-2',
+    '2030-04-01 18:00+00'::timestamptz,
+    '2030-04-01 19:00+00'::timestamptz,
+    '2099-01-01 00:00+00'::timestamptz
+  );
+  IF v_hold_a->>'id' IS NULL OR v_hold_b->>'id' IS NULL THEN
+    RAISE EXCEPTION 'upsert_slot_hold_atomic debe devolver el hold creado';
+  END IF;
+
+  BEGIN
+    PERFORM public.upsert_slot_hold_atomic(
+      '10000000-0000-4000-8000-000000000102',
+      '10000000-0000-4000-8000-000000000301',
+      'rpc-hold-sess-1',
+      '2030-04-01 18:15+00'::timestamptz,
+      '2030-04-01 19:15+00'::timestamptz,
+      '2099-01-01 00:00+00'::timestamptz
+    );
+    RAISE EXCEPTION 'upsert_slot_hold_atomic permitió traslapar hold de otra sesión';
+  EXCEPTION WHEN exclusion_violation THEN
+    NULL;
+  END;
+
+  SELECT COUNT(*) INTO v_kept_count
+  FROM public.slot_holds
+  WHERE id = (v_hold_a->>'id')::uuid;
+  IF v_kept_count <> 1 THEN
+    RAISE EXCEPTION 'upsert_slot_hold_atomic no debe borrar el hold previo si el nuevo horario choca';
+  END IF;
+
+  INSERT INTO public.inventory_items (name, stock_quantity)
+  VALUES ('Aceite Cutícula RPC Test', 2.50)
+  RETURNING id INTO v_item_id;
+
+  v_inv_after := public.adjust_inventory_item_atomic(
+    v_item_id,
+    -1.25,
+    'retail_sale',
+    'Cobro cita test',
+    'ffffffff-0000-4000-8000-000000000012',
+    'Admin'
+  );
+  IF (v_inv_after->>'stock_quantity')::numeric <> 1.25 THEN
+    RAISE EXCEPTION 'adjust_inventory_item_atomic stock esperado 1.25, obtenido %', v_inv_after->>'stock_quantity';
+  END IF;
+
+  SELECT booking_id INTO v_mov_booking
+  FROM public.inventory_movements
+  WHERE item_id = v_item_id
+  ORDER BY created_at DESC
+  LIMIT 1;
+  IF v_mov_booking IS DISTINCT FROM 'ffffffff-0000-4000-8000-000000000012'::uuid THEN
+    RAISE EXCEPTION 'adjust_inventory_item_atomic debe guardar booking_id en inventory_movements';
+  END IF;
+
+  INSERT INTO public.coupons (code, kind, discount_type, discount_value, max_uses, is_active)
+  VALUES ('RPCONCE2026', 'coupon', 'fixed_cents', 5000, 10, true)
+  RETURNING id INTO v_coupon_id;
+
+  v_booking_1 := public.create_booking_atomic(
+    'RPC-CPN-1', 'rpc-cpn-token-1', 'rpc-cpn-idem-1',
+    '10000000-0000-4000-8000-000000000301', '10000000-0000-4000-8000-000000000101',
+    'eeeeeeee-0000-4000-8000-000000000011',
+    '2030-05-01 16:00+00', '2030-05-01 17:00+00', '2030-05-01 16:00+00', '2030-05-01 17:00+00',
+    60, 45000, 5000, 40000, 0, 'RPCONCE2026', v_coupon_id, 'confirmed', 'web', '', NULL, NULL,
+    NULL, NULL, '[]'::jsonb
+  );
+  IF v_booking_1 IS NULL THEN
+    RAISE EXCEPTION 'Primera cita con cupón debía crearse';
+  END IF;
+
+  BEGIN
+    PERFORM public.create_booking_atomic(
+      'RPC-CPN-2', 'rpc-cpn-token-2', 'rpc-cpn-idem-2',
+      '10000000-0000-4000-8000-000000000301', '10000000-0000-4000-8000-000000000101',
+      'eeeeeeee-0000-4000-8000-000000000011',
+      '2030-05-02 16:00+00', '2030-05-02 17:00+00', '2030-05-02 16:00+00', '2030-05-02 17:00+00',
+      60, 45000, 5000, 40000, 0, 'RPCONCE2026', v_coupon_id, 'confirmed', 'web', '', NULL, NULL,
+      NULL, NULL, '[]'::jsonb
+    );
+    RAISE EXCEPTION 'create_booking_atomic permitió reutilizar el mismo cupón por la misma clienta';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE '%COUPON_ALREADY_USED%' THEN
+      RAISE;
+    END IF;
+  END;
 END $$;
 
 ROLLBACK;

@@ -95,6 +95,7 @@ export function computeCashPeriodSummary(
   let transferCount = 0;
   let giftCardCents = 0;
   let giftCardCount = 0;
+  const countedBookingIds = new Set<string>();
 
   for (const entry of entries) {
     tipsCents += Math.max(0, entry.tipCents);
@@ -104,8 +105,18 @@ export function computeCashPeriodSummary(
       continue;
     }
     const positiveAmount = Math.max(0, entry.amountCents);
+    if (positiveAmount === 0) {
+      continue;
+    }
     collectedCents += positiveAmount;
-    ticketCount += 1;
+    if (entry.bookingId) {
+      if (!countedBookingIds.has(entry.bookingId)) {
+        countedBookingIds.add(entry.bookingId);
+        ticketCount += 1;
+      }
+    } else {
+      ticketCount += 1;
+    }
     if (entry.paymentMethod === 'cash') {
       cashCents += positiveAmount;
       cashCount += 1;

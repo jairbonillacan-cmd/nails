@@ -26,6 +26,9 @@ import {
   type ExecutiveReportData,
 } from './port';
 import {
+  indexBookingAddonsByBookingId,
+  indexRulesByScheduleId,
+  indexStaffServicesByStaffId,
   mapStaffRow,
   mapServiceRow,
   mapScheduleRow,
@@ -98,6 +101,7 @@ export interface ExecutiveReportBookingRow {
   id: string;
   booking_code: string;
   service_id: string;
+  extra_service_ids?: string[] | null;
   staff_id: string;
   client_id: string;
   start_at: string;
@@ -159,8 +163,9 @@ export function assembleClientPortalSnapshot(params: {
     }),
   );
 
+  const addonsByBookingId = indexBookingAddonsByBookingId(params.bookingAddonRows);
   const portalBookings: ClientPortalBookingDTO[] = params.bookingRows
-    .map((row) => mapBookingRow(row, params.bookingAddonRows))
+    .map((row) => mapBookingRow(row, addonsByBookingId))
     .toSorted((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
     .map((b) => {
       const svc = serviceById.get(b.serviceId);
@@ -254,6 +259,7 @@ export function assembleAdminBookingsRangeResult(params: {
   staffRows: Tables['staff_members']['Row'][];
   staffServiceRows?: Tables['staff_services']['Row'][];
   clientRows: Tables['clients']['Row'][];
+  reviewRows?: Tables['booking_reviews']['Row'][];
   splitRows: Tables['payment_splits']['Row'][];
   cashRows: Tables['cash_register_entries']['Row'][];
   includePayments: boolean;
@@ -269,10 +275,10 @@ export function assembleAdminBookingsRangeResult(params: {
       return [mapped.id, mapped];
     }),
   );
-  const staffLinks = params.staffServiceRows ?? [];
+  const staffLinksByStaffId = indexStaffServicesByStaffId(params.staffServiceRows ?? []);
   const staffById = new Map<string, StaffMember>(
     params.staffRows.map((row) => {
-      const mapped = mapStaffRow(row, staffLinks);
+      const mapped = mapStaffRow(row, staffLinksByStaffId);
       return [mapped.id, mapped];
     }),
   );
@@ -282,11 +288,18 @@ export function assembleAdminBookingsRangeResult(params: {
       return [mapped.id, mapped];
     }),
   );
+  const reviewsByBookingId = new Map(
+    (params.reviewRows ?? []).map((row) => {
+      const mapped = mapReviewRow(row);
+      return [mapped.bookingId, mapped] as const;
+    }),
+  );
 
+  const addonsByBookingId = indexBookingAddonsByBookingId(params.bookingAddonRows);
   const bookingIdSet = new Set(params.bookingRows.map((row) => row.id));
   const bookings: BookingWithRelations[] = params.bookingRows
     .map((row) => {
-      const mapped = mapBookingRow(row, params.bookingAddonRows);
+      const mapped = mapBookingRow(row, addonsByBookingId);
       const service =
         servicesById.get(mapped.serviceId) ?? buildFallbackServiceForBooking(mapped);
       const staff =
@@ -294,7 +307,8 @@ export function assembleAdminBookingsRangeResult(params: {
         buildFallbackStaffForBooking(mapped, params.defaultCommissionPercent);
       const client =
         clientsById.get(mapped.clientId) ?? buildFallbackClientForBooking(mapped);
-      return { ...mapped, service, staff, client, review: null };
+      const review = reviewsByBookingId.get(mapped.id) ?? null;
+      return { ...mapped, service, staff, client, review };
     })
     .toSorted((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
@@ -337,7 +351,9 @@ export function assembleExecutiveReportData(params: {
     manageToken: '',
     idempotencyKey: null,
     serviceId: row.service_id,
-    extraServiceIds: [],
+    extraServiceIds: Array.isArray(row.extra_service_ids)
+      ? row.extra_service_ids.filter((id): id is string => typeof id === 'string')
+      : [],
     staffId: row.staff_id,
     clientId: row.client_id,
     startAt: row.start_at,
@@ -374,8 +390,9 @@ export function assembleExecutiveReportData(params: {
   const staff = params.scopeStaffId
     ? allStaff.filter((s) => s.id === params.scopeStaffId)
     : allStaff;
+  const rulesByScheduleId = indexRulesByScheduleId(params.ruleRows);
   const allSchedules = params.scheduleRows.map((row) =>
-    mapScheduleRow(row, params.ruleRows),
+    mapScheduleRow(row, rulesByScheduleId),
   );
   const schedules = params.scopeStaffId
     ? allSchedules.filter((sc) => sc.staffId === params.scopeStaffId)

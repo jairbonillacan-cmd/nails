@@ -3,6 +3,9 @@ import type { CornerStyle } from './types';
 export const DEFAULT_BRAND_ACCENT_LIGHT = '#8B1E2B';
 export const DEFAULT_BRAND_ACCENT_DARK = '#E57A89';
 export const MONOCHROME_INK = '#131010';
+export const ADMIN_THEME_COLOR_LIGHT = '#F6F6F7';
+export const ADMIN_THEME_COLOR_DARK = '#09090B';
+export const SIDEBAR_COLLAPSED_COOKIE = 'laikona_sidebar_collapsed';
 
 export interface AccentPreset {
   label: string;

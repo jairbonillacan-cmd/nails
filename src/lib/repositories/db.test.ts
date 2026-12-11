@@ -1032,16 +1032,52 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
       ),
     ).toBe(true);
 
+    const andreaPhone =
+      getSnapshot().clients.find((c) => c.id === 'client-andrea')?.phoneE164 ?? '+522221112233';
+    const futureAvail = await queryAvailability({
+      serviceId: 'srv-gel-semipermanente-manos',
+      addonIds: [],
+      startDate: getDateKeyInTimezone(new Date(Date.now() + 86_400_000), getSnapshot().settings.timezone),
+      days: 10,
+    });
+    const dayWithTwoSlots = futureAvail.days.find((d) => d.slots.length >= 2);
+    const firstSameDaySlot = dayWithTwoSlots?.slots[0];
+    const secondSameDaySlot = dayWithTwoSlots?.slots.find(
+      (s) => Date.parse(s.startAt) >= Date.parse(firstSameDaySlot?.endAt ?? ''),
+    );
+    if (!firstSameDaySlot || !secondSameDaySlot) {
+      throw new Error('Expected a future day with two non-overlapping slots');
+    }
+    const firstSameDayBooking = await createBookingAtomic({
+      serviceId: 'srv-gel-semipermanente-manos',
+      addonIds: [],
+      staffId: firstSameDaySlot.staffId,
+      startAt: firstSameDaySlot.startAt,
+      clientName: 'Andrea Morales',
+      clientPhone: andreaPhone,
+      source: 'manual',
+      forceConfirmed: true,
+    });
+    await updateBookingStatus({
+      bookingId: firstSameDayBooking.id,
+      status: 'completed',
+      actor: ownerActor,
+    });
     const stampsCountAfterFirst = (getSnapshot().loyaltyStamps ?? []).filter(
       (s) => s.clientId === 'client-andrea',
     ).length;
-    await updateBookingStatus({
-      bookingId: 'bk-1003',
-      status: 'confirmed',
-      actor: ownerActor,
+    const sameDayBooking = await createBookingAtomic({
+      serviceId: 'srv-gel-semipermanente-manos',
+      addonIds: [],
+      staffId: secondSameDaySlot.staffId,
+      startAt: secondSameDaySlot.startAt,
+      clientName: 'Andrea Morales',
+      clientPhone: andreaPhone,
+      source: 'manual',
+      forceConfirmed: true,
     });
     await updateBookingStatus({
-      bookingId: 'bk-1003',
+      bookingId: sameDayBooking.id,
       status: 'completed',
       actor: ownerActor,
     });
@@ -1146,6 +1182,24 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
       enforceMaxActiveBookings: true,
     });
 
+    let caughtUnauthMax: unknown = null;
+    try {
+      await createBookingAtomic({
+        serviceId: 'srv-rubber',
+        addonIds: [],
+        staffId: slot3.staffId,
+        startAt: slot3.startAt,
+        clientName: 'Clienta C6',
+        clientPhone: '+522229330001',
+        privacyConsentAccepted: true,
+        enforceMaxActiveBookings: true,
+      });
+    } catch (err) {
+      caughtUnauthMax = err;
+    }
+    expect(caughtUnauthMax).toBeInstanceOf(MaxActiveBookingsError);
+    expect((caughtUnauthMax as MaxActiveBookingsError).activeBookings).toHaveLength(0);
+
     let caughtMax: unknown = null;
     try {
       await createBookingAtomic({
@@ -1155,6 +1209,7 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
         startAt: slot3.startAt,
         clientName: 'Clienta C6',
         clientPhone: '+522229330001',
+        authenticatedClientPhoneE164: '+522229330001',
         privacyConsentAccepted: true,
         enforceMaxActiveBookings: true,
       });

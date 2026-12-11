@@ -4,6 +4,7 @@ import {
   formatStaffWeeklyHours,
   mergeWeeklyHours,
 } from '@/lib/availability/weekly-hours';
+import { resolveSafeHttpsHref } from '@/lib/contracts';
 import type { DerivedVisitHours } from '@/lib/landing-config';
 import {
   formatCurrency,
@@ -226,8 +227,8 @@ export function normalizeInstagramHandle(
 }
 
 export function resolveInstagramUrl(settings: PublicSettingsDTO): string {
-  const configured = settings.instagramUrl?.trim();
-  if (configured && configured.startsWith('https://')) {
+  const configured = resolveSafeHttpsHref(settings.instagramUrl);
+  if (configured) {
     return configured;
   }
   const handle = normalizeInstagramHandle(settings.instagramHandle);

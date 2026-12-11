@@ -65,6 +65,28 @@ BEGIN
 END $$;
 
 DO $$
+BEGIN
+  IF has_column_privilege('authenticated', 'public.salon_settings', 'owner_pin_hash', 'SELECT')
+     OR has_column_privilege('anon', 'public.salon_settings', 'owner_pin_hash', 'SELECT') THEN
+    RAISE EXCEPTION 'salon_settings.owner_pin_hash no debe ser legible por anon/authenticated';
+  END IF;
+  IF has_column_privilege('authenticated', 'public.staff_members', 'commission_percent', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.staff_members', 'notification_email', 'SELECT') THEN
+    RAISE EXCEPTION 'commission_percent y notification_email no deben ser legibles por authenticated vía PostgREST';
+  END IF;
+  IF has_column_privilege('authenticated', 'public.calendar_connections', 'access_token_encrypted', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.calendar_connections', 'refresh_token_encrypted', 'SELECT') THEN
+    RAISE EXCEPTION 'Tokens OAuth de calendar_connections no deben ser legibles por authenticated';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.bookings', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.cash_register_entries', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.clients', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.client_otp_challenges', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated no debe tener DML directo en tablas operativas ni lectura en client_otp_challenges';
+  END IF;
+END $$;
+
+DO $$
 DECLARE
   missing text;
 BEGIN

@@ -95,15 +95,16 @@ export function SpecialistOccupancyCard({
       ) : (
         <>
           <WideRows>
-            <Table
-              idKey="staffId"
-              hasHover
-              data={visibleRows}
-              columns={[
-                {
-                  key: 'staffName',
-                  header: 'Profesional',
-                  width: proportional(1.05, { minWidth: 105 }),
+            <VStack className="ad-table-scroll" gap={0}>
+              <Table
+                idKey="staffId"
+                hasHover
+                data={visibleRows}
+                columns={[
+                  {
+                    key: 'staffName',
+                    header: 'Profesional',
+                    width: proportional(0.95, { minWidth: 80 }),
                   renderCell: (row) => (
                     <VStack gap={0.5}>
                       <Text weight="semibold" size="sm">
@@ -118,7 +119,7 @@ export function SpecialistOccupancyCard({
                 {
                   key: 'occupancyPercent',
                   header: 'Ocupación',
-                  width: proportional(1.35, { minWidth: 145 }),
+                  width: proportional(1.2, { minWidth: 108 }),
                   renderCell: (row) => {
                     const tone =
                       row.occupancyPercent >= 70
@@ -162,7 +163,7 @@ export function SpecialistOccupancyCard({
                   key: 'completedCount',
                   header: 'Citas',
                   align: 'end',
-                  width: proportional(1.05, { minWidth: 112 }),
+                  width: proportional(0.95, { minWidth: 86 }),
                   renderCell: (row) => (
                     <VStack gap={0.5} align="end">
                       <Text weight="semibold" size="sm" hasTabularNumbers>
@@ -191,7 +192,7 @@ export function SpecialistOccupancyCard({
                   key: 'retentionPercent',
                   header: 'Clientas que regresan',
                   align: 'end',
-                  width: proportional(1.25, { minWidth: 140 }),
+                  width: proportional(1.1, { minWidth: 106 }),
                   renderCell: (row) => (
                     <VStack gap={0.5} align="end">
                       <Text weight="bold" size="sm" hasTabularNumbers>
@@ -213,7 +214,7 @@ export function SpecialistOccupancyCard({
                   key: 'revenueCents',
                   header: 'Cobrado',
                   align: 'end',
-                  width: proportional(0.85, { minWidth: 85 }),
+                  width: proportional(0.75, { minWidth: 66 }),
                   renderCell: (row) => (
                     <Text weight="bold" size="sm" className="fx-tabular" hasTabularNumbers>
                       {formatCurrency(row.revenueCents, currency)}
@@ -224,10 +225,10 @@ export function SpecialistOccupancyCard({
                   key: 'staffId',
                   header: 'Ir a',
                   align: 'end',
-                  width: proportional(1.3, { minWidth: 155 }),
+                  width: proportional(1.25, { minWidth: 132 }),
                   renderCell: (row) => (
                     <HStack
-                      gap={1.5}
+                      gap={1}
                       align="center"
                       justify="end"
                       className="ad-caja-row-actions"
@@ -252,7 +253,8 @@ export function SpecialistOccupancyCard({
                   ),
                 },
               ]}
-            />
+              />
+            </VStack>
           </WideRows>
 
           <NarrowCards>

@@ -21,6 +21,8 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
   --lk-scroll-thumb: light-dark(
     color-mix(in srgb, var(--color-on-light) 14%, transparent),
     color-mix(in srgb, var(--color-on-dark) 16%, transparent)
@@ -42,6 +44,23 @@ summary,
 [role='tab'],
 [role='button'] {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role='tab'],
+[role='radio'],
+[role='button'] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: max(1rem, 1em);
+  }
 }
 
 :where(html, body, .lk-root, .lk-portal, .lk-root *, .lk-portal *) {
@@ -79,6 +98,7 @@ summary,
   }
 }
 
+html[data-astryx-theme]:not([data-astryx-theme='nails-admin']),
 .lk-root,
 .lk-portal {
   color-scheme: light;
@@ -635,7 +655,7 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
 .rb-header-bar {
   max-width: 77.5rem;
   margin-inline: auto;
-  padding: 0.375rem 0.75rem;
+  padding: max(0.375rem, env(safe-area-inset-top)) 0.75rem 0.375rem;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -1398,10 +1418,21 @@ html[data-palette='monochrome'] :is(.lk-root, .lk-portal) img:is([src*='cereza.s
 
   .lk-root .astryx-tab-scroll-button,
   .lk-portal .astryx-tab-scroll-button {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
+    display: none !important;
+  }
+
+  .lk-root .astryx-tab-list,
+  .lk-portal .astryx-tab-list,
+  .lk-root .astryx-tab-list > *,
+  .lk-portal .astryx-tab-list > * {
+    scrollbar-width: none;
+  }
+
+  .lk-root .astryx-tab-list::-webkit-scrollbar,
+  .lk-portal .astryx-tab-list::-webkit-scrollbar,
+  .lk-root .astryx-tab-list > *::-webkit-scrollbar,
+  .lk-portal .astryx-tab-list > *::-webkit-scrollbar {
+    display: none;
   }
 
   .lk-root .lk-service-card .lk-service-card-btn {
@@ -1808,13 +1839,10 @@ a.lk-profile-portfolio-tile:focus-visible {
   }
 
   .rb-week-day.rb-cal-day {
-    min-width: 2.75rem;
+    min-width: 0;
+    width: 100%;
     min-height: 3.125rem;
     padding: 0.25rem 0.0625rem;
-  }
-
-  .rb-time-format-toggle {
-    display: none !important;
   }
 }
 

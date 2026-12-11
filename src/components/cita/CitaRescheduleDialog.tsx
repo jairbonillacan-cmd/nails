@@ -11,6 +11,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
@@ -82,26 +83,34 @@ export function CitaRescheduleDialog({
     onOpenChange(open);
   };
 
+  const showConfirmFooter = rescheduleWindowAllowed && !loadingSlots && !slotsError && days.length > 0;
+
   return (
     <Dialog
       isOpen={isOpen}
       onOpenChange={handleGuardOpenChange}
       purpose="form"
       width="min(35rem, 94vw)"
-      maxHeight="85dvh"
+      maxHeight="min(88dvh, calc(100dvh - 2rem))"
       padding={5}
     >
-      <VStack className="lk-portal fx-sheet-in">
-        <DialogHeader
-          title="Reagendar tu cita"
-          subtitle={
-            rescheduleWindowAllowed
-              ? 'Elige un nuevo horario libre; tu servicio y extras se mantienen.'
-              : `Política: mínimo ${minRescheduleHours} h antes de tu horario.`
-          }
-          onOpenChange={handleGuardOpenChange}
-        />
-        <VStack gap={3} paddingBlockStart={4}>
+      <Layout
+        className="lk-portal fx-sheet-in"
+        header={
+          <DialogHeader
+            title="Reagendar tu cita"
+            subtitle={
+              rescheduleWindowAllowed
+                ? 'Elige un nuevo horario libre; tu servicio y extras se mantienen.'
+                : `Política: mínimo ${minRescheduleHours} h antes de tu horario.`
+            }
+            hasDivider
+            onOpenChange={handleGuardOpenChange}
+          />
+        }
+        content={
+          <LayoutContent>
+            <VStack gap={3}>
           {!rescheduleWindowAllowed ? (
             <VStack gap={3} className="fx-fade-up">
               <Banner
@@ -189,7 +198,7 @@ export function CitaRescheduleDialog({
               {busy ? (
                 <HStack className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
                   <Text type="supporting" color="inherit" weight="semibold">
-                    Actualizando tu cita y tu calendario...
+                    Actualizando tu cita y tu calendario…
                   </Text>
                 </HStack>
               ) : null}
@@ -197,7 +206,7 @@ export function CitaRescheduleDialog({
               {loadingSlots ? (
                 <VStack gap={2} aria-busy="true">
                   <Text type="supporting" color="secondary" role="status" aria-live="polite">
-                    Buscando horarios disponibles...
+                    Buscando horarios disponibles…
                   </Text>
                   <Grid columns={{ minWidth: 190, max: 2 }} gap={3} aria-hidden="true">
                     {SKELETON_DAY_KEYS.map((dayIdx) => (
@@ -265,6 +274,7 @@ export function CitaRescheduleDialog({
                 />
               ) : (
                 <form
+                  id="cita-reschedule-form"
                   noValidate
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -343,44 +353,52 @@ export function CitaRescheduleDialog({
                         />
                       </VStack>
                     </Collapsible>
-
-                    <HStack justify="between" align="center" gap={2} wrap="wrap" paddingBlockStart={2}>
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {activeSelectedSlot
-                          ? `Nuevo horario: ${formatDateShortInTimezone(activeSelectedSlot.startAt, timezone)} · ${activeSelectedSlot.localTime12}`
-                          : 'Toca un horario para continuar'}
-                      </Text>
-                      <HStack gap={2} wrap="wrap">
-                        <Button
-                          type="button"
-                          label="Cancelar"
-                          variant="ghost"
-                          size="md"
-                          isDisabled={busy}
-                          onClick={() => handleGuardOpenChange(false)}
-                        />
-                        <Button
-                          type="submit"
-                          label="Confirmar nuevo horario"
-                          variant="primary"
-                          size="md"
-                          className="fx-press"
-                          isLoading={
-                            busy &&
-                            Boolean(activeSelectedSlot) &&
-                            submittingSlotStartAt === activeSelectedSlot?.startAt
-                          }
-                          isDisabled={busy || !activeSelectedSlot}
-                        />
-                      </HStack>
-                    </HStack>
                   </VStack>
                 </form>
               )}
             </>
           )}
-        </VStack>
-      </VStack>
+            </VStack>
+          </LayoutContent>
+        }
+        footer={
+          showConfirmFooter ? (
+            <LayoutFooter hasDivider>
+              <HStack justify="between" align="center" gap={2} wrap="wrap" width="100%">
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {activeSelectedSlot
+                    ? `Nuevo horario: ${formatDateShortInTimezone(activeSelectedSlot.startAt, timezone)} · ${activeSelectedSlot.localTime12}`
+                    : 'Toca un horario para continuar'}
+                </Text>
+                <HStack gap={2} wrap="wrap">
+                  <Button
+                    type="button"
+                    label="Cancelar"
+                    variant="ghost"
+                    size="md"
+                    isDisabled={busy}
+                    onClick={() => handleGuardOpenChange(false)}
+                  />
+                  <Button
+                    type="submit"
+                    form="cita-reschedule-form"
+                    label="Confirmar nuevo horario"
+                    variant="primary"
+                    size="md"
+                    className="fx-press"
+                    isLoading={
+                      busy &&
+                      Boolean(activeSelectedSlot) &&
+                      submittingSlotStartAt === activeSelectedSlot?.startAt
+                    }
+                    isDisabled={busy || !activeSelectedSlot}
+                  />
+                </HStack>
+              </HStack>
+            </LayoutFooter>
+          ) : undefined
+        }
+      />
     </Dialog>
   );
 }

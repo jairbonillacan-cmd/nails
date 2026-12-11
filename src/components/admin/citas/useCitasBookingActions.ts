@@ -21,6 +21,11 @@ import { invalidateAgendaRangeCache } from '@/lib/hooks/useAgendaRangeBookings';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { humanizeError } from '@/lib/errors/humanize';
+import {
+  FORM_SUBMIT_OK,
+  formSubmitError,
+  type FormSubmitResult,
+} from '@/lib/forms/form-submit';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import type { BookingStatus, BookingWithRelations } from '@/lib/types';
 
@@ -358,8 +363,10 @@ export function useCitasBookingActions({
     staffId: string;
     durationMinutes: number;
     summaryLabel: string;
-  }): Promise<boolean> => {
-    if (!data || reschedulingId === params.bookingId) return false;
+  }): Promise<FormSubmitResult> => {
+    if (!data || reschedulingId === params.bookingId) {
+      return formSubmitError('Ya estamos moviendo esta cita. Espera un momento.');
+    }
 
     const prevOverview =
       getAdminCacheSnapshot<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview) ?? data;
@@ -438,19 +445,20 @@ export function useCitasBookingActions({
           });
         }
         void refresh();
-        return true;
+        return FORM_SUBMIT_OK;
       }
       rollback();
+      const errorMessage =
+        res.reason === 'timeout'
+          ? 'El cambio de horario tardó demasiado. Intenta de nuevo.'
+          : res.reason === 'network'
+            ? 'Error de conexión al mover la cita.'
+            : res.error || 'No se pudo mover o ajustar la cita.';
       setFeedback({
         status: 'error',
-        title:
-          res.reason === 'timeout'
-            ? 'El cambio de horario tardó demasiado. Intenta de nuevo.'
-            : res.reason === 'network'
-              ? 'Error de conexión al mover la cita.'
-              : res.error || 'No se pudo mover o ajustar la cita.',
+        title: errorMessage,
       });
-      return false;
+      return formSubmitError(errorMessage);
     } finally {
       setReschedulingId(null);
     }

@@ -2,6 +2,7 @@
 
 import NextLink from 'next/link';
 import { SideNav } from '@astryxdesign/core/SideNav';
+import { LANDING_ASSETS } from '../../landing/landingContent';
 import type { AdminOverviewPayload } from '../AdminProvider';
 import type { NavGroupConfig, NavItemConfig, SidebarStaffRow } from './adminNavConfig';
 import { AdminNavGroups } from './AdminNavGroups';
@@ -63,12 +64,18 @@ export function AdminSidebar({
             className="ad-logo-link"
           >
             <img
-              src={brandLogo}
+              src={
+                isCompactRail
+                  ? isDark
+                    ? LANDING_ASSETS.cherriesWhite
+                    : LANDING_ASSETS.cherriesCereza
+                  : brandLogo
+              }
               alt=""
               aria-hidden="true"
-              width={isCompactRail ? 40 : 118}
-              height={isCompactRail ? 11 : 32}
-              className="ad-logo"
+              width={isCompactRail ? 24 : 118}
+              height={isCompactRail ? 28 : 32}
+              className={isCompactRail ? 'ad-logo-mark' : 'ad-logo'}
             />
           </NextLink>
         )

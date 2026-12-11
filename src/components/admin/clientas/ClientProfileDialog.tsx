@@ -18,20 +18,10 @@ import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import {
-  AlertTriangle,
-  Award,
-  CalendarPlus,
-  Download,
-  ExternalLink,
-  MessageCircle,
-  Package,
-  Shield,
-  Trash2,
-  Wallet,
-} from 'lucide-react';
+import { AlertTriangle, Award, CalendarPlus, Download, ExternalLink, MessageCircle, Package, Shield, Trash2, Wallet } from 'lucide-react';
 import { extractMxPhoneDigits } from '@/components/booking/bookingHelpers';
 import { cajaHref, whatsappHref } from '@/lib/admin-links';
+import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import {
   buildWhatsAppLink,
   formatCurrency,
@@ -218,6 +208,17 @@ export function ClientProfileDialog({
   }, [client, metrics, clientVisits, clientPackages, loyalty, noShowStats, noShowThreshold]);
 
   const hasHistory = clientVisits.length > 0 || clientPackages.length > 0;
+  const isProfileDirty = Boolean(
+    client &&
+      canManageClients &&
+      (fullNameDraft !== client.fullName ||
+        phoneDraft !== client.phoneE164 ||
+        birthdayDraft !== (client.birthday ?? '') ||
+        emailDraft !== (client.email ?? '') ||
+        instagramDraft !== (client.instagramHandle ?? '') ||
+        serializeNailTechNotes(techProfileDraft, freeNotesDraft) !== client.notes),
+  );
+  useUnsavedChangesGuard(isProfileDirty);
   const trimmedNameDraft = fullNameDraft.trim();
   const phoneDigitsDraft = extractMxPhoneDigits(phoneDraft.trim());
   const isNameDraftValid = trimmedNameDraft.length >= 2;

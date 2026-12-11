@@ -25,7 +25,7 @@ import { resolveLandingContent } from '@/lib/landing-config';
 import { deriveSalonVisitHours } from '@/components/booking/bookingHelpers';
 import { getCachedPublicBootstrap } from '@/lib/public/bootstrap';
 import { PublicShell } from '@/components/PublicShell';
-import { LANDING_ASSETS, servicePhoto } from '@/components/landing/landingContent';
+import { LANDING_ASSETS, landingPhoto, servicePhoto } from '@/components/landing/landingContent';
 import {
   formatServicePrice,
   hasConfiguredDeposit,
@@ -298,7 +298,7 @@ export default async function LinksPage() {
                     label={service.name}
                     startContent={
                       <img
-                        src={servicePhoto(service.slug, service.imageUrl)}
+                        {...landingPhoto(servicePhoto(service.slug, service.imageUrl), '3rem')}
                         alt=""
                         width={48}
                         height={48}

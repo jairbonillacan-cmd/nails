@@ -554,6 +554,8 @@ export default function AdminCashPage() {
       <MetricGrid ariaLabel="Resumen de caja" cols={4} items={kpiItems} />
 
       <TabList
+        role="tablist"
+        aria-label="Secciones de caja"
         value={activeTab}
         onChange={(v) => {
           if (v === 'summary' || v === 'deposits' || v === 'commissions') {
@@ -564,76 +566,80 @@ export default function AdminCashPage() {
       >
         <Tab
           value="summary"
+          panelId="caja-panel-summary"
           label={uncollectedBookings.length > 0 ? `Resumen (${uncollectedBookings.length})` : 'Resumen'}
         />
         <Tab
           value="deposits"
+          panelId="caja-panel-deposits"
           label={pendingDeposits.length > 0 ? `Anticipos (${pendingDeposits.length})` : 'Anticipos'}
         />
-        <Tab value="commissions" label="Comisiones" />
+        <Tab value="commissions" panelId="caja-panel-commissions" label="Comisiones" />
       </TabList>
 
-      {activeTab === 'summary' ? (
-        <CajaSummaryTab
-          filteredCashEntries={filteredCashEntries}
-          periodSummary={periodSummary}
-          periodLabel={activePeriodText}
-          uncollectedBookings={uncollectedBookings}
-          splitDetails={filteredSplitDetails}
-          bookingLookup={bookingLookup}
-          cajaPeriod={cajaPeriod}
-          customRange={customRange}
-          methodFilter={methodFilter}
-          searchQuery={searchQuery}
-          hasActiveFilters={hasActiveFilters}
-          tz={tz}
-          currency={currency}
-          canRecordCash={canManageCaja}
-          canViewClients={canViewClients}
-          deletingEntryId={deletingCashEntryId}
-          highlightUncollected={highlightUncollected}
-          onChangePeriod={handleChangePeriod}
-          onChangeCustomRange={setCustomRange}
-          onToggleMethodFilter={toggleMethodFilter}
-          onChangeSearchQuery={setSearchQuery}
-          onResetFilters={handleResetFilters}
-          onEditCashEntry={setEditingCashEntry}
-          onRequestDeleteCashEntry={setDeleteCashTarget}
-        />
-      ) : activeTab === 'deposits' ? (
-        <CajaDepositsTab
-          pendingDeposits={pendingDeposits}
-          defaultDepositLabel={defaultDepositLabel}
-          tz={tz}
-          currency={currency}
-          approvingId={approvingId}
-          rejectingId={rejectingId}
-          onApproveDeposit={handleApproveDeposit}
-          onRejectDeposit={handleRejectDeposit}
-          onRejectDepositDirect={handleRejectDepositDirect}
-        />
-      ) : (
-        <CajaCommissionsTab
-          commissionsByStaff={commissionsByStaff}
-          splitSummaryByMethod={splitSummaryByMethod}
-          currency={currency}
-          commissionPeriod={cajaPeriod}
-          periodLabel={activePeriodText}
-          canManageCommissions={canManageCaja}
-          isSpecialistView={isSpecialistView}
-          focusedStaffId={focusedCommissionStaffId}
-          onClearStaffFocus={() => {
-            setFocusedCommissionStaffId(null);
-            if (parsedParams.staff) {
-              const { staff: _removed, ...rest } = parsedParams;
-              shallowReplaceUrl(cajaHref(rest));
-            }
-          }}
-          onChangeCommissionPeriod={handleChangePeriod}
-          onEditCommissionRate={handleOpenCommissionEditor}
-          onRegisterPayout={handleOpenPayoutDraft}
-        />
-      )}
+      <VStack id={`caja-panel-${activeTab}`} role="tabpanel" gap={0}>
+        {activeTab === 'summary' ? (
+          <CajaSummaryTab
+            filteredCashEntries={filteredCashEntries}
+            periodSummary={periodSummary}
+            periodLabel={activePeriodText}
+            uncollectedBookings={uncollectedBookings}
+            splitDetails={filteredSplitDetails}
+            bookingLookup={bookingLookup}
+            cajaPeriod={cajaPeriod}
+            customRange={customRange}
+            methodFilter={methodFilter}
+            searchQuery={searchQuery}
+            hasActiveFilters={hasActiveFilters}
+            tz={tz}
+            currency={currency}
+            canRecordCash={canManageCaja}
+            canViewClients={canViewClients}
+            deletingEntryId={deletingCashEntryId}
+            highlightUncollected={highlightUncollected}
+            onChangePeriod={handleChangePeriod}
+            onChangeCustomRange={setCustomRange}
+            onToggleMethodFilter={toggleMethodFilter}
+            onChangeSearchQuery={setSearchQuery}
+            onResetFilters={handleResetFilters}
+            onEditCashEntry={setEditingCashEntry}
+            onRequestDeleteCashEntry={setDeleteCashTarget}
+          />
+        ) : activeTab === 'deposits' ? (
+          <CajaDepositsTab
+            pendingDeposits={pendingDeposits}
+            defaultDepositLabel={defaultDepositLabel}
+            tz={tz}
+            currency={currency}
+            approvingId={approvingId}
+            rejectingId={rejectingId}
+            onApproveDeposit={handleApproveDeposit}
+            onRejectDeposit={handleRejectDeposit}
+            onRejectDepositDirect={handleRejectDepositDirect}
+          />
+        ) : (
+          <CajaCommissionsTab
+            commissionsByStaff={commissionsByStaff}
+            splitSummaryByMethod={splitSummaryByMethod}
+            currency={currency}
+            commissionPeriod={cajaPeriod}
+            periodLabel={activePeriodText}
+            canManageCommissions={canManageCaja}
+            isSpecialistView={isSpecialistView}
+            focusedStaffId={focusedCommissionStaffId}
+            onClearStaffFocus={() => {
+              setFocusedCommissionStaffId(null);
+              if (parsedParams.staff) {
+                const { staff: _removed, ...rest } = parsedParams;
+                shallowReplaceUrl(cajaHref(rest));
+              }
+            }}
+            onChangeCommissionPeriod={handleChangePeriod}
+            onEditCommissionRate={handleOpenCommissionEditor}
+            onRegisterPayout={handleOpenPayoutDraft}
+          />
+        )}
+      </VStack>
 
       {canManageCaja && movementOpen ? (
         <CashMovementDialog

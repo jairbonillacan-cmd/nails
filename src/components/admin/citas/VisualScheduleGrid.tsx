@@ -12,6 +12,7 @@ import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { equipoHref } from '@/lib/admin-links';
 import { formatDateShortInTimezone, getDateKeyInTimezone } from '@/lib/format';
+import type { FormSubmitResult } from '@/lib/forms/form-submit';
 import { useCurrentClockTick } from '@/lib/hooks/useCurrentClockTick';
 import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import { useScheduleDrag, type ScheduleDragProposal } from '@/lib/hooks/useScheduleDrag';
@@ -83,7 +84,7 @@ interface VisualScheduleGridProps {
     staffId: string;
     durationMinutes: number;
     summaryLabel: string;
-  }) => Promise<boolean>;
+  }) => Promise<FormSubmitResult>;
   onOpenCheckout: (booking: BookingWithRelations) => void;
 }
 

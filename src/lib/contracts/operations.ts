@@ -9,7 +9,11 @@ import {
   PaymentMethodSchema,
   WaitlistStatusSchema,
 } from './enums';
-import { CentsNonNegativeSchema, NonEmptyIdSchema } from './primitives';
+import {
+  CentsNonNegativeSchema,
+  isAllowedWebPushEndpoint,
+  NonEmptyIdSchema,
+} from './primitives';
 
 const CalendarConnectionPatchSchema = z
   .object({
@@ -29,7 +33,7 @@ const CashEntryInputSchema = z
     description: z.string().trim().min(1, 'Escribe una descripción').max(240),
     amountCents: z.number().int().min(-100_000_000).max(100_000_000),
     tipCents: CentsNonNegativeSchema.max(100_000_000).default(0),
-    commissionCents: CentsNonNegativeSchema.max(100_000_000).default(0),
+    commissionCents: CentsNonNegativeSchema.max(100_000_000).optional(),
     paymentMethod: PaymentMethodSchema,
   })
   .strict();
@@ -268,8 +272,8 @@ export const PushSubscriptionInputSchema = z
       .trim()
       .url('Endpoint de notificación inválido.')
       .max(1024)
-      .refine((value) => value.startsWith('https://'), {
-        message: 'El endpoint debe usar HTTPS.',
+      .refine(isAllowedWebPushEndpoint, {
+        message: 'El endpoint de notificación debe pertenecer a un proveedor Web Push HTTPS válido.',
       }),
     keys: z
       .object({

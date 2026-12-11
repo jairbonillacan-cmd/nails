@@ -5,14 +5,76 @@ import type {
   PaymentSplitMethod,
 } from './types';
 
+const MAX_INTL_CACHE = 48;
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>();
+const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getCurrencyFormatter(
+  currency: 'MXN' | 'USD',
+  hasDecimals: boolean,
+): Intl.NumberFormat {
+  const key = `${currency}:${hasDecimals ? '2' : '0'}`;
+  let formatter = currencyFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    currencyFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getDateTimeFormatter(
+  key: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  let formatter = dateTimeFormatterCache.get(key);
+  if (!formatter) {
+    if (dateTimeFormatterCache.size >= MAX_INTL_CACHE) {
+      dateTimeFormatterCache.clear();
+    }
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateTimeFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+const BIRTHDAY_FORMATTER = new Intl.DateTimeFormat('es-MX', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+const RANGE_DAY_MONTH_FORMATTER = new Intl.DateTimeFormat('es-MX', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const RANGE_WITH_YEAR_FORMATTER = new Intl.DateTimeFormat('es-MX', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const DATE_KEY_LONG_FORMATTER = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const DATE_KEY_SHORT_FORMATTER = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
 export function formatCurrency(cents: number, currency: 'MXN' | 'USD' = 'MXN'): string {
   const amount = cents / 100;
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  return getCurrencyFormatter(currency, amount % 1 !== 0).format(amount);
 }
 
 export function formatDuration(minutes: number): string {
@@ -52,7 +114,7 @@ export function formatBirthdayDisplay(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
   if (!match) return isoDate;
   const [, y, m, d] = match;
-  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+  return BIRTHDAY_FORMATTER.format(
     new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), 12)),
   );
 }
@@ -64,16 +126,9 @@ export function formatDateRangeDisplay(startKey: string, endKey: string): string
   };
   const start = toDate(startKey);
   const end = toDate(endKey);
-  const dayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const withYear = new Intl.DateTimeFormat('es-MX', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
   const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
   const clean = (text: string) => text.replace(/\./g, '');
-  return `${clean((sameYear ? dayMonth : withYear).format(start))} – ${clean(withYear.format(end))}`;
+  return `${clean((sameYear ? RANGE_DAY_MONTH_FORMATTER : RANGE_WITH_YEAR_FORMATTER).format(start))} – ${clean(RANGE_WITH_YEAR_FORMATTER.format(end))}`;
 }
 
 export function normalizePhoneE164(raw: string, defaultCountryCode = '+52'): string {
@@ -105,12 +160,8 @@ export function formatDateKeyDisplay(dateKey: string, style: 'long' | 'short' = 
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey.trim());
   if (!match) return dateKey;
   const [, y, m, d] = match;
-  return new Intl.DateTimeFormat('es-MX', {
-    timeZone: 'UTC',
-    weekday: style,
-    day: 'numeric',
-    month: style,
-  }).format(new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), 12)));
+  const formatter = style === 'long' ? DATE_KEY_LONG_FORMATTER : DATE_KEY_SHORT_FORMATTER;
+  return formatter.format(new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), 12)));
 }
 
 export function collapseDoublePeriods(text: string): string {
@@ -149,7 +200,7 @@ export function formatTimeInTimezone(
   timeZone: string,
   use24h = false,
 ): string {
-  return new Intl.DateTimeFormat('es-MX', {
+  return getDateTimeFormatter(`time:${timeZone}:${use24h ? '24' : '12'}`, 'es-MX', {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
@@ -158,7 +209,7 @@ export function formatTimeInTimezone(
 }
 
 export function formatDateLongInTimezone(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('es-MX', {
+  return getDateTimeFormatter(`dateLong:${timeZone}`, 'es-MX', {
     timeZone,
     weekday: 'long',
     day: 'numeric',
@@ -168,7 +219,7 @@ export function formatDateLongInTimezone(iso: string, timeZone: string): string 
 }
 
 export function formatDateShortInTimezone(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('es-MX', {
+  return getDateTimeFormatter(`dateShort:${timeZone}`, 'es-MX', {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -177,7 +228,7 @@ export function formatDateShortInTimezone(iso: string, timeZone: string): string
 }
 
 export function getDateKeyInTimezone(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parts = getDateTimeFormatter(`dateKey:${timeZone}`, 'en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',

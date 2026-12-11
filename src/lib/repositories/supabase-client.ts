@@ -60,6 +60,25 @@ export function createSupabaseAdminClient(): SupabaseClient<Database> {
   });
 }
 
+const SUPABASE_AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+
+export function enforceSecureSupabaseCookieOptions(
+  cookieOpts?: CookieOptions,
+): CookieOptions {
+  return {
+    ...cookieOpts,
+    httpOnly: true,
+    sameSite: cookieOpts?.sameSite ?? 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: cookieOpts?.path ?? '/',
+    ...(cookieOpts?.maxAge === undefined
+      ? { maxAge: SUPABASE_AUTH_COOKIE_MAX_AGE_SECONDS }
+      : cookieOpts.maxAge > SUPABASE_AUTH_COOKIE_MAX_AGE_SECONDS
+        ? { maxAge: SUPABASE_AUTH_COOKIE_MAX_AGE_SECONDS }
+        : {}),
+  };
+}
+
 export async function createSupabaseServerClient(
   options?: SupabaseServerClientOptions,
 ): Promise<SupabaseClient<Database>> {
@@ -69,15 +88,24 @@ export async function createSupabaseServerClient(
     throw new Error('Supabase public credentials are not configured.');
   }
 
+  const defaultCookieOptions = enforceSecureSupabaseCookieOptions();
+
   if (options?.request) {
     const reqCookies = parseRequestCookies(options.request.headers.get('cookie'));
     return createServerClient<Database>(url, anonKey, {
+      cookieOptions: defaultCookieOptions,
       cookies: {
         getAll() {
           return reqCookies;
         },
         setAll(cookiesToSet, headers) {
-          options.onSetCookies?.(cookiesToSet, headers);
+          options.onSetCookies?.(
+            cookiesToSet.map((item) => ({
+              ...item,
+              options: enforceSecureSupabaseCookieOptions(item.options),
+            })),
+            headers,
+          );
         },
       },
     });
@@ -85,6 +113,7 @@ export async function createSupabaseServerClient(
 
   const cookieStore = await cookies();
   return createServerClient<Database>(url, anonKey, {
+    cookieOptions: defaultCookieOptions,
     cookies: {
       getAll() {
         return cookieStore.getAll().map((c) => ({
@@ -93,12 +122,16 @@ export async function createSupabaseServerClient(
         }));
       },
       setAll(cookiesToSet, headers) {
+        const hardened = cookiesToSet.map((item) => ({
+          ...item,
+          options: enforceSecureSupabaseCookieOptions(item.options),
+        }));
         if (options?.onSetCookies) {
-          options.onSetCookies(cookiesToSet, headers);
+          options.onSetCookies(hardened, headers);
           return;
         }
         try {
-          for (const { name, value, options: cookieOpts } of cookiesToSet) {
+          for (const { name, value, options: cookieOpts } of hardened) {
             cookieStore.set(name, value, cookieOpts);
           }
         } catch {

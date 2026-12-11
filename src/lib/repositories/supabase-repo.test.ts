@@ -2080,6 +2080,22 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       serviceOverrides: {
         is_private: false,
       },
+      extraStaffRows: [
+        {
+          id: altStaffId,
+          name: 'Paty',
+          role_title: 'Especialista',
+          bio: '',
+          avatar_url: null,
+          booking_slug: 'paty',
+          commission_percent: 35,
+          is_active: true,
+          display_order: 2,
+          notification_email: null,
+          created_at: '2026-12-01T10:00:00.000Z',
+          updated_at: '2026-12-01T10:00:00.000Z',
+        },
+      ],
       extraServicesRows: [privateVipRow],
       dateOverridesRows: [
         {
@@ -3679,7 +3695,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       to: '2026-12-02',
       role: 'owner',
     });
-    expect(mock.requests.length).toBeLessThanOrEqual(9);
+    expect(mock.requests.length).toBeLessThanOrEqual(10);
     expect(rangeRes.timezone).toBe(TZ);
     expect(rangeRes.bookings.map((b) => b.id)).toEqual([
       otherStaffBookingId,
@@ -3706,7 +3722,7 @@ describe('Supabase Repository Adapter & Outbox Dispatcher (C1 / A1 / A2 / A7 / M
       role: 'specialist',
       staffMemberId: STAFF_ID,
     });
-    expect(mock.requests.slice(beforeSpec).length).toBeLessThanOrEqual(7);
+    expect(mock.requests.slice(beforeSpec).length).toBeLessThanOrEqual(8);
     expect(specBookings.map((b) => b.id)).toEqual([lateLocalBookingId]);
   });
 

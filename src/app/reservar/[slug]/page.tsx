@@ -8,9 +8,9 @@ import { formatDuration, getDateKeyInTimezone } from '@/lib/format';
 import {
   getCachedPublicBootstrap,
   getCachedPublicServiceBySlug,
+  getCachedServiceReviews,
 } from '@/lib/public/bootstrap';
 import type { PublicReviewDTO } from '@/lib/public-dto';
-import { getRepository } from '@/lib/repositories/db';
 import { getSiteOrigin } from '@/lib/seo/site-url';
 import type { BookingLayoutView } from '@/lib/types';
 import { formatServicePrice } from '@/components/booking/bookingHelpers';
@@ -173,7 +173,7 @@ export default async function ReservarServicioPage({
       services: activeServices,
       staff: bootstrap.staff,
     }),
-    getRepository().getPublicReviewsForService(selectedService?.id ?? null),
+    getCachedServiceReviews(selectedService?.id ?? null),
   ]);
   const { studioReviews, serviceReviews } = reviewsData;
 

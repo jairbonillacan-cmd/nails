@@ -54,8 +54,10 @@ export function useClientOtpFlow(
   const [phone, setPhone] = useState(initialPhone);
   const [sentToPhone, setSentToPhone] = useState('');
   const [code, setCode] = useState('');
+  const [webOtpAttempt, setWebOtpAttempt] = useState(0);
   const latestCodeRef = useRef('');
   const codeFormRef = useRef<HTMLFormElement | null>(null);
+  const webOtpAbortRef = useRef<AbortController | null>(null);
   const [channel, setChannel] = useState<OtpChannel>('whatsapp');
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -64,6 +66,7 @@ export function useClientOtpFlow(
   useEffect(() => {
     if (
       step !== 'code' ||
+      webOtpAttempt < 1 ||
       typeof window === 'undefined' ||
       !('OTPCredential' in window) ||
       typeof navigator === 'undefined' ||
@@ -74,6 +77,8 @@ export function useClientOtpFlow(
     }
 
     const controller = new AbortController();
+    webOtpAbortRef.current?.abort();
+    webOtpAbortRef.current = controller;
     const requestOptions: OtpCredentialRequestOptions = {
       otp: { transport: ['sms'] },
       signal: controller.signal,
@@ -104,11 +109,16 @@ export function useClientOtpFlow(
 
     return () => {
       controller.abort();
+      if (webOtpAbortRef.current === controller) {
+        webOtpAbortRef.current = null;
+      }
     };
-  }, [step]);
+  }, [step, webOtpAttempt]);
 
   const requestCode = async (): Promise<RequestOtpResult> => {
     if (isBusy) return { ok: false };
+    webOtpAbortRef.current?.abort();
+    webOtpAbortRef.current = null;
     setError(null);
     if (phone.replace(/\D/g, '').length < 10) {
       setError('Escribe tu WhatsApp a 10 dígitos.');
@@ -135,6 +145,7 @@ export function useClientOtpFlow(
       latestCodeRef.current = '';
       setCode('');
       setStep('code');
+      setWebOtpAttempt((prev) => prev + 1);
       return { ok: true, channel: nextChannel, phoneE164: nextPhone };
     } finally {
       setIsBusy(false);
@@ -143,6 +154,8 @@ export function useClientOtpFlow(
 
   const verifyCode = async (codeOverride?: string): Promise<boolean> => {
     if (isBusy) return false;
+    webOtpAbortRef.current?.abort();
+    webOtpAbortRef.current = null;
     setError(null);
     const targetCode = sanitizeOtpCode(codeOverride ?? latestCodeRef.current);
     if (targetCode.length !== 6) {

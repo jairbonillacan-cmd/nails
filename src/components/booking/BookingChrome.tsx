@@ -12,6 +12,9 @@ import { ChevronLeft } from 'lucide-react';
 import type { PublicSettingsDTO } from '@/lib/public-dto';
 import { LANDING_ASSETS } from '../landing/landingContent';
 import { BOOKING_STEPS, type BookingStep } from './bookingMachine';
+import { BookingHoldTimerBadge, formatHoldClock } from './BookingHoldDisplays';
+
+export { formatHoldClock };
 
 const BookingHelpDialog = dynamic(
   () => import('./BookingHelpDialog').then((mod) => mod.BookingHelpDialog),
@@ -25,18 +28,16 @@ export const STEP_LABELS: Readonly<Record<BookingStep, string>> = {
   details: 'Tus datos y apartar',
 };
 
-export function formatHoldClock(totalSeconds: number): string {
-  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
-}
-
 interface BookingHeaderProps {
   settings: PublicSettingsDTO;
+  holdExpiresAt?: number | null;
   holdRemainingSec?: number;
   onBack?: (() => void) | null;
 }
 
 export function BookingHeader({
   settings,
+  holdExpiresAt = null,
   holdRemainingSec = 0,
   onBack = null,
 }: BookingHeaderProps) {
@@ -49,14 +50,14 @@ export function BookingHeader({
       <nav className="rb-header-bar" aria-label="Principal">
         <HStack align="center">
           {onBack ? (
-            <button type="button" className="rb-ghost fx-press" onClick={onBack} aria-label="Paso anterior">
+            <button type="button" className="rb-ghost fx-press" onClick={onBack} aria-label="Atrás, paso anterior">
               <ChevronLeft size={20} aria-hidden="true" />
               <Text color="inherit" weight="semibold" className="rb-d">
                 Atrás
               </Text>
             </button>
           ) : (
-            <NextLink className="rb-ghost fx-press" href="/" aria-label="Volver al inicio">
+            <NextLink className="rb-ghost fx-press" href="/" aria-label="Inicio, volver a la página principal">
               <ChevronLeft size={20} aria-hidden="true" />
               <Text color="inherit" weight="semibold" className="rb-d">
                 Inicio
@@ -75,22 +76,10 @@ export function BookingHeader({
           />
         </NextLink>
         <HStack align="center" justify="end" gap={1}>
-          {holdRemainingSec > 0 ? (
-            <p
-              className="rb-timer fx-tabular fx-pop"
-              role="timer"
-              aria-live="off"
-              aria-label={
-                holdRemainingSec <= 60
-                  ? 'Menos de un minuto restante de apartado'
-                  : 'Tiempo restante de apartado'
-              }
-              data-urgent={holdRemainingSec <= 60 ? 'true' : 'false'}
-            >
-              <BrandIcon name="duracion" size={1.125} />
-              {formatHoldClock(holdRemainingSec)}
-            </p>
-          ) : null}
+          <BookingHoldTimerBadge
+            holdExpiresAt={holdExpiresAt}
+            holdRemainingSec={holdRemainingSec}
+          />
           <button
             type="button"
             className="rb-ghost fx-press"
@@ -121,6 +110,7 @@ interface BookingHeroProps {
   skippedSteps?: ReadonlySet<BookingStep>;
   onGoToStep: (step: BookingStep) => void;
   isCompact?: boolean;
+  holdExpiresAt?: number | null;
   holdRemainingSec?: number;
 }
 
@@ -130,6 +120,7 @@ export function BookingHero({
   skippedSteps,
   onGoToStep,
   isCompact = false,
+  holdExpiresAt = null,
   holdRemainingSec = 0,
 }: BookingHeroProps) {
   const visibleSteps = BOOKING_STEPS.filter((item) => item === step || !skippedSteps?.has(item));
@@ -144,22 +135,10 @@ export function BookingHero({
               Reserva tu cita
             </Heading>
             <HStack align="center" gap={2}>
-              {holdRemainingSec > 0 ? (
-                <p
-                  className="rb-timer fx-tabular fx-pop"
-                  role="timer"
-                  aria-live="off"
-                  aria-label={
-                    holdRemainingSec <= 60
-                      ? 'Menos de un minuto restante de apartado'
-                      : 'Tiempo restante de apartado'
-                  }
-                  data-urgent={holdRemainingSec <= 60 ? 'true' : 'false'}
-                >
-                  <BrandIcon name="duracion" size={1.125} />
-                  {formatHoldClock(holdRemainingSec)}
-                </p>
-              ) : null}
+              <BookingHoldTimerBadge
+                holdExpiresAt={holdExpiresAt}
+                holdRemainingSec={holdRemainingSec}
+              />
               <Text color="inherit" type="supporting" weight="semibold">
                 Paso {stepIndex + 1} de {visibleSteps.length} · {STEP_LABELS[step]}
               </Text>

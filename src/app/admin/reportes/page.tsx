@@ -48,10 +48,6 @@ import {
   fetchAdminJson,
   useAdminCachedQuery,
 } from '@/lib/hooks/useAdminCache';
-import {
-  ADMIN_MOBILE_MEDIA_QUERY,
-  useIsNarrowScreen,
-} from '@/lib/hooks/useIsNarrowScreen';
 import { roleCanAccess } from '@/lib/rbac';
 import {
   formatFunnelFrictionLine,
@@ -79,7 +75,6 @@ export default function AdminReportsPage() {
     () => parsedParams.staff ?? null,
   );
   const [reloadTick, setReloadTick] = useState(0);
-  const isNarrowScreen = useIsNarrowScreen(ADMIN_MOBILE_MEDIA_QUERY);
 
   if (urlSignature !== appliedUrlSignature) {
     setAppliedUrlSignature(urlSignature);
@@ -236,34 +231,37 @@ export default function AdminReportsPage() {
         title="Reportes"
         subtitle={scopeSubtitle}
         actions={
-          isNarrowScreen ? (
-            <Selector
-              label="Período del reporte"
-              isLabelHidden
-              size="md"
-              width="100%"
-              value={period}
-              options={REPORT_PERIOD_OPTIONS.map((opt) => ({
-                value: opt.value,
-                label: opt.label,
-              }))}
-              onChange={(next) => {
-                const matched = REPORT_PERIOD_OPTIONS.find((opt) => opt.value === next);
-                if (matched) {
-                  handleChangePeriod(matched.value);
-                }
-              }}
-            />
-          ) : (
-            <FilterPillBar
-              ariaLabel="Período del reporte"
-              mode="segmented"
-              size="md"
-              value={period}
-              options={REPORT_PERIOD_OPTIONS}
-              onChange={handleChangePeriod}
-            />
-          )
+          <>
+            <VStack className="ad-agenda-default-mobile" width="100%" gap={0}>
+              <Selector
+                label="Período del reporte"
+                isLabelHidden
+                size="md"
+                width="100%"
+                value={period}
+                options={REPORT_PERIOD_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                }))}
+                onChange={(next) => {
+                  const matched = REPORT_PERIOD_OPTIONS.find((opt) => opt.value === next);
+                  if (matched) {
+                    handleChangePeriod(matched.value);
+                  }
+                }}
+              />
+            </VStack>
+            <VStack className="ad-agenda-default-desktop" gap={0}>
+              <FilterPillBar
+                ariaLabel="Período del reporte"
+                mode="segmented"
+                size="md"
+                value={period}
+                options={REPORT_PERIOD_OPTIONS}
+                onChange={handleChangePeriod}
+              />
+            </VStack>
+          </>
         }
       />
 
@@ -419,6 +417,15 @@ export default function AdminReportsPage() {
             <SiteSpeedCard
               summary={siteSpeedQuery.data ?? null}
               isLoading={siteSpeedQuery.isLoading}
+              errorMessage={
+                siteSpeedQuery.error
+                  ? humanizeError(
+                      siteSpeedQuery.error,
+                      'No pudimos cargar la velocidad de tu página.',
+                    )
+                  : null
+              }
+              onRetry={() => setReloadTick((prev) => prev + 1)}
             />
           ) : null}
 

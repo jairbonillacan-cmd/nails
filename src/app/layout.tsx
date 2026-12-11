@@ -21,7 +21,6 @@ const DEFAULT_THEME_SLUG = 'nails';
 
 const publicSans = DM_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '700'],
   variable: '--font-public-sans',
   display: 'swap',
   adjustFontFallback: true,
@@ -29,7 +28,6 @@ const publicSans = DM_Sans({
 
 const publicSerif = Source_Serif_4({
   subsets: ['latin'],
-  weight: ['500', '600'],
   variable: '--font-public-serif',
   display: 'swap',
   adjustFontFallback: true,
@@ -45,7 +43,7 @@ const PUBLIC_SPECULATION_RULES_JSON = JSON.stringify({
       where: {
         and: [
           {
-            href_matches: ['/', '/reservar', '/reservar/*', '/links', '/mis-citas'],
+            href_matches: ['/', '/reservar', '/reservar/*', '/links'],
           },
           {
             not: {
@@ -91,20 +89,6 @@ function resolveInitialThemeName(settings: PublicSettingsDTO): string {
     return DEFAULT_THEME_SLUG;
   }
   return `salon-${cornerStyle}-${accentLight.slice(1).toLowerCase()}-${accentDark.slice(1).toLowerCase()}`;
-}
-
-function resolveSupabasePreconnectOrigin(): string | null {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!rawUrl) return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === 'https:') {
-      return parsed.origin;
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 const getLayoutSettings = cache(async () => getCachedPublicSettings());
@@ -167,6 +151,8 @@ export async function generateViewport(): Promise<Viewport> {
     colorScheme: 'light',
     width: 'device-width',
     initialScale: 1,
+    viewportFit: 'cover',
+    interactiveWidget: 'resizes-content',
   };
 }
 
@@ -177,7 +163,6 @@ export default async function RootLayout({
 }>) {
   const publicSettings = await getLayoutSettings();
   const initialThemeName = resolveInitialThemeName(publicSettings);
-  const supabasePreconnectOrigin = resolveSupabasePreconnectOrigin();
 
   return (
     <html
@@ -190,9 +175,6 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {supabasePreconnectOrigin ? (
-          <link rel="preconnect" href={supabasePreconnectOrigin} crossOrigin="" />
-        ) : null}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <script
           type="speculationrules"

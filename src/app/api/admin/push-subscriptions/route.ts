@@ -11,13 +11,17 @@ import {
   formatAdminValidationError,
   parseAdminJsonBody,
 } from '@/lib/http/admin-errors';
-import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
+import {
+  ADMIN_PRIVATE_HEADERS,
+  withAdminPrivateHeaders,
+} from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
 import {
   deletePushSubscription,
   hasPushSubscriptionForAdmin,
   upsertPushSubscription,
 } from '@/lib/repositories/db';
+import { checkEdgeAwareRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +56,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
+    );
+  }
+
+  const rate = await checkEdgeAwareRateLimit({
+    bucket: 'admin:push-subscriptions',
+    key: session.user.id,
+    limit: 20,
+    windowMs: 60_000,
+    bindingName: 'PUBLIC_WRITE_LIMITER',
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        code: 'RATE_LIMITED',
+        error: 'Demasiados cambios de alertas push. Espera unos segundos e intenta de nuevo.',
+      },
+      {
+        status: 429,
+        headers: withAdminPrivateHeaders({
+          'Retry-After': String(rate.retryAfterSeconds),
+          'X-RateLimit-Remaining': '0',
+        }),
+      },
     );
   }
 
@@ -110,6 +137,29 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json(
       { error: ADMIN_ERROR_MESSAGES.unauthenticated },
       { status: 401, headers: ADMIN_PRIVATE_HEADERS },
+    );
+  }
+
+  const rate = await checkEdgeAwareRateLimit({
+    bucket: 'admin:push-subscriptions',
+    key: session.user.id,
+    limit: 20,
+    windowMs: 60_000,
+    bindingName: 'PUBLIC_WRITE_LIMITER',
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        code: 'RATE_LIMITED',
+        error: 'Demasiados cambios de alertas push. Espera unos segundos e intenta de nuevo.',
+      },
+      {
+        status: 429,
+        headers: withAdminPrivateHeaders({
+          'Retry-After': String(rate.retryAfterSeconds),
+          'X-RateLimit-Remaining': '0',
+        }),
+      },
     );
   }
 

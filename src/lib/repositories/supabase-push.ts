@@ -5,6 +5,8 @@ import type { Database } from './database.types';
 import { PolicyError } from './port';
 import { mapPushSubscriptionRow, toUuidOrNull } from './supabase-mappers';
 
+const MAX_PUSH_SUBSCRIPTIONS_PER_ADMIN = 8;
+
 export function createSupabasePushMethods(getClient: () => SupabaseClient<Database>) {
   return {
     async listPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
@@ -55,6 +57,18 @@ export function createSupabasePushMethods(getClient: () => SupabaseClient<Databa
           'PUSH_SUBSCRIPTION_FAILED',
           humanizeError(error?.message, 'No se pudo activar la suscripción de alertas.'),
         );
+      }
+      const normalizedEmail = input.adminEmail.trim().toLowerCase();
+      const existingList = await supabase
+        .from('push_subscriptions')
+        .select('id')
+        .ilike('admin_email', normalizedEmail)
+        .order('created_at', { ascending: false });
+      const overflowIds = (existingList.data ?? [])
+        .slice(MAX_PUSH_SUBSCRIPTIONS_PER_ADMIN)
+        .map((row) => row.id);
+      if (overflowIds.length > 0) {
+        await supabase.from('push_subscriptions').delete().in('id', overflowIds);
       }
       return mapPushSubscriptionRow(data);
     },

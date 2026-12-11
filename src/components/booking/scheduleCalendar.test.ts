@@ -3,11 +3,13 @@ import fc from 'fast-check';
 import { resolveHeroScrollState } from '@/lib/hooks/useHeroScrollState';
 import {
   buildMonthGrid,
+  buildNoticeDateSet,
   buildWeekStrip,
   canNavigatePreviousWeek,
   getWeekRangeStart,
   monthStartKey,
   previousMonthStartKey,
+  resolveCalendarDayState,
   shiftCalendarDateKey,
 } from './ScheduleCalendarView';
 
@@ -105,5 +107,77 @@ describe('resolveHeroScrollState', () => {
     expect(resolveHeroScrollState({ scrollY: 300, heroBottom: 500, topThreshold: 24, navHeight: 96 })).toBe('inside');
     expect(resolveHeroScrollState({ scrollY: 900, heroBottom: 40, topThreshold: 24, navHeight: 96 })).toBe('past');
     expect(resolveHeroScrollState({ scrollY: 900, heroBottom: null, topThreshold: 24, navHeight: 96 })).toBe('past');
+  });
+});
+
+describe('resolveCalendarDayState (OOO and redirect notice days)', () => {
+  it('keeps non-past dates with publicNote or redirectStaffId clickable as notice state', () => {
+    const noticeSet = buildNoticeDateSet([
+      {
+        date: '2026-12-14',
+        hasSlots: false,
+        slotCount: 0,
+        slots: [],
+        publicNote: 'Cerrado por capacitación. Atiende Paty el martes.',
+        redirectStaffId: null,
+      },
+      {
+        date: '2026-12-15',
+        hasSlots: false,
+        slotCount: 0,
+        slots: [],
+        publicNote: '   ',
+        redirectStaffId: 'staff-paty',
+      },
+      {
+        date: '2026-12-16',
+        hasSlots: false,
+        slotCount: 0,
+        slots: [],
+        publicNote: undefined,
+        redirectStaffId: null,
+      },
+    ]);
+    const available = new Set(['2026-12-17']);
+
+    expect(
+      resolveCalendarDayState({
+        date: '2026-12-14',
+        todayKey: '2026-12-11',
+        selectedDate: '2026-12-17',
+        availableDateSet: available,
+        noticeDateSet: noticeSet,
+      }),
+    ).toBe('notice');
+
+    expect(
+      resolveCalendarDayState({
+        date: '2026-12-15',
+        todayKey: '2026-12-11',
+        selectedDate: '2026-12-17',
+        availableDateSet: available,
+        noticeDateSet: noticeSet,
+      }),
+    ).toBe('notice');
+
+    expect(
+      resolveCalendarDayState({
+        date: '2026-12-16',
+        todayKey: '2026-12-11',
+        selectedDate: '2026-12-17',
+        availableDateSet: available,
+        noticeDateSet: noticeSet,
+      }),
+    ).toBe('off');
+
+    expect(
+      resolveCalendarDayState({
+        date: '2026-12-10',
+        todayKey: '2026-12-11',
+        selectedDate: '2026-12-17',
+        availableDateSet: available,
+        noticeDateSet: new Set(['2026-12-10']),
+      }),
+    ).toBe('off');
   });
 });

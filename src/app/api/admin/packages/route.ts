@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
 
     if (rawKind === 'assign') {
       const parsed = AssignClientPackageSchema.parse(raw);
-      let resolvedCommissionPct = 0;
+      let resolvedCommissionPct: number | null = null;
       if (parsed.staffId) {
         const staffMember = await getRepository().getStaffMemberById(parsed.staffId);
         if (!staffMember) {
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
         const matchedPkg = servicePackages.find((p) => p.id === parsed.packageId);
         if (matchedPkg && matchedPkg.priceCents > 0) {
           const pct = parsed.staffId
-            ? resolvedCommissionPct || settings.defaultCommissionPercent
+            ? (resolvedCommissionPct ?? settings.defaultCommissionPercent)
             : 0;
           try {
             cashEntry = await addCashEntry({

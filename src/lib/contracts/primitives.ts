@@ -135,9 +135,8 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     lower.endsWith('.internal') ||
     lower === '::1' ||
     lower === '0:0:0:0:0:0:0:1' ||
-    lower.startsWith('fc') ||
-    lower.startsWith('fd') ||
-    lower.startsWith('fe80:')
+    (lower.includes(':') &&
+      (lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:')))
   ) {
     return true;
   }
@@ -152,6 +151,55 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     if (a === 100 && b >= 64 && b <= 127) return true;
   }
   return !lower.includes('.');
+}
+
+const SAFE_WEB_PUSH_HOST_EXACT = new Set([
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+]);
+
+const SAFE_WEB_PUSH_HOST_SUFFIXES = [
+  '.push.apple.com',
+  '.notify.windows.com',
+  '.push.services.mozilla.com',
+] as const;
+
+export function isAllowedWebPushEndpoint(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 1024) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== '443') return false;
+    const host = parsed.hostname.trim().toLowerCase().replace(/\.$/, '');
+    if (isPrivateOrLocalHostname(host)) return false;
+    if (SAFE_WEB_PUSH_HOST_EXACT.has(host)) return true;
+    return SAFE_WEB_PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
+export function resolveSafeHttpsHref(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (!trimmed || trimmed.length > 500) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function isOptionalSafeHttpsUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  return resolveSafeHttpsHref(trimmed) !== null;
 }
 
 const SAFE_PROOF_LINK_HOST_SUFFIXES = [

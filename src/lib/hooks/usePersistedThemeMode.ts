@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
+import { ADMIN_THEME_COLOR_DARK, ADMIN_THEME_COLOR_LIGHT } from '../theme-presets';
 import type { ThemeModePreference } from '../types';
 
 const THEME_MODE_STORAGE_KEY = 'laikona.themeMode';
@@ -32,6 +33,24 @@ export function writeStoredThemeMode(next: ThemeModePreference): void {
       window.localStorage.setItem(THEME_MODE_STORAGE_KEY, next);
     } catch {
       memoryOverride = next;
+    }
+    if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) {
+      if (next === 'dark' || next === 'light') {
+        document.documentElement.dataset.theme = next;
+      } else {
+        delete document.documentElement.dataset.theme;
+      }
+      const resolvedDark =
+        next === 'dark' ||
+        (next === 'system' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const targetColor = resolvedDark ? ADMIN_THEME_COLOR_DARK : ADMIN_THEME_COLOR_LIGHT;
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])') ??
+        document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', targetColor);
+      }
     }
   }
   for (const listener of listeners) {

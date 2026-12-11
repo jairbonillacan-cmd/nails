@@ -102,37 +102,10 @@ function FidelizacionTabFallback() {
   );
 }
 
-const PackagesSubSection = dynamic(
-  () =>
-    import('@/components/admin/caja/PackagesSubSection').then(
-      (mod) => mod.PackagesSubSection,
-    ),
-  { ssr: false, loading: FidelizacionTabFallback },
-);
-
-const CouponsSubSection = dynamic(
-  () =>
-    import('@/components/admin/caja/CouponsSubSection').then(
-      (mod) => mod.CouponsSubSection,
-    ),
-  { ssr: false, loading: FidelizacionTabFallback },
-);
-
-const ClientLoyaltyTab = dynamic(
-  () =>
-    import('@/components/admin/clientas/ClientLoyaltyTab').then(
-      (mod) => mod.ClientLoyaltyTab,
-    ),
-  { ssr: false, loading: FidelizacionTabFallback },
-);
-
-const ClientRetentionTab = dynamic(
-  () =>
-    import('@/components/admin/clientas/ClientRetentionTab').then(
-      (mod) => mod.ClientRetentionTab,
-    ),
-  { ssr: false, loading: FidelizacionTabFallback },
-);
+const PackagesSubSection = dynamic(() => import('@/components/admin/caja/PackagesSubSection').then((m) => m.PackagesSubSection), { ssr: false, loading: FidelizacionTabFallback });
+const CouponsSubSection = dynamic(() => import('@/components/admin/caja/CouponsSubSection').then((m) => m.CouponsSubSection), { ssr: false, loading: FidelizacionTabFallback });
+const ClientLoyaltyTab = dynamic(() => import('@/components/admin/clientas/ClientLoyaltyTab').then((m) => m.ClientLoyaltyTab), { ssr: false, loading: FidelizacionTabFallback });
+const ClientRetentionTab = dynamic(() => import('@/components/admin/clientas/ClientRetentionTab').then((m) => m.ClientRetentionTab), { ssr: false, loading: FidelizacionTabFallback });
 
 interface PackagesQueryPayload {
   supported?: boolean;
@@ -902,6 +875,12 @@ export default function AdminLoyaltyPage() {
             <PackagesSubSection
               packagesCatalog={servicePackages}
               packagesLoading={packagesQuery.isLoading}
+              packagesError={
+                packagesQuery.error
+                  ? humanizeError(packagesQuery.error, 'No pudimos cargar los paquetes.')
+                  : null
+              }
+              onRetryPackages={() => setPackagesSeq((prev) => prev + 1)}
               packagesSupported={packagesSupported}
               services={data.services}
               currency={currency}
@@ -971,6 +950,12 @@ export default function AdminLoyaltyPage() {
             }
             campaigns={campaignsQuery.data ?? null}
             campaignsLoading={campaignsQuery.isLoading}
+            campaignsError={
+              campaignsQuery.error
+                ? humanizeError(campaignsQuery.error, 'No pudimos cargar las campañas.')
+                : null
+            }
+            onRetryCampaigns={() => setCampaignsSeq((prev) => prev + 1)}
             dispatchedTodayKeys={dispatchedTodayKeys}
             dispatchingKey={dispatchingKey}
             nearRewardCount={data.nearRewardClients.length}

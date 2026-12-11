@@ -328,6 +328,7 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
                 variant="ghost"
                 size="sm"
                 label="Cambiar"
+                className="rb-details-recap-cta"
                 isDisabled={props.isSubmitting}
                 onClick={props.onChangeSchedule}
               />
@@ -338,7 +339,7 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
         ) : null}
 
         {showFormBanner ? (
-          <VStack className="fx-fade-up">
+          <VStack gap={2} className="fx-fade-up">
             <Banner
               status="error"
               role="alert"
@@ -346,6 +347,26 @@ export function ClientConfirmStep(props: ClientConfirmStepProps) {
               description={props.formError ?? ''}
               icon={<ShieldAlert size={18} aria-hidden="true" />}
             />
+            {props.formErrorCode === 'MAX_ACTIVE_BOOKINGS' &&
+            props.activeBookings.length === 0 ? (
+              <HStack gap={2} wrap="wrap">
+                {props.account.isEnabled ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    label="Verificar mi WhatsApp"
+                    onClick={() => props.account.onOpenSignIn('signin', props.clientPhone)}
+                  />
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="md"
+                  label="Ir a Mis citas"
+                  href="/mis-citas"
+                />
+              </HStack>
+            ) : null}
           </VStack>
         ) : null}
 

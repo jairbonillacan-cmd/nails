@@ -46,6 +46,7 @@ export {
 export {
   isSafeExternalProofUrl,
   isSafeInternalBookingMediaPath,
+  resolveSafeHttpsHref,
   TimeHHMMSchema,
 } from './primitives';
 

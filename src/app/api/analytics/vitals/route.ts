@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   const rate = checkRateLimit({
     bucket: 'public:web-vitals',
     key: getRequestIp(request),
-    limit: 60,
+    limit: 180,
     windowMs: 60_000,
   });
   if (!rate.allowed) {

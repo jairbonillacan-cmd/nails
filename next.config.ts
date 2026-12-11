@@ -84,13 +84,14 @@ const connectSrcTokens = uniqueTokens([
   'https://region1.google-analytics.com',
   'https://www.facebook.com',
   'https://cloudflareinsights.com',
+  'https://challenges.cloudflare.com',
   isProduction ? null : 'ws:',
 ]);
 
 function buildContentSecurityPolicy(frameAncestors: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net${isProduction ? '' : " 'unsafe-eval'"}`,
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://www.googletagmanager.com https://connect.facebook.net${isProduction ? '' : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src ${imgSrcTokens.join(' ')}`,
     "font-src 'self' data:",
@@ -98,7 +99,7 @@ function buildContentSecurityPolicy(frameAncestors: string): string {
     "manifest-src 'self'",
     "worker-src 'self'",
     `connect-src ${connectSrcTokens.join(' ')}`,
-    'frame-src https://www.google.com https://maps.google.com',
+    'frame-src https://www.google.com https://maps.google.com https://challenges.cloudflare.com',
     `frame-ancestors ${frameAncestors}`,
     "base-uri 'self'",
     "form-action 'self'",
@@ -160,6 +161,10 @@ const privateManageHeaders = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'Cache-Control', value: 'private, no-store' },
   { key: 'Vary', value: 'Cookie' },
+];
+
+const publicEdgeCacheHeaders = [
+  { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300' },
 ];
 
 const distDir = process.env.NEXT_DIST_DIR?.trim() || '.next';
@@ -225,6 +230,18 @@ const nextConfig: NextConfig = {
         source: '/reservar/:path*',
         has: [{ type: 'query', key: 'embed', value: '1' }],
         headers: embedFrameHeaders,
+      },
+      {
+        source: '/',
+        headers: publicEdgeCacheHeaders,
+      },
+      {
+        source: '/links',
+        headers: publicEdgeCacheHeaders,
+      },
+      {
+        source: '/aviso-de-privacidad',
+        headers: publicEdgeCacheHeaders,
       },
       {
         source: '/cita/:path*',

@@ -207,10 +207,19 @@ function isValidPortalPhoneE164(phoneE164: string): boolean {
   return phoneE164.startsWith('+') && digits.length >= 10 && digits.length <= 15;
 }
 
+export interface CreatedOtpChallenge {
+  phoneE164: string;
+  code: string;
+  salt: string;
+  digestHex: string;
+  expiresAtMs: number;
+  challengeToken: string | null;
+}
+
 export function createClientPortalOtpChallenge(
   rawPhone: string,
   options?: { nowMs?: number; ttlMs?: number },
-): { phoneE164: string; code: string; expiresAtMs: number; challengeToken: string | null } | null {
+): CreatedOtpChallenge | null {
   const phoneE164 = normalizePhoneE164(rawPhone);
   if (!isValidPortalPhoneE164(phoneE164)) {
     return null;
@@ -236,8 +245,44 @@ export function createClientPortalOtpChallenge(
   return {
     phoneE164,
     code,
+    salt,
+    digestHex,
     expiresAtMs,
     challengeToken: signOtpChallengeToken(entry),
+  };
+}
+
+export function prepareClientPortalOtpVerification(
+  rawPhone: string,
+  rawCode: string,
+  challengeToken?: string | null,
+):
+  | { ok: false; reason: 'invalid_phone' | 'not_found' }
+  | { ok: true; phoneE164: string; salt: string; candidateDigestHex: string } {
+  const phoneE164 = normalizePhoneE164(rawPhone);
+  if (!isValidPortalPhoneE164(phoneE164)) {
+    return { ok: false, reason: 'invalid_phone' };
+  }
+  const fromCookie = challengeToken ? verifyOtpChallengeToken(challengeToken) : null;
+  const fromStore = getOtpStore().get(phoneE164) ?? null;
+  const matched =
+    fromCookie && fromCookie.phoneE164 === phoneE164
+      ? fromCookie
+      : fromStore && fromStore.phoneE164 === phoneE164
+        ? fromStore
+        : null;
+  if (!matched) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const trimmedCode = rawCode.trim();
+  const candidateDigestHex = OTP_CODE_RE.test(trimmedCode)
+    ? hashOtpCode(phoneE164, trimmedCode, matched.salt)
+    : '';
+  return {
+    ok: true,
+    phoneE164,
+    salt: matched.salt,
+    candidateDigestHex,
   };
 }
 

@@ -11,7 +11,19 @@ import {
   SlotIntervalMinutesSchema,
   ThemeModePreferenceSchema,
 } from './enums';
-import { CentsNonNegativeSchema, NonEmptyIdSchema } from './primitives';
+import {
+  CentsNonNegativeSchema,
+  isOptionalSafeHttpsUrl,
+  NonEmptyIdSchema,
+} from './primitives';
+
+const OptionalSafeHttpsUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(isOptionalSafeHttpsUrl, {
+    message: 'Usa un enlace seguro que empiece con https://.',
+  });
 
 const LandingFaqItemSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -173,9 +185,9 @@ export const BrandPatchSchema = z
     coverImageUrl: z.string().max(3_600_000).nullable(),
     address: z.string().max(240),
     city: z.string().max(120),
-    mapsUrl: z.string().max(500),
+    mapsUrl: OptionalSafeHttpsUrlSchema,
     instagramHandle: z.string().max(120),
-    instagramUrl: z.string().max(500),
+    instagramUrl: OptionalSafeHttpsUrlSchema,
     sisterStudioHandle: z.string().max(120),
     whatsappNumber: z.string().max(32),
     contactEmail: z.string().max(320).email().or(z.literal('')),
@@ -239,7 +251,7 @@ export const BrandPatchSchema = z
 
     metaPixelId: z.string().max(120).nullable(),
     ga4MeasurementId: z.string().max(120).nullable(),
-    googleReviewUrl: z.string().max(500).nullable(),
+    googleReviewUrl: OptionalSafeHttpsUrlSchema.nullable(),
     defaultCommissionPercent: z.number().min(0).max(100),
   })
   .partial();

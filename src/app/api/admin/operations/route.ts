@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminSession, requireAdmin } from '@/lib/auth/admin-session';
 import { AdminOperationsPostSchema } from '@/lib/contracts';
+import { resolveCajaConfig } from '@/lib/caja/caja-config';
 import {
   AdminOperationsDeleteQuerySchema,
   AdminOperationsPatchSchema,
@@ -39,7 +40,7 @@ import {
   verifyStoredOwnerPinAsync,
 } from '@/lib/repositories/db';
 import { serializeCsv } from '@/lib/sanitize';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import { checkEdgeAwareRateLimit, checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 async function enforceOwnerPinGate(
   request: NextRequest,
@@ -52,12 +53,23 @@ async function enforceOwnerPinGate(
     (settings.ownerPinEnabled && settings.ownerPinHash) || providedPin?.trim(),
   );
   if (ownerPinGateActive) {
-    const pinRate = checkRateLimit({
+    const actorPinRate = await checkEdgeAwareRateLimit({
       bucket: 'admin:owner-pin',
-      key: `${sessionUserId}:${getRequestIp(request)}`,
+      key: sessionUserId,
       limit: 10,
       windowMs: 5 * 60_000,
+      bindingName: 'OTP_WRITE_LIMITER',
     });
+    const salonPinRate = actorPinRate.allowed
+      ? await checkEdgeAwareRateLimit({
+          bucket: 'admin:owner-pin-salon',
+          key: 'salon',
+          limit: 25,
+          windowMs: 5 * 60_000,
+          bindingName: 'OTP_WRITE_LIMITER',
+        })
+      : actorPinRate;
+    const pinRate = actorPinRate.allowed ? salonPinRate : actorPinRate;
     if (!pinRate.allowed) {
       return NextResponse.json(
         {
@@ -76,7 +88,7 @@ async function enforceOwnerPinGate(
     }
   }
 
-  const pinCheck = await verifyStoredOwnerPinAsync(providedPin);
+  const pinCheck = await verifyStoredOwnerPinAsync(providedPin, settings);
   if (pinCheck.required && !pinCheck.valid) {
     const hasAttempt = Boolean(providedPin?.trim());
     return NextResponse.json(
@@ -215,8 +227,32 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.kind === 'cash') {
+      let resolvedCommissionCents = parsed.data.commissionCents ?? 0;
+      if (
+        parsed.data.commissionCents === undefined &&
+        parsed.data.staffId &&
+        parsed.data.amountCents > 0 &&
+        (parsed.data.entryType === 'service_income' ||
+          parsed.data.entryType === 'product_sale')
+      ) {
+        const repo = getRepository();
+        const [settings, staffMember] = await Promise.all([
+          repo.getSalonSettings(),
+          parsed.data.entryType === 'service_income'
+            ? repo.getStaffMemberById(parsed.data.staffId)
+            : Promise.resolve(null),
+        ]);
+        if (parsed.data.entryType === 'service_income') {
+          const pct = staffMember?.commissionPercent ?? settings.defaultCommissionPercent;
+          resolvedCommissionCents = Math.round((parsed.data.amountCents * pct) / 100);
+        } else {
+          const retailPct = resolveCajaConfig(settings.landingContent).retailCommissionPercent;
+          resolvedCommissionCents = Math.round((parsed.data.amountCents * retailPct) / 100);
+        }
+      }
       const entry = await addCashEntry({
         ...parsed.data,
+        commissionCents: resolvedCommissionCents,
         recordedBy: session.user.fullName,
       });
       return NextResponse.json({ entry }, { headers: ADMIN_PRIVATE_HEADERS });

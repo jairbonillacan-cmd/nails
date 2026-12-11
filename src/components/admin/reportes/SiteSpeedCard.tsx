@@ -1,8 +1,11 @@
 'use client';
 
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
+import { RefreshCw } from 'lucide-react';
 import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
 import type { StatusTagTone } from '@/components/ui/StatusTag';
 import type { WebVitalRating, WebVitalsSummary } from '@/lib/analytics/web-vitals';
@@ -14,6 +17,8 @@ export interface SiteSpeedResponse extends WebVitalsSummary {
 interface SiteSpeedCardProps {
   summary: SiteSpeedResponse | null;
   isLoading: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 const RATING_TONE: Record<WebVitalRating, StatusTagTone> = {
@@ -28,7 +33,12 @@ const RATING_LABEL: Record<WebVitalRating, string> = {
   poor: 'Lento',
 };
 
-export function SiteSpeedCard({ summary, isLoading }: SiteSpeedCardProps) {
+export function SiteSpeedCard({
+  summary,
+  isLoading,
+  errorMessage = null,
+  onRetry,
+}: SiteSpeedCardProps) {
   const lcp = summary?.metrics.find((metric) => metric.metric === 'LCP') ?? null;
   const hasSamples = Boolean(summary && summary.totalSamples > 0);
 
@@ -43,7 +53,28 @@ export function SiteSpeedCard({ summary, isLoading }: SiteSpeedCardProps) {
         ) : undefined
       }
     >
-      {!summary || !hasSamples ? (
+      {errorMessage ? (
+        <VStack padding={4} gap={2}>
+          <Banner
+            status="error"
+            role="alert"
+            collapsible={false}
+            title={errorMessage}
+            endContent={
+              onRetry ? (
+                <Button
+                  type="button"
+                  label="Reintentar"
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw size={14} aria-hidden="true" />}
+                  onClick={onRetry}
+                />
+              ) : undefined
+            }
+          />
+        </VStack>
+      ) : !summary || !hasSamples ? (
         <VStack className="ad-empty" gap={2}>
           <EmptyStateCard
             framed={false}

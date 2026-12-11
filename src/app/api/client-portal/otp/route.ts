@@ -8,6 +8,7 @@ import {
   formatOriginBoundSmsOtp,
   getClientPortalCookieOptions,
   getClientPortalOtpChallengeCookieOptions,
+  prepareClientPortalOtpVerification,
   verifyClientPortalOtp,
 } from '@/lib/auth/client-portal-otp';
 import { ClientPortalOtpActionSchema } from '@/lib/contracts';
@@ -23,8 +24,11 @@ import { logInfo, logWarn } from '@/lib/logger';
 import { getRepository } from '@/lib/repositories/db';
 import { isSupabaseEnabled } from '@/lib/repositories/supabase-client';
 import {
+  persistSupabaseOtpChallenge,
+  verifySupabaseOtpChallenge,
+} from '@/lib/repositories/supabase-otp';
+import {
   checkEdgeAwareRateLimit,
-  checkRateLimit,
   getRequestIp,
 } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
@@ -94,11 +98,12 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const phoneRate = checkRateLimit({
+      const phoneRate = await checkEdgeAwareRateLimit({
         bucket: 'client-portal-otp-request-phone',
         key: requestedPhone,
         limit: OTP_REQUEST_PER_PHONE_LIMIT,
         windowMs: OTP_RATE_WINDOW_MS,
+        bindingName: 'OTP_WRITE_LIMITER',
       });
       if (!phoneRate.allowed) {
         logWarn('client_portal.otp_request_phone_rate_limited', { phone: requestedPhone });
@@ -123,6 +128,15 @@ export async function POST(request: NextRequest) {
           { error: 'Escribe un número de WhatsApp válido de 10 dígitos.' },
           { status: 400, headers: PRIVATE_HEADERS },
         );
+      }
+
+      if (isSupabaseEnabled()) {
+        await persistSupabaseOtpChallenge({
+          phoneE164: challenge.phoneE164,
+          salt: challenge.salt,
+          digestHex: challenge.digestHex,
+          expiresAtMs: challenge.expiresAtMs,
+        });
       }
 
       const repo = getRepository();
@@ -255,11 +269,12 @@ export async function POST(request: NextRequest) {
 
     const normalizedVerifyPhone = normalizePhoneE164(parsed.phone);
     if (normalizedVerifyPhone) {
-      const phoneVerifyRate = checkRateLimit({
+      const phoneVerifyRate = await checkEdgeAwareRateLimit({
         bucket: 'client-portal-otp-verify-phone',
         key: normalizedVerifyPhone,
         limit: 10,
         windowMs: OTP_RATE_WINDOW_MS,
+        bindingName: 'OTP_WRITE_LIMITER',
       });
       if (!phoneVerifyRate.allowed) {
         logWarn('client_portal.otp_verify_phone_rate_limited', {
@@ -270,9 +285,39 @@ export async function POST(request: NextRequest) {
     }
 
     const challengeCookie = request.cookies.get(CLIENT_PORTAL_OTP_CHALLENGE_COOKIE)?.value;
-    const verified = verifyClientPortalOtp(parsed.phone, parsed.code, {
-      challengeToken: challengeCookie,
-    });
+    let verified: ReturnType<typeof verifyClientPortalOtp>;
+    if (isSupabaseEnabled()) {
+      const prepared = prepareClientPortalOtpVerification(
+        parsed.phone,
+        parsed.code,
+        challengeCookie,
+      );
+      if (!prepared.ok) {
+        verified = {
+          ok: false,
+          reason: prepared.reason,
+          attemptsRemaining: 0,
+        };
+      } else {
+        const dbResult = await verifySupabaseOtpChallenge({
+          phoneE164: prepared.phoneE164,
+          salt: prepared.salt,
+          candidateDigestHex: prepared.candidateDigestHex,
+        });
+        if (!dbResult.ok) {
+          verified = dbResult;
+        } else {
+          const sessionToken = createClientPortalSessionToken(prepared.phoneE164);
+          verified = sessionToken
+            ? { ok: true, phoneE164: prepared.phoneE164, sessionToken }
+            : { ok: false, reason: 'unconfigured', attemptsRemaining: 0 };
+        }
+      }
+    } else {
+      verified = verifyClientPortalOtp(parsed.phone, parsed.code, {
+        challengeToken: challengeCookie,
+      });
+    }
     if (!verified.ok) {
       if (verified.reason === 'unconfigured') {
         return NextResponse.json(

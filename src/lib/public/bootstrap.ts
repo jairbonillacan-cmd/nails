@@ -19,6 +19,12 @@ const loadSharedStudioReviews = unstable_cache(
   { tags: [PUBLIC_CATALOG_CACHE_TAG], revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS },
 );
 
+const loadSharedServiceReviews = unstable_cache(
+  async (serviceId: string) => getRepository().getPublicReviewsForService(serviceId),
+  ['public-service-reviews-v1'],
+  { tags: [PUBLIC_CATALOG_CACHE_TAG], revalidate: PUBLIC_CATALOG_REVALIDATE_SECONDS },
+);
+
 export const getCachedPublicBootstrap = cache(async () =>
   isSharedPublicCacheEnabled()
     ? loadSharedPublicBootstrap()
@@ -30,6 +36,13 @@ export const getCachedStudioReviews = cache(async () =>
     ? loadSharedStudioReviews()
     : getRepository().getPublicReviewsForService(null),
 );
+
+export const getCachedServiceReviews = cache(async (serviceId: string | null) => {
+  if (!serviceId) return getCachedStudioReviews();
+  return isSharedPublicCacheEnabled()
+    ? loadSharedServiceReviews(serviceId)
+    : getRepository().getPublicReviewsForService(serviceId);
+});
 
 export const getCachedPublicSettings = cache(async () => {
   const bootstrap = await getCachedPublicBootstrap();

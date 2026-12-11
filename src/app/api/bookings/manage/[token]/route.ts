@@ -118,7 +118,7 @@ export async function PATCH(
     const repo = getRepository();
     if (body.action === 'create_checkout') {
       const bundle = await repo.getManageBookingReadBundle(token);
-      if (!bundle) {
+      if (!bundle || isManageLinkExpired(bundle.booking.endAt, Date.now())) {
         return NextResponse.json({ error: 'Cita no encontrada' }, { status: 404, headers });
       }
       const { booking, settings, extraServices } = bundle;
@@ -204,9 +204,10 @@ export async function PATCH(
       );
     }
     if (err instanceof PolicyError) {
+      const status = err.code === 'BOOKING_NOT_FOUND' ? 404 : 400;
       return NextResponse.json(
         { code: err.code, error: err.message },
-        { status: 400, headers },
+        { status, headers },
       );
     }
     if (err instanceof z.ZodError) {
@@ -252,7 +253,8 @@ export async function POST(
     return NextResponse.json({ review }, { headers });
   } catch (err) {
     if (err instanceof PolicyError) {
-      return NextResponse.json({ error: err.message }, { status: 400, headers });
+      const status = err.code === 'BOOKING_NOT_FOUND' ? 404 : 400;
+      return NextResponse.json({ error: err.message }, { status, headers });
     }
     if (err instanceof z.ZodError) {
       return NextResponse.json(

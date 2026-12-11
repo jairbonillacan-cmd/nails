@@ -481,8 +481,16 @@
   cursor: pointer;
 }
 
+.rb-cal-day[data-state='notice'] {
+  background: transparent;
+  color: var(--lk-tinta);
+  border: 1.5px dashed color-mix(in srgb, var(--lk-cereza) 42%, transparent);
+  cursor: pointer;
+}
+
 @media (hover: hover) {
-  .rb-cal-day[data-state='available']:hover {
+  .rb-cal-day[data-state='available']:hover,
+  .rb-cal-day[data-state='notice']:hover {
     background: var(--lk-tinte);
   }
 }
@@ -698,6 +706,7 @@
   height: 4.25rem;
   border-radius: var(--radius-full);
   object-fit: cover;
+  background: var(--lk-tinte);
   box-shadow: 0 0.625rem 1.25rem -0.75rem color-mix(in srgb, var(--lk-tinta) 50%, transparent);
 }
 
@@ -891,7 +900,15 @@
 }
 
 @media (max-width: 47.5rem) {
-  .rb-root { scroll-padding-bottom: 6.5rem; }
+  .rb-root:not(.rb-embed) {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+  .rb-root:not(.rb-embed) .rb-bottom {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+  }
   .rb-hero-mobile { color: var(--lk-suave); font-size: 0.875rem; }
   .rb-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rb-panel { border-radius: 0; border: 0; box-shadow: none; background: transparent; padding: 1rem 1rem 1.75rem; scroll-margin-top: 0.5rem; }
@@ -1107,6 +1124,11 @@
   color: var(--lk-cereza);
 }
 
+.rb-details-recap-cta {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .rb-details-recap .astryx-text:first-letter {
   text-transform: uppercase;
 }
@@ -1317,5 +1339,23 @@ dialog.astryx-dialog:has(.rb-help) > * {
 @keyframes rb-hide-fade-end {
   from {
     --rb-fade-end: var(--rb-fade-size);
+  }
+}
+
+.rb-float-notice {
+  position: fixed;
+  inset-inline-end: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 45;
+  width: min(28rem, calc(100vw - 2rem));
+  border-radius: 1.125rem;
+  box-shadow: 0 1.25rem 2.75rem -1rem var(--lk-sombra);
+}
+
+@media (max-width: 47.5rem) {
+  .rb-float-notice {
+    inset-inline: 0.75rem;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    width: auto;
   }
 }

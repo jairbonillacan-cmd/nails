@@ -268,7 +268,7 @@ function PortalProfileForm({
           htmlName="portalInstagram"
           label="Instagram"
           placeholder="@tuusuario"
-          autoComplete="username"
+          autoComplete="off"
           hasAutoCorrect={false}
           hasSpellCheck={false}
           size="lg"
@@ -287,6 +287,7 @@ function PortalProfileForm({
           htmlName="portalBirthday"
           label="Cumpleaños"
           inputMode="numeric"
+          autoComplete="bday"
           hasAutoCorrect={false}
           hasSpellCheck={false}
           placeholder="DD/MM/AAAA"

@@ -159,7 +159,7 @@ export function DepositSettingsSection({
           <VStack gap={3}>
             <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
               <NumberInput
-                label="Monto de anticipo (MXN)"
+                label={`Monto de anticipo (${draft.currency || 'MXN'})`}
                 value={Math.round(depositAmountCents / 100)}
                 min={0}
                 onChange={(v) =>

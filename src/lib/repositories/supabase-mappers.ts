@@ -241,10 +241,51 @@ export function needsSupabaseStaffAdminEmailFallback(
   return staff.some((member) => member != null && !member.notificationEmail);
 }
 
+export function indexStaffServicesByStaffId(
+  rows: readonly Tables['staff_services']['Row'][],
+): Map<string, Tables['staff_services']['Row'][]> {
+  const map = new Map<string, Tables['staff_services']['Row'][]>();
+  for (const row of rows) {
+    const list = map.get(row.staff_id);
+    if (list) list.push(row);
+    else map.set(row.staff_id, [row]);
+  }
+  return map;
+}
+
+export function indexRulesByScheduleId(
+  rows: readonly Tables['availability_rules']['Row'][],
+): Map<string, Tables['availability_rules']['Row'][]> {
+  const map = new Map<string, Tables['availability_rules']['Row'][]>();
+  for (const row of rows) {
+    const list = map.get(row.schedule_id);
+    if (list) list.push(row);
+    else map.set(row.schedule_id, [row]);
+  }
+  return map;
+}
+
+export function indexBookingAddonsByBookingId(
+  rows: readonly Tables['booking_addons']['Row'][],
+): Map<string, Tables['booking_addons']['Row'][]> {
+  const map = new Map<string, Tables['booking_addons']['Row'][]>();
+  for (const row of rows) {
+    const list = map.get(row.booking_id);
+    if (list) list.push(row);
+    else map.set(row.booking_id, [row]);
+  }
+  return map;
+}
+
 export function mapStaffRow(
   row: Tables['staff_members']['Row'],
-  staffServices: Tables['staff_services']['Row'][],
+  staffServices:
+    | readonly Tables['staff_services']['Row'][]
+    | ReadonlyMap<string, readonly Tables['staff_services']['Row'][]>,
 ): StaffMember {
+  const links = 'get' in staffServices
+    ? (staffServices.get(row.id) ?? [])
+    : staffServices.filter((link) => link.staff_id === row.id);
   return {
     id: row.id,
     name: row.name,
@@ -258,9 +299,7 @@ export function mapStaffRow(
     commissionPercent: Number(row.commission_percent),
     isActive: row.is_active,
     displayOrder: row.display_order,
-    serviceIds: staffServices
-      .filter((link) => link.staff_id === row.id)
-      .map((link) => link.service_id),
+    serviceIds: links.map((link) => link.service_id),
   };
 }
 
@@ -327,25 +366,28 @@ export function mapAddonRow(row: Tables['service_addons']['Row']): ServiceAddon 
 
 export function mapScheduleRow(
   row: Tables['availability_schedules']['Row'],
-  rules: Tables['availability_rules']['Row'][],
+  rules:
+    | readonly Tables['availability_rules']['Row'][]
+    | ReadonlyMap<string, readonly Tables['availability_rules']['Row'][]>,
 ): AvailabilitySchedule {
+  const matched = 'get' in rules
+    ? (rules.get(row.id) ?? [])
+    : rules.filter((r) => r.schedule_id === row.id);
   return {
     id: row.id,
     staffId: row.staff_id,
     name: row.name,
     timezone: row.timezone,
     isDefault: row.is_default,
-    rules: rules
-      .filter((r) => r.schedule_id === row.id)
-      .map((r) => ({
-        id: r.id,
-        dayOfWeek: asDayOfWeek(r.day_of_week),
-        startTime: r.start_time,
-        endTime: r.end_time,
-        ...(Array.isArray(r.fixed_start_times) && r.fixed_start_times.length > 0
-          ? { fixedStartTimes: r.fixed_start_times }
-          : {}),
-      })),
+    rules: matched.map((r) => ({
+      id: r.id,
+      dayOfWeek: asDayOfWeek(r.day_of_week),
+      startTime: r.start_time,
+      endTime: r.end_time,
+      ...(Array.isArray(r.fixed_start_times) && r.fixed_start_times.length > 0
+        ? { fixedStartTimes: r.fixed_start_times }
+        : {}),
+    })),
   };
 }
 
@@ -472,8 +514,13 @@ export function mapSlotHoldRow(row: Tables['slot_holds']['Row']): SlotHold {
 
 export function mapBookingRow(
   row: Tables['bookings']['Row'],
-  bookingAddons: Tables['booking_addons']['Row'][],
+  bookingAddons:
+    | readonly Tables['booking_addons']['Row'][]
+    | ReadonlyMap<string, readonly Tables['booking_addons']['Row'][]>,
 ): Booking {
+  const matchedAddons = 'get' in bookingAddons
+    ? (bookingAddons.get(row.id) ?? [])
+    : bookingAddons.filter((a) => a.booking_id === row.id);
   return {
     id: row.id,
     bookingCode: row.booking_code,
@@ -546,14 +593,12 @@ export function mapBookingRow(
     googleEventId: row.google_event_id,
     cancellationReason: row.cancellation_reason,
     rescheduledFromId: row.rescheduled_from_id,
-    addons: bookingAddons
-      .filter((a) => a.booking_id === row.id)
-      .map((a) => ({
-        addonId: a.addon_id ?? a.id,
-        name: a.name_snapshot,
-        extraMinutes: a.extra_minutes,
-        extraPriceCents: a.extra_price_cents,
-      })),
+    addons: matchedAddons.map((a) => ({
+      addonId: a.addon_id ?? a.id,
+      name: a.name_snapshot,
+      extraMinutes: a.extra_minutes,
+      extraPriceCents: a.extra_price_cents,
+    })),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

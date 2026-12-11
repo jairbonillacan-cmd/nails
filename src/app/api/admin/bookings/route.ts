@@ -43,7 +43,7 @@ import {
   updateBookingStatus,
   verifyStoredOwnerPinAsync,
 } from '@/lib/repositories/db';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import { checkEdgeAwareRateLimit, checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
 const MAX_BOOKINGS_RANGE_DAYS = 366;
 
@@ -188,12 +188,23 @@ async function checkOwnerPinGate(
     (settings.ownerPinEnabled && settings.ownerPinHash) || providedPin?.trim(),
   );
   if (gateActive) {
-    const pinRate = checkRateLimit({
+    const actorPinRate = await checkEdgeAwareRateLimit({
       bucket: 'admin:owner-pin',
-      key: `${actorId}:${getRequestIp(request)}`,
+      key: actorId,
       limit: 10,
       windowMs: 5 * 60_000,
+      bindingName: 'OTP_WRITE_LIMITER',
     });
+    const salonPinRate = actorPinRate.allowed
+      ? await checkEdgeAwareRateLimit({
+          bucket: 'admin:owner-pin-salon',
+          key: 'salon',
+          limit: 25,
+          windowMs: 5 * 60_000,
+          bindingName: 'OTP_WRITE_LIMITER',
+        })
+      : actorPinRate;
+    const pinRate = actorPinRate.allowed ? salonPinRate : actorPinRate;
     if (!pinRate.allowed) {
       return NextResponse.json(
         {
@@ -212,7 +223,7 @@ async function checkOwnerPinGate(
     }
   }
 
-  const check = await verifyStoredOwnerPinAsync(providedPin);
+  const check = await verifyStoredOwnerPinAsync(providedPin, settings);
   if (!check.required || check.valid) return null;
   const hasAttempt = Boolean(providedPin?.trim());
   return NextResponse.json(

@@ -128,6 +128,7 @@ export function CitaReviewCard({
                   key={star}
                   type="button"
                   label={`${star} ★`}
+                  aria-label={`${star} ★ (${star === 1 ? '1 estrella' : `${star} estrellas`})`}
                   variant={rating === star ? 'primary' : 'secondary'}
                   size="md"
                   className="fx-press fx-tabular"

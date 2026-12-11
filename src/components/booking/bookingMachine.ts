@@ -419,7 +419,9 @@ export function bookingReducer(
         holdError: null,
       };
 
-    case 'DISMISS_CONFLICT':
+    case 'DISMISS_CONFLICT': {
+      const lostHoldOnPostStep =
+        state.phase === 'conflict' && !state.holdId && isPostHoldStep(state.step);
       return {
         ...state,
         phase:
@@ -428,7 +430,10 @@ export function bookingReducer(
               ? 'holding'
               : 'browsing'
             : state.phase,
+        step: lostHoldOnPostStep ? 'schedule' : state.step,
+        selectedSlot: lostHoldOnPostStep ? null : state.selectedSlot,
         conflict: null,
       };
+    }
   }
 }
