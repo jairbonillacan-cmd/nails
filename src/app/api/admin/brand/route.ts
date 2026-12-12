@@ -16,15 +16,18 @@ import { invalidatePublicEdgeCache } from '@/lib/public/public-cache';
 import { toAdminSettingsDTO } from '@/lib/public-dto';
 import {
   deleteGalleryItem,
+  getRepository,
   normalizeInstagramHandle,
   persistBrandMediaField,
   PolicyError,
+  recordAuditEvent,
   updateSalonSettings,
   upsertGalleryItem,
   upsertLoyaltyProgram,
+  verifyStoredOwnerPinAsync,
 } from '@/lib/repositories/db';
 import { hashOwnerPin, isValidOwnerPinFormat } from '@/lib/security/auth-pin';
-import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
+import { checkEdgeAwareRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 import type { SalonSettings } from '@/lib/types';
 
 export async function PATCH(request: NextRequest) {
@@ -52,33 +55,95 @@ export async function PATCH(request: NextRequest) {
       landingContent,
       loyaltyProgram,
       ownerPin,
+      currentOwnerPin,
       clearOwnerPin,
       ...rest
     } = parsed;
     const patch: Partial<SalonSettings> = { ...rest };
 
-    if (clearOwnerPin || ownerPin !== undefined) {
-      const rate = checkRateLimit({
-        bucket: 'admin:owner-pin-manage',
-        key: `${session.user.id}:${getRequestIp(request)}`,
-        limit: 10,
-        windowMs: 5 * 60_000,
-      });
-      if (!rate.allowed) {
-        return NextResponse.json(
-          {
-            code: 'RATE_LIMITED',
-            error:
-              'Demasiados cambios de PIN de autorización. Espera unos minutos e intenta de nuevo.',
-          },
-          {
-            status: 429,
-            headers: withAdminPrivateHeaders({
-              'Retry-After': String(rate.retryAfterSeconds),
-              'X-RateLimit-Remaining': '0',
-            }),
-          },
-        );
+    const isPinMutation =
+      Boolean(clearOwnerPin) ||
+      ownerPin !== undefined ||
+      rest.ownerPinEnabled !== undefined;
+
+    if (isPinMutation) {
+      const existing = await getRepository().getSalonSettings();
+      const requiresExistingPinCheck =
+        Boolean(existing.ownerPinHash) &&
+        (Boolean(clearOwnerPin) ||
+          ownerPin !== undefined ||
+          (existing.ownerPinEnabled && rest.ownerPinEnabled === false));
+
+      if (clearOwnerPin || ownerPin !== undefined || requiresExistingPinCheck) {
+        const actorRate = await checkEdgeAwareRateLimit({
+          bucket: 'admin:owner-pin-manage',
+          key: `${session.user.id}:${getRequestIp(request)}`,
+          limit: 10,
+          windowMs: 5 * 60_000,
+          bindingName: 'OTP_WRITE_LIMITER',
+        });
+        const salonRate = actorRate.allowed
+          ? await checkEdgeAwareRateLimit({
+              bucket: 'admin:owner-pin-manage-salon',
+              key: 'salon',
+              limit: 25,
+              windowMs: 5 * 60_000,
+              bindingName: 'OTP_WRITE_LIMITER',
+            })
+          : actorRate;
+        const rate = actorRate.allowed ? salonRate : actorRate;
+        if (!rate.allowed) {
+          return NextResponse.json(
+            {
+              code: 'RATE_LIMITED',
+              error:
+                'Demasiados cambios de PIN de autorización. Espera unos minutos e intenta de nuevo.',
+            },
+            {
+              status: 429,
+              headers: withAdminPrivateHeaders({
+                'Retry-After': String(rate.retryAfterSeconds),
+                'X-RateLimit-Remaining': '0',
+              }),
+            },
+          );
+        }
+      }
+
+      if (requiresExistingPinCheck) {
+        const providedCurrentPin =
+          currentOwnerPin ?? request.headers.get('x-owner-pin') ?? undefined;
+        const check = await verifyStoredOwnerPinAsync(providedCurrentPin, {
+          ...existing,
+          ownerPinEnabled: true,
+          ownerPinHash: existing.ownerPinHash ?? null,
+        });
+        if (!check.valid) {
+          const hasAttempt = Boolean(providedCurrentPin?.trim());
+          if (hasAttempt) {
+            await recordAuditEvent({
+              actor: {
+                id: session.user.id,
+                email: session.user.email,
+                role: session.user.role,
+                fullName: session.user.fullName,
+              },
+              action: 'owner_pin_failed',
+              entityType: 'settings',
+              entityId: 'owner_pin',
+              metadata: { source: 'brand_pin_manage' },
+            }).catch(() => {});
+          }
+          return NextResponse.json(
+            {
+              code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
+              error: hasAttempt
+                ? 'El PIN actual de dueña es incorrecto.'
+                : 'Escribe tu PIN actual de dueña para cambiar o desactivar la protección.',
+            },
+            { status: 403, headers: ADMIN_PRIVATE_HEADERS },
+          );
+        }
       }
     }
 
@@ -153,6 +218,41 @@ export async function PATCH(request: NextRequest) {
     const updatedProgram = loyaltyProgram
       ? await upsertLoyaltyProgram(loyaltyProgram)
       : undefined;
+
+    if (clearOwnerPin || ownerPin !== undefined || rest.ownerPinEnabled !== undefined) {
+      const pinOperation = clearOwnerPin
+        ? 'cleared'
+        : ownerPin !== undefined
+          ? 'updated'
+          : rest.ownerPinEnabled
+            ? 'enabled'
+            : 'paused';
+      await recordAuditEvent({
+        actor: {
+          id: session.user.id,
+          email: session.user.email,
+          role: session.user.role,
+          fullName: session.user.fullName,
+        },
+        action: 'owner_pin_updated',
+        entityType: 'settings',
+        entityId: 'owner_pin',
+        metadata: { operation: pinOperation },
+      }).catch(() => {});
+    } else {
+      await recordAuditEvent({
+        actor: {
+          id: session.user.id,
+          email: session.user.email,
+          role: session.user.role,
+          fullName: session.user.fullName,
+        },
+        action: 'settings_updated',
+        entityType: 'settings',
+        entityId: 'default',
+        metadata: { fieldCount: Object.keys(parsed).length },
+      }).catch(() => {});
+    }
 
     invalidatePublicEdgeCache('all');
     return NextResponse.json(

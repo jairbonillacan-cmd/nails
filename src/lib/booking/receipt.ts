@@ -7,12 +7,14 @@ import {
 } from '../format';
 import type { BookingWithRelations, SalonSettings } from '../types';
 
-interface CheckoutReceiptWhatsAppInput {
+interface CheckoutReceiptInput {
   settings: Pick<SalonSettings, 'name' | 'currency' | 'timezone'>;
   booking: {
     bookingCode: string;
     startAt: string;
-    client: Pick<BookingWithRelations['client'], 'fullName' | 'phoneE164'>;
+    client: Pick<BookingWithRelations['client'], 'fullName'> & {
+      phoneE164?: string;
+    };
     service: Pick<BookingWithRelations['service'], 'name'>;
     staff: Pick<BookingWithRelations['staff'], 'name'>;
     addons?: ReadonlyArray<{ name: string }>;
@@ -23,7 +25,9 @@ interface CheckoutReceiptWhatsAppInput {
   stampsCount?: number | null;
   stampsRequired?: number | null;
   redeemedPackageName?: string | null;
+  packageRemainingSessions?: number | null;
   redeemedReward?: boolean;
+  manageUrl?: string | null;
 }
 
 function toSafeCents(value: number | undefined): number {
@@ -44,12 +48,7 @@ function formatReceiptDateTime(iso: string, timeZone: string): string {
   return collapseDoublePeriods(`${datePart} · ${timePart}`);
 }
 
-export function buildCheckoutReceiptWhatsAppUrl(
-  input: CheckoutReceiptWhatsAppInput,
-): string | null {
-  const digits = input.booking.client.phoneE164.replace(/\D/g, '');
-  if (digits.length < 10) return null;
-
+export function buildCheckoutReceiptText(input: CheckoutReceiptInput): string {
   const salonName = input.settings.name.trim() || 'el estudio';
   const tz = input.settings.timezone.trim() || 'America/Mexico_City';
   const currency = input.settings.currency;
@@ -87,7 +86,20 @@ export function buildCheckoutReceiptWhatsAppUrl(
     lines.push(`Fecha: ${dateTimeLabel}`);
   }
   if (packageName) {
-    lines.push(`Paquete aplicado: ${packageName} (-1 sesión)`);
+    const remaining =
+      typeof input.packageRemainingSessions === 'number' &&
+      Number.isFinite(input.packageRemainingSessions)
+        ? Math.max(0, Math.round(input.packageRemainingSessions))
+        : null;
+    const remainingSuffix =
+      remaining === null
+        ? ''
+        : remaining === 0
+          ? ' · última sesión del paquete'
+          : remaining === 1
+            ? ' · te queda 1 sesión'
+            : ` · te quedan ${remaining} sesiones`;
+    lines.push(`Paquete aplicado: ${packageName} (-1 sesión${remainingSuffix})`);
     if (paidCents > 0) {
       lines.push(`Cobro adicional: ${formatCurrency(paidCents, currency)}`);
     }
@@ -120,10 +132,27 @@ export function buildCheckoutReceiptWhatsAppUrl(
     }
   }
 
+  const cleanManageUrl = input.manageUrl?.trim() ?? '';
+  if (cleanManageUrl.startsWith('https://') || cleanManageUrl.startsWith('http://')) {
+    lines.push(`Tu resumen y reseña: ${cleanManageUrl}`);
+  }
+
   lines.push('', '¡Te esperamos pronto!');
+  return collapseDoublePeriods(lines.join('\n'));
+}
+
+export function buildCheckoutReceiptWhatsAppUrl(
+  input: CheckoutReceiptInput & {
+    booking: CheckoutReceiptInput['booking'] & {
+      client: Pick<BookingWithRelations['client'], 'fullName' | 'phoneE164'>;
+    };
+  },
+): string | null {
+  const digits = input.booking.client.phoneE164.replace(/\D/g, '');
+  if (digits.length < 10) return null;
 
   return buildWhatsAppLink(
     input.booking.client.phoneE164,
-    collapseDoublePeriods(lines.join('\n')),
+    buildCheckoutReceiptText(input),
   );
 }

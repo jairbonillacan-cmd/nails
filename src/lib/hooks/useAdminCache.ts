@@ -66,6 +66,8 @@ const DOMAIN_CACHE_PREFIXES: Record<AdminCacheDomain, readonly string[]> = {
     ADMIN_CACHE_KEYS.whatsappThreadsBase,
     ADMIN_CACHE_KEYS.whatsappReminders,
     ADMIN_CACHE_KEYS.domain('loyalty'),
+    ADMIN_CACHE_KEYS.domain('settings'),
+    ADMIN_CACHE_KEYS.domain('integrations'),
   ],
   cash: [ADMIN_CACHE_KEYS.cash, ADMIN_CACHE_KEYS.bookings, REPORTS_CACHE_PREFIX],
   clients: [
@@ -79,6 +81,7 @@ const DOMAIN_CACHE_PREFIXES: Record<AdminCacheDomain, readonly string[]> = {
   inventory: [ADMIN_CACHE_KEYS.inventory],
   loyalty: [
     ADMIN_CACHE_KEYS.domain('loyalty'),
+    ADMIN_CACHE_KEYS.domain('settings'),
     ADMIN_CACHE_KEYS.packages,
     ADMIN_CACHE_KEYS.clients,
     ADMIN_CACHE_KEYS.cash,

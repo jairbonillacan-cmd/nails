@@ -5,6 +5,7 @@ import {
   getRuntimeIntegrationStatus,
 } from '@/lib/env';
 import { dispatchRetentionWarningEmail } from '@/lib/integrations/notifications';
+import { reportOperationalFailure } from '@/lib/integrations/ops-alerts';
 import { logError, logInfo, logWarn } from '@/lib/logger';
 import {
   getRepository,
@@ -114,9 +115,15 @@ export async function POST(request: NextRequest) {
           appUrl: env.appUrl,
         });
         if (dispatchRes.status === 'sent') {
-          for (const asset of warn30dBatch) {
-            await markMediaRetentionWarned(asset.id, '30d', nowIso);
-            warned30dCount += 1;
+          const marked = await Promise.allSettled(
+            warn30dBatch.map((asset) => markMediaRetentionWarned(asset.id, '30d', nowIso)),
+          );
+          for (const entry of marked) {
+            if (entry.status === 'fulfilled') {
+              warned30dCount += 1;
+            } else {
+              warningsFailedCount += 1;
+            }
           }
         } else {
           logWarn('cron_retention_warning_failed', {
@@ -145,9 +152,15 @@ export async function POST(request: NextRequest) {
           appUrl: env.appUrl,
         });
         if (dispatchRes.status === 'sent') {
-          for (const asset of warn7dBatch) {
-            await markMediaRetentionWarned(asset.id, '7d', nowIso);
-            warned7dCount += 1;
+          const marked = await Promise.allSettled(
+            warn7dBatch.map((asset) => markMediaRetentionWarned(asset.id, '7d', nowIso)),
+          );
+          for (const entry of marked) {
+            if (entry.status === 'fulfilled') {
+              warned7dCount += 1;
+            } else {
+              warningsFailedCount += 1;
+            }
           }
         } else {
           logWarn('cron_retention_warning_failed', {
@@ -194,13 +207,26 @@ export async function POST(request: NextRequest) {
 
     if (warningsFailedCount > 0 || purgeFailedCount > 0) {
       logWarn('cron_retention_partial_failure', summary);
+      if (purgeFailedCount > 0) {
+        await reportOperationalFailure({
+          source: 'cron:retention',
+          summary: `Falló la purga de ${purgeFailedCount} archivo(s) vencido(s) en R2.`,
+          httpStatus: 500,
+          details: { purgeFailedCount, warningsFailedCount },
+        });
+      }
     } else {
       logInfo('cron_retention_completed', summary);
     }
 
     return NextResponse.json(summary, { headers: NO_STORE_HEADERS });
   } catch (err) {
-    logError('cron_retention_exception', { error: err });
+    await reportOperationalFailure({
+      source: 'cron:retention',
+      summary: 'Error no controlado procesando retención diaria de archivos.',
+      httpStatus: 500,
+      error: err,
+    });
     return NextResponse.json(
       { error: 'Error procesando retención de archivos' },
       { status: 500, headers: NO_STORE_HEADERS },

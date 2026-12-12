@@ -255,7 +255,7 @@ const SEO_NO_LOCALHOST_FILES = new Set([
 
 const ADMIN_FORM_DIALOG_SELF_MANAGED = new Set([
   'src/components/admin/citas/CheckoutDrawerDialog.tsx',
-  'src/components/admin/config/OwnerPinDialog.tsx',
+  'src/components/admin/ajustes/OwnerPinDialog.tsx',
 ]);
 
 const ADMIN_ENTRANCE_FX_RE = /(?:^|\s)(?:fx-fade-up|fx-stagger|fx-step-in|fx-drawer-in|ad-enter)(?=\s|$)/;
@@ -2106,9 +2106,6 @@ function checkSensitiveAdminSecretsInApi(rel, sf, addViolation) {
 export const FILE_SIZE_LIMIT = 800;
 
 export const FILE_SIZE_BASELINE = Object.freeze({
-  'src/app/admin/fidelizacion/page.tsx': 1056,
-  'src/components/admin/caja/cajaActions.ts': 817,
-  'src/components/admin/clientas/ClientProfileDialog.tsx': 846,
   'src/components/BookingWidget.tsx': 862,
 });
 
@@ -2167,7 +2164,9 @@ export function checkSourceText(rawRel, text) {
   const isPublicUiDtoBoundary = isPublicUiDtoBoundaryFile(rel);
   const isPublicBookingsRoute = rel === 'src/app/api/bookings/route.ts';
   const isBookingContractsFile = rel === 'src/lib/contracts/bookings.ts';
-  const isNotificationsFile = rel === 'src/lib/integrations/notifications.ts';
+  const isNotificationsFile =
+    rel === 'src/lib/integrations/notifications.ts' ||
+    rel === 'src/lib/integrations/notifications-email.ts';
   const isSeoNoLocalhost = isSeoNoLocalhostFile(rel);
   const isApiRoute = rel.startsWith('src/app/api/') && !testFile;
   const hasCsvContentType = !testFile && text.toLowerCase().includes('text/csv');
@@ -2207,6 +2206,10 @@ export function checkSourceText(rawRel, text) {
   }
 
   const checkClientFetch = isClientFetchGuardFile(rel);
+
+  if (rel === 'src/app/admin/layout.tsx') {
+    checkAdminFontsNoPreload(rel, sf, addViolation);
+  }
 
   if (!testFile) {
     checkSnapshotMutation(rel, sf, addViolation);
@@ -2822,6 +2825,22 @@ export function checkSourceText(rawRel, text) {
   }
 
   visit(sf);
+
+  if (rel === 'src/proxy.ts') {
+    const hasApiAdminMatcher = /['"`]\/api\/admin\/:path\*['"`]/.test(text);
+    const callsCsrfCheck = /\bassertSameOriginAdminRequest\s*\(/.test(text);
+    if (!hasApiAdminMatcher || !callsCsrfCheck) {
+      violations.push({
+        rel,
+        line: 1,
+        col: 1,
+        rule: 'admin-proxy-csrf-guard',
+        message:
+          'src/proxy.ts debe incluir "/api/admin/:path*" en config.matcher y validar mutaciones con assertSameOriginAdminRequest.',
+      });
+    }
+  }
+
   return violations;
 }
 
@@ -3027,6 +3046,163 @@ function walkCssFiles(dir) {
   return out;
 }
 
+export function checkUnusedPublicClasses(cssRel, cssText, sourceTexts) {
+  const corpus = sourceTexts.join('\n');
+  const dynamicPrefixes = [
+    ...corpus.matchAll(/[`'"]((?:lk|rb|ck|pt)-[a-z0-9-]*?)\$\{/g),
+  ].map((m) => m[1]);
+  const seen = new Set();
+  const violations = [];
+  const lines = cssText.split('\n');
+  lines.forEach((line, index) => {
+    for (const match of line.matchAll(/\.((?:lk|rb|ck|pt)-[a-zA-Z0-9_-]+)/g)) {
+      const cls = match[1];
+      if (seen.has(cls)) continue;
+      seen.add(cls);
+      const usedLiterally = new RegExp(`(^|[^a-zA-Z0-9_-])${cls}(?![a-zA-Z0-9_-])`).test(corpus);
+      const usedDynamically = dynamicPrefixes.some((prefix) => cls.startsWith(prefix));
+      if (usedLiterally || usedDynamically) continue;
+      violations.push({
+        rel: cssRel,
+        line: index + 1,
+        col: 1,
+        rule: 'css-unused-public-class',
+        message: `".${cls}" está definida en CSS público pero ningún componente la usa. Bórrala (Subtract Before You Add) o úsala en lugar de duplicar estilos.`,
+      });
+    }
+  });
+  return violations;
+}
+
+export function checkAdminFontsNoPreload(rel, sf, addViolation) {
+  const fontImports = new Set();
+  for (const stmt of sf.statements) {
+    if (
+      ts.isImportDeclaration(stmt) &&
+      ts.isStringLiteral(stmt.moduleSpecifier) &&
+      stmt.moduleSpecifier.text.startsWith('next/font/') &&
+      stmt.importClause
+    ) {
+      if (stmt.importClause.name) {
+        fontImports.add(stmt.importClause.name.text);
+      }
+      if (stmt.importClause.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings)) {
+        for (const el of stmt.importClause.namedBindings.elements) {
+          fontImports.add(el.name.text);
+        }
+      }
+    }
+  }
+  if (fontImports.size === 0) return;
+
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && fontImports.has(node.expression.text)) {
+      const arg = node.arguments[0];
+      let hasPreloadFalse = false;
+      if (arg && ts.isObjectLiteralExpression(arg)) {
+        for (const prop of arg.properties) {
+          if (
+            ts.isPropertyAssignment(prop) &&
+            getPropertyNameText(prop.name) === 'preload' &&
+            prop.initializer.kind === ts.SyntaxKind.FalseKeyword
+          ) {
+            hasPreloadFalse = true;
+          }
+        }
+      }
+      if (!hasPreloadFalse) {
+        const { line, col } = getLineCol(sf, node.getStart(sf));
+        addViolation(
+          rel,
+          line,
+          col,
+          'admin-font-no-preload',
+          `La fuente "${node.expression.text}" en src/app/admin/layout.tsx debe declarar preload: false para no inyectar <link rel="preload"> en rutas públicas.`,
+        );
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+}
+
+export function checkPublicEdgeHeaders(headersText) {
+  const rel = 'public/_headers';
+  const violations = [];
+  if (typeof headersText !== 'string' || headersText.trim().length === 0) {
+    violations.push({
+      rel,
+      line: 1,
+      col: 1,
+      rule: 'edge-assets-cache-headers',
+      message: 'Falta public/_headers para configurar caché inmutable en Cloudflare Workers [assets] y no-store en /sw.js.',
+    });
+    return violations;
+  }
+
+  const sections = new Map();
+  let currentPath = null;
+  for (const rawLine of headersText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!/^\s/.test(rawLine) && trimmed.startsWith('/')) {
+      currentPath = trimmed;
+      if (!sections.has(currentPath)) sections.set(currentPath, []);
+    } else if (currentPath) {
+      sections.get(currentPath).push(trimmed.toLowerCase());
+    }
+  }
+
+  for (const requiredAsset of ['/_next/static/*', '/landing/*', '/brand/*']) {
+    const lines = sections.get(requiredAsset) ?? [];
+    const hasImmutable = lines.some((l) => l.startsWith('cache-control:') && l.includes('immutable') && l.includes('31536000'));
+    const hasNosniff = lines.some((l) => l.startsWith('x-content-type-options:') && l.includes('nosniff'));
+    if (!hasImmutable || !hasNosniff) {
+      violations.push({
+        rel,
+        line: 1,
+        col: 1,
+        rule: 'edge-assets-cache-headers',
+        message: `La regla "${requiredAsset}" en public/_headers debe declarar Cache-Control immutable (max-age=31536000) y X-Content-Type-Options: nosniff.`,
+      });
+    }
+  }
+
+  const swLines = sections.get('/sw.js') ?? [];
+  const hasSwNoStore = swLines.some((l) => l.startsWith('cache-control:') && l.includes('no-store'));
+  const hasSwAllowed = swLines.some((l) => l.startsWith('service-worker-allowed:') && l.endsWith('/'));
+  if (!hasSwNoStore || !hasSwAllowed) {
+    violations.push({
+      rel,
+      line: 1,
+      col: 1,
+      rule: 'edge-assets-cache-headers',
+      message: 'La regla "/sw.js" en public/_headers debe declarar Cache-Control: ... no-store y Service-Worker-Allowed: /.',
+    });
+  }
+
+  return violations;
+}
+
+export function checkServiceWorkerPrivacy(swText) {
+  const rel = 'public/sw.js';
+  const violations = [];
+  if (typeof swText !== 'string' || swText.trim().length === 0) return violations;
+  const requiredProtectedPrefixes = ['/admin', '/mis-citas', '/cita/', '/reservar', '/api/'];
+  for (const prefix of requiredProtectedPrefixes) {
+    if (!swText.includes(`'${prefix}'`) && !swText.includes(`"${prefix}"`)) {
+      violations.push({
+        rel,
+        line: 1,
+        col: 1,
+        rule: 'sw-private-routes-never-cached',
+        message: `public/sw.js debe excluir explícitamente "${prefix}" de cualquier caché de navegador para proteger HTML/datos privados.`,
+      });
+    }
+  }
+  return violations;
+}
+
 function runCli() {
   const files = walkSourceFiles(SRC_DIR);
   const cssFiles = walkCssFiles(SRC_DIR);
@@ -3041,10 +3217,29 @@ function runCli() {
     allViolations.push(...checkCssText(rel, fs.readFileSync(full, 'utf-8')));
   }
 
+  const PUBLIC_CSS_FILES = new Set([
+    'src/app/globals.css',
+    'src/app/landing.css',
+    'src/app/booking.css',
+    'src/app/cita.css',
+    'src/app/portal.css',
+  ]);
   const sourceTexts = files.map(({ full }) => fs.readFileSync(full, 'utf-8'));
   for (const { full, rel } of cssFiles) {
-    if (!rel.startsWith('src/app/admin/')) continue;
-    allViolations.push(...checkUnusedAdminClasses(rel, fs.readFileSync(full, 'utf-8'), sourceTexts));
+    if (rel.startsWith('src/app/admin/')) {
+      allViolations.push(...checkUnusedAdminClasses(rel, fs.readFileSync(full, 'utf-8'), sourceTexts));
+    } else if (PUBLIC_CSS_FILES.has(rel)) {
+      allViolations.push(...checkUnusedPublicClasses(rel, fs.readFileSync(full, 'utf-8'), sourceTexts));
+    }
+  }
+
+  const headersPath = path.join(ROOT, 'public', '_headers');
+  const headersText = fs.existsSync(headersPath) ? fs.readFileSync(headersPath, 'utf-8') : '';
+  allViolations.push(...checkPublicEdgeHeaders(headersText));
+
+  const swPath = path.join(ROOT, 'public', 'sw.js');
+  if (fs.existsSync(swPath)) {
+    allViolations.push(...checkServiceWorkerPrivacy(fs.readFileSync(swPath, 'utf-8')));
   }
 
   if (allViolations.length > 0) {

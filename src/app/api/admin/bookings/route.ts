@@ -34,6 +34,7 @@ import {
   getRepository,
   getServicesByIdsAsync,
   PolicyError,
+  recordAuditEvent,
   recordBookingCheckoutAtomic,
   rejectBookingDeposit,
   requestBookingReschedule,
@@ -179,8 +180,9 @@ export async function GET(request: NextRequest) {
 
 async function checkOwnerPinGate(
   request: NextRequest,
-  actorId: string,
+  session: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>,
   bodyPin?: string,
+  source = 'booking_action',
 ): Promise<NextResponse | null> {
   const settings = await getRepository().getSalonSettings();
   const providedPin = bodyPin ?? request.headers.get('x-owner-pin') ?? undefined;
@@ -190,7 +192,7 @@ async function checkOwnerPinGate(
   if (gateActive) {
     const actorPinRate = await checkEdgeAwareRateLimit({
       bucket: 'admin:owner-pin',
-      key: actorId,
+      key: session.user.id,
       limit: 10,
       windowMs: 5 * 60_000,
       bindingName: 'OTP_WRITE_LIMITER',
@@ -226,6 +228,20 @@ async function checkOwnerPinGate(
   const check = await verifyStoredOwnerPinAsync(providedPin, settings);
   if (!check.required || check.valid) return null;
   const hasAttempt = Boolean(providedPin?.trim());
+  if (hasAttempt) {
+    await recordAuditEvent({
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        fullName: session.user.fullName,
+      },
+      action: 'owner_pin_failed',
+      entityType: 'settings',
+      entityId: 'owner_pin',
+      metadata: { source },
+    }).catch(() => {});
+  }
   return NextResponse.json(
     {
       code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
@@ -308,7 +324,12 @@ export async function POST(request: NextRequest) {
           addons.reduce((sum, a) => sum + a.extraPriceCents, 0)
         : -1;
       if (parsed.customPriceCents !== catalogSubtotal) {
-        const pinDenied = await checkOwnerPinGate(request, session.user.id, parsed.ownerPin);
+        const pinDenied = await checkOwnerPinGate(
+          request,
+          session,
+          parsed.ownerPin,
+          'booking_price_override',
+        );
         if (pinDenied) return pinDenied;
       }
     }
@@ -630,7 +651,12 @@ export async function PATCH(request: NextRequest) {
     if (denied) return denied;
 
     if (body.status === 'canceled') {
-      const pinDenied = await checkOwnerPinGate(request, session.user.id, body.ownerPin);
+      const pinDenied = await checkOwnerPinGate(
+        request,
+        session,
+        body.ownerPin,
+        'booking_cancel',
+      );
       if (pinDenied) return pinDenied;
     }
 

@@ -14,6 +14,7 @@ import {
   isIsoInMetricPeriod,
   isIsoInMetricRange,
   previewStaffCommission,
+  REPORT_PERIOD_OPTIONS,
   resolveMetricPeriodRange,
   resolvePreviousMetricPeriodRange,
   selectPendingDepositsBreakdown,
@@ -117,6 +118,8 @@ describe('Unified Metrics Engine (src/lib/metrics/)', () => {
 
     expect(formatMetricPeriodLabel('today')).toBe('Hoy');
     expect(formatMetricPeriodLabel('7d')).toBe('Últimos 7 días');
+    expect(formatMetricPeriodLabel('30d')).toBe('Últimos 30 días');
+    expect(REPORT_PERIOD_OPTIONS.some((opt) => opt.value === '30d')).toBe(true);
     expect(formatMetricPeriodLabel('month')).toBe('Este mes');
     expect(formatMetricPeriodLabel('last_month')).toBe('Mes pasado');
     expect(formatMetricPeriodLabel('all')).toBe('Histórico');
@@ -394,7 +397,9 @@ describe('Unified Metrics Engine (src/lib/metrics/)', () => {
     expect(items[4]?.primaryHref).toBe('/admin/whatsapp?tab=mensajes&filter=unread');
     expect(items[5]?.primaryHref).toBe('/admin/whatsapp?tab=recordatorios&filter=failed');
     expect(items[6]?.primaryHref).toBe('/admin/whatsapp?tab=mensajes&filter=failed');
-    expect(items[7]?.primaryHref).toBe('/admin/inventario?filter=low_stock&itemId=inv-low');
+    expect(items[7]?.primaryHref).toBe(
+      '/admin/servicios?tab=productos&filter=low_stock&itemId=inv-low',
+    );
 
     expect(
       selectWhatsAppAttentionCounts({

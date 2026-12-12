@@ -81,9 +81,33 @@ describe('admin-links: every contextual link is read back by its destination mod
     expect(parseWhatsAppParams(queryOf(whatsappHref(params)))).toEqual(params);
   });
 
-  it('Horarios keeps staff, tab, date and service for the "why no slot" diagnostic', () => {
-    const params = { staff: 'staff-tere', tab: 'diagnostico', date: '2026-12-02', serviceId: 'srv-rubber' } as const;
-    expect(parseHorariosParams(queryOf(horariosHref(params)))).toEqual(params);
+  it('Horarios routes diagnostic to Agenda modal and shifts/breaks to Equipo', () => {
+    const diagHref = horariosHref({
+      staff: 'staff-tere',
+      tab: 'diagnostico',
+      date: '2026-12-02',
+      serviceId: 'srv-rubber',
+    });
+    expect(parseAgendaParams(queryOf(diagHref))).toEqual({
+      diagnostico: true,
+      staff: 'staff-tere',
+      date: '2026-12-02',
+      serviceId: 'srv-rubber',
+    });
+    const breaksHref = horariosHref({ staff: 'staff-tere', tab: 'bloqueos' });
+    expect(parseEquipoParams(queryOf(breaksHref))).toEqual({
+      tab: 'horarios',
+      staffId: 'staff-tere',
+      sub: 'descansos',
+    });
+    expect(
+      parseHorariosParams('staff=staff-tere&tab=diagnostico&date=2026-12-02&serviceId=srv-rubber'),
+    ).toEqual({
+      staff: 'staff-tere',
+      tab: 'diagnostico',
+      date: '2026-12-02',
+      serviceId: 'srv-rubber',
+    });
   });
 
   it('Servicios, Equipo, Inventario, Fidelización and Ajustes keep their focus params', () => {

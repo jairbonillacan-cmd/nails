@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import {
+  checkPublicEdgeHeaders,
+  checkServiceWorkerPrivacy,
   checkSourceText,
   checkUnusedAdminClasses,
+  checkUnusedPublicClasses,
   FILE_SIZE_BASELINE,
   FILE_SIZE_LIMIT,
 } from './check-guardrails.mjs';
@@ -1115,7 +1118,7 @@ test('admin-form-dialog: raw <Dialog purpose="form"> in admin must go through Fo
   assert.deepEqual(rulesOf('src/app/admin/servicios/page.tsx', braced), ['admin-form-dialog']);
   assert.deepEqual(rulesOf('src/components/admin/equipo/EditThing.tsx', info), []);
   assert.deepEqual(rulesOf('src/components/booking/EditThing.tsx', raw), []);
-  assert.deepEqual(rulesOf('src/components/admin/config/OwnerPinDialog.tsx', raw), []);
+  assert.deepEqual(rulesOf('src/components/admin/ajustes/OwnerPinDialog.tsx', raw), []);
 });
 
 test('no-raw-admin-links: blocks hardcoded /admin/<mod>?... query strings outside src/lib/admin-links.ts and tests, allows /api/admin/? and queryless /admin paths', () => {
@@ -1589,4 +1592,75 @@ test('css-unused-admin-class: flags admin classes no component uses, honoring te
     ['css-unused-admin-class', 2, true],
   ]);
   assert.equal(checkUnusedAdminClasses('src/app/admin/admin.css', '.ad-usedx { gap: 0; }', sources).length, 1);
+});
+
+test('admin-proxy-csrf-guard: enforces /api/admin/:path* matcher and assertSameOriginAdminRequest in src/proxy.ts', () => {
+  const missingCsrf = [
+    'export function proxy() { return null; }',
+    "export const config = { matcher: ['/admin', '/admin/:path*'] };",
+  ].join('\n');
+  const safeProxy = [
+    "import { assertSameOriginAdminRequest } from './lib/http/admin-csrf';",
+    'export function proxy(req: unknown) { return assertSameOriginAdminRequest(req); }',
+    "export const config = { matcher: ['/admin', '/admin/:path*', '/api/admin/:path*'] };",
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/proxy.ts', missingCsrf), ['admin-proxy-csrf-guard']);
+  assert.deepEqual(rulesOf('src/proxy.ts', safeProxy), []);
+});
+
+test('admin-font-no-preload: requires preload: false on admin-only next/font/google calls', () => {
+  const badAdminLayout = [
+    "import { Inter } from 'next/font/google';",
+    "const inter = Inter({ subsets: ['latin'], display: 'swap' });",
+    'export default function AdminLayout() { return inter.variable; }',
+  ].join('\n');
+  const okAdminLayout = [
+    "import { Inter } from 'next/font/google';",
+    "const inter = Inter({ subsets: ['latin'], display: 'swap', preload: false });",
+    'export default function AdminLayout() { return inter.variable; }',
+  ].join('\n');
+
+  assert.deepEqual(rulesOf('src/app/admin/layout.tsx', badAdminLayout), ['admin-font-no-preload']);
+  assert.deepEqual(rulesOf('src/app/admin/layout.tsx', okAdminLayout), []);
+});
+
+test('no-raw-html-interpolation: also guards notifications-email.ts after module split', () => {
+  const badEmail = 'export function html(raw: string) { return `<div>${raw}</div>`; }';
+  const okEmail = 'export function html(safeName: string) { return `<div>${escapeHtml(safeName)}</div>`; }';
+  assert.deepEqual(rulesOf('src/lib/integrations/notifications-email.ts', badEmail), [
+    'no-raw-html-interpolation',
+  ]);
+  assert.deepEqual(rulesOf('src/lib/integrations/notifications-email.ts', okEmail), []);
+});
+
+test('edge-assets-cache-headers & sw-private-routes-never-cached: protect Cloudflare Workers _headers and /sw.js', () => {
+  assert.equal(checkPublicEdgeHeaders('').length, 1);
+  const realHeaders = fs.readFileSync('public/_headers', 'utf-8');
+  assert.deepEqual(checkPublicEdgeHeaders(realHeaders), []);
+
+  const badSw = "function isNeverCachePath(p) { return p.startsWith('/api/'); }";
+  assert.equal(checkServiceWorkerPrivacy(badSw).length, 4);
+  const realSw = fs.readFileSync('public/sw.js', 'utf-8');
+  assert.deepEqual(checkServiceWorkerPrivacy(realSw), []);
+});
+
+test('css-unused-public-class: flags unused lk-/rb-/ck-/pt- classes while honoring dynamic template prefixes', () => {
+  const css = [
+    '.lk-used, .rb-hero { color: black; }',
+    '.ck-orphan, .pt-ghost:focus-visible { gap: 0; }',
+    '.rb-srv-panel-1 { display: block; }',
+  ].join('\n');
+  const sources = [
+    '<VStack className="lk-used rb-hero" />',
+    'const id = `rb-srv-panel-${idx}`;',
+  ];
+  const violations = checkUnusedPublicClasses('src/app/booking.css', css, sources);
+  assert.deepEqual(
+    violations.map((v) => [v.rule, v.line]),
+    [
+      ['css-unused-public-class', 2],
+      ['css-unused-public-class', 2],
+    ],
+  );
 });

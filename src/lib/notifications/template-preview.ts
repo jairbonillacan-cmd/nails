@@ -73,8 +73,9 @@ export function describeWorkflowMoment(
 ): string {
   switch (workflow.triggerEvent) {
     case 'booking_created':
-    case 'booking_confirmed':
       return 'Al apartar su cita';
+    case 'booking_confirmed':
+      return 'Al confirmar su cita';
     case 'booking_rescheduled':
       return 'Cuando cambia de horario';
     case 'booking_canceled':

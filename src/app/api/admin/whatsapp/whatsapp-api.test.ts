@@ -59,7 +59,7 @@ function makeCookieForRole(role: 'owner' | 'admin' | 'specialist'): string {
     admin: { id: 'adm-recepcion', email: 'recepcion@nails.studio', role: 'admin' as const },
     specialist: {
       id: 'adm-camila',
-      email: 'camila@nails.studio',
+      email: 'tere@laikonanails.mx',
       role: 'specialist' as const,
     },
   };

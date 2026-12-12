@@ -94,6 +94,8 @@ export const EnvSchema = z.object({
   R2_BUCKET_NAME: optionalString,
   R2_PUBLIC_BASE_URL: optionalUrl,
   RETENTION_NOTICE_EMAIL: optionalEmail,
+  OPS_ALERT_EMAIL: optionalEmail,
+  OPS_ALERT_WEBHOOK_URL: optionalUrl,
   ADMIN_SESSION_SECRET: optionalString,
   CLIENT_SESSION_SECRET: optionalString,
   CRON_SECRET: optionalString,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCheckoutReceiptWhatsAppUrl } from './receipt';
+import { buildCheckoutReceiptText, buildCheckoutReceiptWhatsAppUrl } from './receipt';
 
 const BASE_SETTINGS = {
   name: 'LAIKONA NAILS',
@@ -89,5 +89,20 @@ describe('buildCheckoutReceiptWhatsAppUrl', () => {
       paidCents: 35000,
     });
     expect(url).toBeNull();
+  });
+
+  it('includes remaining package sessions and public manage/review URL in plain receipt text without PII', () => {
+    const text = buildCheckoutReceiptText({
+      settings: BASE_SETTINGS,
+      booking: BASE_BOOKING,
+      paidCents: 0,
+      redeemedPackageName: 'Paquete 4 Rubber',
+      packageRemainingSessions: 2,
+      manageUrl: 'https://laikona.devand.net/cita/demo-token-sofia-1042',
+    });
+    expect(text).toContain('Paquete aplicado: Paquete 4 Rubber (-1 sesión · te quedan 2 sesiones)');
+    expect(text).toContain('Tu resumen y reseña: https://laikona.devand.net/cita/demo-token-sofia-1042');
+    expect(text).not.toContain('522224123987');
+    expect(text).not.toContain('Ramírez');
   });
 });

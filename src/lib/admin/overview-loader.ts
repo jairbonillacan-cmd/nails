@@ -1,5 +1,6 @@
-import { ajustesHref } from '@/lib/admin-links';
+import { ajustesHref, equipoHref } from '@/lib/admin-links';
 import type { AdminSession } from '@/lib/auth/admin-session';
+import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { getDateKeyInTimezone } from '@/lib/format';
 import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
@@ -165,7 +166,7 @@ export async function buildAdminOverviewPayload(
     {
       id: 'staff-schedules',
       label: 'Define los horarios fijos de tus profesionales',
-      href: '/admin/disponibilidad',
+      href: equipoHref({ tab: 'horarios' }),
       done: scopedSchedules.some((sc) => sc.rules.length > 0),
     },
   ];
@@ -176,13 +177,16 @@ export async function buildAdminOverviewPayload(
     steps: checklistSteps,
   };
 
+  const inactiveThresholdDays = normalizeTouchUpDays(
+    data.settings.landingContent?.touchUpDays,
+  );
   let returningClientsCount = 0;
   const inactiveClientsUnsorted = [];
   for (const [clientId, stat] of clientVisitStats.entries()) {
     if (stat.totalVisits >= 2) returningClientsCount += 1;
     if (stat.lastPastVisitMs !== null && !stat.hasUpcoming) {
       const daysSinceLastVisit = Math.floor((nowMs - stat.lastPastVisitMs) / 86_400_000);
-      if (daysSinceLastVisit >= 30) {
+      if (daysSinceLastVisit >= inactiveThresholdDays) {
         const client = scopedClientsById.get(clientId);
         if (client) {
           inactiveClientsUnsorted.push({
@@ -256,6 +260,24 @@ export async function buildAdminOverviewPayload(
       }
     : baseSettings;
 
+  let notificationSentCount = 0;
+  let notificationFailedCount = 0;
+  let notificationPendingCount = 0;
+  let speiRescueSentCount = 0;
+  for (const item of scopedNotifications) {
+    if (item.status === 'sent') {
+      notificationSentCount += 1;
+      const text = `${item.subject} ${item.previewText}`.toLowerCase();
+      if (text.includes('vence en') || text.includes('comprobante de anticipo')) {
+        speiRescueSentCount += 1;
+      }
+    } else if (item.status === 'failed') {
+      notificationFailedCount += 1;
+    } else if (item.status === 'pending') {
+      notificationPendingCount += 1;
+    }
+  }
+
   return {
     session,
     integration,
@@ -309,6 +331,12 @@ export async function buildAdminOverviewPayload(
     cashEntries,
     whatsappUsage: data.whatsappUsage,
     whatsappTemplates: data.whatsappTemplates,
+    notificationDeliverySummary: {
+      sentCount: notificationSentCount,
+      failedCount: notificationFailedCount,
+      pendingCount: notificationPendingCount,
+      speiRescueSentCount,
+    },
     ...(data.whatsappInboxSummary
       ? { whatsappInboxSummary: data.whatsappInboxSummary }
       : {}),

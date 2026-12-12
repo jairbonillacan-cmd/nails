@@ -33,5 +33,8 @@ describe('template preview', () => {
     expect(describeWorkflowMoment({ triggerEvent: 'booking_created', offsetMinutes: 0, name: '' })).toBe(
       'Al apartar su cita',
     );
+    expect(describeWorkflowMoment({ triggerEvent: 'booking_confirmed', offsetMinutes: 0, name: '' })).toBe(
+      'Al confirmar su cita',
+    );
   });
 });

@@ -168,9 +168,17 @@ BEGIN
   );
   IF jsonb_array_length(v_admin_owner->'services') < 1
      OR jsonb_array_length(v_admin_spec->'reviews') < 1
+     OR (v_admin_owner->'settings' ? 'owner_pin_hash')
+     OR coalesce((v_admin_owner->'settings'->>'has_owner_pin')::boolean, false) IS NOT TRUE
+     OR (v_admin_spec->'settings' ? 'owner_pin_hash')
      OR (v_admin_spec_null->'settings' ? 'owner_pin_hash') THEN
-    RAISE EXCEPTION 'get_admin_overview_bundle falló comprobación owner/specialist';
+    RAISE EXCEPTION 'get_admin_overview_bundle falló comprobación owner/specialist o filtró owner_pin_hash';
   END IF;
+  INSERT INTO public.audit_logs (actor_id, actor_email, actor_role, action, entity_type, entity_id, metadata)
+  VALUES
+    ('bbbbbbbb-0000-4000-8000-000000000001', 'owner.dbtest@example.test', 'owner', 'admin_login', 'session', 'test-1', '{}'::jsonb),
+    ('bbbbbbbb-0000-4000-8000-000000000001', 'owner.dbtest@example.test', 'owner', 'owner_pin_updated', 'settings', 'default', '{}'::jsonb),
+    ('bbbbbbbb-0000-4000-8000-000000000001', 'owner.dbtest@example.test', 'owner', 'client_arco_exported', 'client', 'cli-1', '{}'::jsonb);
 
   v_range := public.get_admin_bookings_range_bundle(
     'owner', NULL, NULL, '2026-06-01', '2030-03-31', true

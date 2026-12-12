@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { buildAdminLoginHref } from './lib/admin-return-path';
+import { assertSameOriginAdminRequest } from './lib/http/admin-csrf';
 
 const ADMIN_SESSION_COOKIE = 'nails_admin_session';
 const SIGNED_TOKEN_SHAPE_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -32,8 +33,16 @@ function isSupabaseRuntimeConfigured(): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname === '/admin/login' || pathname.startsWith('/admin/login/')) {
+  if (pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
+    const csrfRejection = assertSameOriginAdminRequest(request);
+    if (csrfRejection) return csrfRejection;
     return NextResponse.next();
+  }
+
+  if (pathname === '/admin/login' || pathname.startsWith('/admin/login/')) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-nails-admin-login', '1');
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   if (pathname !== '/admin' && !pathname.startsWith('/admin/')) {
@@ -51,12 +60,19 @@ export function proxy(request: NextRequest) {
     );
     redirectResponse.headers.set('Cache-Control', 'private, no-store');
     redirectResponse.headers.set('Vary', 'Cookie');
+    redirectResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return redirectResponse;
+  }
+
+  if (request.headers.has('x-nails-admin-login')) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete('x-nails-admin-login');
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*'],
+  matcher: ['/admin', '/admin/:path*', '/api/admin/:path*'],
 };

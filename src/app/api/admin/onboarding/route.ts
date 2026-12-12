@@ -14,6 +14,7 @@ import { toAdminSettingsDTO } from '@/lib/public-dto';
 import {
   getRepository,
   PolicyError,
+  recordAuditEvent,
   saveOnboardingSetup,
 } from '@/lib/repositories/db';
 
@@ -76,6 +77,18 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = OnboardingPostSchema.parse(rawBody);
     const result = await saveOnboardingSetup(parsed);
+    await recordAuditEvent({
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        fullName: session.user.fullName,
+      },
+      action: 'settings_updated',
+      entityType: 'onboarding',
+      entityId: 'default',
+      metadata: { completed: Boolean(parsed.onboardingCompleted) },
+    }).catch(() => {});
     invalidatePublicEdgeCache('all');
     return NextResponse.json(
       {

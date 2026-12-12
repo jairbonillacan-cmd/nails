@@ -116,6 +116,25 @@ describe('createBookingAvailabilityStore', () => {
     expect(store.size()).toBe(1);
   });
 
+  it('serves SSR-seeded availability immediately without triggering a network fetch', async () => {
+    const fetcher = vi.fn<AvailabilityWindowFetcher>();
+    const store = createBookingAvailabilityStore({
+      fetcher,
+      now: () => 5_000_000,
+      freshTtlMs: DEFAULT_AVAILABILITY_TTL_MS,
+    });
+    const seededDays = makeDays('2026-11-26');
+    store.seed(SOFTGEL_NOV, seededDays);
+
+    const peeked = store.peek(SOFTGEL_NOV);
+    expect(peeked?.days).toEqual(seededDays);
+    expect(peeked?.isStale).toBe(false);
+
+    const loaded = await store.load(SOFTGEL_NOV);
+    expect(loaded).toEqual(seededDays);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('marks entries stale after TTL and serves stale-while-revalidate seamlessly', async () => {
     let clock = 2_000_000;
     const initialDays = makeDays('2026-11-26', 2);

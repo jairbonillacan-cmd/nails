@@ -6,6 +6,7 @@ import {
   verifyMetaWebhookSignatureAsync,
 } from '@/lib/integrations/whatsapp-booking';
 import { processWhatsAppWebhookPayload } from '@/lib/integrations/whatsapp-processor';
+import { reportOperationalFailure } from '@/lib/integrations/ops-alerts';
 import { logWarn } from '@/lib/logger';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
 
@@ -118,30 +119,43 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const summary = await processWhatsAppWebhookPayload(rawJson, {
-    source: 'webhook',
-  });
+  try {
+    const summary = await processWhatsAppWebhookPayload(rawJson, {
+      source: 'webhook',
+    });
 
-  if (!summary.parsed) {
+    if (!summary.parsed) {
+      return NextResponse.json(
+        { received: true, parsed: false },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+
     return NextResponse.json(
-      { received: true, parsed: false },
+      {
+        received: true,
+        ...(summary.flowResult ? { result: summary.flowResult } : {}),
+        processed: {
+          messages: summary.processedMessages,
+          statuses: summary.processedStatuses,
+          echoes: summary.processedEchoes,
+          duplicates: summary.duplicatesSkipped,
+          usageIncremented: summary.usageIncremented,
+          attendanceConfirmed: summary.attendanceConfirmed,
+        },
+      },
       { headers: NO_STORE_HEADERS },
     );
+  } catch (err) {
+    await reportOperationalFailure({
+      source: 'webhook:whatsapp',
+      summary: 'Error interno procesando evento entrante de WhatsApp Cloud API.',
+      httpStatus: 500,
+      error: err,
+    });
+    return NextResponse.json(
+      { error: 'Error interno procesando webhook de WhatsApp' },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
   }
-
-  return NextResponse.json(
-    {
-      received: true,
-      ...(summary.flowResult ? { result: summary.flowResult } : {}),
-      processed: {
-        messages: summary.processedMessages,
-        statuses: summary.processedStatuses,
-        echoes: summary.processedEchoes,
-        duplicates: summary.duplicatesSkipped,
-        usageIncremented: summary.usageIncremented,
-        attendanceConfirmed: summary.attendanceConfirmed,
-      },
-    },
-    { headers: NO_STORE_HEADERS },
-  );
 }

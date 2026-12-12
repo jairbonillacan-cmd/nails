@@ -161,6 +161,7 @@ const privateManageHeaders = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'Cache-Control', value: 'private, no-store' },
   { key: 'Vary', value: 'Cookie' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 
 const publicEdgeCacheHeaders = [
@@ -199,6 +200,7 @@ const nextConfig: NextConfig = {
       { source: '/admin/agenda', destination: '/admin/citas', permanent: false },
       { source: '/admin/horarios', destination: '/admin/disponibilidad', permanent: false },
       { source: '/admin/clientes', destination: '/admin/clientas', permanent: false },
+      { source: '/landing/sets/:file', destination: '/landing/fotos-v2/:file', permanent: true },
     ];
   },
   async headers() {
@@ -264,6 +266,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Cache-Control', value: 'private, no-store' },
           { key: 'Vary', value: 'Cookie' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
       {

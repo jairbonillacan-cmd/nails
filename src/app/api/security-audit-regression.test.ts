@@ -348,7 +348,9 @@ describe('Phase 1 Security Audit Regressions (SEC-01..SEC-15)', () => {
     const swSource = fs.readFileSync(path.resolve(process.cwd(), 'public/sw.js'), 'utf8');
     expect(swSource).toContain('isCacheControlPrivateOrNoStore');
     expect(swSource).toContain('no-store');
-    expect(swSource).not.toContain("'/mis-citas'");
+    const cacheableNavMatch = /const\s+CACHEABLE_NAV_PREFIXES\s*=\s*\[([\s\S]*?)\];/.exec(swSource);
+    expect(cacheableNavMatch?.[1] ?? '').not.toContain('/mis-citas');
+    expect(swSource).toContain("pathname === '/mis-citas'");
     expect(swSource).toContain("'/brand/laikona-app-192.png'");
     expect(swSource).not.toContain('/icons/icon-192.png');
     expect(swSource).toContain('href=""');

@@ -133,13 +133,30 @@ describe('Typed Admin Deep Links (src/lib/admin-links.ts)', () => {
     };
     expect(parseWhatsAppParams(whatsappHref(waInput))).toEqual(waInput);
 
-    const horariosInput: HorariosLinkParams = {
+    const horariosDiagInput: HorariosLinkParams = {
       staff: 'staff-karla',
       tab: 'diagnostico',
       date: '2026-11-28',
       serviceId: 'srv-rubber',
     };
-    expect(parseHorariosParams(horariosHref(horariosInput))).toEqual(horariosInput);
+    const diagHref = horariosHref(horariosDiagInput);
+    expect(diagHref).toBe(
+      '/admin/citas?date=2026-11-28&staff=staff-karla&serviceId=srv-rubber&diagnostico=1',
+    );
+    expect(parseAgendaParams(diagHref)).toEqual({
+      date: '2026-11-28',
+      staff: 'staff-karla',
+      serviceId: 'srv-rubber',
+      diagnostico: true,
+    });
+    expect(horariosHref({ staff: 'staff-karla', tab: 'bloqueos' })).toBe(
+      '/admin/equipo?staffId=staff-karla&tab=horarios&sub=descansos',
+    );
+    expect(
+      parseHorariosParams(
+        '/admin/disponibilidad?staff=staff-karla&tab=diagnostico&date=2026-11-28&serviceId=srv-rubber',
+      ),
+    ).toEqual(horariosDiagInput);
 
     const serviciosInput: ServiciosLinkParams = {
       id: 'srv-rubber',
@@ -191,15 +208,27 @@ describe('Typed Admin Deep Links (src/lib/admin-links.ts)', () => {
     expect(parseMarcaParams(marcaHref(marcaInput))).toEqual(marcaInput);
 
     const integracionesInput: IntegracionesLinkParams = {
-      tab: 'calendario',
       focus: 'google',
       section: 'resenas',
       google: 'connected',
       hash: 'analytics-heading',
     };
     const intHref = integracionesHref(integracionesInput);
-    expect(intHref.endsWith('#analytics-heading')).toBe(true);
-    expect(parseIntegracionesParams(intHref)).toEqual(integracionesInput);
+    expect(intHref).toBe(
+      '/admin/ajustes?tab=conexiones&focus=google&section=resenas&google=connected#analytics-heading',
+    );
+    expect(parseAjustesParams(intHref)).toEqual({
+      tab: 'conexiones',
+      ...integracionesInput,
+    });
+    expect(
+      parseIntegracionesParams(
+        '/admin/integraciones?tab=calendario&focus=google&section=resenas&google=connected#analytics-heading',
+      ),
+    ).toEqual({
+      tab: 'calendario',
+      ...integracionesInput,
+    });
 
     const onboardingInput: OnboardingLinkParams = { step: '3' };
     expect(parseOnboardingParams(onboardingHref(onboardingInput))).toEqual(onboardingInput);
@@ -241,8 +270,25 @@ describe('Typed Admin Deep Links (src/lib/admin-links.ts)', () => {
 
   it('drops invalid enum/date values safely and composes absolute base URLs cleanly', () => {
     expect(
-      parseAgendaParams('/admin/citas?view=invalid&date=not-a-date&status=bogus&tab=nope'),
+      parseAgendaParams('/admin/citas?view=invalid&date=not-a-date&status=bogus&tab=nope&recurrenceWeeks=9&recurrenceCount=99'),
     ).toEqual({});
+    expect(
+      parseAgendaParams(
+        agendaHref({
+          new: true,
+          recurring: true,
+          recurrenceWeeks: 3,
+          recurrenceCount: 3,
+          staffId: 'staff-karla',
+        }),
+      ),
+    ).toEqual({
+      new: true,
+      recurring: true,
+      recurrenceWeeks: 3,
+      recurrenceCount: 3,
+      staffId: 'staff-karla',
+    });
     expect(parseCajaParams('/admin/caja?tab=unknown&period=365d&method=crypto')).toEqual({});
     expect(parseReportesParams('/admin/reportes?period=365d')).toEqual({});
     expect(parseFidelizacionParams('/admin/fidelizacion?tab=unknown')).toEqual({});

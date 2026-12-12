@@ -147,4 +147,10 @@ export interface AdminOverviewPayload {
   whatsappUsage?: WhatsAppMonthlyUsageSummary;
   whatsappTemplates?: WhatsAppTemplateConfig[];
   whatsappInboxSummary?: WhatsAppInboxSummaryDTO;
+  notificationDeliverySummary?: {
+    sentCount: number;
+    failedCount: number;
+    pendingCount: number;
+    speiRescueSentCount: number;
+  };
 }

@@ -3,15 +3,20 @@ import path from 'node:path';
 
 import { createInitialDemoDatabase } from '../demo-seed';
 import { DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD } from '../booking/no-show-policy';
+import { generateId } from '../clock';
 import {
   logError,
   logWarn,
 } from '../logger';
 import { parseDemoDatabase } from './schema';
-import type { OutboxEventRecord } from './port';
+import { PolicyError, type OutboxEventRecord } from './port';
 import type {
+  AdminRole,
+  AuditAction,
   AuditLogEntry,
+  Booking,
   BookingPayment,
+  BookingWithRelations,
   CampaignDispatchLog,
   PushSubscriptionRecord,
   ClientPackage,
@@ -20,11 +25,14 @@ import type {
   DemoDatabase,
   LoyaltyProgram,
   LoyaltyStamp,
+  MediaAssetFolder,
   MediaAssetRecord,
   PaymentSplit,
   RecurringBlock,
   SalonSettings,
+  Service,
   ServicePackage,
+  StaffMember,
   WebhookEventRecord,
   WhatsAppMessage,
   WhatsAppMonthlyUsage,
@@ -261,4 +269,165 @@ export function ensurePhase3Collections(db: DemoDatabase): Phase3Collections {
     webhookEvents: db.webhookEvents,
     pushSubscriptions: db.pushSubscriptions,
   };
+}
+
+export interface AuditActor {
+  id: string;
+  email: string;
+  role: AdminRole;
+  fullName?: string;
+}
+
+export function hydrateBooking(
+  db: Readonly<DemoDatabase>,
+  booking: Booking,
+): BookingWithRelations {
+  const service: Service = db.services.find((s) => s.id === booking.serviceId) ??
+    db.services[0] ?? {
+      id: booking.serviceId,
+      categoryId: null,
+      name: 'Servicio',
+      slug: 'servicio',
+      description: '',
+      durationMinutes: booking.totalDurationMinutes,
+      priceCents: booking.subtotalCents,
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
+      requiresConfirmation: false,
+      depositRequired: false,
+      depositAmountCents: booking.depositAmountCents,
+      allowInspoPhoto: false,
+      isActive: true,
+      isFeatured: false,
+      displayOrder: 0,
+      imageUrl: null,
+    };
+  const staff: StaffMember = db.staff.find((s) => s.id === booking.staffId) ??
+    db.staff[0] ?? {
+      id: booking.staffId,
+      name: 'Profesional',
+      roleTitle: 'Nail Artist',
+      bio: '',
+      avatarUrl: null,
+      bookingSlug: 'especialista',
+      commissionPercent: db.settings.defaultCommissionPercent,
+      isActive: true,
+      displayOrder: 0,
+      serviceIds: [],
+    };
+  const client =
+    db.clients.find((c) => c.id === booking.clientId) ?? {
+      id: booking.clientId,
+      fullName: 'Clienta',
+      phoneE164: '',
+      email: null,
+      birthday: null,
+      notes: '',
+      noShowCount: 0,
+      createdAt: booking.createdAt,
+      updatedAt: booking.updatedAt,
+    };
+  const review = db.reviews.find((r) => r.bookingId === booking.id) ?? null;
+  return { ...booking, service, staff, client, review };
+}
+
+export function normalizeMediaStoragePath(raw: string): string {
+  const withoutQuery = raw.trim().split(/[?#]/)[0] ?? '';
+  return withoutQuery.replace(/^\/+/, '').replace(/^api\/media\/+/, '');
+}
+
+export function inferMediaFolder(storagePath: string): MediaAssetFolder | null {
+  if (storagePath.startsWith('proofs/')) return 'proofs';
+  if (storagePath.startsWith('inspo/')) return 'inspo';
+  if (storagePath.startsWith('gallery/')) return 'gallery';
+  return null;
+}
+
+function inferContentTypeFromPath(storagePath: string): string {
+  const lower = storagePath.toLowerCase();
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/png';
+}
+
+export function linkMediaAssetToBookingInLock(
+  db: DemoDatabase,
+  mediaUrl: string | null | undefined,
+  folder: 'inspo' | 'proofs',
+  bookingId: string,
+  clientId: string,
+  nowIso: string,
+): void {
+  if (!mediaUrl) return;
+  const trimmed = mediaUrl.trim();
+  if (
+    !trimmed.startsWith('/api/media/') &&
+    !trimmed.startsWith('proofs/') &&
+    !trimmed.startsWith('inspo/')
+  ) {
+    return;
+  }
+  const storagePath = normalizeMediaStoragePath(trimmed);
+  if (!storagePath || !inferMediaFolder(storagePath)) return;
+  const cols = ensurePhase3Collections(db);
+  const existing = cols.mediaAssets.find((a) => a.storagePath === storagePath);
+  if (existing) {
+    if (existing.bookingId && existing.bookingId !== bookingId) {
+      throw new PolicyError(
+        'INVALID_MEDIA_URL',
+        'Este archivo ya pertenece a otra cita. Sube una imagen nueva.',
+      );
+    }
+    if (existing.clientId && existing.clientId !== clientId) {
+      throw new PolicyError(
+        'INVALID_MEDIA_URL',
+        'Este archivo pertenece a otra clienta. Sube una imagen nueva.',
+      );
+    }
+    existing.bookingId = bookingId;
+    existing.clientId = clientId;
+    return;
+  }
+  cols.mediaAssets.push({
+    id: generateId('med'),
+    storagePath,
+    folder,
+    bookingId,
+    clientId,
+    contentType: inferContentTypeFromPath(storagePath),
+    sizeBytes: 0,
+    createdAt: nowIso,
+    retentionWarned30dAt: null,
+    retentionWarned7dAt: null,
+    purgedAt: null,
+  });
+}
+
+export function appendAuditLog(
+  db: DemoDatabase,
+  params: {
+    actor: AuditActor;
+    action: AuditAction;
+    entityType: string;
+    entityId: string;
+    metadata?: Record<string, string | number | boolean | null>;
+  },
+): AuditLogEntry {
+  const cols = ensurePhase3Collections(db);
+  const entry: AuditLogEntry = {
+    id: generateId('aud'),
+    actorId: params.actor.id,
+    actorEmail: params.actor.email,
+    actorRole: params.actor.role,
+    action: params.action,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    metadata: params.metadata ?? {},
+    createdAt: new Date().toISOString(),
+  };
+  cols.auditLogs.unshift(entry);
+  if (cols.auditLogs.length > 500) {
+    cols.auditLogs.length = 500;
+  }
+  return entry;
 }

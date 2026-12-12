@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(payload, { headers: ADMIN_PRIVATE_HEADERS });
   }
 
-  if (!roleCanAccess(role, 'integrations') && !roleCanAccess(role, 'whatsapp')) {
+  if (!roleCanAccess(role, 'integrations')) {
     return NextResponse.json(
       { error: ADMIN_ERROR_MESSAGES.forbidden },
       { status: 403, headers: ADMIN_PRIVATE_HEADERS },

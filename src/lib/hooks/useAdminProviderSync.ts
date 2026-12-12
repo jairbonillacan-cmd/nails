@@ -8,6 +8,7 @@ interface UseAdminProviderSyncParams {
   initialData: AdminOverviewPayload | null;
   currentData: AdminOverviewPayload | null;
   onHydrateInitial: (next: AdminOverviewPayload) => void;
+  onClearSession?: () => void;
   onSyncSettings: (settings: SalonSettings) => void;
 }
 
@@ -15,17 +16,30 @@ export function useAdminProviderSync({
   initialData,
   currentData,
   onHydrateInitial,
+  onClearSession,
   onSyncSettings,
 }: UseAdminProviderSyncParams): void {
   const lastInitialRef = useRef<AdminOverviewPayload | null>(initialData);
   const lastSyncedSettingsRef = useRef<SalonSettings | null>(null);
 
   useEffect(() => {
-    if (initialData && initialData !== lastInitialRef.current) {
+    if (initialData !== lastInitialRef.current) {
       lastInitialRef.current = initialData;
+      if (initialData) {
+        onHydrateInitial(initialData);
+      } else if (currentData) {
+        onClearSession?.();
+      }
+      return;
+    }
+    if (
+      initialData &&
+      currentData &&
+      initialData.session.user.id !== currentData.session.user.id
+    ) {
       onHydrateInitial(initialData);
     }
-  }, [initialData, onHydrateInitial]);
+  }, [initialData, currentData, onHydrateInitial, onClearSession]);
 
   useEffect(() => {
     const nextSettings = currentData?.settings ?? null;

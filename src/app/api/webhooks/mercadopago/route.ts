@@ -3,6 +3,7 @@ import {
   fetchMercadoPagoPayment,
   verifyMercadoPagoWebhookSignature,
 } from '@/lib/integrations/payments';
+import { reportOperationalFailure } from '@/lib/integrations/ops-alerts';
 import { logError, logWarn } from '@/lib/logger';
 import {
   claimWebhookEventIdempotent,
@@ -79,107 +80,126 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const alreadyPaid = await getRepository().findApprovedBookingPayment(
-    'mercadopago',
-    dataId,
-  );
-  if (alreadyPaid) {
-    return NextResponse.json(
-      {
-        ok: true,
-        idempotent: true,
-        bookingId: alreadyPaid.bookingId,
-      },
-      { headers: NO_STORE_HEADERS },
-    );
-  }
-
-  const payment = await fetchMercadoPagoPayment({ paymentId: dataId });
-  if (!payment) {
-    logError('webhook_mercadopago_payment_lookup_failed', { dataId, requestId });
-    return NextResponse.json(
-      { error: 'No se pudo verificar el estado del pago con Mercado Pago' },
-      { status: 502, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  if (requestId) {
-    const claimed = await claimWebhookEventIdempotent(
+  try {
+    const alreadyPaid = await getRepository().findApprovedBookingPayment(
       'mercadopago',
-      `${requestId}:${dataId}:${payment.status}`,
+      dataId,
     );
-    if (!claimed && payment.status !== 'approved') {
+    if (alreadyPaid) {
       return NextResponse.json(
         {
           ok: true,
           idempotent: true,
+          bookingId: alreadyPaid.bookingId,
+        },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+
+    const payment = await fetchMercadoPagoPayment({ paymentId: dataId });
+    if (!payment) {
+      await reportOperationalFailure({
+        source: 'webhook:mercadopago',
+        summary: 'No se pudo consultar el pago en Mercado Pago al recibir webhook.',
+        httpStatus: 502,
+        details: { dataId, requestId },
+      });
+      return NextResponse.json(
+        { error: 'No se pudo verificar el estado del pago con Mercado Pago' },
+        { status: 502, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    if (requestId) {
+      const claimed = await claimWebhookEventIdempotent(
+        'mercadopago',
+        `${requestId}:${dataId}:${payment.status}`,
+      );
+      if (!claimed && payment.status !== 'approved') {
+        return NextResponse.json(
+          {
+            ok: true,
+            idempotent: true,
+            ignored: true,
+            status: payment.status,
+          },
+          { headers: NO_STORE_HEADERS },
+        );
+      }
+    }
+
+    if (payment.status !== 'approved') {
+      return NextResponse.json(
+        {
+          ok: true,
           ignored: true,
           status: payment.status,
         },
         { headers: NO_STORE_HEADERS },
       );
     }
-  }
 
-  if (payment.status !== 'approved') {
+    if (!payment.externalReference) {
+      return NextResponse.json(
+        {
+          ok: true,
+          ignored: true,
+          reason: 'missing_external_reference',
+        },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+
+    const result = await confirmBookingDepositFromWebhook({
+      provider: 'mercadopago',
+      providerPaymentId: payment.providerPaymentId,
+      bookingReference: payment.externalReference,
+      amountCents: payment.amountCents,
+      currency: payment.currency.trim().toUpperCase(),
+    });
+
+    if (result.status === 'not_found') {
+      return NextResponse.json(
+        {
+          ok: true,
+          ignored: true,
+          reason: 'booking_not_found',
+        },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+
+    if (result.status === 'mismatch' || result.status === 'ignored_terminal') {
+      return NextResponse.json(
+        {
+          ok: true,
+          ignored: true,
+          reason: result.reason,
+          bookingId: result.bookingId,
+        },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+
     return NextResponse.json(
       {
         ok: true,
-        ignored: true,
-        status: payment.status,
-      },
-      { headers: NO_STORE_HEADERS },
-    );
-  }
-
-  if (!payment.externalReference) {
-    return NextResponse.json(
-      {
-        ok: true,
-        ignored: true,
-        reason: 'missing_external_reference',
-      },
-      { headers: NO_STORE_HEADERS },
-    );
-  }
-
-  const result = await confirmBookingDepositFromWebhook({
-    provider: 'mercadopago',
-    providerPaymentId: payment.providerPaymentId,
-    bookingReference: payment.externalReference,
-    amountCents: payment.amountCents,
-    currency: payment.currency.trim().toUpperCase(),
-  });
-
-  if (result.status === 'not_found') {
-    return NextResponse.json(
-      {
-        ok: true,
-        ignored: true,
-        reason: 'booking_not_found',
-      },
-      { headers: NO_STORE_HEADERS },
-    );
-  }
-
-  if (result.status === 'mismatch' || result.status === 'ignored_terminal') {
-    return NextResponse.json(
-      {
-        ok: true,
-        ignored: true,
-        reason: result.reason,
+        idempotent: result.idempotent,
         bookingId: result.bookingId,
       },
       { headers: NO_STORE_HEADERS },
     );
+  } catch (err) {
+    await reportOperationalFailure({
+      source: 'webhook:mercadopago',
+      summary: 'Error interno procesando webhook de Mercado Pago.',
+      httpStatus: 500,
+      error: err,
+      details: { dataId, requestId },
+    });
+    return NextResponse.json(
+      { error: 'Error interno procesando webhook de Mercado Pago' },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
   }
-
-  return NextResponse.json(
-    {
-      ok: true,
-      idempotent: result.idempotent,
-      bookingId: result.bookingId,
-    },
-    { headers: NO_STORE_HEADERS },
-  );
 }

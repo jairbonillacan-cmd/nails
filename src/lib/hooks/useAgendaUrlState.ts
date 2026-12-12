@@ -19,6 +19,7 @@ import { shallowPushUrl, shallowReplaceUrl } from './useShallowUrlSync';
 interface AgendaOneShotParams {
   isNew: boolean;
   block: boolean;
+  diagnostico: boolean;
   bookingId: string | null;
   collectId: string | null;
   clientName: string;
@@ -26,6 +27,9 @@ interface AgendaOneShotParams {
   clientInstagram: string;
   staffId: string;
   serviceId: string;
+  recurring: boolean;
+  recurrenceWeeks?: 2 | 3 | 4;
+  recurrenceCount?: number;
 }
 
 export interface NormalizedAgendaUrlState {
@@ -97,6 +101,7 @@ export function normalizeAgendaUrlState(
   const oneShot: AgendaOneShotParams = {
     isNew: Boolean(params.new),
     block: Boolean(params.block),
+    diagnostico: Boolean(params.diagnostico),
     bookingId: params.bookingId ?? null,
     collectId: params.collect ?? null,
     clientName: params.clientName ?? '',
@@ -104,18 +109,23 @@ export function normalizeAgendaUrlState(
     clientInstagram: params.clientInstagram ?? '',
     staffId: params.staffId ?? '',
     serviceId: params.serviceId ?? '',
+    recurring: Boolean(params.recurring),
+    recurrenceWeeks: params.recurrenceWeeks,
+    recurrenceCount: params.recurrenceCount,
   };
 
   const hasOneShotParams = Boolean(
     oneShot.isNew ||
       oneShot.block ||
+      oneShot.diagnostico ||
       oneShot.bookingId ||
       oneShot.collectId ||
       oneShot.clientName ||
       oneShot.clientPhone ||
       oneShot.clientInstagram ||
       oneShot.staffId ||
-      oneShot.serviceId,
+      oneShot.serviceId ||
+      oneShot.recurring,
   );
 
   return {

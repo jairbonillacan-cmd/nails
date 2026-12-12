@@ -241,6 +241,7 @@ export const BrandPatchSchema = z
     noShowDepositThreshold: z.number().int().min(0).max(10),
     ownerPinEnabled: z.boolean(),
     ownerPin: z.string().trim().min(4).max(6),
+    currentOwnerPin: z.string().trim().max(12),
     clearOwnerPin: z.boolean(),
 
     landingContent: LandingContentPatchSchema,

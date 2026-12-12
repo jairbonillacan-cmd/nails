@@ -51,6 +51,7 @@ export type ReadStoredMediaResult =
   | { status: 400 | 403 | 404 };
 
 interface R2ObjectBodyLike {
+  readonly size?: number;
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -632,6 +633,9 @@ export async function readStoredMedia(
     const obj = await nativeBucket.get(parsed.storagePath);
     if (!obj) {
       return { status: 404 };
+    }
+    if (typeof obj.size === 'number' && obj.size > MAX_MEDIA_BYTES) {
+      return { status: 400 };
     }
     const bytes = Buffer.from(await obj.arrayBuffer());
     const detectedMime = detectImageMimeFromMagicBytes(bytes);

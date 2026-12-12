@@ -44,8 +44,9 @@ import { checkEdgeAwareRateLimit, checkRateLimit, getRequestIp } from '@/lib/sec
 
 async function enforceOwnerPinGate(
   request: NextRequest,
-  sessionUserId: string,
+  session: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>,
   requiredMessage: string,
+  source = 'operations_action',
 ): Promise<NextResponse | null> {
   const settings = await getRepository().getSalonSettings();
   const providedPin = request.headers.get('x-owner-pin') ?? undefined;
@@ -55,7 +56,7 @@ async function enforceOwnerPinGate(
   if (ownerPinGateActive) {
     const actorPinRate = await checkEdgeAwareRateLimit({
       bucket: 'admin:owner-pin',
-      key: sessionUserId,
+      key: session.user.id,
       limit: 10,
       windowMs: 5 * 60_000,
       bindingName: 'OTP_WRITE_LIMITER',
@@ -91,6 +92,20 @@ async function enforceOwnerPinGate(
   const pinCheck = await verifyStoredOwnerPinAsync(providedPin, settings);
   if (pinCheck.required && !pinCheck.valid) {
     const hasAttempt = Boolean(providedPin?.trim());
+    if (hasAttempt) {
+      await recordAuditEvent({
+        actor: {
+          id: session.user.id,
+          email: session.user.email,
+          role: session.user.role,
+          fullName: session.user.fullName,
+        },
+        action: 'owner_pin_failed',
+        entityType: 'settings',
+        entityId: 'owner_pin',
+        metadata: { source },
+      }).catch(() => {});
+    }
     return NextResponse.json(
       {
         code: hasAttempt ? 'OWNER_PIN_INVALID' : 'OWNER_PIN_REQUIRED',
@@ -125,8 +140,9 @@ export async function GET(request: NextRequest) {
 
     const pinBlock = await enforceOwnerPinGate(
       request,
-      session.user.id,
+      session,
       'Descargar el archivo para Excel requiere el PIN de autorización de dueña.',
+      'csv_export',
     );
     if (pinBlock) return pinBlock;
 
@@ -369,12 +385,27 @@ export async function POST(request: NextRequest) {
       }
       const pinBlock = await enforceOwnerPinGate(
         request,
-        session.user.id,
+        session,
         'Reiniciar las clientas y citas requiere el PIN de autorización de dueña.',
+        'reset_client_data',
       );
       if (pinBlock) return pinBlock;
 
       const result = await resetClientOperationalData();
+      await recordAuditEvent({
+        actor: {
+          id: session.user.id,
+          email: session.user.email,
+          role: session.user.role,
+          fullName: session.user.fullName,
+        },
+        action: 'client_data_reset',
+        entityType: 'settings',
+        entityId: 'client_data',
+        metadata: {
+          restoredInventoryCount: result.restoredInventoryCount,
+        },
+      }).catch(() => {});
       logInfo('admin_client_data_reset', {
         actorId: session.user.id,
         restoredInventoryCount: result.restoredInventoryCount,

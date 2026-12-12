@@ -46,6 +46,10 @@ export interface AgendaLinkParams {
   staffId?: string;
   serviceId?: string;
   panel?: 'waitlist';
+  diagnostico?: boolean;
+  recurring?: boolean;
+  recurrenceWeeks?: 2 | 3 | 4;
+  recurrenceCount?: number;
 }
 
 type CajaTabParam =
@@ -101,7 +105,7 @@ export interface WhatsAppLinkParams {
   q?: string;
 }
 
-export type HorariosTabParam = 'horarios' | 'excepciones' | 'bloqueos' | 'diagnostico';
+type HorariosTabParam = 'horarios' | 'excepciones' | 'bloqueos' | 'diagnostico';
 
 export interface HorariosLinkParams {
   staff?: string;
@@ -110,19 +114,23 @@ export interface HorariosLinkParams {
   serviceId?: string;
 }
 
-type ServiciosTabParam = 'servicios' | 'extras' | 'categorias';
+type ServiciosTabParam = 'servicios' | 'extras' | 'categorias' | 'productos';
 
 export interface ServiciosLinkParams {
   id?: string;
   tab?: ServiciosTabParam;
+  filter?: InventarioFilterParam;
+  itemId?: string;
   q?: string;
 }
 
-type EquipoTabParam = 'equipo' | 'accesos';
+export type EquipoTabParam = 'equipo' | 'horarios' | 'accesos';
+export type EquipoSubParam = 'turnos' | 'descansos';
 
 export interface EquipoLinkParams {
   staffId?: string;
   tab?: EquipoTabParam;
+  sub?: EquipoSubParam;
 }
 
 export type InventarioFilterParam = 'all' | 'low_stock' | 'cabin' | 'retail';
@@ -168,11 +176,14 @@ export interface FidelizacionLinkParams {
   q?: string;
 }
 
-export type AjustesTabParam = 'cobro' | 'politicas' | 'seguridad';
+export type AjustesTabParam = 'cobro' | 'politicas' | 'conexiones' | 'seguridad';
 
 export interface AjustesLinkParams {
   tab?: AjustesTabParam;
   focus?: string;
+  section?: string;
+  google?: 'connected' | 'error';
+  hash?: string;
 }
 
 function hasGetMethod(value: unknown): value is AdminSearchParamsLike {
@@ -291,6 +302,23 @@ export function agendaHref(params?: AgendaLinkParams): string {
     const serviceId = cleanString(params.serviceId);
     if (serviceId) qs.set('serviceId', serviceId);
     if (params.panel) qs.set('panel', params.panel);
+    if (params.diagnostico) qs.set('diagnostico', '1');
+    if (params.recurring) qs.set('recurring', '1');
+    if (
+      params.recurrenceWeeks === 2 ||
+      params.recurrenceWeeks === 3 ||
+      params.recurrenceWeeks === 4
+    ) {
+      qs.set('recurrenceWeeks', String(params.recurrenceWeeks));
+    }
+    if (
+      typeof params.recurrenceCount === 'number' &&
+      Number.isInteger(params.recurrenceCount) &&
+      params.recurrenceCount >= 2 &&
+      params.recurrenceCount <= 6
+    ) {
+      qs.set('recurrenceCount', String(params.recurrenceCount));
+    }
   }
   return buildHref('/admin/citas', qs);
 }
@@ -336,6 +364,22 @@ export function parseAgendaParams(input: AdminSearchParamsInput): AgendaLinkPara
   if (serviceId) out.serviceId = serviceId;
   const panel = cleanString(reader.get('panel'));
   if (panel === 'waitlist') out.panel = 'waitlist';
+  const rawDiagnostico = cleanString(reader.get('diagnostico'));
+  if (rawDiagnostico === '1' || rawDiagnostico === 'true') out.diagnostico = true;
+  const rawRecurring = cleanString(reader.get('recurring'));
+  if (rawRecurring === '1' || rawRecurring === 'true') out.recurring = true;
+  const rawRecurrenceWeeks = cleanString(reader.get('recurrenceWeeks'));
+  if (rawRecurrenceWeeks === '2' || rawRecurrenceWeeks === '3' || rawRecurrenceWeeks === '4') {
+    out.recurrenceWeeks = Number(rawRecurrenceWeeks) as 2 | 3 | 4;
+  }
+  const rawRecurrenceCount = Number(cleanString(reader.get('recurrenceCount')));
+  if (
+    Number.isInteger(rawRecurrenceCount) &&
+    rawRecurrenceCount >= 2 &&
+    rawRecurrenceCount <= 6
+  ) {
+    out.recurrenceCount = rawRecurrenceCount;
+  }
   return out;
 }
 
@@ -516,17 +560,23 @@ const HORARIOS_TABS = new Set<HorariosTabParam>([
 ]);
 
 export function horariosHref(params?: HorariosLinkParams): string {
-  const qs = new URLSearchParams();
-  if (params) {
-    const staff = cleanString(params.staff);
-    if (staff) qs.set('staff', staff);
-    if (params.tab) qs.set('tab', params.tab);
-    const date = cleanString(params.date);
-    if (date && isMetricDateKey(date)) qs.set('date', date);
-    const serviceId = cleanString(params.serviceId);
-    if (serviceId) qs.set('serviceId', serviceId);
+  if (params?.tab === 'diagnostico') {
+    return agendaHref({
+      diagnostico: true,
+      staff: params.staff,
+      date: params.date,
+      serviceId: params.serviceId,
+    });
   }
-  return buildHref('/admin/disponibilidad', qs);
+  const sub: EquipoSubParam | undefined =
+    params?.tab === 'bloqueos' || params?.tab === 'excepciones'
+      ? 'descansos'
+      : undefined;
+  return equipoHref({
+    tab: 'horarios',
+    staffId: params?.staff,
+    ...(sub ? { sub } : {}),
+  });
 }
 
 export function parseHorariosParams(input: AdminSearchParamsInput): HorariosLinkParams {
@@ -543,7 +593,24 @@ export function parseHorariosParams(input: AdminSearchParamsInput): HorariosLink
   return out;
 }
 
-const SERVICIOS_TABS = new Set<ServiciosTabParam>(['servicios', 'extras', 'categorias']);
+function normalizeServiciosTab(
+  raw: string | null | undefined,
+): ServiciosTabParam | undefined {
+  const cleaned = cleanString(raw)?.toLowerCase();
+  if (!cleaned) return undefined;
+  if (cleaned === 'servicios' || cleaned === 'services') return 'servicios';
+  if (cleaned === 'extras' || cleaned === 'addons') return 'extras';
+  if (cleaned === 'categorias' || cleaned === 'categories') return 'categorias';
+  if (
+    cleaned === 'productos' ||
+    cleaned === 'inventario' ||
+    cleaned === 'inventory' ||
+    cleaned === 'insumos'
+  ) {
+    return 'productos';
+  }
+  return undefined;
+}
 
 export function serviciosHref(params?: ServiciosLinkParams): string {
   const qs = new URLSearchParams();
@@ -551,6 +618,9 @@ export function serviciosHref(params?: ServiciosLinkParams): string {
     const id = cleanString(params.id);
     if (id) qs.set('id', id);
     if (params.tab) qs.set('tab', params.tab);
+    if (params.filter) qs.set('filter', params.filter);
+    const itemId = cleanString(params.itemId);
+    if (itemId) qs.set('itemId', itemId);
     const q = cleanString(params.q);
     if (q) qs.set('q', q);
   }
@@ -562,14 +632,53 @@ export function parseServiciosParams(input: AdminSearchParamsInput): ServiciosLi
   const out: ServiciosLinkParams = {};
   const id = cleanString(reader.get('id'));
   if (id) out.id = id;
-  const tab = pickOne(reader.get('tab'), SERVICIOS_TABS);
+  const tab = normalizeServiciosTab(reader.get('tab'));
   if (tab) out.tab = tab;
+  const filter = normalizeInventarioFilter(reader.get('filter'));
+  if (filter) out.filter = filter;
+  const itemId = cleanString(reader.get('itemId'));
+  if (itemId) out.itemId = itemId;
   const q = cleanString(reader.get('q'));
   if (q) out.q = q;
   return out;
 }
 
-const EQUIPO_TABS = new Set<EquipoTabParam>(['equipo', 'accesos']);
+function normalizeEquipoTab(raw: string | null | undefined): EquipoTabParam | undefined {
+  const cleaned = cleanString(raw)?.toLowerCase();
+  if (!cleaned) return undefined;
+  if (cleaned === 'equipo' || cleaned === 'profesionales' || cleaned === 'team') {
+    return 'equipo';
+  }
+  if (
+    cleaned === 'horarios' ||
+    cleaned === 'disponibilidad' ||
+    cleaned === 'turnos' ||
+    cleaned === 'descansos'
+  ) {
+    return 'horarios';
+  }
+  if (cleaned === 'accesos' || cleaned === 'usuarios' || cleaned === 'access') {
+    return 'accesos';
+  }
+  return undefined;
+}
+
+function normalizeEquipoSub(raw: string | null | undefined): EquipoSubParam | undefined {
+  const cleaned = cleanString(raw)?.toLowerCase();
+  if (!cleaned) return undefined;
+  if (cleaned === 'turnos' || cleaned === 'weekly' || cleaned === 'horarios') {
+    return 'turnos';
+  }
+  if (
+    cleaned === 'descansos' ||
+    cleaned === 'bloqueos' ||
+    cleaned === 'excepciones' ||
+    cleaned === 'breaks'
+  ) {
+    return 'descansos';
+  }
+  return undefined;
+}
 
 export function equipoHref(params?: EquipoLinkParams): string {
   const qs = new URLSearchParams();
@@ -577,6 +686,7 @@ export function equipoHref(params?: EquipoLinkParams): string {
     const staffId = cleanString(params.staffId);
     if (staffId) qs.set('staffId', staffId);
     if (params.tab) qs.set('tab', params.tab);
+    if (params.sub) qs.set('sub', params.sub);
   }
   return buildHref('/admin/equipo', qs);
 }
@@ -586,8 +696,10 @@ export function parseEquipoParams(input: AdminSearchParamsInput): EquipoLinkPara
   const out: EquipoLinkParams = {};
   const staffId = cleanString(reader.get('staffId') ?? reader.get('staff'));
   if (staffId) out.staffId = staffId;
-  const tab = pickOne(reader.get('tab'), EQUIPO_TABS);
+  const tab = normalizeEquipoTab(reader.get('tab'));
   if (tab) out.tab = tab;
+  const sub = normalizeEquipoSub(reader.get('sub'));
+  if (sub) out.sub = sub;
   return out;
 }
 
@@ -604,15 +716,12 @@ function normalizeInventarioFilter(
 }
 
 export function inventarioHref(params?: InventarioLinkParams): string {
-  const qs = new URLSearchParams();
-  if (params) {
-    if (params.filter) qs.set('filter', params.filter);
-    const itemId = cleanString(params.itemId);
-    if (itemId) qs.set('itemId', itemId);
-    const q = cleanString(params.q);
-    if (q) qs.set('q', q);
-  }
-  return buildHref('/admin/inventario', qs);
+  return serviciosHref({
+    tab: 'productos',
+    ...(params?.filter ? { filter: params.filter } : {}),
+    ...(params?.itemId ? { itemId: params.itemId } : {}),
+    ...(params?.q ? { q: params.q } : {}),
+  });
 }
 
 export function parseInventarioParams(input: AdminSearchParamsInput): InventarioLinkParams {
@@ -677,17 +786,13 @@ export function parseMarcaParams(input: AdminSearchParamsInput): MarcaLinkParams
 }
 
 export function integracionesHref(params?: IntegracionesLinkParams): string {
-  const qs = new URLSearchParams();
-  if (params) {
-    const tab = cleanString(params.tab);
-    if (tab) qs.set('tab', tab);
-    const focus = cleanString(params.focus);
-    if (focus) qs.set('focus', focus);
-    const section = cleanString(params.section);
-    if (section) qs.set('section', section);
-    if (params.google) qs.set('google', params.google);
-  }
-  return buildHref('/admin/integraciones', qs, params?.hash);
+  return ajustesHref({
+    tab: 'conexiones',
+    ...(params?.focus ? { focus: params.focus } : {}),
+    ...(params?.section ? { section: params.section } : {}),
+    ...(params?.google ? { google: params.google } : {}),
+    ...(params?.hash ? { hash: params.hash } : {}),
+  });
 }
 
 export function parseIntegracionesParams(
@@ -820,6 +925,15 @@ function normalizeAjustesTab(
     return 'politicas';
   }
   if (
+    cleaned === 'conexiones' ||
+    cleaned === 'integraciones' ||
+    cleaned === 'integrations' ||
+    cleaned === 'google' ||
+    cleaned === 'calendario'
+  ) {
+    return 'conexiones';
+  }
+  if (
     cleaned === 'seguridad' ||
     cleaned === 'security' ||
     cleaned === 'pin' ||
@@ -837,8 +951,11 @@ export function ajustesHref(params?: AjustesLinkParams): string {
     if (params.tab) qs.set('tab', params.tab);
     const focus = cleanString(params.focus);
     if (focus) qs.set('focus', focus);
+    const section = cleanString(params.section);
+    if (section) qs.set('section', section);
+    if (params.google) qs.set('google', params.google);
   }
-  return buildHref('/admin/ajustes', qs);
+  return buildHref('/admin/ajustes', qs, params?.hash);
 }
 
 export function parseAjustesParams(input: AdminSearchParamsInput): AjustesLinkParams {
@@ -848,6 +965,11 @@ export function parseAjustesParams(input: AdminSearchParamsInput): AjustesLinkPa
   if (tab) out.tab = tab;
   const focus = cleanString(reader.get('focus'));
   if (focus) out.focus = focus;
+  const section = cleanString(reader.get('section'));
+  if (section) out.section = section;
+  const google = cleanString(reader.get('google'));
+  if (google === 'connected' || google === 'error') out.google = google;
+  if (reader.hash) out.hash = reader.hash;
   return out;
 }
 

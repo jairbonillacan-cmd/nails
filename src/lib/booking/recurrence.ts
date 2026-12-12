@@ -77,8 +77,16 @@ export function generateRecurrenceDates(params: {
 }
 
 export const DEFAULT_TOUCH_UP_DAYS = 21;
+export const DEFAULT_RETOUCH_SERIES_COUNT = 3;
 export const MIN_TOUCH_UP_DAYS = 7;
 export const MAX_TOUCH_UP_DAYS = 60;
+
+export function resolveRetouchIntervalWeeks(touchUpDays?: number | null): RecurrenceIntervalWeeks {
+  const days = normalizeTouchUpDays(touchUpDays);
+  if (days <= 17) return 2;
+  if (days <= 24) return 3;
+  return 4;
+}
 
 export function normalizeTouchUpDays(value?: number | null): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -169,12 +177,16 @@ export interface RetouchBookingPrefill {
   clientPhone: string;
   clientInstagram: string;
   internalNotes: string;
+  isRecurring?: boolean;
+  recurrenceIntervalWeeks?: RecurrenceIntervalWeeks;
+  recurrenceCount?: number;
 }
 
 export function buildRetouchPrefill(
   booking: RetouchPrefillBookingInput,
   settings?: RetouchPrefillSettingsInput | null,
   timezone?: string | null,
+  options?: { recurring?: boolean; recurrenceCount?: number },
 ): RetouchBookingPrefill {
   const touchUpDays = normalizeTouchUpDays(settings?.landingContent?.touchUpDays);
   const effectiveTimezone =
@@ -184,6 +196,12 @@ export function buildRetouchPrefill(
     touchUpDays,
     timezone: effectiveTimezone,
   });
+  const isRecurring = Boolean(options?.recurring);
+  const recurrenceIntervalWeeks = resolveRetouchIntervalWeeks(touchUpDays);
+  const recurrenceCount = Math.max(
+    2,
+    Math.min(6, Math.round(options?.recurrenceCount ?? DEFAULT_RETOUCH_SERIES_COUNT)),
+  );
 
   return {
     serviceId: booking.serviceId,
@@ -194,6 +212,15 @@ export function buildRetouchPrefill(
     clientName: booking.client.fullName,
     clientPhone: booking.client.phoneE164,
     clientInstagram: booking.clientInstagram ?? booking.client.instagramHandle ?? '',
-    internalNotes: `Retoque (+${touchUpDays} días · ${booking.bookingCode})`,
+    internalNotes: isRecurring
+      ? `Serie de ${recurrenceCount} retoques (cada ${recurrenceIntervalWeeks} sem · ${booking.bookingCode})`
+      : `Retoque (+${touchUpDays} días · ${booking.bookingCode})`,
+    ...(isRecurring
+      ? {
+          isRecurring: true,
+          recurrenceIntervalWeeks,
+          recurrenceCount,
+        }
+      : {}),
   };
 }

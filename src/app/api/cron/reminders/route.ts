@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { constantTimeEqual } from '@/lib/auth/admin-session';
+import { buildSpeiRescueMessage } from '@/lib/booking/spei-rescue';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
+import { resolveClientDeliveryEmail } from '@/lib/notifications/worker-email';
 import {
   buildBookingTemplateParameters,
   dispatchEmailNotification,
@@ -8,6 +10,7 @@ import {
   dispatchWhatsAppNotification,
 } from '@/lib/integrations/notifications';
 import type { EmailTemplateSituation } from '@/lib/integrations/resend-templates';
+import { reportOperationalFailure } from '@/lib/integrations/ops-alerts';
 import { logError, logInfo, logWarn } from '@/lib/logger';
 import { inferReminderTriggerKey } from '@/lib/notifications/whatsapp-inbox';
 import {
@@ -118,6 +121,64 @@ export async function POST(request: NextRequest) {
     const nowMs = startedAtMs;
     const env = getRuntimeIntegrationStatus();
     const holdsCleanup = await cleanupExpiredSlotHolds(nowMs);
+    const repo = getRepository();
+    let speiRescueSentCount = 0;
+    if (Date.now() < deadlineMs) {
+      const rescueCandidates = await repo.listUnpaidDepositRescueCandidates(nowMs, 8);
+      const appOrigin = (env.appUrl || 'https://laikona.nails').replace(/\/+$/, '');
+      for (const candidate of rescueCandidates) {
+        if (Date.now() >= deadlineMs) break;
+        const claimed = await repo.claimWebhookEventIdempotent(
+          'spei_rescue',
+          candidate.booking.id,
+        );
+        if (!claimed) continue;
+        const manageUrl = `${appOrigin}/cita/${candidate.booking.manageToken}`;
+        const copy = buildSpeiRescueMessage({
+          clientName: candidate.booking.client.fullName,
+          salonName: candidate.settings.name,
+          serviceName: candidate.booking.service.name,
+          bookingCode: candidate.booking.bookingCode,
+          minutesRemaining: candidate.minutesRemaining,
+          manageUrl,
+        });
+        const clientEmail = resolveClientDeliveryEmail(candidate.booking.client.email);
+        if (clientEmail) {
+          await dispatchEmailNotification({
+            to: clientEmail,
+            subject: copy.subject,
+            bodyText: copy.bodyText,
+            booking: candidate.booking,
+            settings: candidate.settings,
+            appUrl: appOrigin,
+            situation: 'pending_spei',
+            idempotencyKey: `spei-rescue-${candidate.booking.id}`,
+          });
+        }
+        if (candidate.booking.client.phoneE164) {
+          await dispatchWhatsAppNotification({
+            toPhoneE164: candidate.booking.client.phoneE164,
+            bodyText: copy.bodyText,
+            triggerKey: 'booking_confirmed',
+            templateParameters: buildBookingTemplateParameters({
+              triggerKey: 'booking_confirmed',
+              booking: candidate.booking,
+              settings: candidate.settings,
+              appUrl: appOrigin,
+            }),
+            settingsTimezone: candidate.settings.timezone,
+            threadContext: {
+              clientId: candidate.booking.clientId,
+              bookingId: candidate.booking.id,
+              contactName: candidate.booking.client.fullName,
+              senderKind: 'automation',
+              senderName: 'Aviso de anticipo pendiente',
+            },
+          });
+        }
+        speiRescueSentCount += 1;
+      }
+    }
     const expiredDeposits = await expireUnpaidDepositBookings(nowMs, {
       limit: 15,
       deadlineMs,
@@ -263,7 +324,8 @@ export async function POST(request: NextRequest) {
             retriedCount: 0,
           };
 
-    for (const record of pendingWhatsAppRecords) {
+    const MAX_CRON_WA_RECORDS_PER_RUN = 20;
+    for (const record of pendingWhatsAppRecords.slice(0, MAX_CRON_WA_RECORDS_PER_RUN)) {
       if (Date.now() >= deadlineMs) break;
       await recordWhatsAppMessage(record).catch((err) => {
         logWarn('cron_reminders_thread_record_failed', { error: err });
@@ -280,6 +342,7 @@ export async function POST(request: NextRequest) {
       cleanedHoldsCount: holdsCleanup.cleanedCount,
       dbKeepAlive: holdsCleanup.dbAlive,
       drainedOutboxCount: staleOutbox.drainedCount,
+      speiRescueSentCount,
       expiredUnpaidDepositCount: expiredDeposits.expiredCount,
       waitlistExpiredCount: waitlistRollover.expiredCount,
       waitlistRolledOverCount: waitlistRollover.rolledOverCount,
@@ -289,13 +352,26 @@ export async function POST(request: NextRequest) {
 
     if (summary.failedCount > 0 || !holdsCleanup.dbAlive) {
       logWarn('cron_reminders_partial_failure', result);
+      if (!holdsCleanup.dbAlive) {
+        await reportOperationalFailure({
+          source: 'cron:reminders',
+          summary: 'La base de datos no respondió durante el cron de recordatorios.',
+          httpStatus: 503,
+          details: { failedCount: summary.failedCount },
+        });
+      }
     } else {
       logInfo('cron_reminders_completed', result);
     }
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (err) {
-    logError('cron_reminders_exception', { error: err });
+    await reportOperationalFailure({
+      source: 'cron:reminders',
+      summary: 'Error no controlado procesando recordatorios automáticos.',
+      httpStatus: 500,
+      error: err,
+    });
     return NextResponse.json(
       { error: 'Error procesando recordatorios' },
       { status: 500, headers: NO_STORE_HEADERS },

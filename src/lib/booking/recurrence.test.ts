@@ -8,6 +8,7 @@ import {
   MAX_TOUCH_UP_DAYS,
   MIN_TOUCH_UP_DAYS,
   normalizeTouchUpDays,
+  resolveRetouchIntervalWeeks,
 } from './recurrence';
 import { zonedDateTimeToUtc } from '../availability/engine';
 
@@ -205,5 +206,27 @@ describe('Recurring Booking Series & Touch-Up URLs (U1)', () => {
       clientInstagram: '@fallback.ig',
       internalNotes: 'Retoque (+21 días · NL-1042)',
     });
+
+    const recurring = buildRetouchPrefill(
+      booking,
+      { timezone: 'America/Mexico_City', landingContent: { touchUpDays: 21 } },
+      'America/Mexico_City',
+      { recurring: true },
+    );
+    expect(recurring).toMatchObject({
+      isRecurring: true,
+      recurrenceIntervalWeeks: 3,
+      recurrenceCount: 3,
+      internalNotes: 'Serie de 3 retoques (cada 3 sem · NL-1042)',
+    });
+  });
+
+  it('resolveRetouchIntervalWeeks mapea días de retoque a intervalos de 2, 3 o 4 semanas', () => {
+    expect(resolveRetouchIntervalWeeks(14)).toBe(2);
+    expect(resolveRetouchIntervalWeeks(17)).toBe(2);
+    expect(resolveRetouchIntervalWeeks(21)).toBe(3);
+    expect(resolveRetouchIntervalWeeks(24)).toBe(3);
+    expect(resolveRetouchIntervalWeeks(28)).toBe(4);
+    expect(resolveRetouchIntervalWeeks(null)).toBe(3);
   });
 });

@@ -10,7 +10,7 @@ import {
 } from '@/lib/http/admin-errors';
 import { ADMIN_PRIVATE_HEADERS } from '@/lib/http/admin-headers';
 import { logError } from '@/lib/logger';
-import { PolicyError, updateSalonSettings } from '@/lib/repositories/db';
+import { PolicyError, recordAuditEvent, updateSalonSettings } from '@/lib/repositories/db';
 
 export async function PUT(request: NextRequest) {
   const session = await requireAdmin(undefined, request);
@@ -38,6 +38,18 @@ export async function PUT(request: NextRequest) {
       expenseCategories: normalizeExpenseCategories(candidate.expenseCategories),
     };
     const settings = await updateSalonSettings({ landingContent: { cajaConfig } });
+    await recordAuditEvent({
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        fullName: session.user.fullName,
+      },
+      action: 'settings_updated',
+      entityType: 'caja_config',
+      entityId: 'default',
+      metadata: {},
+    }).catch(() => {});
     return NextResponse.json(
       { cajaConfig: resolveCajaConfig(settings.landingContent) },
       { headers: ADMIN_PRIVATE_HEADERS },

@@ -1,6 +1,28 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+
+export function useAutoFocusRef(
+  ref: RefObject<HTMLElement | null>,
+  active: boolean,
+): void {
+  const wasActiveRef = useRef(false);
+
+  useEffect(() => {
+    if (!active) {
+      wasActiveRef.current = false;
+      return;
+    }
+    if (wasActiveRef.current) return;
+    wasActiveRef.current = true;
+    const rafId = window.requestAnimationFrame(() => {
+      ref.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [active, ref]);
+}
 
 export function useFocusScroll(
   targetId: string | null | undefined,

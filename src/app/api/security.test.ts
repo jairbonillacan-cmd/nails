@@ -780,7 +780,9 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
         ),
       );
       expect(validCb.status).toBe(307);
-      expect(validCb.headers.get('location')).toContain('/admin/integraciones?google=connected');
+      expect(validCb.headers.get('location')).toContain(
+        '/admin/ajustes?tab=conexiones&google=connected',
+      );
       expect(validCb.headers.get('set-cookie') ?? '').toContain('Max-Age=0');
 
       const camilaAfter = getSnapshot().calendarConnections.find(
@@ -2260,7 +2262,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       expect(ovJson.onboardingChecklist.steps).toHaveLength(4);
       expect(
         ovJson.onboardingChecklist.steps.find((s) => s.id === 'staff-schedules')?.href,
-      ).toBe('/admin/disponibilidad');
+      ).toBe('/admin/equipo?tab=horarios');
       expect(
         ovJson.onboardingChecklist.steps.find((s) => s.id === 'salon-profile')?.href,
       ).toBe('/admin/onboarding');
@@ -3658,7 +3660,9 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
         ),
       );
       expect(cbRes.status).toBe(307);
-      expect(cbRes.headers.get('location')).toContain('/admin/integraciones?google=connected');
+      expect(cbRes.headers.get('location')).toContain(
+        '/admin/ajustes?tab=conexiones&google=connected',
+      );
 
       const patyConn = getSnapshot().calendarConnections.find(
         (c) => c.staffId === 'staff-paty',
@@ -3977,7 +3981,7 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
         refreshTokenEncrypted: encryptOAuthToken('1//karla-secret-refresh'),
       });
 
-      const brandRes = await patchAdminBrand(
+      const pinWithoutCurrent = await patchAdminBrand(
         makeRequest('http://localhost:3000/api/admin/brand', {
           method: 'PATCH',
           headers: {
@@ -3987,7 +3991,40 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
           body: JSON.stringify({ ownerPin: '7391', ownerPinEnabled: true }),
         }),
       );
+      expect(pinWithoutCurrent.status).toBe(403);
+
+      const pinWithWrongCurrent = await patchAdminBrand(
+        makeRequest('http://localhost:3000/api/admin/brand', {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            cookie: getOwnerCookieHeader(),
+          },
+          body: JSON.stringify({
+            currentOwnerPin: '0000',
+            ownerPin: '7391',
+            ownerPinEnabled: true,
+          }),
+        }),
+      );
+      expect(pinWithWrongCurrent.status).toBe(403);
+
+      const brandRes = await patchAdminBrand(
+        makeRequest('http://localhost:3000/api/admin/brand', {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            cookie: getOwnerCookieHeader(),
+          },
+          body: JSON.stringify({
+            currentOwnerPin: '4829',
+            ownerPin: '7391',
+            ownerPinEnabled: true,
+          }),
+        }),
+      );
       expect(brandRes.status).toBe(200);
+      expect(brandRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
       const brandRaw = await brandRes.text();
       expect(brandRaw).not.toContain('ownerPinHash');
       const brandJson = JSON.parse(brandRaw) as {
@@ -4982,6 +5019,90 @@ describe('Phase 0 Security Trust Boundaries (C2–C8)', () => {
       );
       expect(oversizedRetryRes.status).toBe(400);
       expect(oversizedRetryRes.headers.get('cache-control')).toBe('private, no-store');
+    });
+
+    it('Phase 1 Admin Hardening: enforces email-bucket rate limit, uniform login error, X-Robots-Tag, lastLoginAt, and security audit trail', async () => {
+      vi.stubEnv('ADMIN_SESSION_SECRET', 'test-admin-secret-phase1');
+
+      const login1 = await postAdminSession(
+        makeRequest('http://localhost:3000/api/admin/session', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.1' },
+          body: JSON.stringify({ email: 'duena@nails.studio' }),
+        }),
+      );
+      expect(login1.status).toBe(200);
+      expect(login1.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      const login1Json = (await login1.json()) as {
+        session: { user: { role: string } };
+        lastLoginAt: string | null;
+      };
+      expect(login1Json.session.user.role).toBe('owner');
+      expect(login1Json.lastLoginAt).toBeNull();
+
+      const login2 = await postAdminSession(
+        makeRequest('http://localhost:3000/api/admin/session', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.2' },
+          body: JSON.stringify({ email: 'duena@nails.studio' }),
+        }),
+      );
+      expect(login2.status).toBe(200);
+      const login2Json = (await login2.json()) as { lastLoginAt: string | null };
+      expect(typeof login2Json.lastLoginAt).toBe('string');
+
+      const issuedCookie = login2.cookies.get(ADMIN_SESSION_COOKIE)?.value ?? '';
+      const logoutRes = await deleteAdminSession(
+        makeRequest('http://localhost:3000/api/admin/session', {
+          method: 'DELETE',
+          headers: { cookie: `${ADMIN_SESSION_COOKIE}=${issuedCookie}` },
+        }),
+      );
+      expect(logoutRes.status).toBe(200);
+
+      for (let i = 0; i < 25; i += 1) {
+        const res = await postAdminSession(
+          makeRequest('http://localhost:3000/api/admin/session', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'cf-connecting-ip': `198.51.101.${i + 1}`,
+            },
+            body: JSON.stringify({ email: 'distributed-target@nails.studio' }),
+          }),
+        );
+        expect(res.status).toBe(401);
+      }
+      const emailRateBlocked = await postAdminSession(
+        makeRequest('http://localhost:3000/api/admin/session', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'cf-connecting-ip': '198.51.101.200',
+          },
+          body: JSON.stringify({ email: 'DISTRIBUTED-TARGET@nails.studio' }),
+        }),
+      );
+      expect(emailRateBlocked.status).toBe(429);
+
+      const ownerCookie = getOwnerCookieHeader();
+      const firstClientId = getSnapshot().clients[0]?.id;
+      if (!firstClientId) throw new Error('Expected seed client');
+
+      const arcoRes = await getAdminClients(
+        makeRequest(
+          `http://localhost:3000/api/admin/clients?exportClientId=${encodeURIComponent(firstClientId)}`,
+          { headers: { cookie: ownerCookie } },
+        ),
+      );
+      expect(arcoRes.status).toBe(200);
+      expect(arcoRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+      const auditActions = new Set((getSnapshot().auditLogs ?? []).map((entry) => entry.action));
+      expect(auditActions.has('admin_login')).toBe(true);
+      expect(auditActions.has('admin_login_failed')).toBe(true);
+      expect(auditActions.has('admin_logout')).toBe(true);
+      expect(auditActions.has('client_arco_exported')).toBe(true);
     });
   });
 });

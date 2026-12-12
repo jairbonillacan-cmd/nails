@@ -61,6 +61,7 @@ export function useClientOtpFlow(
   const [channel, setChannel] = useState<OtpChannel>('whatsapp');
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const busyLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export function useClientOtpFlow(
   }, [step, webOtpAttempt]);
 
   const requestCode = async (): Promise<RequestOtpResult> => {
-    if (isBusy) return { ok: false };
+    if (busyLockRef.current || isBusy) return { ok: false };
     webOtpAbortRef.current?.abort();
     webOtpAbortRef.current = null;
     setError(null);
@@ -124,6 +125,7 @@ export function useClientOtpFlow(
       setError('Escribe tu WhatsApp a 10 dígitos.');
       return { ok: false };
     }
+    busyLockRef.current = true;
     setIsBusy(true);
     try {
       const cleanToken = options?.turnstileToken?.trim();
@@ -148,12 +150,13 @@ export function useClientOtpFlow(
       setWebOtpAttempt((prev) => prev + 1);
       return { ok: true, channel: nextChannel, phoneE164: nextPhone };
     } finally {
+      busyLockRef.current = false;
       setIsBusy(false);
     }
   };
 
   const verifyCode = async (codeOverride?: string): Promise<boolean> => {
-    if (isBusy) return false;
+    if (busyLockRef.current || isBusy) return false;
     webOtpAbortRef.current?.abort();
     webOtpAbortRef.current = null;
     setError(null);
@@ -162,6 +165,7 @@ export function useClientOtpFlow(
       setError('Escribe los 6 dígitos de tu código.');
       return false;
     }
+    busyLockRef.current = true;
     setIsBusy(true);
     try {
       const res = await postOtp({
@@ -172,7 +176,9 @@ export function useClientOtpFlow(
       if (!res.ok) {
         const remaining =
           typeof res.data.attemptsRemaining === 'number' && res.data.attemptsRemaining > 0
-            ? ` Te quedan ${res.data.attemptsRemaining} intentos.`
+            ? res.data.attemptsRemaining === 1
+              ? ' Te queda 1 intento.'
+              : ` Te quedan ${res.data.attemptsRemaining} intentos.`
             : '';
         setError(`${res.error || res.data.error || 'Código incorrecto.'}${remaining}`);
         return false;
@@ -180,6 +186,7 @@ export function useClientOtpFlow(
       setDemoCode(null);
       return true;
     } finally {
+      busyLockRef.current = false;
       setIsBusy(false);
     }
   };

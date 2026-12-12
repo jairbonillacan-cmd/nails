@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       NextResponse.json(
         {
           error:
-            'La respuesta de Google llegó incompleta. Vuelve a iniciar la conexión desde Integraciones.',
+            'La respuesta de Google llegó incompleta. Vuelve a iniciar la conexión desde Ajustes.',
         },
         { status: 400 },
       ),
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
       NextResponse.json(
         {
           error:
-            'La sesión para conectar Google Calendar venció. Vuelve a intentarlo desde Integraciones.',
+            'La sesión para conectar Google Calendar venció. Vuelve a intentarlo desde Ajustes.',
         },
         { status: 403 },
       ),

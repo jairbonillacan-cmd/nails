@@ -138,6 +138,21 @@ BEGIN
      OR (SELECT count(*) FROM public.whatsapp_messages) <> 0 THEN
     RAISE EXCEPTION 'Especialista no debe leer hilos ni mensajes de WhatsApp vía PostgREST';
   END IF;
+  IF (SELECT count(*) FROM public.date_overrides) <> 0 THEN
+    RAISE EXCEPTION 'Especialista no debe leer excepciones de agenda de otra profesional';
+  END IF;
+  BEGIN
+    INSERT INTO public.media_assets (storage_path, folder, content_type, size_bytes)
+    VALUES ('proofs/evil.png', 'proofs', 'image/png', 100);
+    RAISE EXCEPTION 'authenticated no debe poder insertar directamente en media_assets';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.whatsapp_sessions (phone_e164, step)
+    VALUES ('+520000000099', 'idle');
+    RAISE EXCEPTION 'authenticated no debe poder insertar directamente en whatsapp_sessions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   BEGIN
     UPDATE public.bookings SET internal_notes = 'hack'
     WHERE id = 'dddddddd-0000-4000-8000-000000000002';

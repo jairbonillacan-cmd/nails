@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { constantTimeEqual } from '@/lib/auth/admin-session';
 import { fetchGoogleFreeBusy } from '@/lib/integrations/google-calendar';
+import { reportOperationalFailure } from '@/lib/integrations/ops-alerts';
 import { logError, logWarn } from '@/lib/logger';
 import { publishRealtimeEvent } from '@/lib/realtime';
 import {
@@ -104,9 +105,12 @@ export async function POST(request: NextRequest) {
       { headers: NO_STORE_HEADERS },
     );
   } catch (err) {
-    logError('webhook_gcal_sync_exception', {
-      staffId: connection.staffId,
+    await reportOperationalFailure({
+      source: 'webhook:google-calendar',
+      summary: 'Error sincronizando Google Calendar desde webhook.',
+      httpStatus: 500,
       error: err,
+      details: { staffId: connection.staffId },
     });
     return NextResponse.json(
       { error: 'No se pudo sincronizar Google Calendar' },

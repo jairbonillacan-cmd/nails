@@ -37,10 +37,11 @@ export const DASHBOARD_PERIOD_OPTIONS: readonly MetricPeriodOption<
 ];
 
 export const REPORT_PERIOD_OPTIONS: readonly MetricPeriodOption<
-  'today' | '7d' | 'month' | 'last_month' | '90d' | 'all'
+  'today' | '7d' | '30d' | 'month' | 'last_month' | '90d' | 'all'
 >[] = [
   { value: 'today', label: 'Hoy' },
   { value: '7d', label: 'Últimos 7 días' },
+  { value: '30d', label: 'Últimos 30 días' },
   { value: 'month', label: 'Este mes' },
   { value: 'last_month', label: 'Mes pasado' },
   { value: '90d', label: 'Últimos 90 días' },

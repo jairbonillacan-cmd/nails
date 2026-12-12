@@ -7,7 +7,8 @@ import { buildExecutiveReport } from '@/lib/analytics/reports';
 import { resolveInitialBookingPolicy } from '@/lib/booking/no-show-policy';
 import { computeCashPeriodSummary } from '@/lib/metrics/cash';
 import { bookingReducer, createInitialBookingFlowState } from '@/components/booking/bookingMachine';
-import { filterSplitDetails, validateCouponEditorInput } from '@/components/admin/caja/cajaMetrics';
+import { filterSplitDetails } from '@/components/admin/caja/cajaMetrics';
+import { validateCouponEditorInput } from '@/components/admin/fidelizacion/fidelizacionMetrics';
 import {
   assignClientPackage,
   createBookingAtomic,

@@ -45,7 +45,18 @@ export type AuditAction =
   | 'media_retention_purged'
   | 'whatsapp_message_sent'
   | 'reminder_retried'
-  | 'workflow_updated';
+  | 'workflow_updated'
+  | 'admin_login'
+  | 'admin_login_failed'
+  | 'admin_logout'
+  | 'owner_pin_updated'
+  | 'owner_pin_failed'
+  | 'admin_user_updated'
+  | 'client_arco_exported'
+  | 'client_deleted'
+  | 'settings_updated'
+  | 'client_data_reset'
+  | 'ops_alert_failed';
 
 export interface LandingFaqItem {
   id: string;

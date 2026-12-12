@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { equipoHref, serviciosHref } from '@/lib/admin-links';
 
 function isEditableOrModalTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -62,9 +63,9 @@ const G_CHORD_ROUTES: Record<string, string> = {
   j: '/admin/caja',
   e: '/admin/reportes',
   s: '/admin/servicios',
-  h: '/admin/disponibilidad',
+  h: equipoHref({ tab: 'horarios' }),
   q: '/admin/equipo',
-  i: '/admin/inventario',
+  i: serviciosHref({ tab: 'productos' }),
   f: '/admin/fidelizacion',
   m: '/admin/marca',
   x: '/admin/ajustes',
@@ -98,6 +99,7 @@ export function useAdminGlobalShortcuts({
     let pendingGAt = 0;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isEditableOrModalTarget(event.target)) return;
       if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) {
@@ -110,7 +112,8 @@ export function useAdminGlobalShortcuts({
       if (pendingGAt > 0 && now - pendingGAt <= 850) {
         pendingGAt = 0;
         const targetHref = G_CHORD_ROUTES[key];
-        if (targetHref && callbacksRef.current.allowedRoutes.has(targetHref)) {
+        const targetBase = targetHref ? (targetHref.split('?')[0] ?? targetHref) : '';
+        if (targetHref && callbacksRef.current.allowedRoutes.has(targetBase)) {
           event.preventDefault();
           callbacksRef.current.onNavigate(targetHref);
           return;

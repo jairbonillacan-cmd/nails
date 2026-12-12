@@ -1,6 +1,7 @@
 import { DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD } from '../booking/no-show-policy';
 import { LandingContentSchema } from '../contracts';
 import { getRuntimeIntegrationStatus } from '../env';
+import { humanizeError } from '../errors/humanize';
 import type {
   AdminUser,
   AuditLogEntry,
@@ -122,7 +123,12 @@ export function mapLandingContent(raw: unknown): SalonSettings['landingContent']
   return parsed.success ? parsed.data : base;
 }
 
-function mapSettingsRowBase(row: Tables['salon_settings']['Row']): SalonSettings {
+type SalonSettingsRowWithPinFlag = Tables['salon_settings']['Row'] & {
+  has_owner_pin?: boolean;
+};
+
+function mapSettingsRowBase(row: SalonSettingsRowWithPinFlag): SalonSettings {
+  const hasOwnerPin = Boolean(row.owner_pin_hash) || row.has_owner_pin === true;
   return {
     id: 'default',
     name: row.name,
@@ -195,11 +201,10 @@ function mapSettingsRowBase(row: Tables['salon_settings']['Row']): SalonSettings
       : { noShowDepositThreshold: DEFAULT_NO_SHOW_DEPOSIT_THRESHOLD }),
     ...(typeof row.owner_pin_enabled === 'boolean'
       ? {
-          ownerPinEnabled:
-            row.owner_pin_enabled && Boolean(row.owner_pin_hash),
+          ownerPinEnabled: row.owner_pin_enabled && hasOwnerPin,
         }
       : { ownerPinEnabled: false }),
-    hasOwnerPin: Boolean(row.owner_pin_hash),
+    hasOwnerPin,
     landingContent: mapLandingContent(row.landing_content),
     whatsappBookingEnabled: row.whatsapp_booking_enabled,
     smsRemindersEnabled: row.sms_reminders_enabled,
@@ -1147,5 +1152,68 @@ export function mapWhatsAppMessageRow(
     readAt: row.read_at,
     failedAt: row.failed_at,
     createdAt: row.created_at,
+  };
+}
+
+const RPC_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function normalizeRpcUuid(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  return RPC_UUID_RE.test(trimmed) ? trimmed : null;
+}
+
+export function isUniqueViolationPgError(
+  error: { code?: string; message?: string; details?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.code === '23505') return true;
+  const combined = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return combined.includes('duplicate key value violates unique constraint');
+}
+
+export function extractPgErrorCode(
+  error: { code?: string; message?: string } | null,
+  fallback = 'No pudimos completar la operación. Intenta de nuevo en unos segundos.',
+): {
+  code: string;
+  message: string;
+} {
+  return {
+    code: error?.code ?? '',
+    message: humanizeError(error?.message, fallback),
+  };
+}
+
+export function isSlotConflictPgError(
+  error: { code?: string; message?: string } | null,
+): boolean {
+  if (!error) return false;
+  if (error.code === '23P01') return true;
+  if (
+    error.code === 'P0001' &&
+    typeof error.message === 'string' &&
+    (error.message.includes('HOLD_OWNERSHIP_MISMATCH') ||
+      error.message.includes('SLOT_HELD_BY_OTHER_SESSION'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function computeBusyRangeForSlotIso(
+  slotIso: string,
+  fallbackNowMs: number,
+): { fromIso: string; toIso: string } {
+  const slotMs = Date.parse(slotIso);
+  if (Number.isFinite(slotMs)) {
+    return {
+      fromIso: new Date(slotMs - 36 * 3_600_000).toISOString(),
+      toIso: new Date(slotMs + 36 * 3_600_000).toISOString(),
+    };
+  }
+  return {
+    fromIso: new Date(fallbackNowMs - 48 * 3_600_000).toISOString(),
+    toIso: new Date(fallbackNowMs + 60 * 86_400_000).toISOString(),
   };
 }

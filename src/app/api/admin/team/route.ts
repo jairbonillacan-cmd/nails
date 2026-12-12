@@ -16,6 +16,7 @@ import { logError } from '@/lib/logger';
 import {
   persistBrandMediaField,
   PolicyError,
+  recordAuditEvent,
   upsertAdminUser,
   upsertStaffMember,
 } from '@/lib/repositories/db';
@@ -83,6 +84,21 @@ export async function POST(request: NextRequest) {
       }
       const adminUser = await upsertAdminUser(parsed.data);
       invalidateAdminUserSessionCache();
+      await recordAuditEvent({
+        actor: {
+          id: session.user.id,
+          email: session.user.email,
+          role: session.user.role,
+          fullName: session.user.fullName,
+        },
+        action: 'admin_user_updated',
+        entityType: 'admin_user',
+        entityId: adminUser.id,
+        metadata: {
+          targetRole: adminUser.role,
+          isActive: adminUser.isActive,
+        },
+      }).catch(() => {});
       return NextResponse.json({ adminUser }, { headers: ADMIN_PRIVATE_HEADERS });
     }
 

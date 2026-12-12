@@ -144,4 +144,60 @@ BEGIN
   END;
 END $$;
 
+DO $$
+DECLARE
+  redundant text;
+  has_rescue_idx boolean;
+  legacy_gallery int;
+BEGIN
+  SELECT string_agg(indexname, ', ') INTO redundant
+  FROM pg_indexes
+  WHERE schemaname = 'public'
+    AND indexname IN (
+      'idx_cash_register_entries_staff_id',
+      'idx_funnel_events_created_at_desc',
+      'idx_waitlist_notified_expiry',
+      'idx_coupon_redemptions_coupon_status'
+    );
+  IF redundant IS NOT NULL THEN
+    RAISE EXCEPTION 'Índices redundantes aún presentes tras 0030: %', redundant;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND indexname = 'idx_bookings_unpaid_web_rescue'
+  ) INTO has_rescue_idx;
+  IF NOT has_rescue_idx THEN
+    RAISE EXCEPTION 'Falta índice parcial idx_bookings_unpaid_web_rescue';
+  END IF;
+
+  SELECT count(*) INTO legacy_gallery
+  FROM public.gallery_items
+  WHERE image_url LIKE '/landing/sets/%';
+  IF legacy_gallery > 0 THEN
+    RAISE EXCEPTION 'Quedan % filas en gallery_items con ruta legacy /landing/sets/', legacy_gallery;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO public.audit_logs (
+    actor_id,
+    actor_email,
+    actor_role,
+    action,
+    entity_type,
+    entity_id,
+    metadata
+  ) VALUES (
+    'system-ops',
+    'ops@laikona.internal',
+    'owner',
+    'ops_alert_failed',
+    'ops_alert',
+    'cron:reminders',
+    '{"httpStatus":500}'::jsonb
+  );
+END $$;
+
 ROLLBACK;

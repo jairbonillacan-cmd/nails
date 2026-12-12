@@ -133,6 +133,39 @@ export function selectWhatsAppAttentionCounts(
   };
 }
 
+export interface PendingAdminAlertsInput {
+  readonly pendingDepositsCount: number;
+  readonly uncollectedCount: number;
+  readonly waitingCount: number;
+  readonly lowStockCount: number;
+  readonly whatsappInboxSummary?: Pick<
+    WhatsAppInboxSummaryDTO,
+    'unreadCount' | 'failedCount' | 'failedRemindersCount'
+  > | null;
+  readonly whatsappUsage?: Pick<WhatsAppMonthlyUsageSummary, 'alertLevel'> | null;
+  readonly canAccessInventory: boolean;
+  readonly canAccessWhatsApp: boolean;
+  readonly canAccessIntegrations: boolean;
+}
+
+export function countPendingAdminAlerts(input: PendingAdminAlertsInput): number {
+  const whatsappCounts = input.canAccessWhatsApp
+    ? selectWhatsAppAttentionCounts(input.whatsappInboxSummary)
+    : selectWhatsAppAttentionCounts(null);
+  const hasQuotaAlert =
+    (input.canAccessWhatsApp || input.canAccessIntegrations) &&
+    (input.whatsappUsage?.alertLevel === 'warning_80' ||
+      input.whatsappUsage?.alertLevel === 'limit_100');
+  return (
+    Math.max(0, input.pendingDepositsCount) +
+    Math.max(0, input.uncollectedCount) +
+    Math.max(0, input.waitingCount) +
+    (input.canAccessInventory ? Math.max(0, input.lowStockCount) : 0) +
+    whatsappCounts.totalAttentionCount +
+    (hasQuotaAlert ? 1 : 0)
+  );
+}
+
 export function buildActionQueueItems(
   input: BuildActionQueueInput,
 ): ActionQueueItem[] {
@@ -256,7 +289,7 @@ export function buildActionQueueItems(
         tone: 'accent',
         title: `${unread} mensaje${unread === 1 ? '' : 's'} sin leer en WhatsApp`,
         subtitle:
-          'Tienes conversaciones de clientas esperando respuesta en tu bandeja.',
+          'Conversaciones de clientas esperando respuesta en tu bandeja',
         primaryLabel: 'Abrir mensajes',
         primaryHref: whatsappHref({ tab: 'mensajes', filter: 'unread' }),
       });
@@ -269,7 +302,7 @@ export function buildActionQueueItems(
         priority: 5,
         tone: 'warning',
         title: `${failedReminders} recordatorio${failedReminders === 1 ? '' : 's'} de WhatsApp con error`,
-        subtitle: 'Revisa los envíos con error y reinténtalos en un clic.',
+        subtitle: 'Revisa los envíos con error y reinténtalos en un clic',
         primaryLabel: 'Ver errores',
         primaryHref: whatsappHref({ tab: 'recordatorios', filter: 'failed' }),
       });
@@ -282,7 +315,7 @@ export function buildActionQueueItems(
         priority: 5,
         tone: 'warning',
         title: `${failedMessages} mensaje${failedMessages === 1 ? '' : 's'} de WhatsApp sin enviar`,
-        subtitle: 'Revisa los mensajes con error de entrega en tu bandeja.',
+        subtitle: 'Revisa los mensajes con error de entrega en tu bandeja',
         primaryLabel: 'Ver errores',
         primaryHref: whatsappHref({ tab: 'mensajes', filter: 'failed' }),
       });

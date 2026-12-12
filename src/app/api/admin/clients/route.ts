@@ -21,6 +21,7 @@ import {
   getNearRewardClientsAsync,
   listClientsAsync,
   PolicyError,
+  recordAuditEvent,
   updateClientNotes,
 } from '@/lib/repositories/db';
 import { checkRateLimit, getRequestIp } from '@/lib/security/rate-limit';
@@ -74,6 +75,18 @@ export async function GET(request: NextRequest) {
       );
     }
     const safeFileId = exportClientId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'client';
+    await recordAuditEvent({
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        fullName: session.user.fullName,
+      },
+      action: 'client_arco_exported',
+      entityType: 'client',
+      entityId: exportClientId,
+      metadata: {},
+    }).catch(() => {});
     return new NextResponse(JSON.stringify(exported, null, 2), {
       status: 200,
       headers: withAdminPrivateHeaders({
@@ -279,6 +292,18 @@ export async function DELETE(request: NextRequest) {
       id: searchParams.get('id')?.trim() ?? '',
     });
     const deleted = await deleteClientProfile(parsed.id);
+    await recordAuditEvent({
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+        role: session.user.role,
+        fullName: session.user.fullName,
+      },
+      action: 'client_deleted',
+      entityType: 'client',
+      entityId: deleted.id,
+      metadata: {},
+    }).catch(() => {});
     return NextResponse.json(
       {
         ok: true,

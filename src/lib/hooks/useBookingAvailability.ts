@@ -58,6 +58,7 @@ interface InFlightRecord {
 export interface BookingAvailabilityStore {
   peek: (query: BookingAvailabilityQuery) => AvailabilityPeekResult | null;
   getFresh: (query: BookingAvailabilityQuery) => DayAvailabilitySummary[] | null;
+  seed: (query: BookingAvailabilityQuery, days: DayAvailabilitySummary[]) => void;
   load: (
     query: BookingAvailabilityQuery,
     options?: { force?: boolean; signal?: AbortSignal },
@@ -387,9 +388,25 @@ export function createBookingAvailabilityStore(options?: {
 
   const size = () => cache.size;
 
+  const seed = (rawQuery: BookingAvailabilityQuery, days: DayAvailabilitySummary[]) => {
+    const query = normalizeQuery(rawQuery);
+    if (!query.serviceId || !query.windowStartDate) return;
+    if (getFresh(query)) return;
+    const key = buildAvailabilityCacheKey(query);
+    cache.delete(key);
+    cache.set(key, {
+      key,
+      query,
+      days,
+      fetchedAt: now(),
+    });
+    pruneOverflow();
+  };
+
   return {
     peek,
     getFresh,
+    seed,
     load,
     prefetch,
     invalidate,
@@ -701,6 +718,11 @@ export function createBookingAvailabilityController(options: {
 
 const sharedAvailabilityStore = createBookingAvailabilityStore();
 
+export interface InitialAvailabilitySeed {
+  query: BookingAvailabilityQuery;
+  days: DayAvailabilitySummary[];
+}
+
 interface UseBookingAvailabilityParams {
   serviceId: string | null;
   extraServiceIds: readonly string[];
@@ -709,6 +731,7 @@ interface UseBookingAvailabilityParams {
   windowStartDate: string;
   nextWindowStartDate?: string | null;
   offer?: string | null;
+  initialAvailability?: InitialAvailabilitySeed | null;
 }
 
 interface UseBookingAvailabilityResult {
@@ -746,6 +769,11 @@ export function useBookingAvailability(
   }, [serviceId, sortedExtraKey, sortedAddonKey, staffId, windowStartDate, offer]);
 
   const queryKey = query ? buildAvailabilityCacheKey(query) : '';
+
+  const initialSeed = params.initialAvailability ?? null;
+  if (initialSeed && initialSeed.days.length > 0 && !sharedAvailabilityStore.peek(initialSeed.query)) {
+    sharedAvailabilityStore.seed(initialSeed.query, initialSeed.days);
+  }
 
   const [snapshot, setSnapshot] = useState<BookingAvailabilityState>(() => {
     if (!query) return EMPTY_AVAILABILITY_STATE;

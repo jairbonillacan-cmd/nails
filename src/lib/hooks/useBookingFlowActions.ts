@@ -150,6 +150,9 @@ export function useBookingFlowActions({
   };
 
   const goToStep = (nextStep: BookingStep) => {
+    if (nextStep !== 'details') {
+      setHasTriedSubmit(false);
+    }
     dispatch({ type: 'GO_TO_STEP', step: nextStep });
     revealPanel();
   };
@@ -379,7 +382,10 @@ export function useBookingFlowActions({
     email: client.clientEmail,
     birthday: client.clientBirthday,
   };
-  const fieldErrors = hasTriedSubmit ? validateClientBookingFields(contactInput, salonTodayKey) : EMPTY_FIELD_ERRORS;
+  const fieldErrors =
+    hasTriedSubmit && flow.step === 'details'
+      ? validateClientBookingFields(contactInput, salonTodayKey)
+      : EMPTY_FIELD_ERRORS;
 
   const hasSessionPhoneMismatch = Boolean(
     signedInPhoneE164 && !isPhoneMatchingSession(client.clientPhone, signedInPhoneE164),

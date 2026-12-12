@@ -272,6 +272,8 @@ export function useWhatsAppWorkspace({
   );
   const [banner, setBanner] = useState<WhatsAppBannerState | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const sendLockRef = useRef(false);
+  const retryLockRef = useRef(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [isSubmittingReminder, setIsSubmittingReminder] = useState(false);
   const [isSubmittingSettings, setIsSubmittingSettings] = useState(false);
@@ -467,13 +469,22 @@ export function useWhatsAppWorkspace({
   }, [detailQuery.revalidate, remindersQuery.revalidate, threadsQuery.revalidate]);
 
   useEffect(() => {
-    if (!enabled || pollIntervalMs <= 0 || typeof window === 'undefined') return;
+    if (
+      !enabled ||
+      pollIntervalMs <= 0 ||
+      activeTab === 'conexion' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
 
     const triggerRefresh = () => {
       if (document.visibilityState !== 'visible') return;
-      void revalidateThreadsRef.current();
-      if (activeTab === 'mensajes' && selectedThreadId) {
-        void revalidateDetailRef.current();
+      if (activeTab === 'mensajes') {
+        void revalidateThreadsRef.current();
+        if (selectedThreadId) {
+          void revalidateDetailRef.current();
+        }
       } else if (activeTab === 'recordatorios') {
         void revalidateRemindersRef.current();
       }
@@ -644,9 +655,10 @@ export function useWhatsAppWorkspace({
 
   const sendMessage = useCallback(
     async (input: WhatsAppSendMessageInput): Promise<WhatsAppSendActionResult> => {
-      if (isSending) {
+      if (sendLockRef.current || isSending) {
         return { ok: false, error: 'Ya hay un envío en curso.' };
       }
+      sendLockRef.current = true;
       setIsSending(true);
       setBanner(null);
       try {
@@ -669,6 +681,8 @@ export function useWhatsAppWorkspace({
             title: errorText,
             fallbackWaMeUrl: json?.fallbackWaMeUrl,
           });
+          invalidateAdminDomain('whatsapp');
+          void refreshOverviewRef.current?.();
           return {
             ok: false,
             error: errorText,
@@ -701,6 +715,14 @@ export function useWhatsAppWorkspace({
           );
         }
 
+        if (json.quota) {
+          const nextQuota = json.quota;
+          const syncQuota = (prev: AdminOverviewPayload | undefined) =>
+            prev ? { ...prev, whatsappUsage: nextQuota } : prev;
+          mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overviewLite, syncQuota);
+          mutateAdminCache<AdminOverviewPayload>(ADMIN_CACHE_KEYS.overview, syncQuota);
+        }
+
         invalidateAdminDomain('whatsapp');
         void refreshOverviewRef.current?.();
 
@@ -719,6 +741,7 @@ export function useWhatsAppWorkspace({
           fallbackWaMeUrl: json.fallbackWaMeUrl,
         };
       } finally {
+        sendLockRef.current = false;
         setIsSending(false);
       }
     },
@@ -727,7 +750,8 @@ export function useWhatsAppWorkspace({
 
   const retryMessage = useCallback(
     async (messageId: string): Promise<boolean> => {
-      if (retryingMessageId) return false;
+      if (retryLockRef.current || retryingMessageId) return false;
+      retryLockRef.current = true;
       setRetryingMessageId(messageId);
       setBanner(null);
       try {
@@ -753,6 +777,7 @@ export function useWhatsAppWorkspace({
         void refreshOverviewRef.current?.();
         return true;
       } finally {
+        retryLockRef.current = false;
         setRetryingMessageId(null);
       }
     },
@@ -793,7 +818,14 @@ export function useWhatsAppWorkspace({
           fallbackWaMeUrl: json?.fallbackWaMeUrl,
         });
         invalidateAdminDomain('whatsapp');
-        void refreshOverviewRef.current?.();
+        if (
+          action.action === 'retry_notification' ||
+          action.action === 'cancel_notification' ||
+          action.action === 'trigger_now' ||
+          action.action === 'run_due_now'
+        ) {
+          void refreshOverviewRef.current?.();
+        }
         return true;
       } finally {
         setIsSubmittingReminder(false);
@@ -836,7 +868,9 @@ export function useWhatsAppWorkspace({
           fallbackWaMeUrl: json?.fallbackWaMeUrl,
         });
         invalidateAdminDomain('whatsapp');
-        void refreshOverviewRef.current?.();
+        if (action.action === 'update_settings' || action.action === 'send_test') {
+          void refreshOverviewRef.current?.();
+        }
         if (action.action === 'sync_meta_templates') {
           void refreshLiveMeta();
         }

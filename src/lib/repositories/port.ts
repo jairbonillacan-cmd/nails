@@ -1060,6 +1060,16 @@ export interface SalonRepository {
     bookingId?: string | null;
   }): Promise<ClientPackage>;
   cancelClientPackage(clientPackageId: string): Promise<ClientPackage>;
+  listUnpaidDepositRescueCandidates(
+    nowMs?: number,
+    limit?: number,
+  ): Promise<
+    Array<{
+      booking: BookingWithRelations;
+      settings: SalonSettings;
+      minutesRemaining: number;
+    }>
+  >;
   expireUnpaidDepositBookings(
     nowMs?: number,
     options?: { limit?: number; deadlineMs?: number },

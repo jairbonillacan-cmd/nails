@@ -10,7 +10,7 @@ describe('sanitizeAdminReturnPath', () => {
     expect(sanitizeAdminReturnPath('/admin')).toBe('/admin');
   });
 
-  it('falls back to the dashboard for anything outside /admin or looping to login', () => {
+  it('falls back to the dashboard for traversal, encoded slashes, control chars, or non-admin URLs', () => {
     for (const raw of [
       null,
       '',
@@ -21,6 +21,14 @@ describe('sanitizeAdminReturnPath', () => {
       '/admin\\evil',
       '/admin/login',
       '/admin/login?next=/admin',
+      '/admin/../api/admin/session',
+      '/admin/..',
+      '/admin/./caja',
+      '/admin/%2e%2e/api/admin/session',
+      '/admin/%2f/evil',
+      '/admin/%5cevil',
+      '/admin/caja\r\nLocation: https://evil.example',
+      '/admin/caja\u0000evil',
       '/cita/abc',
       'javascript:alert(1)',
     ]) {
@@ -28,13 +36,21 @@ describe('sanitizeAdminReturnPath', () => {
     }
   });
 
-  it('never returns something that leaves the admin area', () => {
+  it('never returns something that leaves the admin area or contains traversal/control chars', () => {
     fc.assert(
-      fc.property(fc.string({ maxLength: 80 }), (raw) => {
+      fc.property(fc.string({ maxLength: 100 }), (raw) => {
         const safe = sanitizeAdminReturnPath(raw);
         expect(safe === '/admin' || /^\/admin[/?#]/.test(safe)).toBe(true);
         expect(safe.includes('//')).toBe(false);
         expect(safe.startsWith('/admin/login')).toBe(false);
+        expect(
+          Array.from(safe).some((ch) => {
+            const code = ch.charCodeAt(0);
+            return code < 0x20 || code === 0x7f;
+          }),
+        ).toBe(false);
+        const pathOnly = safe.split(/[?#]/)[0] ?? '';
+        expect(pathOnly.split('/').some((seg) => seg === '.' || seg === '..')).toBe(false);
       }),
     );
   });

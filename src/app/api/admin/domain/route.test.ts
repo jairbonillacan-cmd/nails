@@ -186,6 +186,11 @@ describe('Admin decoupled domain endpoints and slim overview', () => {
     );
     expect(adminBrandRes.status).toBe(403);
 
+    const adminIntegrationsRes = await getAdminDomain(
+      makeGet('http://localhost:3000/api/admin/domain?scope=integrations', 'admin'),
+    );
+    expect(adminIntegrationsRes.status).toBe(403);
+
     const ownerSettingsRes = await getAdminDomain(
       makeGet('http://localhost:3000/api/admin/domain?scope=settings', 'owner'),
     );

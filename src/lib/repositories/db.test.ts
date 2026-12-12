@@ -1695,12 +1695,26 @@ describe('Atomic Booking Concurrency, Slot Holds & Domain Guards (D1/D2/D3)', ()
     const ownerCookie = `${ADMIN_SESSION_COOKIE}=${ownerToken}`;
     const specialistCookie = `${ADMIN_SESSION_COOKIE}=${specialistToken}`;
 
+    const brandPinWithoutCurrentRes = await patchAdminBrand(
+      new NextRequest('http://localhost:3000/api/admin/brand', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: ownerCookie },
+        body: JSON.stringify({
+          noShowDepositThreshold: 3,
+          ownerPin: '1357',
+          ownerPinEnabled: true,
+        }),
+      }),
+    );
+    expect(brandPinWithoutCurrentRes.status).toBe(403);
+
     const brandPinRes = await patchAdminBrand(
       new NextRequest('http://localhost:3000/api/admin/brand', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json', cookie: ownerCookie },
         body: JSON.stringify({
           noShowDepositThreshold: 3,
+          currentOwnerPin: '4821',
           ownerPin: '1357',
           ownerPinEnabled: true,
         }),
