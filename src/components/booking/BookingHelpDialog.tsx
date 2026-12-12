@@ -10,7 +10,7 @@ import { Dialog } from '@astryxdesign/core/Dialog';
 import { X } from 'lucide-react';
 import { BrandIcon } from '@/components/brand/BrandIcon';
 import type { BrandIconName } from '@/lib/brand-icons';
-import type { PublicSettingsDTO } from '@/lib/public-dto';
+import type { AppearanceSettings } from '@/components/SalonThemeProvider';
 import { buildSalonFaqs, type SalonFaqItem } from '@/lib/seo/structured-data';
 import { normalizeInstagramHandle, resolveInstagramDmUrl } from './bookingHelpers';
 
@@ -41,7 +41,7 @@ function withIcon(item: SalonFaqItem): HelpFaq {
   return { ...item, icon: FAQ_ICONS[item.id] ?? 'ayuda' };
 }
 
-function buildHelpGroups(settings: PublicSettingsDTO): readonly HelpGroup[] {
+function buildHelpGroups(settings: AppearanceSettings): readonly HelpGroup[] {
   const holdMinutes = settings.slotHoldMinutes || 5;
   const salonFaqs = buildSalonFaqs(settings);
   const bookingFaqs: SalonFaqItem[] = [
@@ -70,7 +70,7 @@ function buildHelpGroups(settings: PublicSettingsDTO): readonly HelpGroup[] {
 
 interface BookingHelpDialogProps {
   isOpen: boolean;
-  settings: PublicSettingsDTO;
+  settings: AppearanceSettings;
   onOpenChange: (open: boolean) => void;
 }
 

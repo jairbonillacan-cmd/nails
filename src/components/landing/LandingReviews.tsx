@@ -83,7 +83,7 @@ export function LandingReviews({
           </VStack>
           {reviews.length > 0 ? (
             <VStack style={{ flex: '999 1 28rem', minWidth: 0, maxWidth: '100%' }}>
-              <Carousel gap={4} hasSnap aria-label="Reseñas de clientas">
+              <Carousel gap={4} hasSnap hasLoop aria-label="Reseñas de clientas">
                 {reviews.map((review) => (
                   <VStack
                     key={review.id}

@@ -219,7 +219,7 @@ function PortalProfileForm({
             onChange={() => undefined}
             startIcon={<Text weight="semibold">+52</Text>}
             isDisabled
-            description="Es el número vinculado a tus citas, sellos y paquetes."
+            description="Número vinculado a tus citas y sellos."
           />
 
           <TextInput
@@ -241,6 +241,7 @@ function PortalProfileForm({
             status={fieldErrors.fullName ? { type: 'error', message: fieldErrors.fullName } : undefined}
             isDisabled={isSaving}
             isRequired
+            description="Como aparece en tus citas y recordatorios."
           />
 
           <TextInput
@@ -262,7 +263,7 @@ function PortalProfileForm({
             status={fieldErrors.email ? { type: 'error', message: fieldErrors.email } : undefined}
             isDisabled={isSaving}
             isOptional
-            description="Te sirve para recibir confirmaciones y recordatorios de respaldo."
+            description="Para confirmaciones y avisos de respaldo."
           />
 
           <TextInput
@@ -280,7 +281,7 @@ function PortalProfileForm({
             }}
             isDisabled={isSaving}
             isOptional
-            description="Así te ubicamos más rápido cuando nos compartes tu diseño de inspiración."
+            description="Para ubicar tus diseños de inspiración."
           />
 
           <TextInput

@@ -144,7 +144,10 @@ export function SpecialistProfileDialog({
           {tab === 'perfil' ? (
             <VStack key="perfil" gap={4} className="lk-profile-overview fx-step-in">
               <VStack gap={3} className="lk-profile-bio-col">
-                {memberBio ? <Text textWrap="pretty">{memberBio}</Text> : null}
+                <Text textWrap="pretty">
+                  {memberBio ||
+                    `${firstName} forma parte del equipo de ${roleLabel} con ${memberServices.length} ${memberServices.length === 1 ? 'servicio disponible' : 'servicios disponibles'}.`}
+                </Text>
                 <HStack gap={2} wrap="wrap">
                   <Button
                     type="button"
@@ -201,16 +204,16 @@ export function SpecialistProfileDialog({
                     key={service.id}
                     justify="between"
                     align="center"
-                    gap={3}
-                    padding={4}
+                    gap={2}
+                    padding={3}
                     className="lk-profile-card lk-profile-service-item fx-card-lift"
                   >
                     <VStack gap={0.5} className="lk-profile-service-copy">
-                      <Text weight="semibold" textWrap="balance">
+                      <Text weight="semibold" size="sm" textWrap="balance">
                         {service.name}
                       </Text>
                       {service.description ? (
-                        <Text type="supporting" color="secondary" textWrap="pretty">
+                        <Text type="supporting" color="secondary" maxLines={1}>
                           {service.description}
                         </Text>
                       ) : null}

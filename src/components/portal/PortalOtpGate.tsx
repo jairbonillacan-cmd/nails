@@ -105,7 +105,7 @@ export function PortalOtpGate({
         }
         icon={<ShieldCheck size={20} aria-hidden="true" className="lk-cereza-text" />}
         padded
-        className="pt-card fx-fade-up"
+        className="pt-card"
       >
         <VStack gap={4}>
           <HStack

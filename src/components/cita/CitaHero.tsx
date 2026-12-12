@@ -124,7 +124,7 @@ export function CitaHero({
 
   return (
     <VStack as="section" className="rb-hero ck-hero" aria-labelledby="ck-title">
-      <VStack gap={3} className="rb-wrap rb-hero-inner ck-hero-inner fx-fade-up">
+      <VStack gap={3} className="rb-wrap rb-hero-inner ck-hero-inner">
         <VStack gap={1.5} className="ck-hero-copy">
           <Heading
             level={1}

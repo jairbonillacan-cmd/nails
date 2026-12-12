@@ -84,20 +84,23 @@ export function PortalRewardsTab({
 
                   <ul
                     className="ad-pkg-pips"
-                    aria-label={`${pkg.usedSessions} de ${pkg.totalSessions} sesiones usadas`}
+                    aria-label={`${pkg.remainingSessions} de ${pkg.totalSessions} sesiones disponibles`}
                   >
                     {pipIndices.map((idx) => (
                       <li
                         key={idx}
                         className="ad-pkg-pip"
-                        data-used={idx < pkg.usedSessions ? 'true' : 'false'}
+                        data-available={idx < pkg.remainingSessions ? 'true' : 'false'}
                       />
                     ))}
                   </ul>
 
                   <HStack justify="between" align="center" wrap="wrap" gap={2}>
                     <Text type="supporting" weight="semibold" hasTabularNumbers>
-                      {pkg.remainingSessions} de {pkg.totalSessions} sesiones disponibles
+                      {pkg.remainingSessions} de {pkg.totalSessions} disponibles
+                      {pkg.usedSessions > 0
+                        ? ` · ${pkg.usedSessions} ${pkg.usedSessions === 1 ? 'usada' : 'usadas'}`
+                        : ''}
                     </Text>
                     {pkg.expiresAt ? (
                       <HStack gap={1} align="center">

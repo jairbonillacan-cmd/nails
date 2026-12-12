@@ -149,10 +149,13 @@ export function DepositProofReviewDialog({
         bookingId: deposit.bookingId,
         message: 'No se pudo confirmar el anticipo. Intenta de nuevo.',
       });
-    } catch {
+    } catch (err) {
       setErrorState({
         bookingId: deposit.bookingId,
-        message: 'Error de conexión al confirmar el anticipo.',
+        message:
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'Error de conexión al confirmar el anticipo.',
       });
     } finally {
       setLocalAction(null);
@@ -175,10 +178,13 @@ export function DepositProofReviewDialog({
         bookingId: deposit.bookingId,
         message: 'No se pudo rechazar el comprobante. Intenta de nuevo.',
       });
-    } catch {
+    } catch (err) {
       setErrorState({
         bookingId: deposit.bookingId,
-        message: 'Error de conexión al rechazar el comprobante.',
+        message:
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'Error de conexión al rechazar el comprobante.',
       });
     } finally {
       setLocalAction(null);

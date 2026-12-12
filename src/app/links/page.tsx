@@ -122,7 +122,7 @@ export default async function LinksPage() {
     <PublicShell
       hero={
         <VStack as="section" className="rb-hero ck-hero" aria-labelledby="links-title">
-          <VStack gap={3} align="center" className="rb-wrap rb-hero-inner fx-fade-up" maxWidth={560} style={{ textAlign: 'center' }}>
+          <VStack gap={3} align="center" className="rb-wrap rb-hero-inner" maxWidth={560} style={{ textAlign: 'center' }}>
             <VStack gap={1.5} align="center">
               <Heading level={1} id="links-title" color="inherit" justify="center" textWrap="balance" className="lk-serif rb-hero-title">
                 {settings.name}
@@ -168,7 +168,7 @@ export default async function LinksPage() {
           align="center"
           style={{ marginInline: 'auto' }}
         >
-          <VStack gap={5} align="center" width="100%" className="ck-panel fx-fade-up">
+          <VStack gap={5} align="center" width="100%" className="ck-panel">
             <HStack gap={2} justify="center" wrap="wrap">
               <Token
                 label={`${landing.visitHoursDays} · Solo con cita`}
@@ -189,7 +189,7 @@ export default async function LinksPage() {
               ) : null}
             </HStack>
 
-            <VStack gap={3} width="100%" className="fx-stagger">
+            <VStack gap={3} width="100%">
               <Button
                 label="Agendar mi cita ahora"
                 variant="primary"
@@ -278,7 +278,7 @@ export default async function LinksPage() {
           </VStack>
 
           {featuredServices.length > 0 ? (
-            <VStack gap={3} width="100%" className="ck-panel ck-links-services fx-fade-up">
+            <VStack gap={3} width="100%" className="ck-panel ck-links-services">
               <VStack gap={0.5} align="center">
                 <Heading level={2} justify="center" className="lk-serif ck-h3">
                   Reserva directo por servicio

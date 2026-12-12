@@ -7,12 +7,13 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { Check } from 'lucide-react';
-import { formatDuration } from '@/lib/format';
+import { formatCurrency, formatDuration } from '@/lib/format';
 import type { PublicServiceDTO, PublicSettingsDTO } from '@/lib/public-dto';
 import type { ServiceAddon, ServiceCategory } from '@/lib/types';
 import { landingPhoto, servicePhoto } from '../landing/landingContent';
 import { formatServicePrice } from './bookingHelpers';
 import { ServiceExtrasSection } from './ExtrasStep';
+import { findRemovalOptionForService } from './serviceCombos';
 
 interface ServiceStepProps {
   currency: PublicSettingsDTO['currency'];
@@ -59,6 +60,29 @@ export function ServiceStep({
   );
   const visibleServices = tabs.length > 1 ? services.filter((service) => categoryOf(service) === activeTab) : services;
   const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.label ?? 'Servicios';
+  const removalOption = findRemovalOptionForService({
+    selectedService,
+    compatibleAddons,
+    extraServices,
+  });
+  const isRemovalSelected = removalOption
+    ? removalOption.kind === 'addon'
+      ? selectedAddonIds.includes(removalOption.addon.id)
+      : selectedExtraServiceIds.includes(removalOption.service.id)
+    : false;
+  const removalDetailsLabel = removalOption
+    ? removalOption.kind === 'addon'
+      ? `${removalOption.addon.name} (+${formatDuration(removalOption.addon.extraMinutes)} · +${formatCurrency(removalOption.addon.extraPriceCents, currency)})`
+      : `${removalOption.service.name} (+${formatDuration(removalOption.service.durationMinutes)} · +${formatCurrency(removalOption.service.priceCents, currency)})`
+    : '';
+  const handleToggleRemoval = () => {
+    if (!removalOption) return;
+    if (removalOption.kind === 'addon') {
+      onToggleAddon(removalOption.addon.id, !isRemovalSelected);
+      return;
+    }
+    onToggleExtraService(removalOption.service.id, !isRemovalSelected);
+  };
 
   return (
     <VStack gap={4} className="fx-step-in rb-step-section">
@@ -148,6 +172,44 @@ export function ServiceStep({
           })}
         </ul>
       </VStack>
+
+      {selectedService && removalOption ? (
+        <HStack
+          justify="between"
+          align="center"
+          gap={3}
+          wrap="wrap"
+          className="rb-removal-prompt"
+          data-selected={isRemovalSelected ? 'true' : 'false'}
+        >
+          <VStack gap={0.5} className="rb-grow">
+            <Text weight="semibold" size="sm">
+              ¿Traes gel o acrílico puesto?
+            </Text>
+            <Text type="supporting" color="secondary" hasTabularNumbers textWrap="pretty">
+              {removalDetailsLabel}
+            </Text>
+          </VStack>
+          <button
+            type="button"
+            className="rb-opt rb-removal-btn fx-press"
+            aria-pressed={isRemovalSelected}
+            onClick={handleToggleRemoval}
+          >
+            <Text
+              color="inherit"
+              className="rb-check"
+              data-on={isRemovalSelected ? 'true' : 'false'}
+              aria-hidden="true"
+            >
+              <Check size={14} />
+            </Text>
+            <Text color="inherit" weight="semibold" size="sm">
+              {isRemovalSelected ? 'Retiro agregado' : 'Sí, agregar retiro'}
+            </Text>
+          </button>
+        </HStack>
+      ) : null}
 
       {selectedService ? (
         <ServiceExtrasSection

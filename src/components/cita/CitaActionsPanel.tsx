@@ -7,8 +7,9 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { CalendarPlus, CalendarX2, Download } from 'lucide-react';
+import { CalendarPlus, CalendarX2, Check, Copy, Download } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { buildCheckoutReceiptText } from '@/lib/booking/receipt';
 import {
   formatTouchUpActionLabel,
   formatTouchUpSubtitle,
@@ -16,6 +17,7 @@ import {
   resolveTouchUpDays,
 } from '@/lib/cita/cita-settings';
 import { formatCurrency } from '@/lib/format';
+import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import type { PublicSettingsDTO } from '@/lib/public-dto';
 import { CitaLocationCard } from './CitaLocationCard';
 import { CitaModifyCard } from './CitaModifyCard';
@@ -63,6 +65,26 @@ export function CitaActionsPanel({
   const showBookingQr = resolveShowBookingQr(settings.landingContent);
   const touchUpDays = resolveTouchUpDays(settings.landingContent);
   const touchUpLabel = formatTouchUpActionLabel(touchUpDays);
+  const receiptCopy = useCopyToClipboard(2200);
+  const completedReceiptText = isCompleted
+    ? buildCheckoutReceiptText({
+        settings: {
+          name: settings.name,
+          currency: settings.currency,
+          timezone: settings.timezone,
+        },
+        booking: {
+          bookingCode: booking.bookingCode,
+          startAt: booking.startAt,
+          client: { fullName: booking.client.fullName },
+          service: { name: booking.service.name },
+          staff: { name: booking.staff.name },
+          addons: booking.addons,
+        },
+        paidCents: booking.totalPriceCents,
+        manageUrl,
+      })
+    : '';
 
   const locationCard = (
     <CitaLocationCard booking={booking} settings={settings} whatsappUrl={whatsappUrl} />
@@ -216,6 +238,21 @@ export function CitaActionsPanel({
               className="fx-press"
               icon={<BrandIcon name="calendario" size={1.25} />}
               href="/mis-citas"
+            />
+            <Button
+              type="button"
+              label={receiptCopy.copied ? 'Recibo copiado' : 'Copiar recibo'}
+              variant="ghost"
+              size="lg"
+              className="fx-press"
+              icon={
+                receiptCopy.copied ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Copy size={16} aria-hidden="true" />
+                )
+              }
+              onClick={() => void receiptCopy.copy(completedReceiptText)}
             />
           </HStack>
         </SurfaceCard>

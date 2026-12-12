@@ -51,7 +51,11 @@ const AdminAstryxTheme = dynamic(
   { ssr: true },
 );
 
-type AppearanceSettings = PublicSettingsDTO | SalonSettings;
+export type AppearanceSettings =
+  | (Omit<PublicSettingsDTO, 'landingContent'> & {
+      landingContent?: PublicSettingsDTO['landingContent'];
+    })
+  | SalonSettings;
 
 interface AppearanceContextValue {
   mode: ThemeModePreference;

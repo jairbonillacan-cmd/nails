@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import {
   buildServiceComboOptions,
   filterRedundantAddons,
+  findRemovalOptionForService,
   resolveServiceZone,
   toggleExtraServiceInZone,
 } from './serviceCombos';
@@ -89,5 +90,23 @@ describe('booking extras never repeat or contradict the main service', () => {
     const second = toggleExtraServiceInZone({ selectedIds: first, serviceId: 'srv-gel-pies', checked: true, zoneById });
     expect(second).toEqual(['srv-gel-pies']);
     expect(toggleExtraServiceInZone({ selectedIds: second, serviceId: 'srv-gel-pies', checked: false, zoneById })).toEqual([]);
+  });
+
+  it('suggests an active removal add-on for application services and hides it when Retiro is already primary', () => {
+    const rubber = SERVICES.find((service) => service.id === 'srv-rubber');
+    const retiro = SERVICES.find((service) => service.id === 'srv-retiro');
+    const suggested = findRemovalOptionForService({
+      selectedService: rubber,
+      compatibleAddons: ADDONS,
+      extraServices: [],
+    });
+    expect(suggested).toEqual({ kind: 'addon', addon: ADDONS[0] });
+
+    const forRetiro = findRemovalOptionForService({
+      selectedService: retiro,
+      compatibleAddons: ADDONS,
+      extraServices: [],
+    });
+    expect(forRetiro).toBeNull();
   });
 });

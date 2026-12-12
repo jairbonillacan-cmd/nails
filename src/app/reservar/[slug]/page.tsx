@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import '../../booking.css';
 import { VStack } from '@astryxdesign/core/VStack';
+import { readClientSessionToken } from '@/lib/auth/client-session';
 import { readSignedInClientProfile } from '@/lib/auth/client-portal-profile';
 import { getRuntimeIntegrationStatus } from '@/lib/env';
 import { formatDuration, getDateKeyInTimezone } from '@/lib/format';
@@ -10,10 +11,14 @@ import {
   getCachedPublicServiceBySlug,
   getCachedServiceReviews,
 } from '@/lib/public/bootstrap';
+import { getOrLoadAvailabilityMicroCache } from '@/lib/public/public-cache';
 import type { PublicReviewDTO } from '@/lib/public-dto';
+import { queryAvailabilityWithExtras } from '@/lib/repositories/db';
 import { getSiteOrigin } from '@/lib/seo/site-url';
 import type { BookingLayoutView } from '@/lib/types';
+import type { InitialAvailabilitySeed } from '@/lib/hooks/useBookingAvailability';
 import { formatServicePrice } from '@/components/booking/bookingHelpers';
+import { resolveInitialBookingSelections } from '@/components/booking/bookingViewHelpers';
 import { BookingWidget } from '@/components/BookingWidget';
 import { ServiceReviewsSection } from '@/components/ServiceReviewsSection';
 
@@ -127,6 +132,7 @@ export default async function ReservarServicioPage({
     inspo?: string;
     paquete?: string;
     embed?: string;
+    offer?: string;
   }>;
 }) {
   const { slug } = await params;
@@ -168,12 +174,84 @@ export default async function ReservarServicioPage({
   const integrationStatus = getRuntimeIntegrationStatus();
   const isEmbedded = query.embed === '1';
 
-  const [initialClientProfile, reviewsData] = await Promise.all([
+  const parsedExtraSlugs = parseCsvParam(query.extras);
+  const parsedAddonIds = parseCsvParam(query.addons);
+  const parsedStaffSlug = query.staff?.trim() || undefined;
+  const parsedDate = parsePlainDateParam(query.date);
+  const parsedLayout = parseLayoutParam(query.layout);
+  const parsedSlot = query.slot?.trim() || undefined;
+  const canPrefetchInitialAvailability =
+    Boolean(selectedService) && !query.offer?.trim() && !parsedDate && !parsedSlot;
+
+  const initialSelection = canPrefetchInitialAvailability
+    ? resolveInitialBookingSelections({
+        settings,
+        services: activeServices,
+        addons: bootstrap.addons,
+        staff: bootstrap.staff,
+        initialTodayKey,
+        initialServiceSlug: resolvedSlug,
+        initialExtraServiceSlugs: parsedExtraSlugs,
+        initialAddonIds: parsedAddonIds,
+        initialStaffSlug: parsedStaffSlug,
+        initialDate: parsedDate,
+        initialSlot: parsedSlot,
+        initialLayout: parsedLayout,
+      })
+    : null;
+
+  const loadInitialAvailability = async (): Promise<InitialAvailabilitySeed | null> => {
+    if (!initialSelection?.initialServiceId) return null;
+    try {
+      const sessionToken = await readClientSessionToken();
+      const serviceId = initialSelection.initialServiceId;
+      const extraServiceIds = initialSelection.initialExtraIds.filter((id) => id !== serviceId);
+      const addonIds = initialSelection.initialAddonIds;
+      const staffId =
+        initialSelection.initialPinnedStaff && initialSelection.initialPinnedStaff !== 'any'
+          ? initialSelection.initialPinnedStaff
+          : null;
+      const startDate = initialSelection.initialDate;
+      const runQuery = () =>
+        queryAvailabilityWithExtras({
+          serviceId,
+          extraServiceIds,
+          addonIds,
+          staffId,
+          startDate,
+          days: 35,
+          sessionToken,
+          ignoreBookingId: null,
+          waitlistOfferToken: null,
+        });
+      const data = sessionToken
+        ? await runQuery()
+        : await getOrLoadAvailabilityMicroCache(
+            `range:${serviceId}|${extraServiceIds.join(',')}|${addonIds.join(',')}|${staffId ?? 'any'}|${startDate}|35`,
+            runQuery,
+          );
+      return {
+        query: {
+          serviceId,
+          extraServiceIds,
+          addonIds,
+          staffId: staffId ?? 'any',
+          windowStartDate: startDate,
+        },
+        days: data.days,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const [initialClientProfile, reviewsData, initialAvailability] = await Promise.all([
     readSignedInClientProfile({
       services: activeServices,
       staff: bootstrap.staff,
     }),
     getCachedServiceReviews(selectedService?.id ?? null),
+    loadInitialAvailability(),
   ]);
   const { studioReviews, serviceReviews } = reviewsData;
 
@@ -187,16 +265,17 @@ export default async function ReservarServicioPage({
         staff={bootstrap.staff}
         initialTodayKey={initialTodayKey}
         initialServiceSlug={resolvedSlug}
-        initialExtraServiceSlugs={parseCsvParam(query.extras)}
-        initialAddonIds={parseCsvParam(query.addons)}
-        initialStaffSlug={query.staff?.trim() || undefined}
-        initialDate={parsePlainDateParam(query.date)}
-        initialLayout={parseLayoutParam(query.layout)}
-        initialSlot={query.slot?.trim() || undefined}
+        initialExtraServiceSlugs={parsedExtraSlugs}
+        initialAddonIds={parsedAddonIds}
+        initialStaffSlug={parsedStaffSlug}
+        initialDate={parsedDate}
+        initialLayout={parsedLayout}
+        initialSlot={parsedSlot}
         initialInspoNote={query.inspo?.trim() || undefined}
         initialPackageId={query.paquete?.trim() || undefined}
         initialClientProfile={initialClientProfile}
         turnstileSiteKey={integrationStatus.turnstileSiteKey}
+        initialAvailability={initialAvailability}
       />
       {selectedService && !isEmbedded ? (
         <ServiceReviewsSection

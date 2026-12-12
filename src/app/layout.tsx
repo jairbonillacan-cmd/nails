@@ -1,7 +1,7 @@
 import { cache, Suspense } from 'react';
 import { cookies } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, Source_Serif_4 } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { isSiteNoIndexEnabled } from '@/lib/env';
 import { getCachedPublicSettings } from '@/lib/public/bootstrap';
@@ -13,7 +13,10 @@ import {
   MONOCHROME_INK,
 } from '@/lib/theme-presets';
 import type { ThemeModePreference } from '@/lib/types';
-import { SalonThemeProvider } from '@/components/SalonThemeProvider';
+import {
+  SalonThemeProvider,
+  type AppearanceSettings,
+} from '@/components/SalonThemeProvider';
 import { PwaOfflineBootstrap } from '@/components/PwaOfflineBootstrap';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
 import { WebVitalsReporter } from '@/components/WebVitalsReporter';
@@ -22,18 +25,60 @@ export const dynamic = 'force-dynamic';
 
 const DEFAULT_THEME_SLUG = 'nails';
 
-const publicSans = DM_Sans({
-  subsets: ['latin'],
+const publicSans = localFont({
+  src: [
+    {
+      path: '../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+  ],
   variable: '--font-public-sans',
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: 'Arial',
 });
 
-const publicSerif = Source_Serif_4({
-  subsets: ['latin'],
+const publicSerif = localFont({
+  src: [
+    {
+      path: '../../node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-500-normal.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+  ],
   variable: '--font-public-serif',
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: 'Times New Roman',
 });
 
 const THEME_BOOT_SCRIPT =
@@ -175,6 +220,11 @@ export default async function RootLayout({
       ? rawThemeCookie
       : 'light';
 
+  const layoutSettings: AppearanceSettings = {
+    ...publicSettings,
+    landingContent: undefined,
+  };
+
   return (
     <html
       lang="es-MX"
@@ -194,7 +244,7 @@ export default async function RootLayout({
       </head>
       <body>
         <SalonThemeProvider
-          initialSettings={publicSettings}
+          initialSettings={layoutSettings}
           initialThemeMode={initialThemeMode}
         >
           <Suspense fallback={null}>

@@ -35,11 +35,42 @@ function isNeverCachePath(pathname) {
     pathname === '/sw.js' ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
+    pathname === '/mis-citas' ||
+    pathname.startsWith('/mis-citas/') ||
+    pathname.startsWith('/cita/') ||
+    pathname === '/reservar' ||
+    pathname.startsWith('/reservar/') ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/_next/static/development/') ||
     pathname.startsWith('/_next/webpack-hmr') ||
     pathname.startsWith('/_next/static/hmr-client')
   );
+}
+
+function buildOfflineHtmlResponse(pathname) {
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  const heading = isAdmin ? 'Panel sin conexión' : 'Sin conexión';
+  const copy = isAdmin
+    ? 'No pudimos conectar con el panel de LAIKONA NAILS. Verifica tu internet e intenta de nuevo.'
+    : 'No pudimos abrir esta vista sin internet. Tus citas siguen a salvo; intenta de nuevo al reconectarte.';
+  return new Response(
+    `<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} · LAIKONA NAILS</title></head><body style="margin:0;min-height:100dvh;display:grid;place-items:center;padding:1.5rem;font-family:system-ui,-apple-system,sans-serif;background:#faf9f7;color:#111111"><main style="max-width:28rem;width:100%;background:#ffffff;border:1px solid #e6e3de;border-radius:1.25rem;overflow:hidden;text-align:center;box-shadow:0 20px 40px -28px rgba(17,17,17,.22)"><header style="background:#111111;color:#ffffff;padding:1.75rem 1.5rem;border-bottom:3px solid #a61b34"><strong style="letter-spacing:.14em;font-size:.75rem;text-transform:uppercase;opacity:.88">LAIKONA NAILS</strong><h1 style="margin:.5rem 0 0;font-family:Georgia,serif;font-size:1.75rem;font-weight:500">${heading}</h1></header><section style="padding:1.5rem"><p style="margin:0 0 1.25rem;color:#4a4845;line-height:1.55">${copy}</p><a href="" style="display:inline-block;padding:.75rem 1.5rem;border-radius:999px;background:#111111;color:#ffffff;font-weight:600;text-decoration:none">Reintentar</a></section></main></body></html>`,
+    {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    },
+  );
+}
+
+async function networkOnlyNavigationWithOfflineFallback(request, pathname) {
+  try {
+    return await fetch(request);
+  } catch {
+    return buildOfflineHtmlResponse(pathname);
+  }
 }
 
 function isCacheableNavigation(pathname) {
@@ -115,13 +146,7 @@ async function networkFirstNavigation(request, pathname) {
       const pathMatch = await cache.match(pathname);
       if (pathMatch) return pathMatch;
     }
-    return new Response(
-      '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sin conexión · LAIKONA NAILS</title></head><body style="margin:0;min-height:100dvh;display:grid;place-items:center;padding:1.5rem;font-family:system-ui,-apple-system,sans-serif;background:#fdf7f8;color:#1c1917"><main style="max-width:28rem;width:100%;background:#fff;border:1px solid #f0dde1;border-radius:1.5rem;overflow:hidden;text-align:center;box-shadow:0 20px 40px -28px rgba(134,30,47,.35)"><header style="background:#861e2f;color:#fff;padding:1.75rem 1.5rem"><strong style="letter-spacing:.12em;font-size:.75rem;text-transform:uppercase;opacity:.9">LAIKONA NAILS</strong><h1 style="margin:.5rem 0 0;font-family:Georgia,serif;font-size:1.75rem;font-weight:500">Sin conexión</h1></header><section style="padding:1.5rem"><p style="margin:0 0 1.25rem;color:#57534e;line-height:1.5">No pudimos abrir esta vista sin internet. Tus citas siguen a salvo; intenta de nuevo al reconectarte.</p><a href="" style="display:inline-block;padding:.75rem 1.5rem;border-radius:999px;background:#861e2f;color:#fff;font-weight:600;text-decoration:none">Reintentar</a></section></main></body></html>',
-      {
-        status: 503,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
-      },
-    );
+    return buildOfflineHtmlResponse(pathname);
   }
 }
 
@@ -175,12 +200,26 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (isNeverCachePath(url.pathname)) return;
-
-  if (request.mode === 'navigate' && isCacheableNavigation(url.pathname)) {
-    event.respondWith(networkFirstNavigation(request, url.pathname));
+  if (
+    url.pathname === '/sw.js' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/static/development/') ||
+    url.pathname.startsWith('/_next/webpack-hmr') ||
+    url.pathname.startsWith('/_next/static/hmr-client')
+  ) {
     return;
   }
+
+  if (request.mode === 'navigate') {
+    if (isCacheableNavigation(url.pathname)) {
+      event.respondWith(networkFirstNavigation(request, url.pathname));
+      return;
+    }
+    event.respondWith(networkOnlyNavigationWithOfflineFallback(request, url.pathname));
+    return;
+  }
+
+  if (isNeverCachePath(url.pathname)) return;
 
   if (url.pathname.startsWith(IMMUTABLE_STATIC_PREFIX)) {
     event.respondWith(cacheFirstImmutableAsset(request));

@@ -9,10 +9,10 @@ import { landingPhoto } from './landingContent';
 const SLIDE_INTERVAL_MS = 6500;
 
 const EXTRA_SLIDES = [
-  '/landing/sets/07-rubi-y-negro-4x5.webp',
-  '/landing/sets/12-rojo-laca-dorado-4x5.webp',
-  '/landing/sets/10-vino-metalizado-4x5.webp',
-  '/landing/sets/03-flor-coral-4x5.webp',
+  '/landing/fotos-v2/07-rubi-y-negro-4x5.webp',
+  '/landing/fotos-v2/12-rojo-laca-dorado-4x5.webp',
+  '/landing/fotos-v2/10-vino-metalizado-4x5.webp',
+  '/landing/fotos-v2/03-flor-coral-4x5.webp',
 ] as const;
 
 interface LandingHeroSlidesProps {

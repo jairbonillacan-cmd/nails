@@ -176,15 +176,6 @@ export function LandingVisit({
                     className="fx-press"
                     onClick={() => setMapLoaded(true)}
                   />
-                  <Button
-                    label="Abrir en Google Maps"
-                    variant="secondary"
-                    size="lg"
-                    className="lk-btn-surface fx-press"
-                    href={safeMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
                 </HStack>
               </VStack>
             )}

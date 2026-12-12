@@ -10,11 +10,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Text } from '@astryxdesign/core/Text';
 import { RotateCcw, X } from 'lucide-react';
 import { useBookingAttribution } from '@/lib/hooks/useBookingAttribution';
-import {
-  isAvailabilityRealtimeEvent,
-  useBookingAvailability,
-  useIdleDefaultServicePrefetch,
-} from '@/lib/hooks/useBookingAvailability';
+import { isAvailabilityRealtimeEvent, useBookingAvailability, useIdleDefaultServicePrefetch, type InitialAvailabilitySeed } from '@/lib/hooks/useBookingAvailability';
 import { useBookingDraft } from '@/lib/hooks/useBookingDraft';
 import { useBookingFlowActions, useInitialSlotAutoHold } from '@/lib/hooks/useBookingFlowActions';
 import { useBookingFunnelTracker } from '@/lib/hooks/useBookingFunnelTracker';
@@ -37,10 +33,7 @@ import type { BookingLayoutView, ServiceAddon, ServiceCategory } from '@/lib/typ
 import { JsonLdScript } from './seo/JsonLdScript';
 import { BookingHeader, BookingHero, STEP_LABELS } from './booking/BookingChrome';
 import { BookingConflictBanner } from './booking/BookingConflictBanner';
-import {
-  BookingHoldExtendHost,
-  BookingHoldLiveAnnouncer,
-} from './booking/BookingHoldDisplays';
+import { BookingHoldExtendHost, BookingHoldLiveAnnouncer } from './booking/BookingHoldDisplays';
 import { BookingStepRouter, prefetchBookingNextStep } from './booking/BookingStepRouter';
 import { BookingDesktopActions, BookingStickyBar } from './booking/BookingStickyBar';
 import { BookingSummaryCard } from './booking/BookingSummaryCard';
@@ -55,20 +48,8 @@ import {
   resolveSignOutClear,
   type ClientContactPatch,
 } from './booking/clientAccountHelpers';
-import {
-  BOOKING_STEPS,
-  bookingReducer,
-  createInitialBookingFlowState,
-  isPostHoldStep,
-  parseBookingStepParam,
-  type BookingStep,
-} from './booking/bookingMachine';
-import {
-  buildLiveAnnouncement,
-  buildSummaryRows,
-  computeStepNavigation,
-  resolveTopBookingNotice,
-} from './booking/bookingViewHelpers';
+import { BOOKING_STEPS, bookingReducer, createInitialBookingFlowState, isPostHoldStep, parseBookingStepParam, type BookingStep } from './booking/bookingMachine';
+import { buildLiveAnnouncement, buildSummaryRows, computeStepNavigation, resolveTopBookingNotice } from './booking/bookingViewHelpers';
 
 const WaitlistDialog = dynamic(
   () => import('./booking/WaitlistDialog').then((mod) => mod.WaitlistDialog),
@@ -100,6 +81,7 @@ interface BookingWidgetProps {
   emitBookingBreadcrumb?: boolean;
   initialClientProfile?: ClientPortalProfile | null;
   turnstileSiteKey?: string | null;
+  initialAvailability?: InitialAvailabilitySeed | null;
 }
 
 const FORM_ID = 'rb-details-form';
@@ -258,6 +240,7 @@ export function BookingWidget(props: BookingWidgetProps) {
         ? selection.nextMonthStartKey
         : null,
     offer: waitlistOfferToken,
+    initialAvailability: props.initialAvailability ?? null,
   });
 
   useIdleDefaultServicePrefetch({

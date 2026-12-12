@@ -1,8 +1,17 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { AvailableSlot, DayAvailabilitySummary } from '@/lib/availability/engine';
-import { CitaCancelDialog } from './CitaCancelDialog';
-import { CitaRescheduleDialog } from './CitaRescheduleDialog';
+
+const CitaCancelDialog = dynamic(
+  () => import('./CitaCancelDialog').then((mod) => mod.CitaCancelDialog),
+  { ssr: false },
+);
+
+const CitaRescheduleDialog = dynamic(
+  () => import('./CitaRescheduleDialog').then((mod) => mod.CitaRescheduleDialog),
+  { ssr: false },
+);
 
 interface CitaDialogsProps {
   timezone: string;
@@ -71,44 +80,48 @@ export function CitaDialogs({
 }: CitaDialogsProps) {
   return (
     <>
-      <CitaRescheduleDialog
-        timezone={timezone}
-        minRescheduleHours={minRescheduleHours}
-        rescheduleWindowAllowed={rescheduleWindowAllowed}
-        policyHelpWhatsappUrl={policyHelpWhatsappUrl}
-        busy={busy}
-        submittingSlotStartAt={submittingSlotStartAt}
-        errorMessage={errorMessage}
-        errorCode={errorCode}
-        conflictSlots={conflictSlots}
-        isOpen={rescheduleOpen}
-        reasonChoice={rescheduleReasonChoice}
-        reason={rescheduleReason}
-        days={rescheduleDays}
-        loadingSlots={loadingSlots}
-        slotsError={slotsError}
-        onOpenChange={onRescheduleOpenChange}
-        onSelectChip={onSelectRescheduleChip}
-        onChangeReason={onChangeRescheduleReason}
-        onConfirmReschedule={onConfirmReschedule}
-        onRetrySlots={onRetrySlots}
-      />
-      <CitaCancelDialog
-        minCancelHours={minCancelHours}
-        cancelWindowAllowed={cancelWindowAllowed}
-        policyHelpWhatsappUrl={policyHelpWhatsappUrl}
-        couponCode={couponCode}
-        busy={busy}
-        errorMessage={errorMessage}
-        errorCode={errorCode}
-        isOpen={cancelOpen}
-        reasonChoice={cancelReasonChoice}
-        reason={cancelReason}
-        onOpenChange={onCancelOpenChange}
-        onSelectChip={onSelectCancelChip}
-        onChangeReason={onChangeCancelReason}
-        onConfirmCancel={onConfirmCancel}
-      />
+      {rescheduleOpen ? (
+        <CitaRescheduleDialog
+          timezone={timezone}
+          minRescheduleHours={minRescheduleHours}
+          rescheduleWindowAllowed={rescheduleWindowAllowed}
+          policyHelpWhatsappUrl={policyHelpWhatsappUrl}
+          busy={busy}
+          submittingSlotStartAt={submittingSlotStartAt}
+          errorMessage={errorMessage}
+          errorCode={errorCode}
+          conflictSlots={conflictSlots}
+          isOpen={rescheduleOpen}
+          reasonChoice={rescheduleReasonChoice}
+          reason={rescheduleReason}
+          days={rescheduleDays}
+          loadingSlots={loadingSlots}
+          slotsError={slotsError}
+          onOpenChange={onRescheduleOpenChange}
+          onSelectChip={onSelectRescheduleChip}
+          onChangeReason={onChangeRescheduleReason}
+          onConfirmReschedule={onConfirmReschedule}
+          onRetrySlots={onRetrySlots}
+        />
+      ) : null}
+      {cancelOpen ? (
+        <CitaCancelDialog
+          minCancelHours={minCancelHours}
+          cancelWindowAllowed={cancelWindowAllowed}
+          policyHelpWhatsappUrl={policyHelpWhatsappUrl}
+          couponCode={couponCode}
+          busy={busy}
+          errorMessage={errorMessage}
+          errorCode={errorCode}
+          isOpen={cancelOpen}
+          reasonChoice={cancelReasonChoice}
+          reason={cancelReason}
+          onOpenChange={onCancelOpenChange}
+          onSelectChip={onSelectCancelChip}
+          onChangeReason={onChangeCancelReason}
+          onConfirmCancel={onConfirmCancel}
+        />
+      ) : null}
     </>
   );
 }

@@ -383,8 +383,24 @@ export function ScheduleCalendarView({
                     : state === 'notice'
                       ? ', aviso del salón'
                       : '';
+                const monthShortLabel =
+                  cell.isMonthStart && !cell.isInMonth
+                    ? monthShortFormatter
+                        .format(utcDate(year, month, 1))
+                        .replace('.', '')
+                        .toUpperCase()
+                    : null;
                 return (
                   <li key={cell.date} className="rb-cal-cell">
+                    {monthShortLabel ? (
+                      <Text
+                        color="secondary"
+                        className="rb-cal-mon"
+                        aria-hidden="true"
+                      >
+                        {monthShortLabel}
+                      </Text>
+                    ) : null}
                     <button
                       type="button"
                       className="rb-cal-day fx-press fx-tabular"
@@ -395,11 +411,6 @@ export function ScheduleCalendarView({
                       disabled={state === 'off' || isBusy}
                       onClick={() => onSelectDate(cell.date)}
                     >
-                      {cell.isMonthStart && !cell.isInMonth ? (
-                        <Text color="inherit" className="rb-cal-mon">
-                          {monthShortFormatter.format(utcDate(year, month, 1)).replace('.', '').toUpperCase()}
-                        </Text>
-                      ) : null}
                       <Text color="inherit" weight={state === 'off' ? 'normal' : 'bold'} hasTabularNumbers>
                         {cell.day}
                       </Text>

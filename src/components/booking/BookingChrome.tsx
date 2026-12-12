@@ -9,7 +9,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { ChevronLeft } from 'lucide-react';
-import type { PublicSettingsDTO } from '@/lib/public-dto';
+import type { AppearanceSettings } from '@/components/SalonThemeProvider';
 import { LANDING_ASSETS } from '../landing/landingContent';
 import { BOOKING_STEPS, type BookingStep } from './bookingMachine';
 import { BookingHoldTimerBadge, formatHoldClock } from './BookingHoldDisplays';
@@ -29,7 +29,7 @@ export const STEP_LABELS: Readonly<Record<BookingStep, string>> = {
 };
 
 interface BookingHeaderProps {
-  settings: PublicSettingsDTO;
+  settings: AppearanceSettings;
   holdExpiresAt?: number | null;
   holdRemainingSec?: number;
   onBack?: (() => void) | null;

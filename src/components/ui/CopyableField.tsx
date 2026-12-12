@@ -60,7 +60,16 @@ export function CopyableField({
   const shownValue = displayValue ?? value;
   const targetToCopy = copyValue ?? value;
   const activeLabel = copied ? copiedLabel : copyLabel;
-  const accessibleLabel = label ? `${activeLabel} ${label}` : activeLabel;
+  const labelTokens =
+    label
+      ?.trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((token) => token.length >= 3) ?? [];
+  const activeLower = activeLabel.toLowerCase();
+  const labelAlreadyMentioned = labelTokens.some((token) => activeLower.includes(token));
+  const accessibleLabel =
+    label && !labelAlreadyMentioned ? `${activeLabel} ${label}` : activeLabel;
 
   const handleCopy = () => {
     void copy(

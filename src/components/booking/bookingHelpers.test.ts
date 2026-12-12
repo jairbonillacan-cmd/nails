@@ -145,7 +145,7 @@ describe('buildAvailabilityCacheKey and media/date helpers', () => {
   });
 
   it('classifies local raster photos vs svg, data URLs, and dynamic media routes', () => {
-    expect(isOptimizableLocalRasterImage('/landing/sets/08-verde-oliva-oscuro-4x5.webp')).toBe(true);
+    expect(isOptimizableLocalRasterImage('/landing/fotos-v2/08-verde-oliva-oscuro-4x5.webp')).toBe(true);
     expect(isOptimizableLocalRasterImage('/landing/avatar-cereza.png')).toBe(true);
     expect(isOptimizableLocalRasterImage('/brand/hero.jpg')).toBe(true);
     expect(isOptimizableLocalRasterImage('/landing/icons/french.svg')).toBe(false);

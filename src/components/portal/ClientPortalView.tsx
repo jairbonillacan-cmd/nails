@@ -33,7 +33,6 @@ import type {
 } from '@/lib/public-dto';
 import { BookingHeader } from '../booking/BookingChrome';
 import { LANDING_ASSETS } from '../landing/landingContent';
-import { PortalBookingsTab } from './PortalBookingsTab';
 import { PortalOtpGate } from './PortalOtpGate';
 
 function PortalTabFallback() {
@@ -46,6 +45,11 @@ function PortalTabFallback() {
     </SurfaceCard>
   );
 }
+
+const PortalBookingsTab = dynamic(
+  () => import('./PortalBookingsTab').then((mod) => mod.PortalBookingsTab),
+  { ssr: false, loading: PortalTabFallback },
+);
 
 const PortalRewardsTab = dynamic(
   () => import('./PortalRewardsTab').then((mod) => mod.PortalRewardsTab),
@@ -201,7 +205,7 @@ export function ClientPortalView({
       <BookingHeader settings={settings} />
 
       <VStack as="section" className="rb-hero ck-hero pt-hero" aria-labelledby="pt-hero-title">
-        <VStack gap={3} className="rb-wrap rb-hero-inner pt-hero-inner fx-fade-up">
+        <VStack gap={3} className="rb-wrap rb-hero-inner pt-hero-inner">
           <VStack gap={1} className="pt-hero-brand">
             {snapshot ? (
               <Text id="pt-hero-title" color="inherit" className="lk-serif rb-hero-title">
@@ -253,7 +257,7 @@ export function ClientPortalView({
           />
         ) : (
           <VStack gap={3} width="100%" className="pt-workspace">
-            <SurfaceCard padded className="pt-card pt-workspace-head fx-fade-up">
+            <SurfaceCard padded className="pt-card pt-workspace-head">
               <VStack gap={3}>
                 <PageHeader
                   eyebrow={formatPhoneDisplay(snapshot.phoneE164)}

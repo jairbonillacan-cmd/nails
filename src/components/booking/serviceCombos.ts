@@ -98,3 +98,31 @@ export function toggleExtraServiceInZone(input: {
   const zone = input.zoneById.get(input.serviceId);
   return [...input.selectedIds.filter((id) => input.zoneById.get(id) !== zone), input.serviceId];
 }
+
+const REMOVAL_TOKENS = new Set(['retiro', 'retirar', 'remocion', 'quitar']);
+
+function isRemovalItemName(name: string): boolean {
+  return conceptTokens(name).some((token) => REMOVAL_TOKENS.has(token));
+}
+
+export type RemovalSuggestion<A extends ComboAddon, S extends ComboService> =
+  | { kind: 'addon'; addon: A }
+  | { kind: 'service'; service: S };
+
+export function findRemovalOptionForService<A extends ComboAddon, S extends ComboService>(input: {
+  selectedService: S | undefined;
+  compatibleAddons: readonly A[];
+  extraServices: readonly S[];
+}): RemovalSuggestion<A, S> | null {
+  if (!input.selectedService) return null;
+  if (isRemovalItemName(input.selectedService.name)) return null;
+  const matchingAddon = input.compatibleAddons.find((addon) => isRemovalItemName(addon.name));
+  if (matchingAddon) {
+    return { kind: 'addon', addon: matchingAddon };
+  }
+  const matchingService = input.extraServices.find((service) => isRemovalItemName(service.name));
+  if (matchingService) {
+    return { kind: 'service', service: matchingService };
+  }
+  return null;
+}
