@@ -61,7 +61,7 @@ jobs:
 
       - name: Upload screenshots, diffs and baselines
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-regression
           path: e2e/__visual__/
