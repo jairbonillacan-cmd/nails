@@ -7,8 +7,10 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Download } from 'lucide-react';
+import { marcaHref } from '@/lib/admin-links';
 import { generateQrSvg } from '@/lib/qr';
 import { CopyableField } from '@/components/ui';
+import { downloadBlobFile } from '../shell/adminNavConfig';
 
 interface DashboardQrDialogProps {
   isOpen: boolean;
@@ -39,15 +41,10 @@ export function DashboardQrDialog({
 
   const handleDownloadQrSvg = () => {
     if (!qrSvgMarkup) return;
-    const blob = new Blob([qrSvgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = 'qr-reservas.svg';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(objectUrl);
+    downloadBlobFile(
+      new Blob([qrSvgMarkup], { type: 'image/svg+xml;charset=utf-8' }),
+      'qr-reservas.svg',
+    );
     onDownloaded?.();
   };
 
@@ -57,7 +54,7 @@ export function DashboardQrDialog({
         header={
           <DialogHeader
             title="Código QR de tu salón"
-            subtitle="Muéstralo en mostrador o descárgalo para que tus clientas agenden con su cámara."
+            subtitle="Muéstralo en mostrador o descárgalo para escanear con cámara"
             hasDivider
             onOpenChange={onOpenChange}
           />
@@ -85,8 +82,8 @@ export function DashboardQrDialog({
                 value={targetUrl}
                 monospace
                 copyLabel="Copiar enlace"
-                copiedLabel="¡Copiado!"
-                feedbackMessage="¡Enlace de reservas copiado!"
+                copiedLabel="Copiado"
+                feedbackMessage="Enlace de reservas copiado"
               />
             </VStack>
           </LayoutContent>
@@ -95,7 +92,7 @@ export function DashboardQrDialog({
           <LayoutFooter hasDivider>
             <HStack gap={2} justify="end" wrap="wrap" width="100%">
               {canCustomizeBrand ? (
-                <Button label="Personalizar en Mi página" variant="ghost" size="sm" href="/admin/marca" />
+                <Button label="Personalizar en Mi página" variant="ghost" size="sm" href={marcaHref()} />
               ) : null}
               <Button
                 type="button"

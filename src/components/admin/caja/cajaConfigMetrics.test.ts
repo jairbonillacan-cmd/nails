@@ -8,18 +8,20 @@ import {
 } from '@/lib/caja/caja-config';
 import type { CashRegisterEntry, Coupon, StaffMember } from '@/lib/types';
 import {
+  computePackageEconomics,
+  describeCouponPreview,
+  filterCoupons,
+  generateCouponCode,
+} from '../fidelizacion/fidelizacionMetrics';
+import {
   buildCashAdjustmentDraft,
   cajaPeriodLabel,
   computeCashDrawer,
   computeCashReconciliation,
   computeCajaPeriodSummary,
   computeCommissionsByStaff,
-  computePackageEconomics,
-  describeCouponPreview,
   filterCashEntries,
-  filterCoupons,
   formatCashCloseWhatsAppSummary,
-  generateCouponCode,
   getCajaPeriodRange,
   isIsoInCajaPeriod,
   previewStaffCommission,

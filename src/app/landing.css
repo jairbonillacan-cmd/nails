@@ -78,7 +78,7 @@
   opacity: 0;
   transform: translate3d(0, -0.75rem, 0);
   pointer-events: none;
-  transition: opacity 260ms cubic-bezier(0.4, 0, 1, 1), transform 260ms cubic-bezier(0.4, 0, 1, 1);
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lk-nav[data-hero='top'] {
@@ -97,7 +97,7 @@
 }
 
 .lk-nav[data-hero='inside'][data-floating='true'] {
-  animation: lk-nav-lift 300ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: lk-nav-lift 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: none;
 }
 
@@ -453,7 +453,7 @@ a.lk-hero-sub:focus-visible,
 
 .lk-section[id],
 .lk-cereza[id] {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 6.5rem;
 }
 
 #resenas,

@@ -22,10 +22,10 @@ import {
   rejectCajaDeposit,
   saveCajaConfig,
   updateCajaCashEntry,
-  updateCajaStaffCommission,
   type RecordCajaEntryInput,
   type UpdateCajaCashEntryInput,
 } from '@/components/admin/caja/cajaActions';
+import { updateStaffCommissionRate } from '@/components/admin/equipo/staffCommissionActions';
 import {
   buildCommissionPayoutDraft,
   type CajaMethodFilter,
@@ -414,7 +414,7 @@ export default function AdminCashPage() {
     nextPercent: number,
   ): Promise<FormSubmitResult> => {
     setMsg(null);
-    const result = await updateCajaStaffCommission(staffMember, nextPercent);
+    const result = await updateStaffCommissionRate(staffMember, nextPercent);
     if (!result.ok) {
       return formSubmitError(result.error ?? 'No se pudo actualizar la comisión.');
     }
@@ -560,9 +560,7 @@ export default function AdminCashPage() {
 
       {canManageCaja && cajaPeriod === 'today' && todaySummary.collectedCents > 0 ? (
         <CajaDailyCloseBanner
-          collectedCents={todaySummary.collectedCents}
           uncollectedCount={uncollectedBookings.length}
-          currency={currency}
           onOpenClose={() => setCloseOpen(true)}
         />
       ) : null}

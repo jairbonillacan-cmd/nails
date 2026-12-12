@@ -27,7 +27,8 @@ import {
   SurfaceCard,
   type FilterPillOption,
 } from '@/components/ui';
-import type { ClientPackageRow } from './clientasTypes';
+import type { ClientPackageRow } from '@/components/admin/clientas/clientasTypes';
+import type { PackageAssignPaymentOptions } from './fidelizacionMetrics';
 
 const normalizeToken = normalizeSearchText;
 
@@ -38,11 +39,6 @@ const PACKAGE_PAYMENT_METHOD_OPTIONS: readonly FilterPillOption<PackagePaymentMe
   { value: 'card', label: 'Tarjeta' },
   { value: 'transfer', label: 'Transferencia' },
 ];
-
-export interface PackageAssignPaymentOptions {
-  recordPayment: boolean;
-  paymentMethod?: PackagePaymentMethod;
-}
 
 interface ClientLoyaltyTabProps {
   clients: readonly ClientProfile[];

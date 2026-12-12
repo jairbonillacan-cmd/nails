@@ -24,6 +24,7 @@ import {
   computeElapsedMinutesForDate,
   computeElapsedPercent,
   computeNowIndicator,
+  computeObscuredCalendarHours,
   formatMinutesHHMM,
   getDayOfWeekFromDateKey,
   parseTimeMinutes,
@@ -178,6 +179,13 @@ export function ScheduleWeekView({
               ? (closedStaffOverrides[0] ?? null)
               : null;
           const dayLanes = computeDayOverlapLanes(day.items, timezone);
+          const obscuredHours = allStaffClosedOverride
+            ? null
+            : computeObscuredCalendarHours({
+                bookings: day.items,
+                blocks: weekDayBlocks,
+                timezone,
+              });
           const isDropTarget =
             Boolean(drag.activeDrag?.isDragging) &&
             drag.activeDrag?.targetDateKey === day.dateKey;
@@ -199,6 +207,16 @@ export function ScheduleWeekView({
               gap={0}
             >
               {CALENDAR_HOURS.map((hour) => {
+                if (allStaffClosedOverride || obscuredHours?.has(hour)) {
+                  return (
+                    <VStack
+                      key={hour}
+                      className="ad-cal-hour-slot ad-cal-hour-slot-inert"
+                      aria-hidden="true"
+                      gap={0}
+                    />
+                  );
+                }
                 const hourHHMM = formatMinutesHHMM(hour * 60);
                 const hourLabel = formatTimeHHMM12h(hourHHMM);
                 return (

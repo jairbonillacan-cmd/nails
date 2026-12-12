@@ -124,6 +124,8 @@ export function useCitasWorkspace() {
   const [rescheduleBookingId, setRescheduleBookingId] = useState<string | null>(null);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockSessionKey, setBlockSessionKey] = useState(0);
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const [diagnosticServiceId, setDiagnosticServiceId] = useState<string | null>(null);
   const [collectError, setCollectError] = useState<string | null>(null);
   const lastHandledOneShotKeyRef = useRef('');
 
@@ -146,7 +148,9 @@ export function useCitasWorkspace() {
           ? `oneshot-booking|${oneShot.bookingId}|${collectTarget ? 'found' : isValidatingRange ? 'loading' : 'missing'}`
           : oneShot.block
             ? 'oneshot-block'
-            : `oneshot|${oneShot.isNew ? '1' : '0'}|${oneShot.clientName}|${oneShot.clientPhone}|${oneShot.clientInstagram}|${oneShot.staffId}|${oneShot.serviceId}`
+            : oneShot.diagnostico
+              ? `oneshot-diagnostico|${oneShot.serviceId}`
+              : `oneshot|${oneShot.isNew ? '1' : '0'}|${oneShot.clientName}|${oneShot.clientPhone}|${oneShot.clientInstagram}|${oneShot.staffId}|${oneShot.serviceId}|${oneShot.recurring ? '1' : '0'}`
       : 'oneshot-idle';
 
   useExternalSync(oneShotSyncKey, async (signal, key) => {
@@ -203,6 +207,13 @@ export function useCitasWorkspace() {
       return;
     }
 
+    if (oneShot.diagnostico) {
+      setDiagnosticServiceId(oneShot.serviceId || null);
+      setDiagnosticOpen(true);
+      urlState.clearOneShotParams();
+      return;
+    }
+
     if (oneShot.isNew) {
       const requestedStaffId = oneShot.staffId || (urlState.staffFilter !== 'all' ? urlState.staffFilter : '');
       const validRequestedStaffId =
@@ -234,7 +245,8 @@ export function useCitasWorkspace() {
           resolvedInstagram ||
           validServiceId ||
           explicitStartDate ||
-          resolvedStaffId !== 'any',
+          resolvedStaffId !== 'any' ||
+          oneShot.recurring,
       );
       const nextPrefill: NewBookingPrefill | null = hasPrefillFields
         ? {
@@ -244,6 +256,17 @@ export function useCitasWorkspace() {
             ...(safeClientPhone ? { clientPhone: safeClientPhone } : {}),
             ...(resolvedInstagram ? { clientInstagram: resolvedInstagram } : {}),
             ...(resolvedStaffId !== 'any' ? { staffId: resolvedStaffId } : {}),
+            ...(oneShot.recurring
+              ? {
+                  isRecurring: true,
+                  ...(oneShot.recurrenceWeeks
+                    ? { recurrenceIntervalWeeks: oneShot.recurrenceWeeks }
+                    : {}),
+                  ...(oneShot.recurrenceCount
+                    ? { recurrenceCount: oneShot.recurrenceCount }
+                    : {}),
+                }
+              : {}),
           }
         : null;
       setManualInitStaffId(resolvedStaffId);
@@ -431,6 +454,9 @@ export function useCitasWorkspace() {
     blockOpen,
     setBlockOpen,
     blockSessionKey,
+    diagnosticOpen,
+    setDiagnosticOpen,
+    diagnosticServiceId,
     openBlockModal: () => {
       setBlockSessionKey((prev) => prev + 1);
       setBlockOpen(true);

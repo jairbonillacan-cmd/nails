@@ -14,7 +14,6 @@ import {
   CalendarDays,
   MessageCircle,
   Play,
-  RefreshCw,
   RotateCcw,
   Search,
   Send,
@@ -62,7 +61,6 @@ interface WhatsAppReminderQueueProps {
   onFilterChange: (next: QueueFilterStatus) => void;
   onRunAction: (action: WhatsAppRemindersActionInput) => Promise<boolean>;
   onOpenChat: (phoneE164: string) => void;
-  onRefresh: () => void;
 }
 
 const DEFAULT_TIMEZONE = 'America/Mexico_City';
@@ -138,7 +136,6 @@ export function WhatsAppReminderQueue({
   onFilterChange,
   onRunAction,
   onOpenChat,
-  onRefresh,
 }: WhatsAppReminderQueueProps) {
   const [search, setSearch] = useState('');
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
@@ -312,29 +309,18 @@ export function WhatsAppReminderQueue({
         subtitle="Los avisos salen solos a su hora. Aquí puedes revisar entregas o reintentar si alguno no salió."
         count={filteredRows.length}
         actions={
-          <HStack gap={2} align="center" wrap="wrap">
-            {isOwner ? (
-              <Button
-                type="button"
-                label={runningDue ? 'Enviando…' : 'Enviar pendientes ahora'}
-                variant="primary"
-                size="sm"
-                icon={<Play size={13} aria-hidden="true" />}
-                isLoading={runningDue}
-                isDisabled={runningDue || isSubmitting}
-                onClick={() => void handleRunDueNow()}
-              />
-            ) : null}
+          isOwner ? (
             <Button
               type="button"
-              label="Actualizar"
-              variant="secondary"
+              label={runningDue ? 'Enviando…' : 'Enviar pendientes ahora'}
+              variant="primary"
               size="sm"
-              icon={<RefreshCw size={13} aria-hidden="true" />}
-              isDisabled={isSubmitting}
-              onClick={onRefresh}
+              icon={<Play size={13} aria-hidden="true" />}
+              isLoading={runningDue}
+              isDisabled={runningDue || isSubmitting}
+              onClick={() => void handleRunDueNow()}
             />
-          </HStack>
+          ) : undefined
         }
       >
         <HStack className="ad-toolbar" justify="between" align="center" wrap="wrap" gap={3}>
@@ -396,7 +382,7 @@ export function WhatsAppReminderQueue({
                   {
                     key: 'client',
                     header: 'Clienta y cita',
-                    width: proportional(1.4, { minWidth: 165 }),
+                    width: proportional(1.3, { minWidth: 145 }),
                     renderCell: ({ item: row }) => (
                       <VStack gap={0.5} style={{ minWidth: 0 }}>
                         <HStack gap={1.5} align="center" wrap="wrap">
@@ -422,7 +408,7 @@ export function WhatsAppReminderQueue({
                   {
                     key: 'workflow',
                     header: 'Aviso y canal',
-                    width: proportional(1.85, { minWidth: 200 }),
+                    width: proportional(1.7, { minWidth: 170 }),
                     renderCell: ({ item: row }) => {
                       const ch = channelMeta(row.channel);
                       return (
@@ -443,7 +429,7 @@ export function WhatsAppReminderQueue({
                   {
                     key: 'timing',
                     header: activeFilter === 'pending' ? 'Programado' : 'Fecha',
-                    width: proportional(1.0, { minWidth: 118 }),
+                    width: proportional(0.95, { minWidth: 108 }),
                     renderCell: ({ item: row }) => (
                       <VStack gap={0.5}>
                         <Text size="sm" weight="medium" hasTabularNumbers>
@@ -465,7 +451,7 @@ export function WhatsAppReminderQueue({
                   {
                     key: 'status',
                     header: 'Estado',
-                    width: proportional(1.25, { minWidth: 135 }),
+                    width: proportional(1.15, { minWidth: 120 }),
                     renderCell: ({ item: row }) => {
                       const statusBadge = deliveryStatusMeta(row);
                       const safeError = row.errorMessage
@@ -499,7 +485,7 @@ export function WhatsAppReminderQueue({
                     key: 'actions',
                     header: 'Acciones',
                     align: 'end',
-                    width: proportional(1.65, { minWidth: 185 }),
+                    width: proportional(1.45, { minWidth: 150 }),
                     renderCell: ({ item: row }) => renderReminderActions(row, false),
                   },
                 ]}

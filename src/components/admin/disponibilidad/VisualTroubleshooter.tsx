@@ -226,29 +226,33 @@ export function VisualTroubleshooter({
           ) : null}
 
           {inspectedSlot ? (
-            <SurfaceCard tone={inspectedSlot.isAvailable ? 'subtle' : 'warning'} padded>
-              <VStack gap={1.5} role="status" aria-live="polite" style={{ minWidth: 0 }}>
-                <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                  <HStack gap={2} align="center" wrap="wrap">
-                    <StatusDot
-                      variant={inspectedSlot.isAvailable ? 'success' : 'error'}
-                      label={inspectedSlot.isAvailable ? 'Disponible' : 'No disponible'}
-                    />
-                    <Text weight="bold" className="fx-tabular" hasTabularNumbers>
-                      {formatTimeHHMM12h(inspectedSlot.time24)}
-                    </Text>
-                    <Token size="sm" label={inspectedSlot.staffName} />
-                  </HStack>
-                  <StatusTag
-                    tone={inspectedSlot.isAvailable ? 'success' : 'warning'}
-                    label={inspectedSlot.isAvailable ? 'Sí sale libre' : 'No aparece libre'}
+            <VStack
+              className="ad-subpanel"
+              gap={1.5}
+              role="status"
+              aria-live="polite"
+              style={{ minWidth: 0 }}
+            >
+              <HStack justify="between" align="center" wrap="wrap" gap={2}>
+                <HStack gap={2} align="center" wrap="wrap">
+                  <StatusDot
+                    variant={inspectedSlot.isAvailable ? 'success' : 'error'}
+                    label={inspectedSlot.isAvailable ? 'Disponible' : 'No disponible'}
                   />
+                  <Text weight="bold" className="fx-tabular" hasTabularNumbers>
+                    {formatTimeHHMM12h(inspectedSlot.time24)}
+                  </Text>
+                  <Token size="sm" label={inspectedSlot.staffName} />
                 </HStack>
-                <Text type="supporting" weight="medium" style={{ overflowWrap: 'anywhere' }}>
-                  {explainSlotInPlainSpanish(inspectedSlot)}
-                </Text>
-              </VStack>
-            </SurfaceCard>
+                <StatusTag
+                  tone={inspectedSlot.isAvailable ? 'success' : 'warning'}
+                  label={inspectedSlot.isAvailable ? 'Sí sale libre' : 'No aparece libre'}
+                />
+              </HStack>
+              <Text type="supporting" weight="medium" style={{ overflowWrap: 'anywhere' }}>
+                {explainSlotInPlainSpanish(inspectedSlot)}
+              </Text>
+            </VStack>
           ) : null}
 
           <Divider />

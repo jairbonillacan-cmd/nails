@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -9,27 +10,42 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Selector } from '@astryxdesign/core/Selector';
-import { RefreshCw } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import {
+  DisclosureCard,
   EmptyStateCard,
   FilterPillBar,
   MetricGrid,
   PageHeader,
   PageSkeleton,
+  SkeletonBlock,
   StatusTag,
   SurfaceCard,
   type MetricTileItem,
 } from '@/components/ui';
 import { AcquisitionChannelsCard } from '@/components/admin/reportes/AcquisitionChannelsCard';
+import {
+  buildConversionRescueSummary,
+  ConversionRescuesCard,
+} from '@/components/admin/reportes/ConversionRescuesCard';
 import { DemandHeatmapCard } from '@/components/admin/reportes/DemandHeatmapCard';
 import { ServiceProfitabilityCard } from '@/components/admin/reportes/ServiceProfitabilityCard';
 import { SpecialistOccupancyCard } from '@/components/admin/reportes/SpecialistOccupancyCard';
+import type { SiteSpeedResponse } from '@/components/admin/reportes/SiteSpeedCard';
+
+const SiteSpeedCard = dynamic(
+  () =>
+    import('@/components/admin/reportes/SiteSpeedCard').then(
+      (mod) => mod.SiteSpeedCard,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
+  },
+);
 import {
-  SiteSpeedCard,
-  type SiteSpeedResponse,
-} from '@/components/admin/reportes/SiteSpeedCard';
-import {
+  ajustesHref,
   cajaHref,
   fidelizacionHref,
   parseReportesParams,
@@ -75,6 +91,7 @@ export default function AdminReportsPage() {
     () => parsedParams.staff ?? null,
   );
   const [reloadTick, setReloadTick] = useState(0);
+  const [techHealthOpen, setTechHealthOpen] = useState(false);
 
   if (urlSignature !== appliedUrlSignature) {
     setAppliedUrlSignature(urlSignature);
@@ -113,7 +130,8 @@ export default function AdminReportsPage() {
     },
   );
 
-  const canViewSiteSpeed = Boolean(data) && data?.session.user.role !== 'specialist';
+  const canViewSiteSpeed =
+    techHealthOpen && Boolean(data) && data?.session.user.role !== 'specialist';
   const fetchSiteSpeed = useCallback(
     (signal: AbortSignal) =>
       fetchAdminJson<SiteSpeedResponse>(ADMIN_CACHE_KEYS.reportsVitals, signal),
@@ -142,6 +160,7 @@ export default function AdminReportsPage() {
   const canViewLoyalty = roleCanAccess(role, 'loyalty');
   const canViewTeam = roleCanAccess(role, 'team');
   const canManageServices = roleCanAccess(role, 'services');
+  const canManageSettings = roleCanAccess(role, 'settings');
   const cajaPeriod: MetricPeriod = isMetricPeriod(period)
     ? period
     : period === '30d'
@@ -328,7 +347,10 @@ export default function AdminReportsPage() {
             aria-label="Días con más citas y servicios más rentables"
             className="ad-split ad-split-table"
           >
-            <DemandHeatmapCard heatmap={report.heatmap} />
+            <DemandHeatmapCard
+              heatmap={report.heatmap}
+              canManageLoyalty={canViewLoyalty && !isSpecialistScope}
+            />
             <ServiceProfitabilityCard
               rows={report.serviceProfitability}
               currency={currency}
@@ -396,14 +418,41 @@ export default function AdminReportsPage() {
                       </VStack>
                     </VStack>
                   ))}
-                  <VStack as="li" className="ad-rank-row" gap={1}>
-                    <Text type="supporting" color="secondary" hasTabularNumbers>
-                      {formatFunnelFrictionLine(report.funnel)}
-                    </Text>
+                  <VStack as="li" className="ad-rank-row" gap={1.5}>
+                    <HStack justify="between" align="center" gap={2} wrap="wrap">
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {formatFunnelFrictionLine(report.funnel)}
+                      </Text>
+                      {report.funnel.biggestDropEventType && canManageSettings ? (
+                        <Button
+                          label="Ajustar reglas de reserva"
+                          variant="ghost"
+                          size="sm"
+                          href={ajustesHref({ tab: 'politicas' })}
+                        />
+                      ) : null}
+                    </HStack>
                   </VStack>
                 </VStack>
               )}
             </SurfaceCard>
+          ) : null}
+
+          {!isSpecialistScope ? (
+            <ConversionRescuesCard
+              summary={buildConversionRescueSummary({
+                waitlist: data.waitlist,
+                bookings: data.bookings,
+                notifications: data.notifications,
+                speiRescueSentCountOverride:
+                  data.notificationDeliverySummary?.speiRescueSentCount ?? null,
+                occupancy: report.specialistOccupancy,
+                acquisitionChannels: report.acquisitionChannels,
+              })}
+              currency={currency}
+              canViewCash={canViewCash}
+              canViewLoyalty={canViewLoyalty}
+            />
           ) : null}
 
           {!isSpecialistScope ? (
@@ -414,25 +463,78 @@ export default function AdminReportsPage() {
           ) : null}
 
           {!isSpecialistScope ? (
-            <SiteSpeedCard
-              summary={siteSpeedQuery.data ?? null}
-              isLoading={siteSpeedQuery.isLoading}
-              errorMessage={
-                siteSpeedQuery.error
-                  ? humanizeError(
-                      siteSpeedQuery.error,
-                      'No pudimos cargar la velocidad de tu página.',
-                    )
-                  : null
-              }
-              onRetry={() => setReloadTick((prev) => prev + 1)}
-            />
+            (() => {
+              const sentCount =
+                data.notificationDeliverySummary?.sentCount ??
+                data.notifications.filter((n) => n.status === 'sent').length;
+              const failedCount =
+                (data.notificationDeliverySummary?.failedCount ??
+                  data.notifications.filter((n) => n.status === 'failed').length) +
+                (data.whatsappInboxSummary?.failedCount ?? 0);
+              const pendingCount =
+                data.notificationDeliverySummary?.pendingCount ??
+                data.notifications.filter((n) => n.status === 'pending').length;
+              return (
+                <DisclosureCard
+                  isOpen={techHealthOpen}
+                  onOpenChange={setTechHealthOpen}
+                  trigger={
+                    <HStack justify="between" align="center" gap={3} wrap="wrap" width="100%">
+                      <HStack gap={2} align="center">
+                        <Activity size={15} aria-hidden="true" />
+                        <Text weight="semibold" size="sm">
+                          Salud técnica del sitio y envíos
+                        </Text>
+                      </HStack>
+                      <StatusTag
+                        size="sm"
+                        tone={failedCount > 0 ? 'warning' : 'success'}
+                        label={
+                          failedCount > 0
+                            ? `${failedCount} aviso${failedCount === 1 ? '' : 's'} por revisar`
+                            : `${sentCount} envíos sin fallos`
+                        }
+                        hasTabularNumbers
+                      />
+                    </HStack>
+                  }
+                >
+                  {techHealthOpen ? (
+                    <VStack paddingBlockStart={3}>
+                      <SiteSpeedCard
+                        summary={siteSpeedQuery.data ?? null}
+                        deliveryHealth={{
+                          sentCount,
+                          failedCount,
+                          pendingCount,
+                          whatsappQuotaUsed: data.whatsappUsage?.sentCount ?? 0,
+                          whatsappQuotaLimit:
+                            data.whatsappUsage?.quotaLimit ??
+                            data.settings.whatsappMonthlyQuota ??
+                            500,
+                        }}
+                        isLoading={siteSpeedQuery.isLoading}
+                        errorMessage={
+                          siteSpeedQuery.error
+                            ? humanizeError(
+                                siteSpeedQuery.error,
+                                'No pudimos cargar la velocidad de tu página.',
+                              )
+                            : null
+                        }
+                        onRetry={() => setReloadTick((prev) => prev + 1)}
+                      />
+                    </VStack>
+                  ) : null}
+                </DisclosureCard>
+              );
+            })()
           ) : null}
 
           <SurfaceCard
             id="reports-cancellations-heading"
             title="Motivos de cancelación"
-            subtitle="Razones más frecuentes por las que se cancelan citas."
+            subtitle="Razones más frecuentes por las que se cancelan citas"
             badge={
               <StatusTag
                 tone={report.summary.canceledCount > 0 ? 'warning' : 'success'}

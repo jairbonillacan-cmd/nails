@@ -155,6 +155,7 @@ export function OnboardingStepFormCard({
               depositHolder={depositHolder}
               depositClabe={depositClabe}
               instagramHandle={instagramHandle}
+              currency={currency}
               onChangeDepositEnabled={(enabled) => onPatchDeposit({ enabled })}
               onChangeDepositAmountMxn={(amountMxn) => onPatchDeposit({ amountMxn })}
               onChangeDepositBank={(bank) => onPatchDeposit({ bank })}

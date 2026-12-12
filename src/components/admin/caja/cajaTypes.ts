@@ -14,22 +14,9 @@ import {
 import { formatPendingDepositsBreakdown, type StaffCommissionRow } from '@/lib/metrics';
 import type { PaymentSplitMethod } from '@/lib/types';
 
-export type CajaTab = 'summary' | 'deposits' | 'commissions' | 'promos';
-export type PromosSubTab = 'coupons' | 'packages';
+export type CajaTab = 'summary' | 'deposits' | 'commissions';
 export type PendingDepositRow = AdminOverviewPayload['pendingDeposits'][number];
 export type UncollectedBookingRow = AdminOverviewPayload['uncollectedBookings'][number];
-
-export interface ServicePackageCatalogRow {
-  id: string;
-  name: string;
-  description: string;
-  serviceId: string;
-  totalSessions: number;
-  priceCents: number;
-  validDays: number | null;
-  isActive: boolean;
-  createdAt: string;
-}
 
 export interface MethodSummaryRow {
   method: PaymentSplitMethod;
@@ -123,30 +110,16 @@ export function resolveInitialCajaRoute(
 ): {
   tab: CajaTab;
   highlightUncollected: boolean;
-  promosView: PromosSubTab;
 } {
   const parsed = parseCajaParams({ tab: param, sub: subParam });
   if (parsed.tab === 'comisiones') {
-    return { tab: 'commissions', highlightUncollected: false, promosView: 'coupons' };
-  }
-  if (parsed.tab === 'promos') {
-    return {
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: parsed.sub === 'packages' ? 'packages' : 'coupons',
-    };
-  }
-  if (parsed.tab === 'cupones') {
-    return { tab: 'promos', highlightUncollected: false, promosView: 'coupons' };
-  }
-  if (parsed.tab === 'paquetes') {
-    return { tab: 'promos', highlightUncollected: false, promosView: 'packages' };
+    return { tab: 'commissions', highlightUncollected: false };
   }
   if (parsed.tab === 'anticipos') {
-    return { tab: 'deposits', highlightUncollected: false, promosView: 'coupons' };
+    return { tab: 'deposits', highlightUncollected: false };
   }
   if (parsed.tab === 'sin-cobrar') {
-    return { tab: 'summary', highlightUncollected: true, promosView: 'coupons' };
+    return { tab: 'summary', highlightUncollected: true };
   }
-  return { tab: 'summary', highlightUncollected: false, promosView: 'coupons' };
+  return { tab: 'summary', highlightUncollected: false };
 }

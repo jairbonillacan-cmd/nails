@@ -37,6 +37,7 @@ const DepositProofReviewDialog = dynamic(
 interface DashboardAttentionCardProps {
   data: AdminOverviewPayload;
   metrics: DashboardMetrics;
+  totalPendingCount?: number;
   confirmingBookingId: string | null;
   rejectingBookingId?: string | null;
   notifyingWaitlistId?: string | null;
@@ -69,6 +70,7 @@ function renderQueueIcon(kind: ActionQueueItem['kind']): React.ReactNode {
 export function DashboardAttentionCard({
   data,
   metrics,
+  totalPendingCount,
   confirmingBookingId,
   rejectingBookingId = null,
   notifyingWaitlistId = null,
@@ -110,13 +112,14 @@ export function DashboardAttentionCard({
   const visibleItems = showAll ? queueItems : queueItems.slice(0, maxVisible);
   const hiddenCount = Math.max(0, queueItems.length - visibleItems.length);
 
+  const badgeCount = totalPendingCount ?? queueItems.length;
+
   return (
     <>
       <SurfaceCard
         id="ad-att"
         title="Qué hacer ahora"
-        subtitle="Pendientes priorizados para resolver en un toque"
-        count={queueItems.length > 0 ? queueItems.length : undefined}
+        count={badgeCount > 0 ? badgeCount : undefined}
         className="ad-card"
         footer={
           queueItems.length > maxVisible ? (
@@ -124,7 +127,7 @@ export function DashboardAttentionCard({
               <Text type="supporting" color="secondary">
                 {showAll
                   ? `Mostrando los ${queueItems.length} pendientes`
-                  : `Hay ${hiddenCount} pendiente${hiddenCount === 1 ? '' : 's'} más en tu panel.`}
+                  : `${hiddenCount} pendiente${hiddenCount === 1 ? '' : 's'} más`}
               </Text>
               <Button
                 type="button"

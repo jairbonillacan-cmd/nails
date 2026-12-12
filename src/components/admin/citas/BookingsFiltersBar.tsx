@@ -16,7 +16,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { FilterPillBar } from '@/components/ui';
+import { FilterPillBar, StatusTag } from '@/components/ui';
 import type { AgendaStatusParam, AgendaViewParam } from '@/lib/admin-links';
 import { formatCurrency, formatDateShortInTimezone } from '@/lib/format';
 import { ADMIN_MOBILE_MEDIA_QUERY, useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
@@ -251,6 +251,7 @@ interface AgendaStatusChipsProps {
   totalWaitingCount: number;
   waitlistOpen: boolean;
   canViewWaitlist: boolean;
+  dayAttendance?: { activeCount: number; confirmedCount: number; unconfirmedCount: number } | null;
   onChangeStatus: (nextStatus: AgendaStatusParam) => void;
   onToggleWaitlist: () => void;
 }
@@ -272,6 +273,7 @@ export function AgendaStatusChips({
   totalWaitingCount,
   waitlistOpen,
   canViewWaitlist,
+  dayAttendance = null,
   onChangeStatus,
   onToggleWaitlist,
 }: AgendaStatusChipsProps) {
@@ -315,7 +317,7 @@ export function AgendaStatusChips({
         const isActive =
           status === chip.value ||
           (chip.value === 'past' && status === 'completed');
-        const chipLabel = chip.countText ? `${chip.label} (${chip.countText})` : chip.label;
+        const chipLabel = chip.countText ? `${chip.label} ${chip.countText}` : chip.label;
         return (
           <ToggleButton
             key={chip.value}
@@ -325,14 +327,26 @@ export function AgendaStatusChips({
             onPressedChange={() => onChangeStatus(chip.value)}
           >
             <HStack as="span" gap={1.5} align="center">
-              {chip.label}
+              <Text color="inherit">{chip.label}</Text>
               {chip.countText ? (
-                <Badge variant={chip.tone === 'warning' ? 'warning' : 'pink'} label={chip.countText} />
+                <>
+                  {' '}
+                  <Badge variant={chip.tone === 'warning' ? 'warning' : 'pink'} label={chip.countText} />
+                </>
               ) : null}
             </HStack>
           </ToggleButton>
         );
       })}
+
+      {dayAttendance && dayAttendance.activeCount > 0 && dayAttendance.unconfirmedCount > 0 ? (
+        <StatusTag
+          size="sm"
+          tone="warning"
+          label={`${dayAttendance.confirmedCount}/${dayAttendance.activeCount} confirmaron`}
+          hasTabularNumbers
+        />
+      ) : null}
 
       {canViewWaitlist ? (
         <HStack className="ad-agenda-waitlist-slot" gap={0}>

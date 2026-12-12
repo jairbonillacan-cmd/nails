@@ -39,6 +39,15 @@ interface CajaSettingsDialogProps {
   onSave: (config: CajaConfig) => Promise<FormSubmitResult>;
 }
 
+interface CategoryRow {
+  readonly id: string;
+  readonly value: string;
+}
+
+function toCategoryRows(values: readonly string[], prefix: string): CategoryRow[] {
+  return values.map((value, idx) => ({ id: `${prefix}-${idx}`, value }));
+}
+
 export function CajaSettingsDialog({
   config,
   currency,
@@ -48,7 +57,10 @@ export function CajaSettingsDialog({
   const [openingFloatMxn, setOpeningFloatMxn] = useState<number>(
     Number((config.openingFloatCents / 100).toFixed(2)),
   );
-  const [categories, setCategories] = useState<string[]>(() => [...config.expenseCategories]);
+  const [nextRowSeq, setNextRowSeq] = useState(config.expenseCategories.length + 1);
+  const [categories, setCategories] = useState<CategoryRow[]>(() =>
+    toCategoryRows(config.expenseCategories, 'init'),
+  );
   const [newCategory, setNewCategory] = useState('');
   const [retailPercent, setRetailPercent] = useState<number>(config.retailCommissionPercent);
   const [defaultPeriod, setDefaultPeriod] = useState<CajaDefaultPeriod>(config.defaultPeriod);
@@ -63,7 +75,22 @@ export function CajaSettingsDialog({
 
   const handleAddCategory = () => {
     if (!canAddCategory) return;
-    setCategories((current) => normalizeExpenseCategories([...current, newCategory]));
+    const normalized = normalizeExpenseCategories([
+      ...categories.map((row) => row.value),
+      newCategory,
+    ]);
+    const existingByLower = new Map(
+      categories.map((row) => [row.value.trim().toLowerCase(), row.id]),
+    );
+    let seq = nextRowSeq;
+    const nextRows = normalized.map((value) => {
+      const existingId = existingByLower.get(value.trim().toLowerCase());
+      if (existingId) return { id: existingId, value };
+      seq += 1;
+      return { id: `cat-${seq}`, value };
+    });
+    setNextRowSeq(seq);
+    setCategories(nextRows);
     setNewCategory('');
   };
 
@@ -72,8 +99,8 @@ export function CajaSettingsDialog({
       isOpen
       onOpenChange={onOpenChange}
       title="Personalizar caja"
-      subtitle="Ajustes del conteo de efectivo, gastos rápidos, comisión de productos y resumen del corte."
-      width="min(44rem, 94vw)"
+      subtitle="Conteo diario de efectivo, gastos rápidos, comisión de productos y resumen del corte"
+      width="min(58rem, 94vw)"
       submitFooter={{
         formId: SETTINGS_FORM_ID,
         submitLabel: 'Guardar preferencias',
@@ -95,7 +122,7 @@ export function CajaSettingsDialog({
             controls.submit(() =>
               onSave({
                 openingFloatCents: Math.max(0, Math.round((openingFloatMxn || 0) * 100)),
-                expenseCategories: normalizeExpenseCategories(categories),
+                expenseCategories: normalizeExpenseCategories(categories.map((row) => row.value)),
                 retailCommissionPercent: cleanPercent,
                 defaultPeriod,
                 closeSummary: { includeStaffBreakdown, includeTips, includePending },
@@ -103,46 +130,81 @@ export function CajaSettingsDialog({
             );
           }}
         >
-          <VStack gap={5}>
-            <VStack gap={2}>
-              <Text weight="semibold">Conteo diario de efectivo</Text>
-              <NumberInput
-                label={`Fondo inicial de caja (${currency})`}
-                description="Efectivo con el que abres el cajón cada día. Se suma al efectivo esperado del corte."
-                value={openingFloatMxn}
-                min={0}
-                onChange={setOpeningFloatMxn}
-              />
+          <VStack className="ad-popover-split">
+            <VStack gap={4} className="ad-dialog-col">
+              <VStack gap={2}>
+                <Text weight="semibold">Conteo diario de efectivo</Text>
+                <NumberInput
+                  label={`Fondo inicial de caja (${currency})`}
+                  description="Efectivo con el que abres el cajón cada día"
+                  value={openingFloatMxn}
+                  min={0}
+                  onChange={setOpeningFloatMxn}
+                />
+              </VStack>
+
+              <VStack gap={2}>
+                <Text weight="semibold">Comisión por venta de productos</Text>
+                <NumberInput
+                  label="Porcentaje para la profesional que vende (%)"
+                  value={retailPercent}
+                  min={0}
+                  max={100}
+                  isIntegerOnly
+                  onChange={setRetailPercent}
+                />
+                <HStack gap={1.5} wrap="wrap" role="group" aria-label="Porcentajes rápidos">
+                  {RETAIL_PERCENT_PRESETS.map((pct) => (
+                    <Button
+                      key={pct}
+                      type="button"
+                      label={`${pct}%`}
+                      size="sm"
+                      variant={retailPercent === pct ? 'primary' : 'secondary'}
+                      className="ad-caja-preset-chip"
+                      aria-pressed={retailPercent === pct}
+                      onClick={() => setRetailPercent(pct)}
+                    />
+                  ))}
+                </HStack>
+              </VStack>
+
+              <VStack gap={2}>
+                <Text weight="semibold">Periodo al abrir Caja</Text>
+                <FilterPillBar
+                  ariaLabel="Periodo predeterminado"
+                  mode="segmented"
+                  size="sm"
+                  value={defaultPeriod}
+                  options={DEFAULT_PERIOD_OPTIONS}
+                  onChange={setDefaultPeriod}
+                />
+              </VStack>
+
+              <VStack gap={1.5}>
+                <Text weight="semibold">Resumen del corte para WhatsApp</Text>
+                <Switch
+                  label="Incluir desglose por profesional"
+                  size="sm"
+                  value={includeStaffBreakdown}
+                  onChange={setIncludeStaffBreakdown}
+                />
+                <Switch
+                  label="Incluir propinas"
+                  size="sm"
+                  value={includeTips}
+                  onChange={setIncludeTips}
+                />
+                <Switch
+                  label="Incluir pendientes (citas sin cobrar y anticipos)"
+                  size="sm"
+                  value={includePending}
+                  onChange={setIncludePending}
+                />
+              </VStack>
             </VStack>
 
-            <VStack gap={2}>
-              <Text weight="semibold">Comisión por venta de productos</Text>
-              <NumberInput
-                label="Porcentaje para la profesional que vende (%)"
-                description="Aplica a todas las ventas de producto del periodo que consultes."
-                value={retailPercent}
-                min={0}
-                max={100}
-                isIntegerOnly
-                onChange={setRetailPercent}
-              />
-              <HStack gap={1.5} wrap="wrap" role="group" aria-label="Porcentajes rápidos">
-                {RETAIL_PERCENT_PRESETS.map((pct) => (
-                  <Button
-                    key={pct}
-                    type="button"
-                    label={`${pct}%`}
-                    size="sm"
-                    variant={retailPercent === pct ? 'primary' : 'secondary'}
-                    className="ad-caja-preset-chip"
-                    aria-pressed={retailPercent === pct}
-                    onClick={() => setRetailPercent(pct)}
-                  />
-                ))}
-              </HStack>
-            </VStack>
-
-            <VStack gap={2}>
+            <VStack gap={2} className="ad-dialog-col">
               <HStack justify="between" align="center" gap={2} wrap="wrap">
                 <Text weight="semibold">Categorías rápidas de gasto</Text>
                 <Button
@@ -151,19 +213,23 @@ export function CajaSettingsDialog({
                   variant="ghost"
                   size="sm"
                   icon={<RotateCcw size={13} aria-hidden="true" />}
-                  onClick={() => setCategories([...DEFAULT_CAJA_EXPENSE_CATEGORIES])}
+                  onClick={() => {
+                    const base = nextRowSeq + 1;
+                    setNextRowSeq(base + DEFAULT_CAJA_EXPENSE_CATEGORIES.length);
+                    setCategories(toCategoryRows(DEFAULT_CAJA_EXPENSE_CATEGORIES, `reset-${base}`));
+                  }}
                 />
               </HStack>
               {categories.length === 0 ? (
                 <Text type="supporting" color="secondary">
-                  Sin categorías: al registrar un gasto solo escribirás el concepto.
+                  Sin categorías: al registrar un gasto solo escribirás el concepto
                 </Text>
               ) : (
                 <VStack as="ul" className="ad-row-list ad-caja-category-list" gap={0}>
-                  {categories.map((category, index) => (
+                  {categories.map((row, index) => (
                     <HStack
                       as="li"
-                      key={`${category}-${index}`}
+                      key={row.id}
                       justify="between"
                       align="center"
                       gap={2}
@@ -173,10 +239,12 @@ export function CajaSettingsDialog({
                         label={`Categoría ${index + 1}`}
                         isLabelHidden
                         size="sm"
-                        value={category}
+                        value={row.value}
                         onChange={(next) =>
                           setCategories((current) =>
-                            current.map((item, i) => (i === index ? next : item)),
+                            current.map((item) =>
+                              item.id === row.id ? { ...item, value: next } : item,
+                            ),
                           )
                         }
                         containerClassName="rb-grow"
@@ -185,10 +253,12 @@ export function CajaSettingsDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        label={`Quitar ${category}`}
+                        label={`Quitar ${row.value || `categoría ${index + 1}`}`}
                         icon={<X size={14} aria-hidden="true" />}
                         onClick={() =>
-                          setCategories((current) => current.filter((_, i) => i !== index))
+                          setCategories((current) =>
+                            current.filter((item) => item.id !== row.id),
+                          )
                         }
                       />
                     </HStack>
@@ -221,33 +291,6 @@ export function CajaSettingsDialog({
               <Text type="supporting" color="secondary" hasTabularNumbers>
                 {categories.length} de {CAJA_EXPENSE_CATEGORY_MAX} categorías.
               </Text>
-            </VStack>
-
-            <VStack gap={2}>
-              <Text weight="semibold">Periodo al abrir Caja</Text>
-              <FilterPillBar
-                ariaLabel="Periodo predeterminado"
-                mode="segmented"
-                size="sm"
-                value={defaultPeriod}
-                options={DEFAULT_PERIOD_OPTIONS}
-                onChange={setDefaultPeriod}
-              />
-            </VStack>
-
-            <VStack gap={2}>
-              <Text weight="semibold">Resumen del corte para WhatsApp</Text>
-              <Switch
-                label="Incluir desglose por profesional"
-                value={includeStaffBreakdown}
-                onChange={setIncludeStaffBreakdown}
-              />
-              <Switch label="Incluir propinas" value={includeTips} onChange={setIncludeTips} />
-              <Switch
-                label="Incluir pendientes (citas sin cobrar y anticipos)"
-                value={includePending}
-                onChange={setIncludePending}
-              />
             </VStack>
           </VStack>
         </form>

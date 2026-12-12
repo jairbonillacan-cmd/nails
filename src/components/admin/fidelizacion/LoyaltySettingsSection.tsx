@@ -30,7 +30,7 @@ export function LoyaltySettingsSection({
       id="brand-loyalty-heading"
       icon={<Award size={16} aria-hidden="true" />}
       title="Tarjeta de sellos"
-      subtitle="Cada cita cobrada suma un sello."
+      subtitle="Cada cita cobrada suma un sello"
       badge={
         <StatusTag
           tone={loyaltyDraft.isActive ? 'accent' : 'neutral'}
@@ -91,14 +91,14 @@ export function LoyaltySettingsSection({
                 onChange={(v) => onUpdateLoyaltyDraft({ discountPercent: v })}
               />
               <NumberInput
-                label="Descuento máximo (MXN)"
+                label={`Descuento máximo (${currency})`}
                 value={
                   loyaltyDraft.maxDiscountCents !== null
                     ? Math.round(loyaltyDraft.maxDiscountCents / 100)
                     : 250
                 }
                 min={0}
-                units="MXN"
+                units={currency}
                 isIntegerOnly
                 onChange={(v) =>
                   onUpdateLoyaltyDraft({

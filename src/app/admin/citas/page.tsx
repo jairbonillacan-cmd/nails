@@ -17,7 +17,7 @@ import {
   HelpCircle,
   MessageCircle,
   Plus,
-  Sparkles,
+  Search,
 } from 'lucide-react';
 import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import type { BlockTimePrefill } from '@/components/admin/disponibilidad/BlockTimeForm';
@@ -27,6 +27,7 @@ import {
 } from '@/components/admin/citas/BookingsFiltersBar';
 import { BookingsListView } from '@/components/admin/citas/BookingsListView';
 import { CitasDialogsHost } from '@/components/admin/citas/CitasDialogsHost';
+import { summarizeDayAttendance } from '@/components/admin/dashboard/attendanceSummary';
 import {
   resolveSuggestedBlockWindow,
   shiftDateKey,
@@ -34,24 +35,18 @@ import {
 import { useCitasBookingActions } from '@/components/admin/citas/useCitasBookingActions';
 import { useCitasWorkspace } from '@/components/admin/citas/useCitasWorkspace';
 import type { CalendarEmptySlotSelection } from '@/components/admin/citas/VisualScheduleGrid';
-import { horariosHref } from '@/lib/admin-links';
 import { buildRetouchPrefill } from '@/lib/booking/recurrence';
 import { getDateKeyInTimezone } from '@/lib/format';
-import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
+import {
+  useAgendaKeyboardShortcuts,
+  type AgendaShortcutAction,
+} from '@/lib/hooks/useAgendaKeyboardShortcuts';
 import { roleCanAccess } from '@/lib/rbac';
 
 const CalendarSlotActionDialog = dynamic(
   () =>
     import('@/components/admin/citas/CalendarSlotActionDialog').then(
       (mod) => mod.CalendarSlotActionDialog,
-    ),
-  { ssr: false },
-);
-
-const BlockTimeForm = dynamic(
-  () =>
-    import('@/components/admin/disponibilidad/BlockTimeForm').then(
-      (mod) => mod.BlockTimeForm,
     ),
   { ssr: false },
 );
@@ -111,7 +106,6 @@ export default function AdminBookingsPage() {
   const ws = useCitasWorkspace();
   const [slotChoice, setSlotChoice] = useState<CalendarEmptySlotSelection | null>(null);
   const [blockTimePrefill, setBlockTimePrefill] = useState<BlockTimePrefill | null>(null);
-  const [blockTimeSessionKey, setBlockTimeSessionKey] = useState(0);
   const hasActiveOwnerPin = Boolean(
     ws.data?.settings.ownerPinEnabled && ws.data?.settings.hasOwnerPin,
   );
@@ -120,6 +114,53 @@ export default function AdminBookingsPage() {
     bookings: ws.bookings,
     hasActiveOwnerPin,
     refresh: ws.refresh,
+  });
+
+  const hasOpenAgendaModal = Boolean(
+    ws.quickFinderOpen ||
+      ws.manualOpen ||
+      ws.popoverBookingId ||
+      ws.checkoutBookingId ||
+      ws.rescheduleBookingId ||
+      ws.blockOpen ||
+      ws.diagnosticOpen ||
+      ws.waitlistOpen ||
+      actions.pendingCancelBookingId ||
+      slotChoice ||
+      blockTimePrefill,
+  );
+
+  useAgendaKeyboardShortcuts({
+    enabled: Boolean(ws.data),
+    hasOpenModal: hasOpenAgendaModal,
+    onAction: (action: AgendaShortcutAction) => {
+      if (action === 'new_booking') {
+        if (!ws.isUnlinkedSpecialist) ws.openManualModal();
+        return;
+      }
+      if (action === 'today') {
+        ws.setDate(ws.todayKey);
+        return;
+      }
+      if (action === 'block_time') {
+        if (!ws.isUnlinkedSpecialist) ws.openBlockModal();
+        return;
+      }
+      if (action === 'view_day') {
+        ws.setView('day');
+        return;
+      }
+      if (action === 'view_week') {
+        ws.setView('week');
+        return;
+      }
+      if (action === 'view_list') {
+        ws.setView('list');
+        return;
+      }
+      const stepDays = ws.resolvedView === 'week' ? 7 : 1;
+      ws.setDate(shiftDateKey(ws.dateKey, action === 'prev_period' ? -stepDays : stepDays));
+    },
   });
 
   if (!ws.data) {
@@ -155,6 +196,14 @@ export default function AdminBookingsPage() {
     : null;
 
   const noShowThreshold = data.settings.noShowDepositThreshold ?? 2;
+
+  const visibleDayAttendance = summarizeDayAttendance(
+    ws.bookings.filter((b) => {
+      if (ws.selectedStaffFilter !== 'all' && b.staffId !== ws.selectedStaffFilter) return false;
+      return getDateKeyInTimezone(new Date(b.startAt), ws.tz) === ws.dateKey;
+    }),
+    new Date(data.serverNowIso).getTime(),
+  );
 
   const isScheduleView = ws.resolvedView === 'day' || ws.resolvedView === 'week';
   const scheduleVisibleCount = isScheduleView
@@ -209,6 +258,40 @@ export default function AdminBookingsPage() {
 
   const feedback = actions.feedback;
   const freedMatch = feedback?.freedSlotMatch ?? null;
+  const moreMenuItems = [
+    ...(!ws.isUnlinkedSpecialist
+      ? [
+          {
+            id: 'quick-finder',
+            label: 'Buscar hora libre',
+            description: 'Encuentra el próximo espacio disponible',
+            icon: <Search size={15} aria-hidden="true" />,
+            onClick: () => ws.setQuickFinderOpen(true),
+          },
+          {
+            id: 'block-time',
+            label: 'Bloquear horario o día',
+            description: 'Cierre puntual, descanso o vacaciones',
+            icon: <Ban size={15} aria-hidden="true" />,
+            onClick: () => {
+              setBlockTimePrefill(null);
+              ws.openBlockModal();
+            },
+          },
+        ]
+      : []),
+    ...(canViewAvailability
+      ? [
+          {
+            id: 'troubleshoot',
+            label: '¿Por qué no sale una hora?',
+            description: 'Revisar bloqueos y horarios',
+            icon: <HelpCircle size={15} aria-hidden="true" />,
+            onClick: () => ws.setDiagnosticOpen(true),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <VStack gap={2} className="ad-page ad-agenda-page">
@@ -240,52 +323,21 @@ export default function AdminBookingsPage() {
               onClick={() => ws.openManualModal()}
             />
           ) : null}
-          <DropdownMenu
-            alignment="end"
-            placement="below"
-            presentation="adaptive"
-            menuWidth="16.5rem"
-            hasChevron
-            button={{
-              label: 'Más',
-              variant: 'secondary',
-              size: 'sm',
-            }}
-            items={[
-              {
-                id: 'quick-finder',
-                label: 'Buscar hora libre',
-                description: 'Encuentra el próximo espacio disponible',
-                icon: <Sparkles size={15} aria-hidden="true" />,
-                onClick: () => ws.setQuickFinderOpen(true),
-              },
-              {
-                id: 'block-time',
-                label: 'Bloquear horario o día',
-                description: 'Cierre puntual, descanso o vacaciones',
-                icon: <Ban size={15} aria-hidden="true" />,
-                onClick: ws.openBlockModal,
-              },
-              ...(canViewAvailability
-                ? [
-                    {
-                      id: 'troubleshoot',
-                      label: '¿Por qué no sale una hora?',
-                      description: 'Revisar bloqueos y horarios',
-                      icon: <HelpCircle size={15} aria-hidden="true" />,
-                      href: horariosHref({
-                        tab: 'diagnostico',
-                        staff:
-                          ws.selectedStaffFilter !== 'all'
-                            ? ws.selectedStaffFilter
-                            : undefined,
-                        date: ws.dateKey,
-                      }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          {moreMenuItems.length > 0 ? (
+            <DropdownMenu
+              alignment="end"
+              placement="below"
+              presentation="adaptive"
+              menuWidth="16.5rem"
+              hasChevron
+              button={{
+                label: 'Más',
+                variant: 'secondary',
+                size: 'sm',
+              }}
+              items={moreMenuItems}
+            />
+          ) : null}
         </HStack>
       </HStack>
 
@@ -325,6 +377,7 @@ export default function AdminBookingsPage() {
         totalWaitingCount={ws.chipCounts.totalWaitingCount}
         waitlistOpen={ws.waitlistOpen}
         canViewWaitlist={canViewWaitlist}
+        dayAttendance={visibleDayAttendance}
         onChangeStatus={ws.setStatus}
         onToggleWaitlist={() => ws.setWaitlistOpen(!ws.waitlistOpen)}
       />
@@ -543,6 +596,9 @@ export default function AdminBookingsPage() {
           rescheduleBooking,
           blockOpen: ws.blockOpen,
           blockSessionKey: ws.blockSessionKey,
+          blockPrefill: blockTimePrefill,
+          diagnosticOpen: ws.diagnosticOpen,
+          diagnosticServiceId: ws.diagnosticServiceId,
           waitlistOpen: ws.waitlistOpen,
           pendingCancelBooking,
           busyAction: actions.busyAction,
@@ -564,7 +620,11 @@ export default function AdminBookingsPage() {
           },
           onCloseAdminReschedule: () => ws.setRescheduleBookingId(null),
           onConfirmAdminReschedule: actions.rescheduleAdmin,
-          onBlockOpenChange: ws.setBlockOpen,
+          onBlockOpenChange: (open) => {
+            if (!open) setBlockTimePrefill(null);
+            ws.setBlockOpen(open);
+          },
+          onDiagnosticOpenChange: ws.setDiagnosticOpen,
           onWaitlistOpenChange: ws.setWaitlistOpen,
           onDismissCancelPin: () => {
             actions.setPendingCancelBookingId(null);
@@ -572,10 +632,10 @@ export default function AdminBookingsPage() {
           },
           onOpenManualModal: ws.openManualModal,
           onOpenCheckout: ws.openCheckoutDrawer,
-          onScheduleRetouch: (booking) => {
+          onScheduleRetouch: (booking, options) => {
             ws.setCheckoutBookingId(null);
-            if (booking.status === 'completed') {
-              const prefill = buildRetouchPrefill(booking, data.settings, ws.tz);
+            if (booking.status === 'completed' || options?.recurring) {
+              const prefill = buildRetouchPrefill(booking, data.settings, ws.tz, options);
               ws.openManualModal(prefill.staffId, {
                 serviceId: prefill.serviceId,
                 extraServiceIds: prefill.extraServiceIds,
@@ -585,6 +645,9 @@ export default function AdminBookingsPage() {
                 clientPhone: prefill.clientPhone,
                 clientInstagram: prefill.clientInstagram,
                 internalNotes: prefill.internalNotes,
+                isRecurring: prefill.isRecurring,
+                recurrenceIntervalWeeks: prefill.recurrenceIntervalWeeks,
+                recurrenceCount: prefill.recurrenceCount,
               });
               return;
             }
@@ -643,27 +706,7 @@ export default function AdminBookingsPage() {
               endTimeHHMM: suggestedWindow.endTimeHHMM,
               staffId: targetStaffId,
             });
-            setBlockTimeSessionKey((prev) => prev + 1);
-          }}
-        />
-      ) : null}
-
-      {blockTimePrefill ? (
-        <BlockTimeForm
-          key={`block-time-${blockTimeSessionKey}`}
-          isOpen
-          onOpenChange={(open) => {
-            if (!open) setBlockTimePrefill(null);
-          }}
-          prefill={blockTimePrefill}
-          visibleStaff={visibleStaff}
-          allStaff={data.staff}
-          lockedStaffId={ws.lockedStaffId}
-          todayKey={ws.todayKey}
-          onSaved={async (notice) => {
-            invalidateAdminDomain('availability');
-            await ws.refresh();
-            actions.inlineNotice.show(notice);
+            ws.openBlockModal();
           }}
         />
       ) : null}

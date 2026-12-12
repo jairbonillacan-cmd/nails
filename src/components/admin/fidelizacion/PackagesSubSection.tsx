@@ -26,9 +26,11 @@ import {
   SurfaceCard,
 } from '@/components/ui';
 import { FormDialog, type FormDialogControls } from '@/components/ui/FormDialog';
-import type { SaveCajaPackageInput } from './cajaActions';
-import type { ServicePackageCatalogRow } from './cajaTypes';
-import { computePackageEconomics } from './cajaMetrics';
+import type { SaveServicePackageInput } from './fidelizacionActions';
+import {
+  computePackageEconomics,
+  type ServicePackageCatalogRow,
+} from './fidelizacionMetrics';
 
 const PACKAGE_EDITOR_FORM_ID = 'caja-package-editor-form';
 
@@ -42,7 +44,7 @@ interface PackagesSubSectionProps {
   currency: 'MXN' | 'USD';
   canManagePackages: boolean;
   togglingPkgId: string | null;
-  onSavePackage: (input: SaveCajaPackageInput) => Promise<FormSubmitResult>;
+  onSavePackage: (input: SaveServicePackageInput) => Promise<FormSubmitResult>;
   onTogglePackage: (pkg: ServicePackageCatalogRow, nextActive: boolean) => Promise<void>;
 }
 
@@ -56,7 +58,7 @@ function PackageFormBody({
   editingPkg: ServicePackageCatalogRow | null;
   activeServices: readonly Service[];
   currency: 'MXN' | 'USD';
-  onSavePackage: (input: SaveCajaPackageInput) => Promise<FormSubmitResult>;
+  onSavePackage: (input: SaveServicePackageInput) => Promise<FormSubmitResult>;
   controls: FormDialogControls;
 }) {
   const [pkgName, setPkgName] = useState(editingPkg?.name ?? '');
@@ -164,7 +166,7 @@ function PackageFormBody({
           />
           <NumberInput
             label="Vigencia (días)"
-            labelTooltip="0 = no vence"
+            description="0 = no vence"
             value={pkgValidDays}
             min={0}
             max={730}

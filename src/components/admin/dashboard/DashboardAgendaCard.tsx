@@ -10,12 +10,14 @@ import { Plus } from 'lucide-react';
 import {
   EmptyStateCard,
   FilterPillBar,
+  StatusTag,
   SurfaceCard,
   type FilterPillOption,
 } from '@/components/ui';
-import { agendaHref } from '@/lib/admin-links';
+import { agendaHref, whatsappHref } from '@/lib/admin-links';
 import { roleCanAccess } from '@/lib/rbac';
 import type { AdminOverviewPayload } from '../AdminProvider';
+import { summarizeDayAttendance } from './attendanceSummary';
 import type { DashboardMetrics } from './dashboardMetrics';
 import { DashboardAgendaRow } from './DashboardAgendaRow';
 
@@ -27,7 +29,9 @@ interface DashboardAgendaCardProps {
   data: AdminOverviewPayload;
   metrics: DashboardMetrics;
   confirmingBookingId: string | null;
+  remindingBookingId?: string | null;
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
+  onSendReminder?: (bookingId: string, clientName: string) => Promise<boolean>;
   onOpenCheckout?: (bookingId: string) => void;
 }
 
@@ -35,7 +39,9 @@ export function DashboardAgendaCard({
   data,
   metrics,
   confirmingBookingId,
+  remindingBookingId = null,
   onConfirmDeposit,
+  onSendReminder,
   onOpenCheckout,
 }: DashboardAgendaCardProps) {
   const [selectedDay, setSelectedDay] = useState<DayKey | null>(null);
@@ -63,6 +69,7 @@ export function DashboardAgendaCard({
   const filteredBookings = dayList.filter(
     (booking) => effectiveStaffId === 'all' || booking.staffId === effectiveStaffId,
   );
+  const attendance = summarizeDayAttendance(filteredBookings, metrics.serverNowMs);
 
   const visibleBookings = (() => {
     if (filteredBookings.length <= MAX_VISIBLE_BOOKINGS) return filteredBookings;
@@ -216,6 +223,37 @@ export function DashboardAgendaCard({
         </HStack>
       ) : null}
 
+      {attendance.activeCount > 0 && attendance.unconfirmedCount > 0 ? (
+        <HStack
+          className="ad-filter-bar"
+          justify="between"
+          align="center"
+          gap={2}
+          wrap="wrap"
+        >
+          <HStack gap={2} align="center" wrap="wrap">
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              {day === 'manana' ? 'Mañana' : 'Hoy'}: {attendance.confirmedCount} de{' '}
+              {attendance.activeCount} confirmaron asistencia
+            </Text>
+            <StatusTag
+              size="sm"
+              tone="warning"
+              label={`${attendance.unconfirmedCount} sin confirmar`}
+              hasTabularNumbers
+            />
+          </HStack>
+          {canOpenWhatsAppInbox ? (
+            <Button
+              label="Recordatorios"
+              variant="ghost"
+              size="sm"
+              href={whatsappHref({ tab: 'recordatorios' })}
+            />
+          ) : null}
+        </HStack>
+      ) : null}
+
       <VStack
         key={`${day}-${effectiveStaffId}`}
         className={visibleBookings.length === 0 ? 'ad-card-empty-center' : 'ad-agenda-list'}
@@ -270,8 +308,10 @@ export function DashboardAgendaCard({
                   canOpenWhatsAppInbox={canOpenWhatsAppInbox}
                   canViewClients={canViewClients}
                   isConfirming={confirmingBookingId === booking.id}
+                  isReminding={remindingBookingId === booking.id}
                   isCandidateNextUp={day === 'hoy' && nowInsertIndex === index}
                   onConfirmDeposit={onConfirmDeposit}
+                  onSendReminder={onSendReminder}
                   onOpenCheckout={onOpenCheckout}
                 />
               </VStack>

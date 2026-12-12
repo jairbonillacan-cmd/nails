@@ -2,11 +2,9 @@
 
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { ArrowRight, MessageCircle } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import { whatsappHref } from '@/lib/admin-links';
 import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
@@ -27,7 +25,6 @@ export function WhatsAppSection({
   activeRemindersCount,
   inboxSummary,
 }: WhatsAppSectionProps) {
-  const remaining = Math.max(0, whatsappUsage.quotaLimit - whatsappUsage.sentCount);
   const { unreadCount, totalFailedCount } = selectWhatsAppAttentionCounts(inboxSummary);
 
   return (
@@ -35,7 +32,7 @@ export function WhatsAppSection({
       id="whatsapp-reminders-heading"
       icon={<MessageCircle size={18} aria-hidden="true" />}
       title="WhatsApp y recordatorios"
-      subtitle="Administra conversaciones, avisos automáticos y mensajes preaprobados desde el panel de WhatsApp."
+      subtitle="Bandeja, avisos automáticos, plantillas y cuota mensual se administran en WhatsApp"
       badge={
         <StatusTag
           tone={
@@ -56,131 +53,47 @@ export function WhatsAppSection({
         />
       }
       actions={
-        <HStack gap={2} wrap="wrap">
-          <Button
-            label="Configurar WhatsApp"
-            variant="secondary"
-            size="sm"
-            icon={<ArrowRight size={14} aria-hidden="true" />}
-            href={whatsappHref({ tab: 'conexion' })}
-          />
-          <Button
-            label="Abrir panel de WhatsApp"
-            variant="secondary"
-            size="sm"
-            icon={<MessageCircle size={14} aria-hidden="true" />}
-            href="/admin/whatsapp"
-          />
-        </HStack>
+        <Button
+          label="Abrir WhatsApp"
+          variant="secondary"
+          size="sm"
+          icon={<MessageCircle size={14} aria-hidden="true" />}
+          href={whatsappHref({ tab: 'conexion' })}
+        />
       }
     >
-      <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
-        <Grid columns={{ minWidth: 150, max: 4 }} gap={2}>
-          <VStack gap={1} className="ad-subpanel">
-            <Text type="supporting" color="secondary">
-              Avisos automáticos
+      <VStack gap={2} className="ad-card-body" paddingBlockStart={3}>
+        <HStack justify="between" align="center" gap={2} wrap="wrap" className="ad-subpanel">
+          <HStack gap={2} align="center" wrap="wrap">
+            <Text size="sm" weight="medium" hasTabularNumbers>
+              Cuota: {whatsappUsage.sentCount}/{whatsappUsage.quotaLimit} este mes
             </Text>
-            <HStack justify="start">
-              <StatusTag
-                tone={activeRemindersCount > 0 ? 'success' : 'neutral'}
-                hasTabularNumbers
-                label={`${activeRemindersCount} ${activeRemindersCount === 1 ? 'aviso activo' : 'avisos activos'}`}
-              />
-            </HStack>
-          </VStack>
-
-          <VStack gap={1} className="ad-subpanel">
-            <Text type="supporting" color="secondary">
-              Uso en tu celular
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              · {activeRemindersCount} {activeRemindersCount === 1 ? 'aviso activo' : 'avisos activos'}
             </Text>
-            <HStack justify="start">
-              <StatusTag
-                tone={integration.whatsappCoexistenceEnabled ? 'success' : 'neutral'}
-                showDot={integration.whatsappCoexistenceEnabled}
-                label={integration.whatsappCoexistenceEnabled ? 'Conectado con tu celular' : 'Sin activar'}
-              />
-            </HStack>
-          </VStack>
-
-          <VStack gap={1} className="ad-subpanel">
-            <Text type="supporting" color="secondary">
-              Bandeja de mensajes
-            </Text>
-            <HStack justify="start">
-              <StatusTag
-                tone={unreadCount > 0 ? 'accent' : 'neutral'}
-                hasTabularNumbers
-                label={
-                  unreadCount > 0
-                    ? `${unreadCount} sin leer`
-                    : 'Al día'
-                }
-              />
-            </HStack>
-          </VStack>
-
-          <VStack gap={1} className="ad-subpanel">
-            <Text type="supporting" color="secondary">
-              Estado de entregas
-            </Text>
-            <HStack justify="start">
-              <StatusTag
-                tone={totalFailedCount > 0 ? 'danger' : 'success'}
-                hasTabularNumbers
-                label={
-                  totalFailedCount > 0
-                    ? `${totalFailedCount} sin enviar`
-                    : 'Sin fallos'
-                }
-              />
-            </HStack>
-          </VStack>
-        </Grid>
-
-        <VStack gap={2} className="ad-subpanel">
-          <HStack justify="between" align="center" wrap="wrap" gap={2}>
-            <VStack gap={0.5} className="rb-grow">
-              <Text weight="semibold" size="sm">
-                Cuota mensual de mensajes automáticos
-              </Text>
-              <Text type="supporting" color="secondary" hasTabularNumbers>
-                {whatsappUsage.sentCount} de {whatsappUsage.quotaLimit} mensajes usados este mes ·{' '}
-                {remaining > 0
-                  ? `quedan ${remaining} disponibles`
-                  : 'límite mensual alcanzado'}
-              </Text>
-            </VStack>
-            <StatusTag
-              tone={
-                whatsappUsage.alertLevel === 'limit_100'
-                  ? 'danger'
-                  : whatsappUsage.alertLevel === 'warning_80'
-                    ? 'warning'
-                    : 'success'
-              }
-              label={
-                whatsappUsage.alertLevel === 'limit_100'
-                  ? 'Límite alcanzado'
-                  : `${whatsappUsage.percentUsed}% usado`
-              }
-              hasTabularNumbers
-            />
+            {integration.whatsappCoexistenceEnabled ? (
+              <StatusTag tone="success" showDot label="Celular vinculado" />
+            ) : null}
           </HStack>
-
-          <ProgressBar
-            label="Mensajes de WhatsApp usados este mes"
-            isLabelHidden
-            value={whatsappUsage.sentCount}
-            max={whatsappUsage.quotaLimit}
-            variant={
-              whatsappUsage.alertLevel === 'limit_100'
-                ? 'error'
-                : whatsappUsage.alertLevel === 'warning_80'
-                  ? 'warning'
-                  : 'accent'
-            }
-          />
-        </VStack>
+          <HStack gap={1.5} align="center" wrap="wrap">
+            {unreadCount > 0 ? (
+              <StatusTag
+                tone="accent"
+                hasTabularNumbers
+                label={`${unreadCount} sin leer`}
+              />
+            ) : null}
+            {totalFailedCount > 0 ? (
+              <StatusTag
+                tone="danger"
+                hasTabularNumbers
+                label={`${totalFailedCount} sin enviar`}
+              />
+            ) : (
+              <StatusTag tone="success" label="Sin fallos" />
+            )}
+          </HStack>
+        </HStack>
       </VStack>
     </SurfaceCard>
   );

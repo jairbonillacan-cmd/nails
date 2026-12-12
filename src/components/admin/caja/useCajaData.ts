@@ -38,18 +38,12 @@ import {
 
 const EMPTY_CUSTOM_RANGE: CajaCustomRange = { fromKey: '', toKey: '' };
 
-type ActiveCajaTab = Exclude<CajaTab, 'promos'>;
-
-function toActiveCajaTab(tab: CajaTab): ActiveCajaTab {
-  return tab === 'promos' ? 'summary' : tab;
-}
-
 export function useCajaData(
   providerData: AdminOverviewPayload | null,
   urlParams: CajaLinkParams,
 ) {
   const initialRoute = resolveInitialCajaRoute(urlParams.tab ?? null, urlParams.sub ?? null);
-  const [activeTab, setActiveTab] = useState<ActiveCajaTab>(toActiveCajaTab(initialRoute.tab));
+  const [activeTab, setActiveTab] = useState<CajaTab>(initialRoute.tab);
   const [highlightUncollected, setHighlightUncollected] = useState<boolean>(
     initialRoute.highlightUncollected,
   );
@@ -80,7 +74,7 @@ export function useCajaData(
     if (signal.aborted || lastRouteKeyRef.current === routeKey) return;
     lastRouteKeyRef.current = routeKey;
     const next = resolveInitialCajaRoute(urlParams.tab ?? null, urlParams.sub ?? null);
-    setActiveTab(toActiveCajaTab(next.tab));
+    setActiveTab(next.tab);
     setHighlightUncollected(next.highlightUncollected);
     setPeriodChoice(urlParams.period ?? null);
     setCustomRange(
@@ -294,6 +288,7 @@ export function useCajaData(
   const isFilteredByMethodOrSearch = methodFilter !== 'all' || searchQuery.trim().length > 0;
   const activeSummary = isFilteredByMethodOrSearch ? filteredSummary : periodSummary;
   const currency = data?.settings.currency ?? 'MXN';
+  const isSpecialistView = data?.session.user.role === 'specialist';
 
   const kpiItems: MetricTileItem[] = data
     ? [
@@ -327,10 +322,11 @@ export function useCajaData(
           id: 'tips',
           label: `Propinas · ${activePeriodText}`,
           value: formatCurrency(activeSummary.tipsCents, currency),
-          sub:
-            activeSummary.expensesCents > 0
+          sub: isSpecialistView
+            ? 'Propinas registradas en tus citas'
+            : activeSummary.expensesCents > 0
               ? `Para profesionales · Gastos ${formatCurrency(activeSummary.expensesCents, currency)}`
-              : 'Para tus profesionales',
+              : 'Para el equipo',
         },
       ]
     : [];

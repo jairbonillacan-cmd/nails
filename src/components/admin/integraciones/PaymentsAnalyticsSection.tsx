@@ -6,10 +6,8 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Banner } from '@astryxdesign/core/Banner';
 import { ArrowRight, CreditCard, SlidersHorizontal } from 'lucide-react';
 import {
-  CopyableField,
   SkeletonBlock,
   StatusTag,
   SurfaceCard,
@@ -46,7 +44,6 @@ interface PaymentsAnalyticsSectionProps {
   twilioSmsConfigured: boolean;
   timezone: string;
   googleCalendarTechUrl: string;
-  mercadoPagoTechUrl: string;
   workflows: NotificationWorkflow[];
   notifications: ScheduledNotification[];
   savingSettings: boolean;
@@ -62,10 +59,31 @@ function paymentModeChip(mode: PaymentMode): {
   label: string;
   tone: StatusTagTone;
 } {
-  if (mode === 'manual_transfer') return { label: 'Transferencia', tone: 'success' };
+  if (mode === 'manual_transfer') return { label: 'Transferencia SPEI', tone: 'success' };
   if (mode === 'mercadopago') return { label: 'Mercado Pago', tone: 'accent' };
   if (mode === 'stripe') return { label: 'Tarjeta en línea', tone: 'accent' };
   return { label: 'Sin anticipo', tone: 'neutral' };
+}
+
+function buildPaymentStatusSummary(
+  settings: SalonSettings,
+  depositLabel: string,
+  mercadoPagoConfigured: boolean,
+): string {
+  if (settings.paymentMode === 'none') {
+    return 'Las citas se apartan sin anticipo en línea';
+  }
+  if (settings.paymentMode === 'manual_transfer') {
+    const cleanClabe = settings.depositClabe.replace(/\s+/g, '');
+    const suffix = cleanClabe.length >= 4 ? ` · CLABE terminada en ${cleanClabe.slice(-4)}` : '';
+    return `Anticipo ${depositLabel} por ${settings.depositBankName || 'transferencia'}${suffix}`;
+  }
+  if (settings.paymentMode === 'mercadopago') {
+    return mercadoPagoConfigured
+      ? `Cobro automático de ${depositLabel} activo con Mercado Pago`
+      : `Anticipo de ${depositLabel} pendiente de activar en Mercado Pago`;
+  }
+  return `Cobro con tarjeta pendiente de activar (${depositLabel})`;
 }
 
 export function PaymentsAnalyticsSection({
@@ -78,7 +96,6 @@ export function PaymentsAnalyticsSection({
   twilioSmsConfigured,
   timezone,
   googleCalendarTechUrl,
-  mercadoPagoTechUrl,
   workflows,
   notifications,
   savingSettings,
@@ -88,6 +105,7 @@ export function PaymentsAnalyticsSection({
   const [isMoreOpen, setIsMoreOpen] = useState(initialOpenMore);
   const [hasOpenedMore, setHasOpenedMore] = useState(initialOpenMore);
   const payBadge = paymentModeChip(settings.paymentMode);
+  const summaryLine = buildPaymentStatusSummary(settings, depositLabel, mercadoPagoConfigured);
 
   return (
     <VStack gap={5}>
@@ -95,7 +113,7 @@ export function PaymentsAnalyticsSection({
         id="payments-heading"
         icon={<CreditCard size={18} aria-hidden="true" />}
         title="Cobro en línea"
-        subtitle={`Estado actual del anticipo de ${depositLabel}. El método y los datos bancarios se configuran en Ajustes del salón.`}
+        subtitle="El método de anticipo, la CLABE y Mercado Pago se editan en Ajustes"
         badge={<StatusTag tone={payBadge.tone} label={payBadge.label} showDot />}
         actions={
           canAccessSettings ? (
@@ -109,61 +127,33 @@ export function PaymentsAnalyticsSection({
           ) : undefined
         }
       >
-        <VStack gap={4} className="ad-card-body" paddingBlockStart={4}>
-          {settings.paymentMode === 'mercadopago' && !mercadoPagoConfigured ? (
-            <Banner
-              status="warning"
-              role="status"
-              title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
-              description="Mientras tanto, puedes usar Transferencia en Ajustes del salón para que tus clientas reciban tu CLABE y suban su comprobante."
+        <VStack gap={2} className="ad-card-body" paddingBlockStart={3}>
+          <HStack justify="between" align="center" gap={2} wrap="wrap" className="ad-subpanel">
+            <Text size="sm" weight="medium" hasTabularNumbers>
+              {summaryLine}
+            </Text>
+            <StatusTag
+              tone={
+                settings.paymentMode === 'manual_transfer' ||
+                (settings.paymentMode === 'mercadopago' && mercadoPagoConfigured)
+                  ? 'success'
+                  : settings.paymentMode === 'none'
+                    ? 'neutral'
+                    : 'warning'
+              }
+              label={
+                settings.paymentMode === 'manual_transfer'
+                  ? '$0 comisión'
+                  : settings.paymentMode === 'mercadopago'
+                    ? mercadoPagoConfigured
+                      ? 'Conectado'
+                      : 'Por activar'
+                    : settings.paymentMode === 'none'
+                      ? 'Opcional'
+                      : 'Por activar'
+              }
             />
-          ) : null}
-
-          {settings.paymentMode === 'stripe' ? (
-            <Banner
-              status="warning"
-              role="status"
-              title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
-              description="Cambia a Transferencia desde Ajustes del salón para cobrar anticipos sin interrupciones."
-            />
-          ) : null}
-
-          <VStack className="ad-config-grid-equal" gap={3}>
-            <VStack className="ad-subpanel" gap={2}>
-              <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                <Text weight="semibold" size="sm">
-                  Transferencia
-                </Text>
-                <StatusTag tone="success" label="$0 comisión" />
-              </HStack>
-              <Text type="supporting" color="secondary">
-                Tu clienta copia tu CLABE ({settings.depositBankName}), transfiere {depositLabel} y sube su comprobante o te lo manda por Instagram ({settings.instagramHandle}).
-              </Text>
-              <CopyableField
-                label="CLABE actual"
-                value={settings.depositClabe}
-                copyLabel="Copiar CLABE"
-                copiedLabel="Copiada"
-                monospace
-              />
-            </VStack>
-
-            <VStack className="ad-subpanel" gap={1.5}>
-              <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                <Text weight="semibold" size="sm">
-                  Mercado Pago automático
-                </Text>
-                <StatusTag
-                  tone={mercadoPagoConfigured ? 'success' : 'neutral'}
-                  showDot={mercadoPagoConfigured}
-                  label={mercadoPagoConfigured ? 'Conectado' : 'Por activar'}
-                />
-              </HStack>
-              <Text type="supporting" color="secondary">
-                Envía un enlace de pago con tarjeta, transferencia u OXXO y confirma la cita sola en cuanto se acredite el pago.
-              </Text>
-            </VStack>
-          </VStack>
+          </HStack>
         </VStack>
       </SurfaceCard>
 
@@ -182,7 +172,7 @@ export function PaymentsAnalyticsSection({
                   Más herramientas
                 </Text>
                 <Text type="supporting" color="secondary">
-                  Anuncios, visitas de Google, reseñas, mensajes SMS, envíos por correo/SMS y enlaces de soporte.
+                  Anuncios, reseñas, mensajes SMS, envíos recientes y enlace de Google Calendar
                 </Text>
               </VStack>
             </HStack>
@@ -197,7 +187,6 @@ export function PaymentsAnalyticsSection({
             twilioSmsConfigured={twilioSmsConfigured}
             timezone={timezone}
             googleCalendarTechUrl={googleCalendarTechUrl}
-            mercadoPagoTechUrl={mercadoPagoTechUrl}
             workflows={workflows}
             notifications={notifications}
             savingSettings={savingSettings}

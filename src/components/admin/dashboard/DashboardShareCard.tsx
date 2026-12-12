@@ -11,7 +11,7 @@ import { ExternalLink, Link2, QrCode, Share2 } from 'lucide-react';
 import { useClientOrigin } from '@/lib/hooks/useClientOrigin';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
-import { getDisplayBookingUrl } from './dashboardMetrics';
+import { getDisplayBookingHost } from '../shell/adminNavConfig';
 
 const DashboardQrDialog = dynamic(
   () => import('./DashboardQrDialog').then((mod) => mod.DashboardQrDialog),
@@ -35,20 +35,20 @@ export function DashboardShareCard({
   const shareStatus = useEphemeralMessage(2400);
   const [qrOpen, setQrOpen] = useState(false);
 
-  const bookingDisplayUrl = getDisplayBookingUrl(appUrl);
+  const bookingDisplayUrl = getDisplayBookingHost(appUrl);
   const resolvedOrigin = useClientOrigin(appUrl);
   const qrTargetUrl = `${resolvedOrigin}/reservar`;
 
   const handleCopyBookingLink = () => {
     void copy(
       qrTargetUrl,
-      '¡Enlace de reservas copiado!',
+      'Enlace de reservas copiado',
       'Copia manualmente tu enlace de reservas',
     );
   };
 
   const handleShareBookingLink = async () => {
-    const text = `Reserva tu cita en ${salonName} en segundos:`;
+    const text = `Reserva tu cita en ${salonName}:`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: salonName, text, url: qrTargetUrl });
@@ -60,7 +60,7 @@ export function DashboardShareCard({
     }
     await copy(
       `${text} ${qrTargetUrl}`,
-      '¡Enlace listo para WhatsApp o Instagram!',
+      'Enlace listo para WhatsApp o Instagram',
       'Abre tu página de reservas para compartir',
     );
   };
@@ -72,14 +72,13 @@ export function DashboardShareCard({
       <VStack as="section" className="ad-cherry-card" aria-labelledby="ad-pg" gap={3}>
         <VStack gap={1.5} className="ad-cherry-layer">
           <Text color="inherit" weight="semibold" className="ad-live-label">
-            RESERVAS EN LÍNEA
+            Reservas en línea
           </Text>
           <Heading level={2} id="ad-pg" className="lk-serif ad-cherry-title">
             Tu página de reservas
           </Heading>
           <Text color="inherit" className="ad-cherry-desc" textWrap="pretty">
-            Compártela en {instagramHandle || 'Instagram'} y WhatsApp para que tus clientas
-            agenden con anticipo.
+            Compártela en {instagramHandle || 'Instagram'} y WhatsApp
           </Text>
         </VStack>
 
@@ -97,7 +96,7 @@ export function DashboardShareCard({
             className="ad-cherry-copy fx-press"
             onClick={handleCopyBookingLink}
           >
-            {copied ? '¡Copiado!' : 'Copiar'}
+            {copied ? 'Copiado' : 'Copiar'}
           </button>
         </HStack>
 

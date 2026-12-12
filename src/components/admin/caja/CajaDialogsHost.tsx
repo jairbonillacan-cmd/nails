@@ -41,7 +41,7 @@ const ManualCashEditDialog = dynamic(
 );
 
 const OwnerPinDialog = dynamic(
-  () => import('@/components/admin/config/OwnerPinDialog').then((mod) => mod.OwnerPinDialog),
+  () => import('@/components/admin/ajustes/OwnerPinDialog').then((mod) => mod.OwnerPinDialog),
   { ssr: false },
 );
 

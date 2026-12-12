@@ -2,20 +2,22 @@
 
 import { useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Button } from '@astryxdesign/core/Button';
-import { Wallet } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
+import { CreditCard, Wallet } from 'lucide-react';
+import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
 import { cajaHref } from '@/lib/admin-links';
 import type { PaymentMode, SalonSettings } from '@/lib/types';
-import { validateDepositClabe } from './brandFormUtils';
+import { validateDepositClabe } from '@/components/admin/marca/brandFormUtils';
 
 interface DepositSettingsSectionProps {
   draft: SalonSettings;
@@ -23,6 +25,7 @@ interface DepositSettingsSectionProps {
   depositAmountCents: number;
   depositBeneficiary: string;
   mercadoPagoConfigured?: boolean;
+  appUrl?: string;
   highlighted?: boolean;
   onUpdateDraft: (patch: Partial<SalonSettings>) => void;
 }
@@ -33,10 +36,14 @@ export function DepositSettingsSection({
   depositAmountCents,
   depositBeneficiary,
   mercadoPagoConfigured = false,
+  appUrl = '',
   highlighted = false,
   onUpdateDraft,
 }: DepositSettingsSectionProps) {
   const [clabeBlurred, setClabeBlurred] = useState(false);
+  const webhookUrl = appUrl
+    ? `${appUrl.replace(/\/+$/, '')}/api/webhooks/mercadopago`
+    : '/api/webhooks/mercadopago';
 
   const paymentOptions: Array<{ value: PaymentMode; label: string }> = [
     {
@@ -69,14 +76,14 @@ export function DepositSettingsSection({
 
   const paymentModeHint =
     draft.paymentMode === 'manual_transfer'
-      ? 'Tus clientas ven tu CLABE y te mandan su comprobante ($0 de comisión).'
+      ? 'Tus clientas ven tu CLABE y suben su comprobante sin comisiones'
       : draft.paymentMode === 'mercadopago'
         ? mercadoPagoConfigured
-          ? 'Acepta tarjeta, transferencia u OXXO con confirmación automática.'
-          : 'Aún no está activado — usa Transferencia o pídelo a soporte.'
+          ? 'Acepta tarjeta, transferencia u OXXO con confirmación automática'
+          : 'Aún no está activado. Usa Transferencia o pídelo a soporte'
         : draft.paymentMode === 'stripe'
-          ? 'Aún no está activado — cambia a Transferencia o pídelo a soporte.'
-          : 'Las clientas apartan su lugar sin pagar anticipo.';
+          ? 'Aún no está activado. Cambia a Transferencia o pídelo a soporte'
+          : 'Las clientas apartan su lugar sin pagar anticipo';
 
   const clabeError = isDepositEnabled ? validateDepositClabe(draft.depositClabe) : null;
 
@@ -95,7 +102,7 @@ export function DepositSettingsSection({
       className={highlighted ? 'ad-row-highlight' : undefined}
       icon={<Wallet size={16} aria-hidden="true" />}
       title="Cobro y anticipo"
-      subtitle="Método de cobro y datos bancarios que ven tus clientas para apartar su cita."
+      subtitle="Método de cobro y datos bancarios para apartar cita"
       badge={
         <StatusTag
           tone={isDepositEnabled ? 'success' : 'neutral'}
@@ -104,16 +111,26 @@ export function DepositSettingsSection({
         />
       }
       actions={
-        <Switch
-          label="Pedir anticipo"
-          isLabelHidden
-          value={isDepositEnabled}
-          onChange={(enabled) =>
-            onUpdateDraft({
-              paymentMode: enabled ? 'manual_transfer' : 'none',
-            })
-          }
-        />
+        <HStack gap={2} align="center">
+          {isDepositEnabled ? (
+            <Button
+              label="Ver anticipos en Caja"
+              variant="ghost"
+              size="sm"
+              href={cajaHref({ tab: 'anticipos' })}
+            />
+          ) : null}
+          <Switch
+            label="Pedir anticipo"
+            isLabelHidden
+            value={isDepositEnabled}
+            onChange={(enabled) =>
+              onUpdateDraft({
+                paymentMode: enabled ? 'manual_transfer' : 'none',
+              })
+            }
+          />
+        </HStack>
       }
     >
       <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
@@ -141,8 +158,8 @@ export function DepositSettingsSection({
           <Banner
             status="warning"
             role="status"
-            title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
-            description="Mientras tanto, te recomendamos usar Transferencia para que tus clientas reciban tu CLABE y suban su comprobante."
+            title="Cobro con tarjeta aún no activado"
+            description="Mientras tanto usa Transferencia para que tus clientas reciban tu CLABE y suban su comprobante."
           />
         ) : null}
 
@@ -150,7 +167,7 @@ export function DepositSettingsSection({
           <Banner
             status="warning"
             role="status"
-            title="Cobro con tarjeta aún no activado — pídelo a soporte si lo necesitas."
+            title="Cobro con tarjeta aún no activado"
             description="Cambia a Transferencia para cobrar anticipos sin interrupciones."
           />
         ) : null}
@@ -177,7 +194,7 @@ export function DepositSettingsSection({
             </Grid>
             <TextInput
               label="Titular de la cuenta"
-              placeholder="Karla Patricia Carrillo Rodríguez"
+              placeholder="Nombre completo del titular"
               value={depositBeneficiary}
               onChange={(v) =>
                 onUpdateDraft({ depositBeneficiary: v, depositAccountHolder: v })
@@ -185,8 +202,8 @@ export function DepositSettingsSection({
             />
             <TextInput
               label="Cuenta CLABE"
-              description="18 dígitos sin guiones (los espacios no afectan)."
-              placeholder="7229 6901 3959 779869"
+              description="18 dígitos sin guiones (los espacios no afectan)"
+              placeholder="0000 0000 0000 000000"
               inputMode="numeric"
               autoCapitalize="none"
               hasAutoCorrect={false}
@@ -211,17 +228,50 @@ export function DepositSettingsSection({
           </VStack>
         ) : (
           <Text type="supporting" color="secondary">
-            Sin anticipo: tus clientas agendan directo sin subir comprobante.
+            Sin anticipo: tus clientas agendan directo sin subir comprobante
           </Text>
         )}
-        {isDepositEnabled ? (
-          <Button
-            label="Ver anticipos por revisar en Caja"
-            variant="ghost"
-            size="sm"
-            href={cajaHref({ tab: 'anticipos' })}
-          />
-        ) : null}
+        <Collapsible
+          defaultIsOpen={false}
+          trigger={
+            <HStack gap={2} align="center" justify="between" width="100%">
+              <HStack gap={2} align="center">
+                <CreditCard size={15} aria-hidden="true" />
+                <Text size="sm" weight="semibold">
+                  Cobro automático con Mercado Pago
+                </Text>
+              </HStack>
+              <StatusTag
+                tone={mercadoPagoConfigured ? 'success' : 'neutral'}
+                label={mercadoPagoConfigured ? 'Listo para activar' : 'Pendiente de conexión'}
+              />
+            </HStack>
+          }
+        >
+          <VStack gap={3} paddingBlockStart={3}>
+            <Text type="supporting" color="secondary" textWrap="pretty">
+              {mercadoPagoConfigured
+                ? 'Tu integración con Mercado Pago Checkout Pro está lista. Al activarla, tus clientas pagan su anticipo con tarjeta, transferencia u OXXO y su cita se confirma al instante sin revisar capturas.'
+                : 'Cuando quieras automatizar anticipos con tarjeta u OXXO sin revisar capturas SPEI, conecta tu cuenta de Mercado Pago en tu servidor y registra esta dirección de notificaciones:'}
+            </Text>
+            <CopyableField
+              label="URL de notificaciones (webhook)"
+              value={webhookUrl}
+              copyLabel="Copiar URL de webhook de Mercado Pago"
+            />
+            {mercadoPagoConfigured && draft.paymentMode !== 'mercadopago' ? (
+              <HStack>
+                <Button
+                  type="button"
+                  label="Activar cobro automático"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onUpdateDraft({ paymentMode: 'mercadopago' })}
+                />
+              </HStack>
+            ) : null}
+          </VStack>
+        </Collapsible>
       </VStack>
     </SurfaceCard>
   );

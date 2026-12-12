@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import React, { Suspense } from 'react';
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import { VStack } from '@astryxdesign/core/VStack';
 import '@/astryx-themes';
 import './admin.css';
@@ -18,18 +18,33 @@ import { AdminShellSkeleton } from '@/components/ui/SkeletonBlock';
 
 export const dynamic = 'force-dynamic';
 
-const adminSans = Inter({
-  subsets: ['latin'],
+const adminSans = localFont({
+  src: [
+    {
+      path: '../../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2',
+      weight: '500',
+      style: 'normal',
+    },
+    {
+      path: '../../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-600-normal.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    {
+      path: '../../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+  ],
   variable: '--font-admin-sans',
   display: 'swap',
-  adjustFontFallback: true,
-});
-
-const adminDisplay = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-admin-display',
-  display: 'swap',
-  adjustFontFallback: true,
+  preload: false,
+  adjustFontFallback: 'Arial',
 });
 
 export const metadata: Metadata = {
@@ -57,10 +72,16 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [session, cookieStore] = await Promise.all([getAdminSession(), cookies()]);
-  const initialData = session
-    ? await buildAdminOverviewPayload(session, { scope: 'lite' })
-    : null;
+  const [session, cookieStore, headerStore] = await Promise.all([
+    getAdminSession(),
+    cookies(),
+    headers(),
+  ]);
+  const isLoginRoute = headerStore.get('x-nails-admin-login') === '1';
+  const initialData =
+    session && !isLoginRoute
+      ? await buildAdminOverviewPayload(session, { scope: 'lite' })
+      : null;
   const initialSidebarCollapsed =
     cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === '1';
 
@@ -68,7 +89,7 @@ export default async function AdminLayout({
     <VStack
       gap={0}
       width="100%"
-      className={`${adminSans.variable} ${adminDisplay.variable}`}
+      className={adminSans.variable}
     >
       <Suspense fallback={<AdminShellSkeleton ariaLabel="Abriendo tu panel de LAIKONA NAILS" />}>
         <AdminProvider initialData={initialData}>

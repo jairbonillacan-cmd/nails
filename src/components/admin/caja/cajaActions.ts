@@ -1,4 +1,5 @@
 import type { AdminOverviewPayload } from '@/components/admin/AdminProvider';
+import { downloadBlobFile } from '@/components/admin/shell/adminNavConfig';
 import {
   ADMIN_CACHE_KEYS,
   applyOptimisticBookingStatus,
@@ -15,24 +16,20 @@ import type {
   BookingWithRelations,
   CajaConfig,
   CashRegisterEntry,
-  Coupon,
   PaymentMethod,
   PaymentSplitMethod,
-  StaffMember,
 } from '@/lib/types';
 import {
   computeCommissionsByStaff,
   isIsoInCajaPeriod,
   type CajaCustomRange,
   type CajaPeriod,
-  type CouponPayloadData,
 } from './cajaMetrics';
 import {
   SPLIT_METHOD_ORDER,
   splitMethodLabel,
   type CommissionStaffRow,
   type MethodSummaryRow,
-  type ServicePackageCatalogRow,
   type SplitDetailRow,
 } from './cajaTypes';
 
@@ -447,271 +444,6 @@ export async function deleteCajaCashEntry(
   return { ok: true, message: 'Movimiento manual eliminado de caja.' };
 }
 
-export async function saveCajaCoupon(
-  data: CouponPayloadData,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const isEditing = Boolean(data.id);
-  const res = await fetchJsonWithTimeout<{
-    coupon?: Coupon;
-    cashEntry?: CashRegisterEntry | null;
-    error?: string;
-  }>('/api/admin/operations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
-    body: JSON.stringify({
-      kind: 'coupon',
-      data,
-    }),
-  });
-  if (!res.ok) {
-    return failCajaAction(
-      res,
-      'Guardar el código tardó demasiado. Intenta de nuevo.',
-      'No se pudo conectar para guardar el código.',
-      isEditing
-        ? 'No se pudieron guardar los cambios del código.'
-        : 'No se pudo crear el código.',
-    );
-  }
-  const savedCoupon = res.data.coupon;
-  const savedEntry = res.data.cashEntry ?? null;
-  if (savedCoupon || savedEntry) {
-    mutateAdminOverviewCache((current) => {
-      if (!current) return current;
-      const nextCoupons = savedCoupon
-        ? current.coupons.some((item) => item.id === savedCoupon.id)
-          ? current.coupons.map((item) => (item.id === savedCoupon.id ? savedCoupon : item))
-          : [savedCoupon, ...current.coupons]
-        : current.coupons;
-      const nextCashEntries = savedEntry
-        ? [savedEntry, ...current.cashEntries]
-        : current.cashEntries;
-      return {
-        ...current,
-        coupons: nextCoupons,
-        cashEntries: nextCashEntries,
-      };
-    });
-  }
-  invalidateAdminDomain('loyalty', 'cash');
-  return {
-    ok: true,
-    message: isEditing
-      ? `Código ${data.code} actualizado.`
-      : data.kind === 'gift_card'
-        ? savedEntry
-          ? 'Tarjeta de regalo activada y venta registrada en Caja.'
-          : 'Tarjeta de regalo activada para tus clientas.'
-        : 'Cupón activado en tu página de citas.',
-  };
-}
-
-export async function toggleCajaCouponActive(
-  coupon: Coupon,
-  nextActive: boolean,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const result = await saveCajaCoupon({
-    id: coupon.id,
-    code: coupon.code,
-    kind: coupon.kind,
-    discountType: coupon.discountType,
-    discountValue: coupon.discountValue,
-    remainingBalanceCents: coupon.remainingBalanceCents,
-    maxUses: coupon.maxUses,
-    minSubtotalCents: coupon.minSubtotalCents,
-    expiresAt: coupon.expiresAt,
-    recipientName: coupon.recipientName,
-    isActive: nextActive,
-  });
-  if (!result.ok) return result;
-  return {
-    ok: true,
-    message: nextActive
-      ? `Código ${coupon.code} activado.`
-      : `Código ${coupon.code} pausado.`,
-  };
-}
-
-export async function deleteCajaCoupon(
-  couponId: string,
-  code: string,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const res = await fetchJsonWithTimeout<{
-    ok?: boolean;
-    code?: string;
-    error?: string;
-  }>(`/api/admin/operations?kind=coupon&id=${encodeURIComponent(couponId)}`, {
-    method: 'DELETE',
-    timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
-  });
-  if (!res.ok) {
-    return {
-      ok: false,
-      error:
-        res.status === 404
-          ? humanizeError(
-              res.data?.error,
-              'Este código ya no existe o fue eliminado anteriormente.',
-            )
-          : resolveCajaFetchError(
-              res,
-              'La eliminación del código tardó demasiado. Intenta de nuevo.',
-              'No se pudo conectar para eliminar el código.',
-              'No se pudo eliminar el código.',
-            ),
-    };
-  }
-  mutateAdminOverviewCache((current) =>
-    current
-      ? {
-          ...current,
-          coupons: current.coupons.filter((item) => item.id !== couponId),
-        }
-      : current,
-  );
-  invalidateAdminDomain('loyalty', 'cash');
-  return {
-    ok: true,
-    message: `Código ${res.data.code || code} eliminado.`,
-  };
-}
-
-export async function updateCajaStaffCommission(
-  staffMember: StaffMember,
-  commissionPercent: number,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const safePercent = Math.max(0, Math.min(100, Math.round(commissionPercent)));
-  const res = await fetchJsonWithTimeout<{
-    staff?: StaffMember;
-    error?: string;
-  }>('/api/admin/team', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
-    body: JSON.stringify({
-      kind: 'staff',
-      data: {
-        id: staffMember.id,
-        name: staffMember.name,
-        commissionPercent: safePercent,
-      },
-    }),
-  });
-  if (!res.ok) {
-    return failCajaAction(
-      res,
-      'La actualización tardó demasiado. Intenta de nuevo.',
-      'No se pudo conectar para actualizar la comisión.',
-      'No se pudo actualizar el porcentaje de comisión.',
-    );
-  }
-  mutateAdminOverviewCache((current) =>
-    current
-      ? {
-          ...current,
-          staff: current.staff.map((member) =>
-            member.id === staffMember.id
-              ? {
-                  ...member,
-                  commissionPercent: res.data.staff?.commissionPercent ?? safePercent,
-                }
-              : member,
-          ),
-        }
-      : current,
-  );
-  invalidateAdminDomain('staff', 'cash');
-  return {
-    ok: true,
-    message: `Comisión de ${staffMember.name} actualizada a ${safePercent}%.`,
-  };
-}
-
-export interface SaveCajaPackageInput {
-  id?: string;
-  name: string;
-  description: string;
-  serviceId: string;
-  totalSessions: number;
-  priceMxn: number;
-  validDays: number;
-  isActive: boolean;
-}
-
-export async function saveCajaPackage(
-  input: SaveCajaPackageInput,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const isEditing = Boolean(input.id);
-  const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/packages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
-    body: JSON.stringify({
-      kind: 'catalog',
-      ...(input.id ? { id: input.id } : {}),
-      name: input.name,
-      description: input.description,
-      serviceId: input.serviceId,
-      totalSessions: Math.max(2, Math.min(24, Math.round(input.totalSessions || 2))),
-      priceCents: Math.max(0, Math.round((input.priceMxn || 0) * 100)),
-      validDays:
-        input.validDays > 0
-          ? Math.max(7, Math.min(730, Math.round(input.validDays)))
-          : null,
-      isActive: input.isActive,
-    }),
-  });
-  if (!res.ok) {
-    return failCajaAction(
-      res,
-      'Guardar el paquete tardó demasiado. Intenta de nuevo.',
-      'No se pudo conectar para guardar el paquete.',
-      isEditing
-        ? 'No se pudieron guardar los cambios del paquete.'
-        : 'No se pudo crear el paquete de sesiones.',
-    );
-  }
-  invalidateAdminDomain('packages');
-  return {
-    ok: true,
-    message: isEditing
-      ? `Paquete "${input.name}" actualizado.`
-      : 'Paquete de sesiones guardado.',
-  };
-}
-
-export async function toggleCajaPackage(
-  pkg: ServicePackageCatalogRow,
-  nextActive: boolean,
-): Promise<{ ok: boolean; message?: string; error?: string }> {
-  const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/packages', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    timeoutMs: CAJA_MUTATION_TIMEOUT_MS,
-    body: JSON.stringify({
-      action: 'toggle_catalog',
-      packageId: pkg.id,
-      isActive: nextActive,
-    }),
-  });
-  if (!res.ok) {
-    return failCajaAction(
-      res,
-      'Actualizar el paquete tardó demasiado. Intenta de nuevo.',
-      'No se pudo conectar para actualizar el paquete.',
-      'No se pudo actualizar el paquete.',
-    );
-  }
-  invalidateAdminDomain('packages');
-  return {
-    ok: true,
-    message: nextActive
-      ? `Paquete "${pkg.name}" activado.`
-      : `Paquete "${pkg.name}" pausado.`,
-  };
-}
-
 export async function exportCajaCsv(
   ownerPin?: string,
 ): Promise<
@@ -754,14 +486,7 @@ export async function exportCajaCsv(
       ),
     };
   }
-  const objectUrl = URL.createObjectURL(res.blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = 'nails-reporte-caja.csv';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(objectUrl);
+  downloadBlobFile(res.blob, 'nails-reporte-caja.csv');
   return { status: 'ok' };
 }
 

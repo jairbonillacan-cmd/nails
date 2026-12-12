@@ -3,11 +3,9 @@
 import { useMemo } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import { IconButton } from '@astryxdesign/core/IconButton';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -19,7 +17,6 @@ import {
   CheckCheck,
   Clock,
   MessageCircle,
-  RefreshCw,
   Search,
   SquarePen,
 } from 'lucide-react';
@@ -139,12 +136,12 @@ export function WhatsAppThreadList({
       },
       {
         value: 'window_open',
-        label: 'Listos para responder',
+        label: '24 h',
         count: counts.windowOpen > 0 ? counts.windowOpen : undefined,
       },
       {
         value: 'failed',
-        label: 'Sin enviar',
+        label: 'Error',
         count: counts.failed > 0 ? counts.failed : undefined,
       },
     ],
@@ -161,37 +158,6 @@ export function WhatsAppThreadList({
       aria-label="Lista de conversaciones de WhatsApp"
     >
       <VStack className="ad-wa-sidebar-head" gap={2}>
-        <HStack justify="between" align="center" gap={2}>
-          <HStack gap={1.5} align="center">
-            <Heading level={2} className="ad-h3">
-              Mensajes
-            </Heading>
-            {counts.unread > 0 ? (
-              <Badge variant="red" label={String(counts.unread)} />
-            ) : null}
-          </HStack>
-          <HStack gap={1} align="center">
-            <IconButton
-              type="button"
-              label="Actualizar conversaciones"
-              tooltip="Actualizar"
-              variant="ghost"
-              size="sm"
-              icon={<RefreshCw size={14} aria-hidden="true" />}
-              isLoading={isLoading}
-              onClick={onRefresh}
-            />
-            <Button
-              type="button"
-              label="Nuevo"
-              variant="primary"
-              size="sm"
-              icon={<SquarePen size={14} aria-hidden="true" />}
-              onClick={onOpenNewChat}
-            />
-          </HStack>
-        </HStack>
-
         <TextInput
           type="search"
           label="Buscar conversaciones"
@@ -263,7 +229,11 @@ export function WhatsAppThreadList({
               framed={false}
               isCompact
               icon={<MessageCircle size={20} aria-hidden="true" />}
-              title={hasActiveFilter ? 'Sin conversaciones con este filtro' : 'Sin conversaciones todavía'}
+              title={
+                hasActiveFilter
+                  ? 'Sin conversaciones con este filtro'
+                  : 'Sin conversaciones todavía'
+              }
               description={
                 hasActiveFilter
                   ? 'Prueba con otro término o limpia los filtros activos.'
@@ -322,86 +292,86 @@ export function WhatsAppThreadList({
               </VStack>
             ) : null}
             <List density="compact" edge="flush">
-            {threads.map((thread) => {
-              const isSelected = thread.id === selectedThreadId;
-              const isUnread = thread.unreadCount > 0;
-              const windowMeta = formatWhatsAppWindowBadge(thread.serviceWindow, nowMs);
-              const relativeTime = formatWhatsAppRelativeTime(
-                thread.lastMessageAt,
-                nowMs,
-                timezone,
-              );
-              const snippetPrefix = getWhatsAppThreadSnippetPrefix(thread);
-              const snippetText =
-                thread.lastMessagePreview.trim() || 'Conversación iniciada';
-              const showTick =
-                thread.lastMessageDirection === 'outbound' ||
-                thread.lastMessageDirection === 'echo';
+              {threads.map((thread) => {
+                const isSelected = thread.id === selectedThreadId;
+                const isUnread = thread.unreadCount > 0;
+                const windowMeta = formatWhatsAppWindowBadge(thread.serviceWindow, nowMs);
+                const relativeTime = formatWhatsAppRelativeTime(
+                  thread.lastMessageAt,
+                  nowMs,
+                  timezone,
+                );
+                const snippetPrefix = getWhatsAppThreadSnippetPrefix(thread);
+                const snippetText =
+                  thread.lastMessagePreview.trim() || 'Conversación iniciada';
+                const showTick =
+                  thread.lastMessageDirection === 'outbound' ||
+                  thread.lastMessageDirection === 'echo';
 
-              return (
-                <ListItem
-                  key={thread.id}
-                  itemKey={thread.id}
-                  align="start"
-                  isSelected={isSelected}
-                  onClick={() => onSelectThread(thread.id)}
-                  startContent={<Avatar name={thread.contactName} size={36} tooltip={false} />}
-                  label={
-                    <Text weight={isUnread ? 'bold' : 'semibold'} size="sm">
-                      {thread.contactName}
-                    </Text>
-                  }
-                  description={
-                    <HStack gap={1} align="start">
-                      {showTick ? <ThreadDeliveryTick status={thread.lastDeliveryStatus} /> : null}
-                      <Text
-                        type="supporting"
-                        color={isUnread ? 'primary' : 'secondary'}
-                        weight={isUnread ? 'medium' : 'normal'}
-                        maxLines={2}
-                        wordBreak="break-word"
-                      >
-                        {snippetPrefix}
-                        {snippetText}
+                return (
+                  <ListItem
+                    key={thread.id}
+                    itemKey={thread.id}
+                    align="start"
+                    isSelected={isSelected}
+                    onClick={() => onSelectThread(thread.id)}
+                    startContent={<Avatar name={thread.contactName} size={36} tooltip={false} />}
+                    label={
+                      <Text weight={isUnread ? 'bold' : 'semibold'} size="sm">
+                        {thread.contactName}
                       </Text>
-                    </HStack>
-                  }
-                  endContent={
-                    <VStack gap={1} align="end">
-                      {relativeTime ? (
+                    }
+                    description={
+                      <HStack gap={1} align="start">
+                        {showTick ? <ThreadDeliveryTick status={thread.lastDeliveryStatus} /> : null}
                         <Text
                           type="supporting"
-                          color={isUnread ? 'accent' : 'secondary'}
-                          weight={isUnread ? 'semibold' : 'normal'}
-                          hasTabularNumbers
+                          color={isUnread ? 'primary' : 'secondary'}
+                          weight={isUnread ? 'medium' : 'normal'}
+                          maxLines={1}
+                          wordBreak="break-word"
                         >
-                          {relativeTime}
+                          {snippetPrefix}
+                          {snippetText}
                         </Text>
-                      ) : null}
-                      <HStack gap={1.5} align="center">
-                        {thread.hasFailedMessages ? (
-                          <StatusDot
-                            variant="error"
-                            label="Mensaje sin enviar en esta conversación"
-                            tooltip="Tiene mensajes sin enviar"
-                          />
-                        ) : windowMeta.isOpen ? (
-                          <StatusDot
-                            variant="success"
-                            label={windowMeta.label}
-                            tooltip={windowMeta.label}
-                          />
-                        ) : null}
-                        {isUnread ? (
-                          <Badge variant="red" label={String(thread.unreadCount)} />
-                        ) : null}
                       </HStack>
-                    </VStack>
-                  }
-                />
-              );
-            })}
-          </List>
+                    }
+                    endContent={
+                      <VStack gap={1} align="end">
+                        {relativeTime ? (
+                          <Text
+                            type="supporting"
+                            color={isUnread ? 'accent' : 'secondary'}
+                            weight={isUnread ? 'semibold' : 'normal'}
+                            hasTabularNumbers
+                          >
+                            {relativeTime}
+                          </Text>
+                        ) : null}
+                        <HStack gap={1.5} align="center">
+                          {thread.hasFailedMessages ? (
+                            <StatusDot
+                              variant="error"
+                              label="Mensaje sin enviar en esta conversación"
+                              tooltip="Tiene mensajes sin enviar"
+                            />
+                          ) : windowMeta.isOpen ? (
+                            <StatusDot
+                              variant="success"
+                              label={windowMeta.label}
+                              tooltip={windowMeta.label}
+                            />
+                          ) : null}
+                          {isUnread ? (
+                            <Badge variant="red" label={String(thread.unreadCount)} />
+                          ) : null}
+                        </HStack>
+                      </VStack>
+                    }
+                  />
+                );
+              })}
+            </List>
           </>
         )}
       </VStack>

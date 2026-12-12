@@ -164,8 +164,12 @@ export function AdminQuickSearchDialog({
       <Layout
         header={
           <DialogHeader
-            title="Buscar en tu salón"
-            subtitle="Escribe un nombre, teléfono, insumo, acción rápida o fecha como «mañana» o «15 dic»."
+            title={role === 'specialist' ? 'Buscar en tu agenda' : 'Buscar en tu salón'}
+            subtitle={
+              role === 'specialist'
+                ? 'Escribe una clienta, cita, servicio, acción rápida o fecha como «mañana» o «15 dic»'
+                : 'Escribe un nombre, teléfono, insumo, acción rápida o fecha como «mañana» o «15 dic»'
+            }
             hasDivider
             onOpenChange={onOpenChange}
           />
@@ -250,6 +254,34 @@ export function AdminQuickSearchDialog({
                     agenda
                   </Text>
                 </HStack>
+                {pathname === '/admin/citas' ? (
+                  <>
+                    <HStack gap={1} align="center">
+                      <kbd className="ad-kbd">T</kbd>
+                      <Text type="supporting" color="secondary">
+                        hoy
+                      </Text>
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <kbd className="ad-kbd">B</kbd>
+                      <Text type="supporting" color="secondary">
+                        bloquear
+                      </Text>
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <kbd className="ad-kbd">1-3</kbd>
+                      <Text type="supporting" color="secondary">
+                        vista
+                      </Text>
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <kbd className="ad-kbd">← →</kbd>
+                      <Text type="supporting" color="secondary">
+                        fecha
+                      </Text>
+                    </HStack>
+                  </>
+                ) : null}
               </HStack>
               <HStack gap={1.5} align="center">
                 <kbd className="ad-kbd">Esc</kbd>

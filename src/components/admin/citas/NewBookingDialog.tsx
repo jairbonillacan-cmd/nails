@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -36,6 +36,9 @@ export interface NewBookingPrefill {
   clientPhone?: string;
   clientInstagram?: string;
   internalNotes?: string;
+  isRecurring?: boolean;
+  recurrenceIntervalWeeks?: 2 | 3 | 4;
+  recurrenceCount?: number;
 }
 
 interface NewBookingDialogProps {
@@ -102,12 +105,18 @@ export function NewBookingDialog({
   const [clientInstagram, setClientInstagram] = useState(prefill?.clientInstagram ?? '');
   const [clientEmail, setClientEmail] = useState('');
   const [advanced, setAdvanced] = useState<NewBookingAdvancedState>(() =>
-    createInitialAdvancedState(prefill?.internalNotes ?? ''),
+    createInitialAdvancedState({
+      internalNotes: prefill?.internalNotes ?? '',
+      isRecurring: prefill?.isRecurring,
+      recurrenceIntervalWeeks: prefill?.recurrenceIntervalWeeks,
+      recurrenceCount: prefill?.recurrenceCount,
+    }),
   );
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [ownerPinDraft, setOwnerPinDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const submitLockRef = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const effectiveServiceId = serviceId || defaultServiceId;
@@ -213,7 +222,7 @@ export function NewBookingDialog({
   };
 
   const submitBookingRequest = async (ownerPin?: string) => {
-    if (saving) return;
+    if (submitLockRef.current || saving) return;
     const validationError = validateNewBookingInput({
       serviceId: effectiveServiceId,
       selectedSlot,
@@ -232,6 +241,7 @@ export function NewBookingDialog({
       setPinDialogOpen(true);
       return;
     }
+    submitLockRef.current = true;
     setSaving(true);
     setFormError(null);
     setPinError(null);
@@ -279,6 +289,7 @@ export function NewBookingDialog({
     } catch {
       setFormError('No se pudo guardar la cita. Intenta de nuevo.');
     } finally {
+      submitLockRef.current = false;
       setSaving(false);
     }
   };
@@ -416,6 +427,7 @@ export function NewBookingDialog({
                         catalogDurationMinutes={catalogTotals.durationMinutes}
                         catalogPriceCents={catalogTotals.priceCents}
                         activeDurationMinutes={activeDurationMinutes}
+                        defaultIsOpen={Boolean(prefill?.isRecurring)}
                         state={advanced}
                         onPatch={patchAdvanced}
                         onToggleCustomOverride={handleToggleCustomOverride}

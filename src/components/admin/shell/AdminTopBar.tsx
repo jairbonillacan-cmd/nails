@@ -28,7 +28,7 @@ import {
 import { agendaHref, cajaHref, inventarioHref, whatsappHref } from '@/lib/admin-links';
 import { useAdminPushNotifications } from '@/lib/hooks/useAdminPushNotifications';
 import { roleCanAccess } from '@/lib/rbac';
-import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
+import { countPendingAdminAlerts, selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { AdminOverviewPayload } from '../AdminProvider';
 import type { TopBarNewBookingVariant } from './adminNavConfig';
 
@@ -77,13 +77,17 @@ export function AdminTopBar({
     (whatsappUsage?.alertLevel === 'warning_80' ||
       whatsappUsage?.alertLevel === 'limit_100');
 
-  const totalAlerts =
-    pendingDepositsCount +
-    uncollectedCount +
-    waitingCount +
-    lowStockCount +
-    whatsappCounts.totalAttentionCount +
-    (hasWhatsAppAlert ? 1 : 0);
+  const totalAlerts = countPendingAdminAlerts({
+    pendingDepositsCount,
+    uncollectedCount,
+    waitingCount,
+    lowStockCount,
+    whatsappInboxSummary: data.whatsappInboxSummary,
+    whatsappUsage,
+    canAccessInventory: roleCanAccess(role, 'inventory'),
+    canAccessWhatsApp: canSeeWhatsApp,
+    canAccessIntegrations: canSeeIntegrations,
+  });
 
   const alertRows = [
     unreadWhatsAppCount > 0
@@ -222,7 +226,7 @@ export function AdminTopBar({
             <VStack gap={1.5} className="ad-alerts-popover">
               <HStack justify="between" align="center" paddingInline={2} paddingBlock={1}>
                 <Text weight="semibold" size="sm">
-                  Pendientes del salón
+                  {role === 'specialist' ? 'Tus pendientes' : 'Pendientes del salón'}
                 </Text>
                 <Text type="supporting" color="secondary" size="sm" hasTabularNumbers>
                   {totalAlerts}
@@ -233,7 +237,7 @@ export function AdminTopBar({
                 <HStack gap={2} align="center" padding={2}>
                   <Check size={15} aria-hidden="true" />
                   <Text type="supporting" color="secondary" size="sm">
-                    Todo al día. Sin pendientes por atender.
+                    Todo al día · sin pendientes
                   </Text>
                 </HStack>
               ) : (

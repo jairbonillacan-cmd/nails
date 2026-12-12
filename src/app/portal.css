@@ -42,7 +42,6 @@
 
 .pt-otp-code {
   width: 100%;
-  max-width: 24rem;
   min-width: 0;
 }
 
@@ -120,7 +119,7 @@
   transition: background-color 180ms ease, border-color 180ms ease;
 }
 
-.ad-pkg-pip[data-used='true'] {
+.ad-pkg-pip[data-available='true'] {
   background: var(--lk-cereza);
   border-color: var(--lk-cereza);
 }

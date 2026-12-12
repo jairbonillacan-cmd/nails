@@ -7,7 +7,7 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Link } from '@astryxdesign/core/Link';
-import { MessageCircle } from 'lucide-react';
+import { Bell, MessageCircle } from 'lucide-react';
 import { agendaHref, clientasHref, whatsappHref } from '@/lib/admin-links';
 import { isPastUnclosedBooking } from '@/lib/booking/balance';
 import {
@@ -81,8 +81,10 @@ interface DashboardAgendaRowProps {
   canOpenWhatsAppInbox: boolean;
   canViewClients: boolean;
   isConfirming: boolean;
+  isReminding?: boolean;
   isCandidateNextUp: boolean;
   onConfirmDeposit: (bookingId: string, clientName: string) => Promise<boolean>;
+  onSendReminder?: (bookingId: string, clientName: string) => Promise<boolean>;
   onOpenCheckout?: (bookingId: string) => void;
 }
 
@@ -94,8 +96,10 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
   canOpenWhatsAppInbox,
   canViewClients,
   isConfirming,
+  isReminding = false,
   isCandidateNextUp,
   onConfirmDeposit,
+  onSendReminder,
   onOpenCheckout,
 }: DashboardAgendaRowProps) {
   const meta = getAgendaRowMeta(booking, metrics, currency);
@@ -225,10 +229,33 @@ export const DashboardAgendaRow = memo(function DashboardAgendaRow({
           />
         ) : null}
 
+        {meta.actionKind === 'whatsapp' &&
+        !meta.isPast &&
+        booking.status === 'confirmed' &&
+        booking.attendanceStatus !== 'confirmed' &&
+        onSendReminder ? (
+          <Button
+            type="button"
+            label={isReminding ? 'Enviando…' : booking.reminder24hSentAt ? 'Reenviar' : 'Recordar'}
+            variant="secondary"
+            size="sm"
+            icon={<Bell size={13} aria-hidden="true" />}
+            isLoading={isReminding}
+            isDisabled={isReminding || isConfirming}
+            onClick={() => void onSendReminder(booking.id, booking.client.fullName)}
+          />
+        ) : null}
+
         {meta.actionKind === 'whatsapp' ? (
           canOpenWhatsAppInbox ? (
             <Button
               label="Abrir chat"
+              isIconOnly={Boolean(
+                !meta.isPast &&
+                  booking.status === 'confirmed' &&
+                  booking.attendanceStatus !== 'confirmed' &&
+                  onSendReminder,
+              )}
               variant="ghost"
               size="sm"
               icon={<MessageCircle size={14} aria-hidden="true" />}

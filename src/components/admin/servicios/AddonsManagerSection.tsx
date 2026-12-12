@@ -14,7 +14,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Pencil, Plus, Save, Sparkles } from 'lucide-react';
+import { Pencil, Plus, Save, Tag } from 'lucide-react';
 import {
   ActionRow,
   EmptyStateCard,
@@ -199,7 +199,7 @@ export function AddonsManagerSection({
             <EmptyStateCard
               framed={false}
               isCompact
-              icon={<Sparkles size={22} aria-hidden="true" />}
+              icon={<Tag size={22} aria-hidden="true" />}
               title="Aún no tienes extras"
               description="Agrega opciones como retiro, french, efecto chrome o piedrería."
               actions={

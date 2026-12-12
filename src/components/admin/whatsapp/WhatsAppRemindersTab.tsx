@@ -4,14 +4,11 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { ArrowRight, RefreshCw } from 'lucide-react';
-import {
-  MetricGrid,
-  SkeletonBlock,
-  type MetricTileItem,
-} from '@/components/ui';
+import { SkeletonBlock, StatusTag } from '@/components/ui';
 import type {
   WhatsAppRemindersActionSchema,
   WhatsAppRemindersResponseDTO,
@@ -66,8 +63,14 @@ export function WhatsAppRemindersTab({
 
   if (isLoading && !data) {
     return (
-      <VStack gap={4} role="status" aria-live="polite" aria-busy="true" aria-label="Cargando recordatorios">
-        <SkeletonBlock width="100%" height="5.5rem" radius={3} index={0} />
+      <VStack
+        gap={4}
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        aria-label="Cargando recordatorios"
+      >
+        <SkeletonBlock width="100%" height="3.5rem" radius={3} index={0} />
         <SkeletonBlock width="100%" height="14rem" radius={3} index={1} />
         <SkeletonBlock width="100%" height="12rem" radius={3} index={2} />
       </VStack>
@@ -108,36 +111,6 @@ export function WhatsAppRemindersTab({
   const { metrics, outboxSummary } = data;
   const hasOutboxAttention = outboxSummary.failedCount > 0 || outboxSummary.pendingCount > 0;
 
-  const kpiItems: MetricTileItem[] = [
-    {
-      id: 'wa-rem-pending',
-      label: 'Programados',
-      value: String(metrics.pendingCount),
-      sub: 'Próximos avisos automáticos',
-    },
-    {
-      id: 'wa-rem-sent',
-      label: 'Enviados',
-      value: String(metrics.sentCount),
-      sub: `${metrics.deliveredCount} entregados · ${metrics.readCount} leídos`,
-      tone: 'success',
-    },
-    {
-      id: 'wa-rem-failed',
-      label: 'Sin enviar',
-      value: String(metrics.failedCount),
-      sub: metrics.failedCount > 0 ? 'Listos para reintentar en 1 clic' : 'Sin errores activos',
-      tone: metrics.failedCount > 0 ? 'warning' : 'default',
-    },
-    {
-      id: 'wa-rem-cascade',
-      label: 'Mensajes ahorrados',
-      value: String(metrics.skippedCascadeCount),
-      sub: 'Recordatorios evitados al confirmar antes',
-      tone: 'accent',
-    },
-  ];
-
   const handleRunDueNow = async () => {
     if (!isOwner || runningDue || isSubmitting) return;
     setRunningDue(true);
@@ -150,14 +123,44 @@ export function WhatsAppRemindersTab({
 
   return (
     <VStack gap={4} style={{ minWidth: 0 }}>
-      <MetricGrid ariaLabel="Métricas de recordatorios" cols={4} items={kpiItems} />
+      <HStack className="ad-subpanel" justify="between" align="center" gap={2} wrap="wrap">
+        <HStack gap={2} align="center" wrap="wrap">
+          <StatusTag
+            tone="neutral"
+            label={`${metrics.pendingCount} programados`}
+            hasTabularNumbers
+          />
+          <StatusTag
+            tone="success"
+            label={`${metrics.sentCount} enviados (${metrics.deliveredCount} entregados · ${metrics.readCount} leídos)`}
+            hasTabularNumbers
+          />
+          {metrics.failedCount > 0 ? (
+            <StatusTag
+              tone="warning"
+              label={`${metrics.failedCount} sin enviar`}
+              hasTabularNumbers
+            />
+          ) : null}
+          {metrics.skippedCascadeCount > 0 ? (
+            <StatusTag
+              tone="accent"
+              label={`${metrics.skippedCascadeCount} ahorrados al confirmar antes`}
+              hasTabularNumbers
+            />
+          ) : null}
+        </HStack>
+        <Text type="supporting" color="secondary" size="sm">
+          Ahorro automático activo al confirmar asistencia
+        </Text>
+      </HStack>
 
       {metrics.bookingsWithoutRemindersCount > 0 ? (
         <Banner
           status="warning"
           role="status"
           title={`${metrics.bookingsWithoutRemindersCount} ${metrics.bookingsWithoutRemindersCount === 1 ? 'cita próxima sin recordatorio programado' : 'citas próximas sin recordatorio programado'}`}
-          description="Revisa tus citas activas o activa los recordatorios de 24 h y 2 h para asegurar la asistencia."
+          description="Activa los recordatorios de 24 h y 2 h para asegurar la asistencia."
           endContent={
             <Button
               label="Ver en Agenda"
@@ -184,7 +187,7 @@ export function WhatsAppRemindersTab({
             isOwner && outboxSummary.failedCount > 0 ? (
               <Button
                 type="button"
-                label={runningDue ? 'Reintentando…' : 'Reintentar envíos ahora'}
+                label={runningDue ? 'Reintentando…' : 'Reintentar ahora'}
                 variant="secondary"
                 size="sm"
                 isLoading={runningDue}
@@ -215,7 +218,6 @@ export function WhatsAppRemindersTab({
         onFilterChange={setActiveFilter}
         onRunAction={onRunAction}
         onOpenChat={onOpenChat}
-        onRefresh={onRefresh}
       />
     </VStack>
   );

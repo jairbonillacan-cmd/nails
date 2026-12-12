@@ -62,6 +62,7 @@ import {
 } from './BookingCard';
 import { BookingActivitySection } from './BookingActivitySection';
 import { BookingPopoverActions } from './BookingPopoverActions';
+import { hasRemovalInBooking } from '../dashboard/attendanceSummary';
 import { BookingPopoverClientContext } from './BookingPopoverClientContext';
 import { BookingResultPhotoSection } from './BookingResultPhotoSection';
 
@@ -478,9 +479,9 @@ export function BookingQuickPopover({
         isOpen={Boolean(booking) && !proofReviewItem}
         onOpenChange={handleDialogOpenChange}
         purpose="info"
-        width="min(56rem, 94vw)"
+        width="min(58rem, 94vw)"
         maxHeight="min(90dvh, calc(100dvh - 2rem))"
-        padding={5}
+        padding={4}
       >
         <Layout
           header={
@@ -494,7 +495,7 @@ export function BookingQuickPopover({
           content={
             <LayoutContent>
               <VStack
-                gap={3}
+                gap={2}
                 className={isBusy ? 'fx-busy' : undefined}
                 aria-busy={isBusy || undefined}
               >
@@ -552,7 +553,7 @@ export function BookingQuickPopover({
                 </HStack>
 
                 <VStack className="ad-popover-split">
-                  <VStack gap={3} className="ad-dialog-col">
+                  <VStack gap={2} className="ad-dialog-col">
                     <SurfaceCard tone="subtle" padded>
                       <VStack gap={2}>
                         <Text weight="semibold" size="base">
@@ -644,9 +645,13 @@ export function BookingQuickPopover({
                         Nota interna: {booking.internalNotes}
                       </Text>
                     ) : null}
+
+                    {confirmCopy ? null : (
+                      <BookingPopoverActions section="secondary" {...sharedActionProps} />
+                    )}
                   </VStack>
 
-                  <VStack gap={3} className="ad-dialog-col">
+                  <VStack gap={2} className="ad-dialog-col">
                     <BookingPopoverClientContext
                       clientProfile={fullClientProfile}
                       noShowThreshold={noShowThreshold}
@@ -654,6 +659,13 @@ export function BookingQuickPopover({
                       clientPackages={clientPackages}
                       lastCompletedBooking={lastCompletedBooking}
                       timezone={timezone}
+                      hasRemoval={hasRemovalInBooking(booking, extraServiceNames)}
+                      extrasCount={extraServiceNames.length + booking.addons.length}
+                      referencePhotoUrl={
+                        booking.inspoPhotoUrl ??
+                        lastCompletedBooking?.resultPhotoUrl ??
+                        null
+                      }
                     />
 
                     {booking.status === 'completed' || booking.status === 'confirmed' ? (
@@ -681,10 +693,6 @@ export function BookingQuickPopover({
                     />
                   </VStack>
                 </VStack>
-
-                {confirmCopy ? null : (
-                  <BookingPopoverActions section="secondary" {...sharedActionProps} />
-                )}
               </VStack>
             </LayoutContent>
           }

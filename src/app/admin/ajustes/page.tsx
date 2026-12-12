@@ -12,6 +12,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
 import {
   Check,
+  CheckCircle2,
   RotateCcw,
   Save,
 } from 'lucide-react';
@@ -19,11 +20,11 @@ import { useAdminData } from '@/components/admin/AdminProvider';
 import { roleCanAccess } from '@/lib/rbac';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import { PageHeader, PageSkeleton, SkeletonBlock, StatusTag } from '@/components/ui';
-import { DepositSettingsSection } from '@/components/admin/marca/DepositSettingsSection';
+import { DepositSettingsSection } from '@/components/admin/ajustes/DepositSettingsSection';
 
 const BookingPoliciesCard = dynamic(
   () =>
-    import('@/components/admin/marca/AdvancedPoliciesSection').then(
+    import('@/components/admin/ajustes/AdvancedPoliciesSection').then(
       (mod) => mod.BookingPoliciesCard,
     ),
   {
@@ -34,7 +35,7 @@ const BookingPoliciesCard = dynamic(
 
 const BookingPageSettingsSection = dynamic(
   () =>
-    import('@/components/admin/marca/BookingPageSettingsSection').then(
+    import('@/components/admin/ajustes/BookingPageSettingsSection').then(
       (mod) => mod.BookingPageSettingsSection,
     ),
   {
@@ -45,7 +46,7 @@ const BookingPageSettingsSection = dynamic(
 
 const NoShowPolicyCard = dynamic(
   () =>
-    import('@/components/admin/marca/OwnerSecuritySection').then(
+    import('@/components/admin/ajustes/OwnerSecuritySection').then(
       (mod) => mod.NoShowPolicyCard,
     ),
   {
@@ -56,7 +57,7 @@ const NoShowPolicyCard = dynamic(
 
 const OwnerPinCard = dynamic(
   () =>
-    import('@/components/admin/marca/OwnerSecuritySection').then((mod) => mod.OwnerPinCard),
+    import('@/components/admin/ajustes/OwnerSecuritySection').then((mod) => mod.OwnerPinCard),
   {
     ssr: false,
     loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
@@ -65,12 +66,23 @@ const OwnerPinCard = dynamic(
 
 const OwnerAuditHistoryCard = dynamic(
   () =>
-    import('@/components/admin/marca/OwnerSecuritySection').then(
+    import('@/components/admin/ajustes/OwnerSecuritySection').then(
       (mod) => mod.OwnerAuditHistoryCard,
     ),
   {
     ssr: false,
     loading: () => <SkeletonBlock width="100%" height="12rem" radius={3} />,
+  },
+);
+
+const AjustesConnectionsTab = dynamic(
+  () =>
+    import('@/components/admin/ajustes/AjustesConnectionsTab').then(
+      (mod) => mod.AjustesConnectionsTab,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="16rem" radius={3} />,
   },
 );
 import {
@@ -81,8 +93,7 @@ import {
 } from '@/components/admin/marca/brandFormUtils';
 import {
   ajustesHref,
-  integracionesHref,
-  marcaHref,
+  onboardingHref,
   parseAjustesParams,
   type AjustesLinkParams,
   type AjustesTabParam,
@@ -101,7 +112,21 @@ import type { AdminUser, AuditLogEntry, SalonSettings } from '@/lib/types';
 
 function resolveInitialAjustesTab(params: AjustesLinkParams): AjustesTabParam {
   if (params.tab) return params.tab;
+  if (params.google || params.section) return 'conexiones';
   const focus = params.focus?.toLowerCase();
+  if (
+    focus === 'google' ||
+    focus === 'gcal' ||
+    focus === 'calendar' ||
+    focus === 'calendario' ||
+    focus === 'whatsapp' ||
+    focus === 'sms' ||
+    focus === 'webhooks' ||
+    focus === 'resenas' ||
+    focus === 'analytics'
+  ) {
+    return 'conexiones';
+  }
   if (focus === 'pin' || focus === 'auditoria' || focus === 'seguridad') {
     return 'seguridad';
   }
@@ -125,7 +150,7 @@ export default function AdminSettingsPage() {
   const { data, loading, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseAjustesParams(searchParams);
-  const urlSyncKey = `${parsedParams.tab ?? ''}|${parsedParams.focus ?? ''}`;
+  const urlSyncKey = `${parsedParams.tab ?? ''}|${parsedParams.focus ?? ''}|${parsedParams.section ?? ''}|${parsedParams.google ?? ''}`;
   const [prevUrlKey, setPrevUrlKey] = useState(urlSyncKey);
   const [activeTab, setActiveTab] = useState<AjustesTabParam>(() =>
     resolveInitialAjustesTab(parsedParams),
@@ -264,10 +289,13 @@ export default function AdminSettingsPage() {
             ) : undefined
           }
           actions={
-            <>
-              <Button label="Mi página" variant="ghost" size="sm" href={marcaHref()} />
-              <Button label="Conexiones" variant="ghost" size="sm" href={integracionesHref()} />
-            </>
+            <Button
+              label="Guía inicial"
+              variant="ghost"
+              size="sm"
+              icon={<CheckCircle2 size={15} aria-hidden="true" />}
+              href={onboardingHref()}
+            />
           }
         />
 
@@ -288,10 +316,18 @@ export default function AdminSettingsPage() {
         >
           <Tab value="cobro" label="Cobro y anticipo" />
           <Tab value="politicas" label="Políticas" />
+          <Tab value="conexiones" label="Conexiones" />
           <Tab value="seguridad" label="Seguridad y cambios" />
         </TabList>
 
-        {activeTab === 'seguridad' ? (
+        {activeTab === 'conexiones' ? (
+          <AjustesConnectionsTab
+            data={data}
+            parsed={parsedParams}
+            onRefresh={refresh}
+            onNotify={saveNotice.show}
+          />
+        ) : activeTab === 'seguridad' ? (
           <VStack
             gap={4}
             className={saving ? 'fx-busy' : undefined}
@@ -299,11 +335,8 @@ export default function AdminSettingsPage() {
           >
             <OwnerPinCard
               hasOwnerPin={hasOwnerPin}
-              ownerPinEnabled={Boolean(draft.ownerPinEnabled)}
+              ownerPinEnabled={Boolean(baseSettings.ownerPinEnabled)}
               highlighted={focusTarget === 'pin'}
-              onSyncOwnerPinEnabled={(enabled) =>
-                updateDraft({ ownerPinEnabled: enabled })
-              }
               onRefresh={async () => {
                 invalidateAdminDomain('settings');
                 await refresh();
@@ -353,6 +386,7 @@ export default function AdminSettingsPage() {
                   depositAmountCents={depositAmountCents}
                   depositBeneficiary={depositBeneficiary}
                   mercadoPagoConfigured={data.integration.mercadoPagoConfigured}
+                  appUrl={data.integration.appUrl}
                   highlighted={focusTarget === 'clabe' || focusTarget === 'cobro'}
                   onUpdateDraft={updateDraft}
                 />

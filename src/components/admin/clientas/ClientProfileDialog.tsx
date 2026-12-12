@@ -14,13 +14,14 @@ import { DateInput } from '@astryxdesign/core/DateInput';
 import type { ISODateString } from '@astryxdesign/core/Calendar';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { CalendarPlus, Package } from 'lucide-react';
 import { extractMxPhoneDigits } from '@/components/booking/bookingHelpers';
 import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard';
 import { formatPhoneDisplay } from '@/lib/format';
 import type { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
 import type { BookingWithRelations, ClientProfile, ServicePackage } from '@/lib/types';
-import { ConfirmActionDialog, SurfaceCard } from '@/components/ui';
+import { ConfirmActionDialog, StatusTag, SurfaceCard } from '@/components/ui';
 import type { ClientNoShowStats } from './clientasActions';
 import {
   buildClientNewBookingUrl,
@@ -35,13 +36,15 @@ import {
   type NailTechProfile,
 } from './nailTechProfile';
 import { ClientProfilePackagesSection } from './ClientProfilePackagesSection';
-import type { PackageAssignPaymentOptions } from './ClientLoyaltyTab';
+import type { PackageAssignPaymentOptions } from '@/components/admin/fidelizacion/fidelizacionMetrics';
 import { ClientNailTechEditor } from './ClientNailTechEditor';
 import { ClientVisitHistorySection } from './ClientVisitHistorySection';
 import { ClientProfileHeaderSummary } from './ClientProfileHeaderSummary';
 import { ClientProfilePrivacyCard } from './ClientProfilePrivacyCard';
 
 type LoyaltySummary = ReturnType<typeof computeClientLoyaltySummary>;
+
+type ClientProfileTab = 'resumen' | 'ficha' | 'historial';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -124,20 +127,29 @@ export function ClientProfileDialog({
     ? `${client.id}|${client.updatedAt}|${client.fullName}|${client.phoneE164}|${client.notes}|${client.birthday ?? ''}|${client.email ?? ''}|${client.instagramHandle ?? ''}`
     : '';
   const currentClientId = client?.id ?? '';
+  const clientBaseline = {
+    fullName: client?.fullName ?? '',
+    phone: client?.phoneE164 ?? '',
+    birthday: client?.birthday ?? '',
+    email: client?.email ?? '',
+    instagram: client?.instagramHandle ?? '',
+    notes: serializeNailTechNotes(initialParsed.profile, initialParsed.freeNotes),
+  };
 
   const [lastSignature, setLastSignature] = useState(clientSignature);
   const [lastClientId, setLastClientId] = useState(currentClientId);
-  const [fullNameDraft, setFullNameDraft] = useState(client?.fullName ?? '');
-  const [phoneDraft, setPhoneDraft] = useState(client?.phoneE164 ?? '');
-  const [birthdayDraft, setBirthdayDraft] = useState(client?.birthday ?? '');
-  const [emailDraft, setEmailDraft] = useState(client?.email ?? '');
-  const [instagramDraft, setInstagramDraft] = useState(client?.instagramHandle ?? '');
+  const [syncedBaseline, setSyncedBaseline] = useState(clientBaseline);
+  const [activeTab, setActiveTab] = useState<ClientProfileTab>('resumen');
+  const [fullNameDraft, setFullNameDraft] = useState(clientBaseline.fullName);
+  const [phoneDraft, setPhoneDraft] = useState(clientBaseline.phone);
+  const [birthdayDraft, setBirthdayDraft] = useState(clientBaseline.birthday);
+  const [emailDraft, setEmailDraft] = useState(clientBaseline.email);
+  const [instagramDraft, setInstagramDraft] = useState(clientBaseline.instagram);
   const [techProfileDraft, setTechProfileDraft] = useState<NailTechProfile>(
     initialParsed.profile,
   );
   const [freeNotesDraft, setFreeNotesDraft] = useState(initialParsed.freeNotes);
   const [editError, setEditError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [nameBlurred, setNameBlurred] = useState(false);
   const [phoneBlurred, setPhoneBlurred] = useState(false);
@@ -149,30 +161,48 @@ export function ClientProfileDialog({
   const fullNameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
+  const isDraftEditedSinceSync =
+    fullNameDraft !== syncedBaseline.fullName ||
+    phoneDraft !== syncedBaseline.phone ||
+    birthdayDraft !== syncedBaseline.birthday ||
+    emailDraft !== syncedBaseline.email ||
+    instagramDraft !== syncedBaseline.instagram ||
+    serializeNailTechNotes(techProfileDraft, freeNotesDraft) !== syncedBaseline.notes;
+
   if (lastClientId !== currentClientId) {
     setLastClientId(currentClientId);
-    setSaveSuccess(false);
-    setNameBlurred(false);
-    setPhoneBlurred(false);
-    setHasTriedSave(false);
-    setConfirmDeleteOpen(false);
-    setDeleteError(null);
-  }
-
-  if (lastSignature !== clientSignature) {
     setLastSignature(clientSignature);
-    const parsed = parseNailTechNotes(client?.notes ?? '');
-    setFullNameDraft(client?.fullName ?? '');
-    setPhoneDraft(client?.phoneE164 ?? '');
-    setBirthdayDraft(client?.birthday ?? '');
-    setEmailDraft(client?.email ?? '');
-    setInstagramDraft(client?.instagramHandle ?? '');
-    setTechProfileDraft(parsed.profile);
-    setFreeNotesDraft(parsed.freeNotes);
+    setSyncedBaseline(clientBaseline);
+    setActiveTab('resumen');
+    setFullNameDraft(clientBaseline.fullName);
+    setPhoneDraft(clientBaseline.phone);
+    setBirthdayDraft(clientBaseline.birthday);
+    setEmailDraft(clientBaseline.email);
+    setInstagramDraft(clientBaseline.instagram);
+    setTechProfileDraft(initialParsed.profile);
+    setFreeNotesDraft(initialParsed.freeNotes);
     setNameBlurred(false);
     setPhoneBlurred(false);
     setHasTriedSave(false);
     setEditError(null);
+    setConfirmDeleteOpen(false);
+    setDeleteError(null);
+  } else if (lastSignature !== clientSignature) {
+    setLastSignature(clientSignature);
+    if (!isDraftEditedSinceSync) {
+      setSyncedBaseline(clientBaseline);
+      setFullNameDraft(clientBaseline.fullName);
+      setPhoneDraft(clientBaseline.phone);
+      setBirthdayDraft(clientBaseline.birthday);
+      setEmailDraft(clientBaseline.email);
+      setInstagramDraft(clientBaseline.instagram);
+      setTechProfileDraft(initialParsed.profile);
+      setFreeNotesDraft(initialParsed.freeNotes);
+      setNameBlurred(false);
+      setPhoneBlurred(false);
+      setHasTriedSave(false);
+      setEditError(null);
+    }
   }
 
   const clientVisits = useMemo(() => {
@@ -231,26 +261,26 @@ export function ClientProfileDialog({
       })
     : '/admin/citas';
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitProfileSave = async () => {
     if (!client || savingEdit || !canManageClients) return;
     setHasTriedSave(true);
     const trimmedName = fullNameDraft.trim();
     const trimmedPhone = phoneDraft.trim();
     if (trimmedName.length < 2) {
       setEditError('Escribe el nombre completo de la clienta.');
+      setActiveTab('ficha');
       fullNameInputRef.current?.focus();
       return;
     }
     if (extractMxPhoneDigits(trimmedPhone).length !== 10) {
       setEditError('Escribe un número de WhatsApp válido de 10 dígitos.');
+      setActiveTab('ficha');
       phoneInputRef.current?.focus();
       return;
     }
 
     setSavingEdit(true);
     setEditError(null);
-    setSaveSuccess(false);
     try {
       const serializedNotes = serializeNailTechNotes(techProfileDraft, freeNotesDraft);
       const errorText = await onSaveClient({
@@ -264,12 +294,15 @@ export function ClientProfileDialog({
       });
       if (errorText) {
         setEditError(errorText);
-      } else {
-        setSaveSuccess(true);
       }
     } finally {
       setSavingEdit(false);
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitProfileSave();
   };
 
   const handleConfirmDelete = async () => {
@@ -314,9 +347,9 @@ export function ClientProfileDialog({
       <Dialog
         isOpen={Boolean(client)}
         onOpenChange={handleOpenChange}
-        width="min(68rem, 94vw)"
-        maxHeight="min(92dvh, calc(100dvh - 2rem))"
-        padding={5}
+        width="min(64rem, 94vw)"
+        maxHeight="min(90dvh, calc(100dvh - 2rem))"
+        padding={4}
       >
         <Layout
           header={
@@ -334,7 +367,7 @@ export function ClientProfileDialog({
           content={
             <LayoutContent>
               {client && resolvedMetrics ? (
-                <VStack gap={4}>
+                <VStack gap={3}>
                   {editError ? (
                     <Banner
                       status="error"
@@ -342,16 +375,6 @@ export function ClientProfileDialog({
                       title={editError}
                       isDismissable
                       onDismiss={() => setEditError(null)}
-                    />
-                  ) : null}
-
-                  {saveSuccess ? (
-                    <Banner
-                      status="success"
-                      role="status"
-                      title="Ficha actualizada correctamente."
-                      isDismissable
-                      onDismiss={() => setSaveSuccess(false)}
                     />
                   ) : null}
 
@@ -365,62 +388,74 @@ export function ClientProfileDialog({
                     />
                   ) : null}
 
-                  <VStack className="ad-client-profile-split">
-                    <VStack gap={4} className="ad-dialog-col">
-                      <ClientProfileHeaderSummary
-                        client={client}
-                        salonName={salonName}
-                        tz={tz}
-                        currency={currency}
-                        canManageClients={canManageClients}
-                        resolvedMetrics={resolvedMetrics}
-                        pendingCollectionCents={pendingCollectionCents}
-                        noShowStats={noShowStats}
-                        loyalty={loyalty}
-                        headerTechBadges={headerTechBadges}
-                      />
+                  <HStack justify="between" align="center" gap={2} wrap="wrap">
+                    <TabList
+                      value={activeTab}
+                      onChange={(next) => setActiveTab(next as ClientProfileTab)}
+                      hasDivider
+                    >
+                      <Tab value="resumen" label="Resumen y paquetes" />
+                      <Tab value="ficha" label="Datos y ficha técnica" />
+                      <Tab value="historial" label={`Historial (${clientVisits.length})`} />
+                    </TabList>
+                    {isProfileDirty ? (
+                      <StatusTag label="Cambios sin guardar" tone="warning" />
+                    ) : null}
+                  </HStack>
 
-                      {packagesSupported ? (
-                        <ClientProfilePackagesSection
-                          clientId={client.id}
+                  {activeTab === 'resumen' ? (
+                    <VStack className="ad-client-profile-split">
+                      <VStack gap={3} className="ad-dialog-col">
+                        <ClientProfileHeaderSummary
+                          client={client}
+                          salonName={salonName}
+                          tz={tz}
                           currency={currency}
                           canManageClients={canManageClients}
-                          clientPackages={clientPackages}
-                          activeCatalogPackages={activeCatalogPackages}
-                          assigningPkg={assigningPkg}
-                          redeemingPkgId={redeemingPkgId}
-                          cancelingPkgId={cancelingPkgId}
-                          onAssignPackage={onAssignPackage}
-                          onRedeemPackageSession={onRedeemPackageSession}
-                          onCancelPackage={onCancelPackage}
+                          resolvedMetrics={resolvedMetrics}
+                          pendingCollectionCents={pendingCollectionCents}
+                          noShowStats={noShowStats}
+                          loyalty={loyalty}
+                          headerTechBadges={headerTechBadges}
                         />
-                      ) : (
-                        <SurfaceCard
-                          title="Paquetes de sesiones"
-                          headingLevel={3}
-                          icon={<Package size={15} aria-hidden="true" />}
-                          padded
-                        >
-                          <Banner
-                            status="info"
-                            collapsible={false}
-                            title="Paquetes de sesiones aún no activados"
-                            description="Pide a soporte activar los paquetes de sesiones en tu salón."
+                      </VStack>
+
+                      <VStack gap={3} className="ad-dialog-col">
+                        {packagesSupported ? (
+                          <ClientProfilePackagesSection
+                            clientId={client.id}
+                            currency={currency}
+                            canManageClients={canManageClients}
+                            clientPackages={clientPackages}
+                            activeCatalogPackages={activeCatalogPackages}
+                            assigningPkg={assigningPkg}
+                            redeemingPkgId={redeemingPkgId}
+                            cancelingPkgId={cancelingPkgId}
+                            onAssignPackage={onAssignPackage}
+                            onRedeemPackageSession={onRedeemPackageSession}
+                            onCancelPackage={onCancelPackage}
                           />
-                        </SurfaceCard>
-                      )}
-
-                      <ClientVisitHistorySection
-                        clientId={client.id}
-                        visits={clientVisits}
-                        tz={tz}
-                        currency={currency}
-                      />
+                        ) : (
+                          <SurfaceCard
+                            title="Paquetes de sesiones"
+                            headingLevel={3}
+                            icon={<Package size={15} aria-hidden="true" />}
+                            padded
+                          >
+                            <Banner
+                              status="info"
+                              collapsible={false}
+                              title="Paquetes de sesiones aún no activados"
+                              description="Pide a soporte activar los paquetes de sesiones en tu salón."
+                            />
+                          </SurfaceCard>
+                        )}
+                      </VStack>
                     </VStack>
-
-                    <VStack gap={4} className="ad-dialog-col">
-                      <form id="client-profile-form" noValidate onSubmit={(e) => void handleSave(e)}>
-                        <VStack gap={3}>
+                  ) : activeTab === 'ficha' ? (
+                    <form id="client-profile-form" noValidate onSubmit={(e) => void handleSave(e)}>
+                      <VStack className="ad-client-profile-split">
+                        <VStack gap={3} className="ad-dialog-col">
                           <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
                             <TextInput
                               ref={fullNameInputRef}
@@ -436,7 +471,6 @@ export function ClientProfileDialog({
                               }
                               onBlur={() => setNameBlurred(true)}
                               onChange={(value) => {
-                                setSaveSuccess(false);
                                 setEditError(null);
                                 setFullNameDraft(value);
                               }}
@@ -464,7 +498,6 @@ export function ClientProfileDialog({
                               }
                               onBlur={() => setPhoneBlurred(true)}
                               onChange={(value) => {
-                                setSaveSuccess(false);
                                 setEditError(null);
                                 setPhoneDraft(value);
                               }}
@@ -482,7 +515,6 @@ export function ClientProfileDialog({
                               hasSpellCheck={false}
                               value={instagramDraft}
                               onChange={(value) => {
-                                setSaveSuccess(false);
                                 setInstagramDraft(value);
                               }}
                               isDisabled={!canManageClients}
@@ -496,7 +528,6 @@ export function ClientProfileDialog({
                               hasSpellCheck={false}
                               value={emailDraft}
                               onChange={(value) => {
-                                setSaveSuccess(false);
                                 setEmailDraft(value);
                               }}
                               isDisabled={!canManageClients}
@@ -513,16 +544,36 @@ export function ClientProfileDialog({
                             isOptional
                             isDisabled={!canManageClients}
                             onChange={(val) => {
-                              setSaveSuccess(false);
                               setBirthdayDraft(val ?? '');
                             }}
                           />
 
+                          {canManageClients ? (
+                            <ClientProfilePrivacyCard
+                              client={client}
+                              hasHistory={hasHistory}
+                              canDelete={Boolean(onDeleteClient)}
+                              confirmDeleteOpen={confirmDeleteOpen}
+                              deletingClient={deletingClient}
+                              savingEdit={savingEdit}
+                              deleteError={deleteError}
+                              onDismissDeleteError={() => setDeleteError(null)}
+                              onRequestDelete={() => {
+                                if (hasHistory) return;
+                                setDeleteError(null);
+                                setConfirmDeleteOpen(true);
+                              }}
+                              onCancelDelete={() => setConfirmDeleteOpen(false)}
+                              onConfirmDelete={() => void handleConfirmDelete()}
+                            />
+                          ) : null}
+                        </VStack>
+
+                        <VStack gap={3} className="ad-dialog-col">
                           <ClientNailTechEditor
                             value={techProfileDraft}
                             canEdit={canManageClients}
                             onChange={(next) => {
-                              setSaveSuccess(false);
                               setTechProfileDraft(next);
                             }}
                           />
@@ -532,7 +583,6 @@ export function ClientProfileDialog({
                             placeholder="Ejemplo: Prefiere tonos milky nude, french delgado o cita por la tarde…"
                             value={freeNotesDraft}
                             onChange={(value) => {
-                              setSaveSuccess(false);
                               setFreeNotesDraft(value);
                             }}
                             isDisabled={!canManageClients}
@@ -545,29 +595,16 @@ export function ClientProfileDialog({
                             </Text>
                           ) : null}
                         </VStack>
-                      </form>
-
-                      {canManageClients ? (
-                        <ClientProfilePrivacyCard
-                          client={client}
-                          hasHistory={hasHistory}
-                          canDelete={Boolean(onDeleteClient)}
-                          confirmDeleteOpen={confirmDeleteOpen}
-                          deletingClient={deletingClient}
-                          savingEdit={savingEdit}
-                          deleteError={deleteError}
-                          onDismissDeleteError={() => setDeleteError(null)}
-                          onRequestDelete={() => {
-                            if (hasHistory) return;
-                            setDeleteError(null);
-                            setConfirmDeleteOpen(true);
-                          }}
-                          onCancelDelete={() => setConfirmDeleteOpen(false)}
-                          onConfirmDelete={() => void handleConfirmDelete()}
-                        />
-                      ) : null}
-                    </VStack>
-                  </VStack>
+                      </VStack>
+                    </form>
+                  ) : (
+                    <ClientVisitHistorySection
+                      clientId={client.id}
+                      visits={clientVisits}
+                      tz={tz}
+                      currency={currency}
+                    />
+                  )}
                 </VStack>
               ) : null}
             </LayoutContent>
@@ -592,15 +629,15 @@ export function ClientProfileDialog({
                       isDisabled={savingEdit || deletingClient}
                       onClick={handleRequestClose}
                     />
-                    {canManageClients ? (
+                    {canManageClients && (activeTab === 'ficha' || isProfileDirty) ? (
                       <Button
-                        type="submit"
-                        form="client-profile-form"
+                        type="button"
                         label="Guardar ficha"
                         variant="primary"
                         size="md"
                         isLoading={savingEdit}
                         isDisabled={savingEdit || deletingClient}
+                        onClick={() => void submitProfileSave()}
                       />
                     ) : null}
                   </HStack>

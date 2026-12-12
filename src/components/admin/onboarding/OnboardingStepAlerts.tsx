@@ -17,7 +17,7 @@ import {
   CheckCircle2,
   LayoutDashboard,
   Mail,
-  Sparkles,
+  ShieldCheck,
   Volume2,
 } from 'lucide-react';
 import {
@@ -89,13 +89,13 @@ export function OnboardingStepAlerts({
           <VStack gap={2}>
             <HStack gap={2} align="center">
               <StatusDot variant="success" label="Lista para compartir" />
-              <StatusTag tone="success" label="¡Todo listo!" className="fx-pop" />
+              <StatusTag tone="success" label="Todo listo" />
             </HStack>
             <Heading level={2} className="lk-serif ad-h2">
-              ¡{displaySalonName} está lista para recibir citas!
+              {displaySalonName} ya puede recibir citas
             </Heading>
             <Text color="secondary">
-              Ya puedes pegar tu enlace en Instagram, enviarlo por WhatsApp o imprimir tu QR para el mostrador.
+              Comparte tu enlace en Instagram, envíalo por WhatsApp o imprime tu QR para el mostrador
             </Text>
           </VStack>
 
@@ -116,7 +116,7 @@ export function OnboardingStepAlerts({
             }
           />
 
-          <SurfaceCard>
+          <VStack className="ad-subpanel" gap={0}>
             <VStack as="ul" className="ad-row-list" gap={0}>
               <li>
                 <ActionRow
@@ -196,7 +196,7 @@ export function OnboardingStepAlerts({
               </li>
               <li>
                 <ActionRow
-                  leading={<Sparkles size={18} aria-hidden="true" />}
+                  leading={<ShieldCheck size={18} aria-hidden="true" />}
                   title="Arrancar operación real"
                   subtitle={
                     isDemoMode
@@ -218,7 +218,7 @@ export function OnboardingStepAlerts({
                 />
               </li>
             </VStack>
-          </SurfaceCard>
+          </VStack>
 
           <HStack
             className="ad-subpanel"

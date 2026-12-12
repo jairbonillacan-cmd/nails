@@ -112,7 +112,7 @@ describe('route loading, error, 404, theme, and performance invariants', () => {
     const globalsCss = readText('src/app/globals.css');
     const adminCss = readText('src/app/admin/admin.css');
     const shareCardSource = readText('src/components/admin/dashboard/DashboardShareCard.tsx');
-    const brandPreviewSource = readText('src/components/admin/marca/BrandGallerySection.tsx');
+    const brandPreviewSource = readText('src/components/admin/marca/BrandLivePreviewCard.tsx');
     const otpGateSource = readText('src/components/portal/PortalOtpGate.tsx');
 
     expect(privacySource).toContain('ck-eyebrow');

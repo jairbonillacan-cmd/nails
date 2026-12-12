@@ -5,7 +5,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { cajaHref, clientasHref } from '@/lib/admin-links';
+import { cajaHref, clientasHref, fidelizacionHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { roleCanAccess } from '@/lib/rbac';
 import { SurfaceCard } from '@/components/ui';
@@ -23,6 +23,9 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
   const role = data.session.user.role;
   const currency = settings.currency;
   const canCash = roleCanAccess(role, 'cash');
+  const canClients = roleCanAccess(role, 'clients');
+  const canLoyalty = roleCanAccess(role, 'loyalty');
+  const showLoyaltyCard = canClients || canLoyalty;
 
   const maxDailyRevenue = Math.max(
     1,
@@ -39,20 +42,25 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
       value: formatCurrency(metrics.cash.digitalIncomeCents, currency),
     },
     {
-      label: 'Comisiones del equipo',
+      label: role === 'specialist' ? 'Tus comisiones' : 'Comisiones del equipo',
       value:
         metrics.cash.commissionsCents > 0
           ? `−${formatCurrency(metrics.cash.commissionsCents, currency)}`
           : formatCurrency(0, currency),
     },
     {
-      label: 'Propinas para el equipo',
+      label: role === 'specialist' ? 'Tus propinas' : 'Propinas para el equipo',
       value: formatCurrency(metrics.cash.tipsCents, currency),
     },
   ];
 
+  const visibleCardsCount = (canCash ? 1 : 0) + (showLoyaltyCard ? 1 : 0) + 1;
+
   return (
-    <VStack className={canCash ? 'ad-dash-bottom' : 'ad-dash-bottom ad-dash-bottom-two'} gap={4}>
+    <VStack
+      className={visibleCardsCount === 3 ? 'ad-dash-bottom' : 'ad-dash-bottom ad-dash-bottom-two'}
+      gap={4}
+    >
       {canCash ? (
         <SurfaceCard
           id="ad-caja"
@@ -158,77 +166,83 @@ export function DashboardRightColumn({ data, metrics }: DashboardRightColumnProp
         </SurfaceCard>
       ) : null}
 
-      <SurfaceCard
-        id="ad-loy"
-        title="Cerca de su premio"
-        subtitle="Clientas a las que les faltan pocos sellos."
-        headingLevel={3}
-        padded
-        className="ad-card ad-card-natural"
-        footer={
-          roleCanAccess(role, 'clients') ? (
-            <NextLink href={clientasHref({ filter: 'near_reward' })} className="ad-inline-link">
-              Ver clientas ›
-            </NextLink>
-          ) : undefined
-        }
-      >
-        <VStack gap={0} className={nearRewardClients.length === 0 ? 'ad-card-empty-center' : 'ad-card-grow ad-loyalty-list'}>
-          {nearRewardClients.length === 0 ? (
-            <Text type="supporting" color="secondary">
-              Cuando tus clientas acumulen sellos cerca del objetivo aparecerán aquí.
-            </Text>
-          ) : (
-            nearRewardClients.slice(0, 4).map((client) => {
-              const required = Math.max(1, client.summary.stampsRequired);
-              const pct = Math.min(100, Math.round((client.summary.currentStamps / required) * 100));
-              const content = (
-                <VStack gap={1.5} className="ad-loyalty-item">
-                  <HStack justify="between" align="center" gap={2}>
-                    <Text weight="semibold" size="sm" maxLines={2}>
-                      {client.fullName}
-                    </Text>
-                    <Text type="supporting" color="accent" weight="semibold" hasTabularNumbers>
-                      {client.summary.currentStamps}/{required}
-                    </Text>
-                  </HStack>
-                  <VStack className="ad-thin-track">
-                    <Text
-                      className="ad-thin-fill"
-                      data-accent="true"
-                      style={{ width: `${pct}%` }}
-                      aria-hidden="true"
-                    >
-                      {'\u200B'}
+      {showLoyaltyCard ? (
+        <SurfaceCard
+          id="ad-loy"
+          title="Cerca de su premio"
+          subtitle="Clientas a pocos sellos de canjear"
+          headingLevel={3}
+          padded
+          className="ad-card ad-card-natural"
+          footer={
+            canLoyalty ? (
+              <NextLink href={fidelizacionHref({ tab: 'sellos' })} className="ad-inline-link">
+                Ver sellos ›
+              </NextLink>
+            ) : canClients ? (
+              <NextLink href={clientasHref({ filter: 'near_reward' })} className="ad-inline-link">
+                Ver clientas ›
+              </NextLink>
+            ) : undefined
+          }
+        >
+          <VStack gap={0} className={nearRewardClients.length === 0 ? 'ad-card-empty-center' : 'ad-card-grow ad-loyalty-list'}>
+            {nearRewardClients.length === 0 ? (
+              <Text type="supporting" color="secondary">
+                Aparecerán aquí cuando acumulen sellos cerca de su premio
+              </Text>
+            ) : (
+              nearRewardClients.slice(0, 4).map((client) => {
+                const required = Math.max(1, client.summary.stampsRequired);
+                const pct = Math.min(100, Math.round((client.summary.currentStamps / required) * 100));
+                const content = (
+                  <VStack gap={1.5} className="ad-loyalty-item">
+                    <HStack justify="between" align="center" gap={2}>
+                      <Text weight="semibold" size="sm" maxLines={2}>
+                        {client.fullName}
+                      </Text>
+                      <Text type="supporting" color="accent" weight="semibold" hasTabularNumbers>
+                        {client.summary.currentStamps}/{required}
+                      </Text>
+                    </HStack>
+                    <VStack className="ad-thin-track">
+                      <Text
+                        className="ad-thin-fill"
+                        data-accent="true"
+                        style={{ width: `${pct}%` }}
+                        aria-hidden="true"
+                      >
+                        {'\u200B'}
+                      </Text>
+                    </VStack>
+                    <Text type="supporting" color="secondary" maxLines={2}>
+                      {client.summary.rewardLabel}
                     </Text>
                   </VStack>
-                  <Text type="supporting" color="secondary" maxLines={2}>
-                    {client.summary.rewardLabel}
-                  </Text>
-                </VStack>
-              );
-
-              if (roleCanAccess(role, 'clients')) {
-                return (
-                  <NextLink
-                    key={client.clientId}
-                    href={clientasHref({ clientId: client.clientId, q: client.phoneE164 })}
-                    className="ad-loyalty-link"
-                  >
-                    {content}
-                  </NextLink>
                 );
-              }
 
-              return (
-                <VStack key={client.clientId} gap={0} className="ad-loyalty-row">
-                  {content}
-                </VStack>
-              );
-            })
-          )}
-        </VStack>
-      </SurfaceCard>
+                if (canClients) {
+                  return (
+                    <NextLink
+                      key={client.clientId}
+                      href={clientasHref({ clientId: client.clientId, q: client.phoneE164 })}
+                      className="ad-loyalty-link"
+                    >
+                      {content}
+                    </NextLink>
+                  );
+                }
+
+                return (
+                  <VStack key={client.clientId} gap={0} className="ad-loyalty-row">
+                    {content}
+                  </VStack>
+                );
+              })
+            )}
+          </VStack>
+        </SurfaceCard>
+      ) : null}
 
       <DashboardShareCard
         salonName={settings.name}

@@ -78,7 +78,7 @@ export function AdminFooterControls({
   const handleCopyBookingLink = () => {
     void copy(
       getBookingCopyUrl(data.integration.appUrl),
-      '¡Enlace de citas copiado!',
+      'Enlace de citas copiado',
       'Copia tu enlace de citas manualmente',
     );
   };
@@ -127,7 +127,7 @@ export function AdminFooterControls({
         {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
         <VStack gap={0} align="start" className="rb-grow">
           <Text color="inherit" size="sm" weight="medium">
-            {copied ? '¡Enlace de citas copiado!' : 'Copiar enlace de citas'}
+            {copied ? 'Enlace de citas copiado' : 'Copiar enlace de citas'}
           </Text>
           <Text type="supporting" color="secondary" size="sm" className="ad-link-url">
             {bookingDisplayLink}
@@ -272,7 +272,6 @@ export function AdminFooterControls({
           <button
             type="button"
             className="ad-user-trigger fx-press"
-            aria-label={`Opciones de cuenta: ${displayName}`}
             aria-expanded={menuOpen}
           >
             <Avatar name={displayName} size={36} tooltip={false} />
@@ -284,6 +283,7 @@ export function AdminFooterControls({
                 {ROLE_LABELS[role]}
               </Text>
             </VStack>
+            <Text className="rb-sr-only"> · Opciones de cuenta</Text>
             <ChevronsUpDown size={15} className="ad-user-chevron" aria-hidden="true" />
           </button>
         )}

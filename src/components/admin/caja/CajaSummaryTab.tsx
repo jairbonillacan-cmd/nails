@@ -253,7 +253,7 @@ export function CajaSummaryTab({
         </SurfaceCard>
       ) : null}
 
-      <SurfaceCard tone="subtle" padded className="ad-card ad-caja-filter-card">
+      <SurfaceCard tone="subtle" padded className="ad-card ad-filter-card">
         <VStack gap={3}>
           <FilterPillBar
             ariaLabel="Periodo"

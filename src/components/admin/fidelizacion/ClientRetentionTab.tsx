@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Link } from '@astryxdesign/core/Link';
-import { Cake, CalendarPlus, FileText, MessageCircle, RefreshCw, Scissors, Sparkles } from 'lucide-react';
+import { Cake, CalendarPlus, FileText, MessageCircle, RefreshCw, Scissors } from 'lucide-react';
 import { whatsappHref } from '@/lib/admin-links';
 import {
   buildWhatsAppLink,
@@ -26,7 +26,7 @@ import {
   SurfaceCard,
   type FilterPillOption,
 } from '@/components/ui';
-import { buildClientNewBookingUrl } from './clientasMetrics';
+import { buildClientNewBookingUrl } from '@/components/admin/clientas/clientasMetrics';
 import {
   INACTIVE_DAY_PRESETS,
   formatCampaignPreviewDisplay,
@@ -34,7 +34,7 @@ import {
   formatInstagramUrl,
   type CampaignsPayload,
   type InactiveClientRow,
-} from './clientasTypes';
+} from '@/components/admin/clientas/clientasTypes';
 import { ClientRetentionHistorySection } from './ClientRetentionHistorySection';
 
 type InactiveClientWithService = InactiveClientRow & {
@@ -59,10 +59,8 @@ interface ClientRetentionTabProps {
   onRetryCampaigns?: () => void;
   dispatchedTodayKeys: ReadonlySet<string>;
   dispatchingKey: string | null;
-  nearRewardCount: number;
   returningClients: ReadonlyArray<{ client: ClientProfile; visits: number }>;
   onOpenClientById: (clientId: string) => void;
-  onOpenLoyalty: () => void;
   onDispatchCampaign: (params: {
     kind: 'birthday' | 'reactivation';
     clientId: string;
@@ -111,10 +109,8 @@ export function ClientRetentionTab({
   onRetryCampaigns,
   dispatchedTodayKeys,
   dispatchingKey,
-  nearRewardCount,
   returningClients,
   onOpenClientById,
-  onOpenLoyalty,
   onDispatchCampaign,
 }: ClientRetentionTabProps) {
   const reactivationByClientId = useMemo(() => {
@@ -132,37 +128,10 @@ export function ClientRetentionTab({
 
   return (
     <VStack gap={5}>
-      {nearRewardCount > 0 ? (
-        <SurfaceCard tone="accent" padded>
-          <HStack justify="between" align="center" wrap="wrap" gap={3}>
-            <HStack gap={2} align="center" className="rb-grow">
-              <Sparkles size={17} aria-hidden="true" />
-              <VStack gap={0.5} className="rb-grow">
-                <Text weight="semibold">
-                  {nearRewardCount} {nearRewardCount === 1 ? 'clienta está' : 'clientas están'}{' '}
-                  cerca o lista para su premio de sellos
-                </Text>
-                <Text type="supporting" color="secondary">
-                  Mándales un mensajito para que aprovechen su beneficio en su siguiente cita.
-                </Text>
-              </VStack>
-            </HStack>
-            <Button
-              type="button"
-              label="Ver sellos y paquetes"
-              variant="secondary"
-              size="sm"
-              className="ad-cl-touch-btn"
-              onClick={onOpenLoyalty}
-            />
-          </HStack>
-        </SurfaceCard>
-      ) : null}
-
       {canManageClients ? (
         <SurfaceCard
           title="Cumpleaños de esta semana"
-          subtitle="Mándales felicidades por WhatsApp o abre su ficha antes de escribirles."
+          subtitle="Mándales felicidades por WhatsApp o abre su ficha antes de escribirles"
           icon={<Cake size={16} aria-hidden="true" />}
           count={campaigns?.birthdays.length ?? 0}
         >
@@ -207,7 +176,7 @@ export function ClientRetentionTab({
                 const alreadySent = dispatchedTodayKeys.has(dispatchKey);
                 const whenLabel =
                   item.daysUntilBirthday === 0
-                    ? '¡Hoy!'
+                    ? 'Hoy'
                     : item.daysUntilBirthday === 1
                       ? 'Mañana'
                       : `En ${item.daysUntilBirthday} días`;

@@ -8,14 +8,11 @@ import { Badge } from '@astryxdesign/core/Badge';
 import {
   BarChart3,
   CalendarDays,
-  CheckCircle2,
   Clock,
   Gift,
   LayoutGrid,
   MessageCircle,
-  Package,
   Palette,
-  Plug,
   Scissors,
   SlidersHorizontal,
   UserCheck,
@@ -52,14 +49,8 @@ function renderNavIcon(iconId: NavIconId): React.ReactNode {
       return <Palette size={16} strokeWidth={1.85} aria-hidden="true" />;
     case 'reports':
       return <BarChart3 size={16} strokeWidth={1.85} aria-hidden="true" />;
-    case 'inventory':
-      return <Package size={16} strokeWidth={1.85} aria-hidden="true" />;
-    case 'integrations':
-      return <Plug size={16} strokeWidth={1.85} aria-hidden="true" />;
     case 'settings':
       return <SlidersHorizontal size={16} strokeWidth={1.85} aria-hidden="true" />;
-    case 'onboarding':
-      return <CheckCircle2 size={16} strokeWidth={1.85} aria-hidden="true" />;
   }
 }
 
@@ -96,7 +87,6 @@ function PrefetchNavLink({
 interface AdminNavGroupsProps {
   pathname: string;
   primaryNavGroups: NavGroupConfig[];
-  footerNavItems: NavItemConfig[];
   onPrefetchRoute: (routeId: string, href: string) => void;
   onItemClick?: () => void;
 }
@@ -104,7 +94,6 @@ interface AdminNavGroupsProps {
 export function AdminNavGroups({
   pathname,
   primaryNavGroups,
-  footerNavItems,
   onPrefetchRoute,
   onItemClick,
 }: AdminNavGroupsProps) {
@@ -113,9 +102,8 @@ export function AdminNavGroups({
     for (const group of primaryNavGroups) {
       for (const item of group.items) map.set(item.href, item.id);
     }
-    for (const item of footerNavItems) map.set(item.href, item.id);
     return map;
-  }, [primaryNavGroups, footerNavItems]);
+  }, [primaryNavGroups]);
 
   const prefetchByHref = useCallback(
     (href: string) => onPrefetchRoute(routeIdByHref.get(href) ?? 'bookings', href),
@@ -142,10 +130,6 @@ export function AdminNavGroups({
           {group.items.map(renderNavItem)}
         </SideNavSection>
       ))}
-
-      {footerNavItems.length > 0 ? (
-        <SideNavSection title="Más">{footerNavItems.map(renderNavItem)}</SideNavSection>
-      ) : null}
     </NavPrefetchContext>
   );
 }

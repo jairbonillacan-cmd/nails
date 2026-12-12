@@ -73,6 +73,7 @@ export function AdminProvider({
 
   const applyPayload = useCallback(
     (next: AdminOverviewPayload) => {
+      setAdminCacheScope(next.session.user.id);
       setData(next);
       setLoading(false);
       setError(null);
@@ -92,10 +93,18 @@ export function AdminProvider({
     [setSettingsOverride],
   );
 
+  const handleClearSession = useCallback(() => {
+    invalidateAdminCache();
+    setAdminCacheScope(null);
+    setData(null);
+    setError(null);
+  }, []);
+
   useAdminProviderSync({
     initialData,
     currentData: data,
     onHydrateInitial: applyPayload,
+    onClearSession: handleClearSession,
     onSyncSettings: setSettingsOverride,
   });
 
@@ -155,10 +164,17 @@ export function AdminProvider({
           setLoading(false);
           return;
         }
+        const prefetched = getAdminCacheSnapshot<AdminOverviewPayload>(
+          ADMIN_CACHE_KEYS.overviewLite,
+        );
+        if (prefetched) {
+          applyPayload(prefetched);
+          return;
+        }
         setLoading(true);
         await refresh(signal);
       },
-      [refresh],
+      [applyPayload, refresh],
     ),
   );
 
@@ -191,14 +207,7 @@ export function AdminProvider({
             setBookingEventSeq((prev) => prev + 1);
             invalidateAdminDomain('bookings', 'cash');
           }
-          needsOverviewRefresh =
-            !isRecentSelfEcho &&
-            (pathname === '/admin' ||
-              pathname === '/admin/citas' ||
-              pathname === '/admin/caja' ||
-              pathname === '/admin/clientas' ||
-              pathname === '/admin/whatsapp' ||
-              pathname === '/admin/reportes');
+          needsOverviewRefresh = !isRecentSelfEcho;
         } else {
           if (!isRecentSelfEcho) {
             invalidateAdminDomain('availability', 'settings', 'bookings');
@@ -215,7 +224,7 @@ export function AdminProvider({
         pendingRealtimeRefreshRef.current = false;
         void refresh();
       },
-      [pathname, refresh],
+      [refresh],
     ),
     450,
     !isLoginRoute && Boolean(data),

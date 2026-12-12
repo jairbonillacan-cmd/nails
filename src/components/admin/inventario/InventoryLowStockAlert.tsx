@@ -1,79 +1,46 @@
 'use client';
 
-import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { AlertTriangle } from 'lucide-react';
 import type { InventoryItem } from '@/lib/types';
-import { formatUnitCount } from '@/lib/format';
-import { ActionRow, StatusTag, SurfaceCard } from '@/components/ui';
 
 interface InventoryLowStockAlertProps {
   lowStock: readonly InventoryItem[];
-  busyByItem: Readonly<Record<string, string>>;
-  optimisticDeltas: Readonly<Record<string, number>>;
-  onRestock: (itemId: string) => void;
+  isFilteredToLowStock: boolean;
+  onToggleLowStockFilter: () => void;
 }
 
 export function InventoryLowStockAlert({
   lowStock,
-  busyByItem,
-  optimisticDeltas,
-  onRestock,
+  isFilteredToLowStock,
+  onToggleLowStockFilter,
 }: InventoryLowStockAlertProps) {
   if (lowStock.length === 0) return null;
 
+  const previewNames = lowStock
+    .slice(0, 3)
+    .map((item) => item.name)
+    .join(', ');
+  const extraCount = lowStock.length - 3;
+  const description =
+    extraCount > 0 ? `${previewNames} y ${extraCount} más` : previewNames;
+
   return (
-    <SurfaceCard
-      tone="warning"
-      padded
-      icon={<AlertTriangle size={16} aria-hidden="true" />}
+    <Banner
+      collapsible={false}
+      status="warning"
+      role="status"
       title={`${lowStock.length} ${lowStock.length === 1 ? 'producto por acabarse' : 'productos por acabarse'}`}
-      subtitle="Cuando compres más, toca «+1 Compré»."
-    >
-      <VStack gap={2} width="100%">
-        {lowStock.map((item) => {
-          const isBusy = busyByItem[item.id] === 'restock';
-          const pendingDelta = optimisticDeltas[item.id] ?? 0;
-          return (
-            <ActionRow
-              key={item.id}
-              title={
-                <HStack gap={2} align="center" wrap="wrap">
-                  <Text size="sm" weight="semibold">
-                    {item.name}
-                  </Text>
-                  <StatusTag
-                    tone="warning"
-                    label={formatUnitCount(item.stockQuantity, item.unit)}
-                    hasTabularNumbers
-                  />
-                  {pendingDelta !== 0 ? (
-                    <StatusTag
-                      tone={pendingDelta > 0 ? 'success' : 'warning'}
-                      label={pendingDelta > 0 ? `+${pendingDelta}` : String(pendingDelta)}
-                      className="fx-pop"
-                      hasTabularNumbers
-                    />
-                  ) : null}
-                </HStack>
-              }
-              actions={
-                <Button
-                  type="button"
-                  label="+1 Compré"
-                  variant="secondary"
-                  size="sm"
-                  isLoading={isBusy}
-                  isDisabled={Boolean(busyByItem[item.id])}
-                  onClick={() => onRestock(item.id)}
-                />
-              }
-            />
-          );
-        })}
-      </VStack>
-    </SurfaceCard>
+      description={description}
+      endContent={
+        <Button
+          type="button"
+          label={isFilteredToLowStock ? 'Ver todo' : 'Ver solo por acabarse'}
+          variant="secondary"
+          size="sm"
+          onClick={onToggleLowStockFilter}
+        />
+      }
+    />
   );
 }

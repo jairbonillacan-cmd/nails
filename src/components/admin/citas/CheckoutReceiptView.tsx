@@ -6,10 +6,27 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Token } from '@astryxdesign/core/Token';
 import { Banner } from '@astryxdesign/core/Banner';
-import { CalendarPlus, MessageCircle, PackageCheck, Sparkles } from 'lucide-react';
-import { StatusTag, SurfaceCard } from '@/components/ui';
-import { buildCheckoutReceiptWhatsAppUrl } from '@/lib/booking/receipt';
-import { DEFAULT_TOUCH_UP_DAYS } from '@/lib/booking/recurrence';
+import {
+  Award,
+  CalendarPlus,
+  Camera,
+  Check,
+  Copy,
+  MessageCircle,
+  PackageCheck,
+  Repeat,
+} from 'lucide-react';
+import { DisclosureCard, StatusTag, SurfaceCard } from '@/components/ui';
+import {
+  buildCheckoutReceiptText,
+  buildCheckoutReceiptWhatsAppUrl,
+} from '@/lib/booking/receipt';
+import {
+  DEFAULT_RETOUCH_SERIES_COUNT,
+  DEFAULT_TOUCH_UP_DAYS,
+  resolveRetouchIntervalWeeks,
+} from '@/lib/booking/recurrence';
+import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import type { BookingPaymentSummary } from '@/lib/payments/splits';
 import type {
   BookingWithRelations,
@@ -18,6 +35,7 @@ import type {
   SalonSettings,
 } from '@/lib/types';
 import { formatCurrency, formatPaymentSplitMethodLabel } from '@/lib/format';
+import { BookingResultPhotoSection } from './BookingResultPhotoSection';
 
 export interface CompletedCheckoutState {
   summary: BookingPaymentSummary;
@@ -25,6 +43,7 @@ export interface CompletedCheckoutState {
   stampAwarded: LoyaltyStamp | null;
   redeemedReward: boolean;
   redeemedPackageName: string | null;
+  redeemedPackageRemainingSessions?: number | null;
 }
 
 interface CheckoutBalanceCardProps {
@@ -127,7 +146,13 @@ interface CheckoutReceiptViewProps {
   stampsCount?: number | null;
   stampsRequired?: number | null;
   touchUpDays?: number;
-  onScheduleRetouch: (booking: BookingWithRelations) => void;
+  manageUrl?: string | null;
+  canPublishToGallery?: boolean;
+  onResultPhotoSaved?: () => Promise<void> | void;
+  onScheduleRetouch: (
+    booking: BookingWithRelations,
+    options?: { recurring?: boolean },
+  ) => void;
 }
 
 export function CheckoutReceiptView({
@@ -137,10 +162,15 @@ export function CheckoutReceiptView({
   stampsCount = null,
   stampsRequired = null,
   touchUpDays = DEFAULT_TOUCH_UP_DAYS,
+  manageUrl = null,
+  canPublishToGallery = false,
+  onResultPhotoSaved,
   onScheduleRetouch,
 }: CheckoutReceiptViewProps) {
   const currency = salonSettings.currency;
-  const receiptWaUrl = buildCheckoutReceiptWhatsAppUrl({
+  const recurrenceIntervalWeeks = resolveRetouchIntervalWeeks(touchUpDays);
+  const copyFeedback = useCopyToClipboard(2200);
+  const receiptInput = {
     settings: salonSettings,
     booking,
     paidCents: completedState.summary.paidCents,
@@ -149,8 +179,12 @@ export function CheckoutReceiptView({
     stampsCount,
     stampsRequired,
     redeemedPackageName: completedState.redeemedPackageName,
+    packageRemainingSessions: completedState.redeemedPackageRemainingSessions ?? null,
     redeemedReward: completedState.redeemedReward,
-  });
+    manageUrl,
+  };
+  const receiptText = buildCheckoutReceiptText(receiptInput);
+  const receiptWaUrl = buildCheckoutReceiptWhatsAppUrl(receiptInput);
 
   const stampTagLabel =
     typeof stampsCount === 'number' && typeof stampsRequired === 'number'
@@ -162,7 +196,7 @@ export function CheckoutReceiptView({
       <Banner
         status="success"
         role="status"
-        title="¡Cobro registrado!"
+        title="Cobro registrado"
         description={`Cobrado ${formatCurrency(completedState.summary.paidCents, currency)}${
           completedState.summary.totalTipsCents > 0
             ? ` · Propina ${formatCurrency(completedState.summary.totalTipsCents, currency)}`
@@ -171,10 +205,10 @@ export function CheckoutReceiptView({
       />
 
       {completedState.stampAwarded ? (
-        <SurfaceCard tone="accent" padded className="fx-pop">
+        <SurfaceCard tone="accent" padded>
           <HStack justify="between" align="center" gap={2} wrap="wrap">
             <HStack gap={2} align="center">
-              <Sparkles size={15} aria-hidden="true" />
+              <Award size={15} aria-hidden="true" />
               <Text weight="semibold">Sello sumado a su tarjeta</Text>
             </HStack>
             <StatusTag label={stampTagLabel} tone="success" hasTabularNumbers />
@@ -183,7 +217,7 @@ export function CheckoutReceiptView({
       ) : null}
 
       {completedState.redeemedPackageName ? (
-        <SurfaceCard tone="accent" padded className="fx-pop">
+        <SurfaceCard tone="accent" padded>
           <HStack justify="between" align="center" gap={2} wrap="wrap">
             <HStack gap={2} align="center">
               <PackageCheck size={15} aria-hidden="true" />
@@ -197,7 +231,7 @@ export function CheckoutReceiptView({
       ) : null}
 
       {completedState.redeemedReward ? (
-        <SurfaceCard tone="subtle" padded className="fx-pop">
+        <SurfaceCard tone="subtle" padded>
           <HStack justify="between" align="center" gap={2} wrap="wrap">
             <Text weight="semibold">Premio de tarjeta de sellos aplicado</Text>
             <StatusTag label="Canjeado" tone="info" />
@@ -205,29 +239,76 @@ export function CheckoutReceiptView({
         </SurfaceCard>
       ) : null}
 
-      {receiptWaUrl ? (
-        <SurfaceCard tone="subtle" padded>
-          <VStack gap={2}>
-            <Text weight="semibold" size="base">
-              Recibo por WhatsApp
+      <SurfaceCard tone="subtle" padded>
+        <VStack gap={2}>
+          <Text weight="semibold" size="base">
+            Recibo digital
+          </Text>
+          <Text type="supporting" color="secondary">
+            Envía o copia el comprobante con total cobrado
+            {completedState.stampAwarded ? ', avance de sellos' : ''}
+            {completedState.redeemedPackageName ? ', sesiones restantes' : ''} y enlace para reseña a{' '}
+            {booking.client.fullName}.
+          </Text>
+          <HStack gap={2} wrap="wrap">
+            {receiptWaUrl ? (
+              <Button
+                label="Enviar recibo por WhatsApp"
+                variant="secondary"
+                size="md"
+                icon={<MessageCircle size={16} aria-hidden="true" />}
+                href={receiptWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            ) : null}
+            <Button
+              type="button"
+              label={copyFeedback.copied ? 'Resumen copiado' : 'Copiar resumen'}
+              variant="ghost"
+              size="md"
+              icon={
+                copyFeedback.copied ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Copy size={16} aria-hidden="true" />
+                )
+              }
+              onClick={() => void copyFeedback.copy(receiptText)}
+            />
+          </HStack>
+        </VStack>
+      </SurfaceCard>
+
+      <DisclosureCard
+        defaultIsOpen={false}
+        trigger={
+          <HStack gap={2} align="center" wrap="wrap">
+            <Camera size={15} aria-hidden="true" />
+            <Text weight="semibold" size="sm">
+              Foto del set terminado
             </Text>
             <Text type="supporting" color="secondary">
-              Envía el comprobante con total cobrado
-              {completedState.stampAwarded ? ' y avance de sellos' : ''} a {booking.client.fullName}.
+              {booking.resultPhotoUrl
+                ? 'Guardada · toca para ver o reemplazar'
+                : canPublishToGallery
+                  ? 'Expediente y publicación opcional en galería'
+                  : 'Guardar en expediente'}
             </Text>
-            <Button
-              label="Enviar recibo por WhatsApp"
-              variant="secondary"
-              size="md"
-              width="100%"
-              icon={<MessageCircle size={16} aria-hidden="true" />}
-              href={receiptWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            />
-          </VStack>
-        </SurfaceCard>
-      ) : null}
+          </HStack>
+        }
+      >
+        <VStack paddingBlockStart={3}>
+          <BookingResultPhotoSection
+            bookingId={booking.id}
+            bookingCode={booking.bookingCode}
+            currentResultPhotoUrl={booking.resultPhotoUrl}
+            canPublishToGallery={canPublishToGallery}
+            embedded
+            onSaved={onResultPhotoSaved ?? (() => undefined)}
+          />
+        </VStack>
+      </DisclosureCard>
 
       <SurfaceCard tone="accent" padded>
         <VStack gap={3}>
@@ -238,15 +319,26 @@ export function CheckoutReceiptView({
             Deja lista la cita de {booking.client.fullName} con {booking.staff.name} en{' '}
             {touchUpDays} días sin volver a escribir sus datos.
           </Text>
-          <Button
-            type="button"
-            label={`Agendar siguiente retoque (+${touchUpDays} días)`}
-            variant="primary"
-            size="md"
-            width="100%"
-            icon={<CalendarPlus size={16} aria-hidden="true" />}
-            onClick={() => onScheduleRetouch(booking)}
-          />
+          <VStack gap={2}>
+            <Button
+              type="button"
+              label={`Agendar siguiente retoque (+${touchUpDays} días)`}
+              variant="primary"
+              size="md"
+              width="100%"
+              icon={<CalendarPlus size={16} aria-hidden="true" />}
+              onClick={() => onScheduleRetouch(booking)}
+            />
+            <Button
+              type="button"
+              label={`Serie de ${DEFAULT_RETOUCH_SERIES_COUNT} retoques (cada ${recurrenceIntervalWeeks} sem)`}
+              variant="secondary"
+              size="sm"
+              width="100%"
+              icon={<Repeat size={14} aria-hidden="true" />}
+              onClick={() => onScheduleRetouch(booking, { recurring: true })}
+            />
+          </VStack>
         </VStack>
       </SurfaceCard>
     </VStack>

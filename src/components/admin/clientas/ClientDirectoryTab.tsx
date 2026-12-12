@@ -278,7 +278,7 @@ export function ClientDirectoryTab({
 
   return (
     <VStack gap={4}>
-      <SurfaceCard tone="subtle" padded className="ad-card ad-cl-filter-card">
+      <SurfaceCard tone="subtle" padded className="ad-card ad-filter-card">
         <VStack gap={3}>
           <HStack justify="between" align="center" wrap="wrap" gap={3}>
             <TextInput

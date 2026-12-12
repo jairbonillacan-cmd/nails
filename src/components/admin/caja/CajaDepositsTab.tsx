@@ -67,6 +67,10 @@ export function CajaDepositsTab({
   const sortedDeposits = pendingDeposits.toSorted(
     (a, b) => Number(hasCajaDepositProof(b)) - Number(hasCajaDepositProof(a)),
   );
+  const pendingDepositsTotalCents = sortedDeposits.reduce(
+    (sum, dep) => sum + dep.depositAmountCents,
+    0,
+  );
   const awaitingReviewCount = sortedDeposits.filter((dep) => hasCajaDepositProof(dep)).length;
   const missingProofCount = sortedDeposits.length - awaitingReviewCount;
   const effectiveFilter: DepositProofFilter =
@@ -92,11 +96,11 @@ export function CajaDepositsTab({
   return (
     <VStack gap={4}>
       <SurfaceCard
-        title={`Anticipos pendientes (${defaultDepositLabel})`}
+        title="Anticipos pendientes"
         subtitle={
           sortedDeposits.length > 0
-            ? formatCajaDepositsBreakdown(awaitingReviewCount, missingProofCount)
-            : 'Comprobantes de transferencia que llegaron por tu página o por Instagram.'
+            ? `${formatCurrency(pendingDepositsTotalCents, currency)} por confirmar · ${formatCajaDepositsBreakdown(awaitingReviewCount, missingProofCount)} · Monto base ${defaultDepositLabel}`
+            : `Comprobantes de transferencia que llegaron por tu página o por Instagram (monto base ${defaultDepositLabel}).`
         }
         count={sortedDeposits.length > 0 ? sortedDeposits.length : undefined}
         actions={

@@ -8,6 +8,7 @@ import {
   computeElapsedPercent,
   computeBlockGeometryPercent,
   computeNowIndicator,
+  computeObscuredCalendarHours,
   formatCompactWeekRange,
   formatMinutesHHMM,
   getLocalMinutesInTimezone,
@@ -200,5 +201,34 @@ describe('scheduleGridGeometry', () => {
       ]).size,
     ).toBe(3);
     expect(lanes.get('tere-1600')).toEqual({ laneIndex: 0, laneCount: 1 });
+  });
+
+  it('marks background hour slots obscured when covered below target size threshold by turns, blocks, or bookings', () => {
+    const obscured = computeObscuredCalendarHours({
+      bookings: [
+        {
+          startAt: buildZonedIsoForDateAndMinutes('2026-12-01', 10 * 60, tz),
+          totalDurationMinutes: 120,
+        },
+      ],
+      blocks: [{ startTime: '12:30', endTime: '13:15' }],
+      openSlots: [
+        { startMinutes: 13 * 60 + 30, durationMinutes: 90, isFixedTurn: true },
+        { startMinutes: 16 * 60 + 30, durationMinutes: 90, isFixedTurn: true },
+        { startMinutes: 18 * 60, durationMinutes: 60, isFixedTurn: false },
+      ],
+      timezone: tz,
+    });
+
+    expect(obscured.has(9)).toBe(false);
+    expect(obscured.has(10)).toBe(true);
+    expect(obscured.has(11)).toBe(true);
+    expect(obscured.has(12)).toBe(false);
+    expect(obscured.has(13)).toBe(true);
+    expect(obscured.has(14)).toBe(true);
+    expect(obscured.has(15)).toBe(false);
+    expect(obscured.has(16)).toBe(false);
+    expect(obscured.has(17)).toBe(true);
+    expect(obscured.has(18)).toBe(false);
   });
 });

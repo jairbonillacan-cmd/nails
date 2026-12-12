@@ -9,12 +9,16 @@ import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
-import { Ban, CalendarDays, Camera, Check, Sparkles } from 'lucide-react';
-import { BookingStatusTag, EmptyStateCard, SurfaceCard } from '@/components/ui';
+import { AlertTriangle, Award, Ban, CalendarDays, Camera, Check, Scissors } from 'lucide-react';
+import { BookingStatusTag, EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
 import { agendaHref } from '@/lib/admin-links';
+import { computeBookingBalance } from '@/lib/booking/balance';
 import { formatCurrency, formatDuration, formatTimeInTimezone } from '@/lib/format';
+import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
+import type { MetricPeriod } from '@/lib/metrics';
 import type { BookingWithRelations } from '@/lib/types';
 import type { AdminOverviewPayload } from '../AdminProvider';
+import { buildChairSideQuickSignals } from './attendanceSummary';
 import { buildSpecialistDaySummary } from './specialistDayMetrics';
 
 const BlockTimeForm = dynamic(
@@ -35,6 +39,7 @@ const BookingResultPhotoSection = dynamic(
 
 interface SpecialistDayCardProps {
   data: AdminOverviewPayload;
+  period?: MetricPeriod;
   busyBookingId: string | null;
   onCompleteBooking: (bookingId: string, clientName: string) => Promise<boolean>;
   onRefresh: () => Promise<void>;
@@ -43,6 +48,7 @@ interface SpecialistDayCardProps {
 
 export function SpecialistDayCard({
   data,
+  period = '7d',
   busyBookingId,
   onCompleteBooking,
   onRefresh,
@@ -51,7 +57,7 @@ export function SpecialistDayCard({
   const [blockOpen, setBlockOpen] = useState(false);
   const [photoBooking, setPhotoBooking] = useState<BookingWithRelations | null>(null);
 
-  const summary = buildSpecialistDaySummary(data);
+  const summary = buildSpecialistDaySummary(data, period);
   const tz = data.settings.timezone || 'America/Mexico_City';
   const currency = data.settings.currency;
   const staffMemberId = data.session.user.staffMemberId;
@@ -62,7 +68,6 @@ export function SpecialistDayCard({
       <VStack gap={4}>
         <SurfaceCard
           id="ad-specialist-day"
-          icon={<Sparkles size={16} aria-hidden="true" />}
           title="Mi día"
           subtitle={
             summary.todayBookings.length > 0
@@ -94,7 +99,7 @@ export function SpecialistDayCard({
             <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
               <VStack gap={0.5} className="ad-subpanel">
                 <Text type="supporting" color="secondary" size="sm">
-                  Comisiones (semana)
+                  Comisiones ({summary.periodLabel})
                 </Text>
                 <Text className="ad-sub-figure fx-tabular" hasTabularNumbers>
                   {formatCurrency(summary.weekCommissionCents, currency)}
@@ -106,19 +111,19 @@ export function SpecialistDayCard({
 
               <VStack gap={0.5} className="ad-subpanel">
                 <Text type="supporting" color="secondary" size="sm">
-                  Propinas (semana)
+                  Propinas ({summary.periodLabel})
                 </Text>
                 <Text className="ad-sub-figure fx-tabular" hasTabularNumbers>
                   {formatCurrency(summary.weekTipsCents, currency)}
                 </Text>
                 <Text type="supporting" color="secondary" size="sm">
-                  Acumulado esta semana
+                  Acumulado en el periodo
                 </Text>
               </VStack>
 
               <VStack gap={0.5} className="ad-subpanel">
                 <Text type="supporting" color="secondary" size="sm">
-                  Total estimado (semana)
+                  Total estimado
                 </Text>
                 <Text className="ad-sub-figure fx-tabular" hasTabularNumbers>
                   {formatCurrency(summary.weekTotalPayoutCents, currency)}
@@ -133,8 +138,8 @@ export function SpecialistDayCard({
               <EmptyStateCard
                 framed={false}
                 isCompact
-                title="No tienes citas programadas hoy."
-                description="Cuando una clienta agende contigo aparecerá aquí con accesos rápidos para cerrarla y subir foto del set."
+                title="Sin citas programadas hoy"
+                description="Cuando una clienta agende contigo aparecerá aquí para cerrarla y subir foto del set"
               />
             ) : (
               <VStack gap={0} className="ad-agenda-list">
@@ -142,6 +147,29 @@ export function SpecialistDayCard({
                   const startLabel = formatTimeInTimezone(booking.startAt, tz);
                   const canComplete = booking.status === 'confirmed';
                   const isBusy = busyBookingId === booking.id;
+                  const clientProfile =
+                    data.clients.find((c) => c.id === booking.clientId) ?? null;
+                  const extraServiceNames = (booking.extraServiceIds ?? [])
+                    .map((id) => data.services.find((s) => s.id === id)?.name)
+                    .filter((name): name is string => Boolean(name));
+                  const chair = buildChairSideQuickSignals({
+                    booking,
+                    clientProfile,
+                    extraServiceNames,
+                  });
+                  const loyalty = data.loyaltyProgram?.isActive
+                    ? computeClientLoyaltySummary(
+                        data.loyaltyProgram,
+                        data.loyaltyStamps,
+                        booking.clientId,
+                      )
+                    : null;
+                  const balance = computeBookingBalance(
+                    booking,
+                    data.paymentSplits,
+                    data.cashEntries,
+                    new Date(data.serverNowIso).getTime(),
+                  );
                   return (
                     <article
                       key={booking.id}
@@ -157,7 +185,7 @@ export function SpecialistDayCard({
                         </Text>
                       </VStack>
 
-                      <VStack gap={0.5} className="ad-row-info">
+                      <VStack gap={1} className="ad-row-info">
                         <HStack gap={2} align="center" wrap="wrap">
                           <Text weight="semibold" size="base" maxLines={2}>
                             {booking.client.fullName}
@@ -168,7 +196,68 @@ export function SpecialistDayCard({
                         </HStack>
                         <Text type="supporting" color="secondary" maxLines={2}>
                           {booking.service.name}
+                          {extraServiceNames.length > 0
+                            ? ` + ${extraServiceNames.join(' + ')}`
+                            : ''}
                         </Text>
+                        {chair.allergyAlert ||
+                        chair.hasRemoval ||
+                        chair.extrasCount > 0 ||
+                        (loyalty && loyalty.currentStamps > 0) ||
+                        (!balance.isFullyPaid && booking.status !== 'completed') ? (
+                          <HStack gap={1.5} align="center" wrap="wrap">
+                            {chair.allergyAlert ? (
+                              <StatusTag
+                                size="sm"
+                                tone="danger"
+                                icon={<AlertTriangle size={12} aria-hidden="true" />}
+                                label={`Alerta: ${chair.allergyAlert}`}
+                              />
+                            ) : null}
+                            {chair.hasRemoval ? (
+                              <StatusTag
+                                size="sm"
+                                tone="accent"
+                                icon={<Scissors size={12} aria-hidden="true" />}
+                                label="Trae retiro"
+                              />
+                            ) : null}
+                            {chair.extrasCount > 0 ? (
+                              <StatusTag
+                                size="sm"
+                                tone="neutral"
+                                label={`+${chair.extrasCount} extra${chair.extrasCount === 1 ? '' : 's'}`}
+                                hasTabularNumbers
+                              />
+                            ) : null}
+                            {loyalty && loyalty.currentStamps > 0 ? (
+                              <StatusTag
+                                size="sm"
+                                tone={loyalty.isRewardReady ? 'success' : 'neutral'}
+                                icon={<Award size={12} aria-hidden="true" />}
+                                label={
+                                  loyalty.isRewardReady
+                                    ? 'Premio listo'
+                                    : `${loyalty.currentStamps}/${loyalty.stampsRequired} sellos`
+                                }
+                                hasTabularNumbers
+                              />
+                            ) : null}
+                            {!balance.isFullyPaid && booking.status !== 'completed' ? (
+                              <StatusTag
+                                size="sm"
+                                tone="warning"
+                                label={`Saldo ${formatCurrency(balance.remainingCents, currency)}`}
+                                hasTabularNumbers
+                              />
+                            ) : null}
+                          </HStack>
+                        ) : null}
+                        {chair.freeNotePreview ? (
+                          <Text type="supporting" color="secondary" size="sm" maxLines={1}>
+                            Nota: {chair.freeNotePreview}
+                          </Text>
+                        ) : null}
                       </VStack>
 
                       <HStack align="center" justify="end" gap={2} wrap="wrap" className="ad-row-actions">

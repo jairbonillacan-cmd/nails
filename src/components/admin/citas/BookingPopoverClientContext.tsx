@@ -3,7 +3,7 @@
 import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
-import { History, Package, Sparkles } from 'lucide-react';
+import { Award, History, Package, Scissors } from 'lucide-react';
 import { StatusTag, SurfaceCard } from '@/components/ui';
 import {
   formatNailTechBadges,
@@ -21,6 +21,19 @@ interface BookingPopoverClientContextProps {
   clientPackages: readonly ClientPackageSummaryRow[];
   lastCompletedBooking: BookingWithRelations | null;
   timezone: string;
+  hasRemoval?: boolean;
+  extrasCount?: number;
+  referencePhotoUrl?: string | null;
+}
+
+function isDisplayablePhotoUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith('/api/media/') ||
+    trimmed.startsWith('/landing/') ||
+    trimmed.startsWith('https://')
+  );
 }
 
 export function BookingPopoverClientContext({
@@ -30,12 +43,19 @@ export function BookingPopoverClientContext({
   clientPackages,
   lastCompletedBooking,
   timezone,
+  hasRemoval = false,
+  extrasCount = 0,
+  referencePhotoUrl = null,
 }: BookingPopoverClientContextProps) {
   const parsedClientNotes = parseNailTechNotes(clientProfile.notes ?? '');
   const techBadges = formatNailTechBadges(parsedClientNotes.profile);
+  const safePhotoUrl = isDisplayablePhotoUrl(referencePhotoUrl) ? referencePhotoUrl : null;
 
   const hasClientContext = Boolean(
-    techBadges.length > 0 ||
+    hasRemoval ||
+      extrasCount > 0 ||
+      safePhotoUrl ||
+      techBadges.length > 0 ||
       loyaltySummary ||
       clientPackages.length > 0 ||
       clientProfile.noShowCount > 0 ||
@@ -52,7 +72,7 @@ export function BookingPopoverClientContext({
       <VStack gap={2}>
         <HStack justify="between" align="center" gap={2} wrap="wrap">
           <Text type="supporting" weight="semibold" color="secondary">
-            Ficha de la clienta
+            Ficha de silla
           </Text>
           {clientProfile.noShowCount > 0 ? (
             <StatusTag
@@ -70,8 +90,24 @@ export function BookingPopoverClientContext({
           )}
         </HStack>
 
-        {techBadges.length > 0 ? (
+        {hasRemoval || extrasCount > 0 || techBadges.length > 0 ? (
           <HStack gap={1.5} wrap="wrap" className="ad-pop-tech-chips">
+            {hasRemoval ? (
+              <StatusTag
+                size="sm"
+                tone="accent"
+                icon={<Scissors size={12} aria-hidden="true" />}
+                label="Incluye retiro"
+              />
+            ) : null}
+            {extrasCount > 0 ? (
+              <StatusTag
+                size="sm"
+                tone="neutral"
+                label={`+${extrasCount} extra${extrasCount === 1 ? '' : 's'}`}
+                hasTabularNumbers
+              />
+            ) : null}
             {techBadges.map((badge) => (
               <StatusTag
                 key={badge.label}
@@ -83,13 +119,36 @@ export function BookingPopoverClientContext({
           </HStack>
         ) : null}
 
+        {safePhotoUrl ? (
+          <HStack gap={2} align="center">
+            <img
+              src={safePhotoUrl}
+              alt={`Referencia o último set de ${clientProfile.fullName}`}
+              width={52}
+              height={52}
+              loading="lazy"
+              decoding="async"
+              style={{
+                width: '3.25rem',
+                height: '3.25rem',
+                objectFit: 'cover',
+                borderRadius: 'var(--radius-inner)',
+                flexShrink: 0,
+              }}
+            />
+            <Text type="supporting" color="secondary" size="sm">
+              Referencia / último set
+            </Text>
+          </HStack>
+        ) : null}
+
         {loyaltySummary || clientPackages.length > 0 ? (
           <HStack gap={1.5} wrap="wrap" align="center" className="ad-pop-loyalty-row">
             {loyaltySummary ? (
               <StatusTag
                 size="sm"
                 tone={loyaltySummary.isRewardReady ? 'success' : 'accent'}
-                icon={<Sparkles size={12} aria-hidden="true" />}
+                icon={<Award size={12} aria-hidden="true" />}
                 label={
                   loyaltySummary.isRewardReady
                     ? `Premio listo (${loyaltySummary.currentStamps}/${loyaltySummary.stampsRequired})`

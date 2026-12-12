@@ -13,14 +13,12 @@ import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import { ClientDirectoryTab } from '@/components/admin/clientas/ClientDirectoryTab';
 import {
-  assignClientPackageRequest,
   buildPendingCollectionByClient,
-  cancelClientPackageRequest,
   createClientProfileRequest,
   deleteClientProfileRequest,
-  redeemClientPackageSessionRequest,
   saveClientProfileRequest,
 } from '@/components/admin/clientas/clientasActions';
+import { useClientPackageActions } from '@/components/admin/fidelizacion/useClientPackageActions';
 import {
   computeClientDirectoryKpis,
   computeClientMetricsMap,
@@ -29,7 +27,7 @@ import {
   type ClientDirectorySort,
 } from '@/components/admin/clientas/clientasMetrics';
 import { useClientasData } from '@/components/admin/clientas/useClientasData';
-import type { BannerNotice, ClientPackageRow } from '@/components/admin/clientas/clientasTypes';
+import type { BannerNotice } from '@/components/admin/clientas/clientasTypes';
 import {
   MetricGrid,
   PageHeader,
@@ -158,10 +156,28 @@ export default function AdminClientsPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [bannerMsg, setBannerMsg] = useState<BannerNotice | null>(null);
+  const [clientPackageNotice, setClientPackageNotice] = useState<{
+    clientId: string;
+    notice: BannerNotice;
+  } | null>(null);
   const [savingClient, setSavingClient] = useState(false);
-  const [assigningPkg, setAssigningPkg] = useState(false);
-  const [redeemingPkgId, setRedeemingPkgId] = useState<string | null>(null);
-  const [cancelingPkgId, setCancelingPkgId] = useState<string | null>(null);
+  const {
+    assigningPkg,
+    redeemingPkgId,
+    cancelingPkgId,
+    handleAssignPackage,
+    handleRedeemPackageSession,
+    handleCancelPackage,
+  } = useClientPackageActions({
+    onMutated: async () => {
+      reloadPackages();
+      await refresh();
+    },
+    onNotice: (notice, targetClientId) => {
+      setBannerMsg(notice);
+      setClientPackageNotice({ clientId: targetClientId, notice });
+    },
+  });
 
   const pendingCollectionByClient = buildPendingCollectionByClient(
     providerData?.uncollectedBookings ?? [],
@@ -388,69 +404,6 @@ export default function AdminClientsPage() {
     }
   };
 
-  const handleAssignPackage = async (
-    targetClientId: string,
-    targetPackageId: string,
-    notesText: string,
-    payment?: { recordPayment: boolean; paymentMethod?: 'cash' | 'card' | 'transfer' },
-  ): Promise<boolean> => {
-    if (assigningPkg || !targetClientId || !targetPackageId) return false;
-    setAssigningPkg(true);
-    try {
-      const result = await assignClientPackageRequest(
-        targetClientId,
-        targetPackageId,
-        notesText,
-        payment,
-      );
-      if (result.ok) {
-        if (result.recordedCash) {
-          invalidateAdminDomain('packages', 'cash');
-        } else {
-          invalidateAdminDomain('packages');
-        }
-        reloadPackages();
-        await refresh();
-      }
-      setBannerMsg(result.notice);
-      return result.ok;
-    } finally {
-      setAssigningPkg(false);
-    }
-  };
-
-  const handleRedeemPackageSession = async (pkg: ClientPackageRow) => {
-    if (redeemingPkgId || cancelingPkgId) return;
-    setRedeemingPkgId(pkg.id);
-    try {
-      const result = await redeemClientPackageSessionRequest(pkg);
-      if (result.ok) {
-        invalidateAdminDomain('packages');
-        reloadPackages();
-        await refresh();
-      }
-      setBannerMsg(result.notice);
-    } finally {
-      setRedeemingPkgId(null);
-    }
-  };
-
-  const handleCancelPackage = async (pkg: ClientPackageRow) => {
-    if (cancelingPkgId || redeemingPkgId) return;
-    setCancelingPkgId(pkg.id);
-    try {
-      const result = await cancelClientPackageRequest(pkg);
-      if (result.ok) {
-        invalidateAdminDomain('packages');
-        reloadPackages();
-        await refresh();
-      }
-      setBannerMsg(result.notice);
-    } finally {
-      setCancelingPkgId(null);
-    }
-  };
-
   return (
     <AdminAccessGuard role={data.session.user.role} section="clients" sectionLabel="Clientas">
       <VStack gap={5} className="ad-page">
@@ -580,9 +533,14 @@ export default function AdminClientsPage() {
             redeemingPkgId={redeemingPkgId}
             cancelingPkgId={cancelingPkgId}
             packageNotice={
-              bannerMsg ? { status: bannerMsg.status, title: bannerMsg.title } : null
+              clientPackageNotice && clientPackageNotice.clientId === selectedClient.id
+                ? {
+                    status: clientPackageNotice.notice.status,
+                    title: clientPackageNotice.notice.title,
+                  }
+                : null
             }
-            onDismissPackageNotice={() => setBannerMsg(null)}
+            onDismissPackageNotice={() => setClientPackageNotice(null)}
             onSaveClient={handleSaveClient}
             onDeleteClient={handleDeleteClient}
             onAssignPackage={handleAssignPackage}

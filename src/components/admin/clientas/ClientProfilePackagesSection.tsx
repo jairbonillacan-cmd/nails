@@ -19,7 +19,7 @@ import {
   type FilterPillOption,
 } from '@/components/ui';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import type { PackageAssignPaymentOptions } from './ClientLoyaltyTab';
+import type { PackageAssignPaymentOptions } from '@/components/admin/fidelizacion/fidelizacionMetrics';
 import type { ClientPackageRow } from './clientasTypes';
 
 type PackagePaymentMethod = NonNullable<PackageAssignPaymentOptions['paymentMethod']>;

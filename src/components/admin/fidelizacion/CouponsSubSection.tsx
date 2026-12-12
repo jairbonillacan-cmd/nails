@@ -31,7 +31,7 @@ import {
   filterCoupons,
   type CouponListFilter,
   type CouponPayloadData,
-} from './cajaMetrics';
+} from './fidelizacionMetrics';
 const CouponEditorDialog = dynamic(
   () => import('./CouponEditorDialog').then((mod) => mod.CouponEditorDialog),
   { ssr: false },
@@ -191,7 +191,7 @@ export function CouponsSubSection({
                     {
                       key: 'code',
                       header: 'Código',
-                      width: proportional(1.5, { minWidth: 165 }),
+                      width: proportional(1.4, { minWidth: 126 }),
                       renderCell: (c) => {
                         const isCopied = clipboard.copied && copiedId === c.id;
                         const metaParts: string[] = [];
@@ -234,18 +234,18 @@ export function CouponsSubSection({
                     {
                       key: 'kind',
                       header: 'Tipo',
-                      width: proportional(1.1, { minWidth: 150 }),
+                      width: proportional(0.95, { minWidth: 104 }),
                       renderCell: (c) => (
                         <StatusTag
                           tone={c.kind === 'gift_card' ? 'accent' : 'neutral'}
-                          label={c.kind === 'gift_card' ? 'Tarjeta de regalo' : 'Cupón'}
+                          label={c.kind === 'gift_card' ? 'Tarjeta regalo' : 'Cupón'}
                         />
                       ),
                     },
                     {
                       key: 'isActive',
                       header: 'Estado',
-                      width: proportional(0.8, { minWidth: 100 }),
+                      width: proportional(0.7, { minWidth: 80 }),
                       renderCell: (c) => {
                         const meta = classifyCouponStatus(c, nowMs);
                         return <StatusTag tone={meta.tone} showDot label={meta.label} />;
@@ -254,7 +254,7 @@ export function CouponsSubSection({
                     {
                       key: 'discountValue',
                       header: 'Beneficio / Saldo',
-                      width: proportional(1.2, { minWidth: 145 }),
+                      width: proportional(1.1, { minWidth: 112 }),
                       renderCell: (c) => {
                         if (c.kind === 'gift_card') {
                           const remaining = c.remainingBalanceCents ?? 0;
@@ -303,7 +303,7 @@ export function CouponsSubSection({
                     {
                       key: 'usedCount',
                       header: 'Uso',
-                      width: proportional(0.95, { minWidth: 118 }),
+                      width: proportional(0.7, { minWidth: 74 }),
                       renderCell: (c) => {
                         if (!c.maxUses) {
                           return (
@@ -339,13 +339,13 @@ export function CouponsSubSection({
                             key: 'id' as const,
                             header: 'Acciones',
                             align: 'end' as const,
-                            width: proportional(1.45, { minWidth: 195 }),
+                            width: proportional(0.95, { minWidth: 108 }),
                             renderCell: (c: Coupon) => {
                               const isBusy =
                                 togglingCouponId === c.id || deletingCouponId === c.id;
                               return (
                                 <HStack
-                                  gap={1.5}
+                                  gap={1}
                                   align="center"
                                   justify="end"
                                   className="ad-caja-row-actions"
@@ -364,23 +364,25 @@ export function CouponsSubSection({
                                       void onToggleCouponActive(c, nextVal)
                                     }
                                   />
-                                  <Button
+                                  <IconButton
                                     type="button"
-                                    label="Editar"
+                                    label={`Editar código ${c.code}`}
+                                    tooltip="Editar"
                                     variant="ghost"
                                     size="sm"
                                     className="ad-caja-row-btn"
-                                    icon={<Pencil size={13} aria-hidden="true" />}
+                                    icon={<Pencil size={14} aria-hidden="true" />}
                                     isDisabled={isBusy}
                                     onClick={() => handleOpenEdit(c)}
                                   />
-                                  <Button
+                                  <IconButton
                                     type="button"
-                                    label="Eliminar"
+                                    label={`Eliminar código ${c.code}`}
+                                    tooltip="Eliminar"
                                     variant="ghost"
                                     size="sm"
                                     className="ad-caja-delete-btn ad-caja-row-btn"
-                                    icon={<Trash2 size={13} aria-hidden="true" />}
+                                    icon={<Trash2 size={14} aria-hidden="true" />}
                                     isLoading={deletingCouponId === c.id}
                                     isDisabled={Boolean(deletingCouponId) || isBusy}
                                     onClick={() => onRequestDeleteCoupon(c)}

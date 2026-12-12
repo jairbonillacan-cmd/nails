@@ -11,7 +11,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Check, Plus, Sparkles } from 'lucide-react';
+import { Check, Plus, Shuffle } from 'lucide-react';
 import type { Coupon } from '@/lib/types';
 import { formSubmitError, type FormSubmitResult } from '@/lib/forms/form-submit';
 import { FilterPillBar, type FilterPillOption } from '@/components/ui';
@@ -24,7 +24,7 @@ import {
   validateCouponEditorInput,
   type CouponEditorInput,
   type CouponPayloadData,
-} from './cajaMetrics';
+} from './fidelizacionMetrics';
 
 type CouponKind = 'coupon' | 'gift_card';
 type CouponDiscountType = 'percent' | 'fixed_cents';
@@ -148,7 +148,7 @@ function CouponEditorForm({
           ? 'Los cambios aplican a reservas nuevas; el historial no cambia.'
           : 'Tu clienta escribe el código al agendar y se aplica solo.'
       }
-      width="min(48rem, 94vw)"
+      width="min(56rem, 94vw)"
       submitFooter={{
         formId: COUPON_EDITOR_FORM_ID,
         submitLabel: isEditing ? 'Guardar cambios' : isGiftCard ? 'Crear tarjeta' : 'Crear cupón',
@@ -172,119 +172,113 @@ function CouponEditorForm({
             controls.submit(() => onSaveCoupon(validation.data));
           }}
         >
-          <VStack gap={4}>
-            {!isEditing ? (
-              <FilterPillBar
-                ariaLabel="Tipo de código"
-                mode="segmented"
-                size="sm"
-                value={input.kind}
-                options={COUPON_KIND_OPTIONS}
-                onChange={handleKindChange}
-              />
-            ) : null}
-
-            <HStack gap={2} align="end">
-              <TextInput
-                label="Código"
-                description="Lo que tu clienta escribe al reservar."
-                placeholder={isGiftCard ? 'Ej. REGALO-ANA' : 'Ej. CUMPLE20'}
-                autoCapitalize="characters"
-                hasAutoCorrect={false}
-                hasSpellCheck={false}
-                value={input.code}
-                onChange={(next) => update({ code: next.toUpperCase() })}
-                containerClassName="rb-grow"
-                isRequired
-              />
-              <Button
-                type="button"
-                label="Generar"
-                variant="secondary"
-                icon={<Sparkles size={14} aria-hidden="true" />}
-                onClick={() =>
-                  update({ code: generateCouponCode(input.kind, Math.random, otherCodes) })
-                }
-              />
-            </HStack>
-
-            {isGiftCard ? (
-              <Grid columns={{ minWidth: 150, max: 2 }} gap={3}>
-                <NumberInput
-                  label={`Valor de la tarjeta (${currency})`}
-                  value={input.value}
-                  min={1}
-                  onChange={(next) => update({ value: next })}
-                />
-                {isEditing ? (
-                  <NumberInput
-                    label={`Saldo disponible (${currency})`}
-                    value={input.remainingBalanceMxn}
-                    min={0}
-                    max={Math.max(0, input.value)}
-                    onChange={(next) => update({ remainingBalanceMxn: next })}
-                  />
-                ) : (
-                  <TextInput
-                    label="Para quién es"
-                    placeholder="Ej. Regalo para Ana"
-                    value={input.recipientName}
-                    onChange={(next) => update({ recipientName: next })}
-                    isOptional
-                  />
-                )}
-              </Grid>
-            ) : (
-              <VStack gap={3}>
+          <VStack className="ad-popover-split">
+            <VStack gap={3} className="ad-dialog-col">
+              {!isEditing ? (
                 <FilterPillBar
-                  ariaLabel="Tipo de descuento"
+                  ariaLabel="Tipo de código"
                   mode="segmented"
                   size="sm"
-                  value={input.discountType}
-                  options={DISCOUNT_TYPE_OPTIONS}
-                  onChange={(next) => update({ discountType: next })}
+                  value={input.kind}
+                  options={COUPON_KIND_OPTIONS}
+                  onChange={handleKindChange}
                 />
-                <Grid columns={{ minWidth: 150, max: 2 }} gap={3}>
+              ) : null}
+
+              <HStack gap={2} align="end">
+                <TextInput
+                  label="Código"
+                  description="Lo que tu clienta escribe al reservar."
+                  placeholder={isGiftCard ? 'Ej. REGALO-ANA' : 'Ej. CUMPLE20'}
+                  autoCapitalize="characters"
+                  hasAutoCorrect={false}
+                  hasSpellCheck={false}
+                  value={input.code}
+                  onChange={(next) => update({ code: next.toUpperCase() })}
+                  containerClassName="rb-grow"
+                  isRequired
+                />
+                <Button
+                  type="button"
+                  label="Generar"
+                  variant="secondary"
+                  icon={<Shuffle size={14} aria-hidden="true" />}
+                  onClick={() =>
+                    update({ code: generateCouponCode(input.kind, Math.random, otherCodes) })
+                  }
+                />
+              </HStack>
+
+              {isGiftCard ? (
+                <Grid columns={{ minWidth: 140, max: 2 }} gap={3}>
                   <NumberInput
-                    label={isMoney ? `Descuento (${currency})` : 'Descuento (%)'}
+                    label={`Valor de la tarjeta (${currency})`}
                     value={input.value}
                     min={1}
-                    max={isMoney ? undefined : 100}
                     onChange={(next) => update({ value: next })}
                   />
-                  <NumberInput
-                    label={`Compra mínima (${currency})`}
-                    description="0 = sin mínimo"
-                    value={input.minSubtotalMxn}
-                    min={0}
-                    onChange={(next) => update({ minSubtotalMxn: next })}
-                  />
+                  {isEditing ? (
+                    <NumberInput
+                      label={`Saldo disponible (${currency})`}
+                      value={input.remainingBalanceMxn}
+                      min={0}
+                      max={Math.max(0, input.value)}
+                      onChange={(next) => update({ remainingBalanceMxn: next })}
+                    />
+                  ) : null}
                 </Grid>
-              </VStack>
-            )}
+              ) : (
+                <VStack gap={3}>
+                  <FilterPillBar
+                    ariaLabel="Tipo de descuento"
+                    mode="segmented"
+                    size="sm"
+                    value={input.discountType}
+                    options={DISCOUNT_TYPE_OPTIONS}
+                    onChange={(next) => update({ discountType: next })}
+                  />
+                  <Grid columns={{ minWidth: 140, max: 2 }} gap={3}>
+                    <NumberInput
+                      label={isMoney ? `Descuento (${currency})` : 'Descuento (%)'}
+                      value={input.value}
+                      min={1}
+                      max={isMoney ? undefined : 100}
+                      onChange={(next) => update({ value: next })}
+                    />
+                    <NumberInput
+                      label={`Compra mínima (${currency})`}
+                      description="0 = sin mínimo"
+                      value={input.minSubtotalMxn}
+                      min={0}
+                      onChange={(next) => update({ minSubtotalMxn: next })}
+                    />
+                  </Grid>
+                </VStack>
+              )}
 
-            <Grid columns={{ minWidth: 150, max: 2 }} gap={3}>
-              <NumberInput
-                label={isGiftCard ? 'Canjes máximos' : 'Límite de usos'}
-                description={isGiftCard ? '1 = un solo canje · 0 = hasta agotar saldo' : '0 = ilimitado'}
-                value={input.maxUses}
-                min={0}
-                max={100000}
-                isIntegerOnly
-                onChange={(next) => update({ maxUses: next })}
-              />
-              <DateInput
-                label="Vence"
-                description="Vacío = no vence"
-                value={toIsoDateValue(input.expiresDate)}
-                min={toIsoDateValue(todayKey)}
-                hasClear
-                isOptional
-                onChange={(next) => update({ expiresDate: next ?? '' })}
-              />
-            </Grid>
+              <Grid columns={{ minWidth: 140, max: 2 }} gap={3}>
+                <NumberInput
+                  label={isGiftCard ? 'Canjes máximos' : 'Límite de usos'}
+                  description={isGiftCard ? '1 = uno · 0 = hasta agotar' : '0 = ilimitado'}
+                  value={input.maxUses}
+                  min={0}
+                  max={100000}
+                  isIntegerOnly
+                  onChange={(next) => update({ maxUses: next })}
+                />
+                <DateInput
+                  label="Vence"
+                  description="Vacío = no vence"
+                  value={toIsoDateValue(input.expiresDate)}
+                  min={toIsoDateValue(todayKey)}
+                  hasClear
+                  isOptional
+                  onChange={(next) => update({ expiresDate: next ?? '' })}
+                />
+              </Grid>
+            </VStack>
 
-            {!isGiftCard || isEditing ? (
+            <VStack gap={3} className="ad-dialog-col">
               <TextInput
                 label="Para quién es"
                 placeholder={isGiftCard ? 'Ej. Regalo para Ana' : 'Ej. Clientas de Instagram'}
@@ -292,44 +286,46 @@ function CouponEditorForm({
                 onChange={(next) => update({ recipientName: next })}
                 isOptional
               />
-            ) : null}
 
-            {!isEditing && isGiftCard ? (
-              <VStack gap={2}>
-                <Switch
-                  label="Registrar venta en Caja"
-                  value={Boolean(input.recordPayment)}
-                  onChange={(next) => update({ recordPayment: next })}
-                />
-                {input.recordPayment ? (
-                  <FilterPillBar
-                    ariaLabel="Método de pago"
-                    mode="segmented"
+              {!isEditing && isGiftCard ? (
+                <VStack gap={2}>
+                  <Switch
+                    label="Registrar venta en Caja"
                     size="sm"
-                    value={input.paymentMethod ?? 'cash'}
-                    options={GIFT_CARD_PAYMENT_OPTIONS}
-                    onChange={(next) => update({ paymentMethod: next })}
+                    value={Boolean(input.recordPayment)}
+                    onChange={(next) => update({ recordPayment: next })}
                   />
-                ) : null}
-              </VStack>
-            ) : null}
+                  {input.recordPayment ? (
+                    <FilterPillBar
+                      ariaLabel="Método de pago"
+                      mode="segmented"
+                      size="sm"
+                      value={input.paymentMethod ?? 'cash'}
+                      options={GIFT_CARD_PAYMENT_OPTIONS}
+                      onChange={(next) => update({ paymentMethod: next })}
+                    />
+                  ) : null}
+                </VStack>
+              ) : null}
 
-            <Switch
-              label="Activo para nuevas reservas"
-              value={input.isActive}
-              onChange={(next) => update({ isActive: next })}
-            />
+              <Switch
+                label="Activo para nuevas reservas"
+                size="sm"
+                value={input.isActive}
+                onChange={(next) => update({ isActive: next })}
+              />
 
-            <VStack className="ad-subpanel ad-coupon-preview" gap={1} role="status" aria-live="polite">
-              <Text type="supporting" color="secondary">
-                Así funcionará
-              </Text>
-              <Text weight="semibold">{preview.headline}</Text>
-              {preview.details.map((line) => (
-                <Text key={line} type="supporting" color="secondary" hasTabularNumbers>
-                  • {line}
+              <VStack className="ad-subpanel ad-coupon-preview" gap={1} role="status" aria-live="polite">
+                <Text type="supporting" color="secondary">
+                  Así funcionará
                 </Text>
-              ))}
+                <Text weight="semibold">{preview.headline}</Text>
+                {preview.details.map((line) => (
+                  <Text key={line} type="supporting" color="secondary" hasTabularNumbers>
+                    • {line}
+                  </Text>
+                ))}
+              </VStack>
             </VStack>
           </VStack>
         </form>

@@ -28,15 +28,25 @@ export interface NewBookingAdvancedState {
   source: 'manual' | 'walk_in';
 }
 
-export function createInitialAdvancedState(internalNotes = ''): NewBookingAdvancedState {
+export function createInitialAdvancedState(
+  init?:
+    | string
+    | {
+        internalNotes?: string;
+        isRecurring?: boolean;
+        recurrenceIntervalWeeks?: 2 | 3 | 4;
+        recurrenceCount?: number;
+      },
+): NewBookingAdvancedState {
+  const opts = typeof init === 'string' ? { internalNotes: init } : (init ?? {});
   return {
-    isRecurring: false,
-    recurrenceIntervalWeeks: 3,
-    recurrenceCount: 3,
+    isRecurring: Boolean(opts.isRecurring),
+    recurrenceIntervalWeeks: opts.recurrenceIntervalWeeks ?? 3,
+    recurrenceCount: Math.max(2, Math.min(6, Math.round(opts.recurrenceCount ?? 3))),
     useCustomOverride: false,
     customDuration: 120,
     customPriceMxn: 350,
-    internalNotes,
+    internalNotes: opts.internalNotes ?? '',
     notifyWhatsapp: true,
     notifyEmail: true,
     source: 'manual',
@@ -50,6 +60,7 @@ interface NewBookingAdvancedSectionProps {
   catalogDurationMinutes: number;
   catalogPriceCents: number;
   activeDurationMinutes: number;
+  defaultIsOpen?: boolean;
   state: NewBookingAdvancedState;
   onPatch: (patch: Partial<NewBookingAdvancedState>) => void;
   onToggleCustomOverride: (checked: boolean) => void;
@@ -62,6 +73,7 @@ export function NewBookingAdvancedSection({
   catalogDurationMinutes,
   catalogPriceCents,
   activeDurationMinutes,
+  defaultIsOpen = false,
   state,
   onPatch,
   onToggleCustomOverride,
@@ -80,7 +92,7 @@ export function NewBookingAdvancedSection({
 
   return (
     <DisclosureCard
-      defaultIsOpen={false}
+      defaultIsOpen={defaultIsOpen}
       trigger={
         <HStack gap={2} align="center" wrap="wrap">
           <Text weight="semibold" size="sm">

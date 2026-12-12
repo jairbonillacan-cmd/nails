@@ -2,20 +2,31 @@
 
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
+import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { RefreshCw } from 'lucide-react';
 import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
 import type { StatusTagTone } from '@/components/ui/StatusTag';
+import { whatsappHref } from '@/lib/admin-links';
 import type { WebVitalRating, WebVitalsSummary } from '@/lib/analytics/web-vitals';
 
 export interface SiteSpeedResponse extends WebVitalsSummary {
   isAvailable: boolean;
 }
 
+interface DeliveryHealthSummary {
+  sentCount: number;
+  failedCount: number;
+  pendingCount: number;
+  whatsappQuotaUsed: number;
+  whatsappQuotaLimit: number;
+}
+
 interface SiteSpeedCardProps {
   summary: SiteSpeedResponse | null;
+  deliveryHealth?: DeliveryHealthSummary | null;
   isLoading: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -35,12 +46,19 @@ const RATING_LABEL: Record<WebVitalRating, string> = {
 
 export function SiteSpeedCard({
   summary,
+  deliveryHealth = null,
   isLoading,
   errorMessage = null,
   onRetry,
 }: SiteSpeedCardProps) {
   const lcp = summary?.metrics.find((metric) => metric.metric === 'LCP') ?? null;
   const hasSamples = Boolean(summary && summary.totalSamples > 0);
+  const totalAttempted =
+    (deliveryHealth?.sentCount ?? 0) + (deliveryHealth?.failedCount ?? 0);
+  const deliverySuccessRate =
+    totalAttempted > 0
+      ? Math.round(((deliveryHealth?.sentCount ?? 0) / totalAttempted) * 100)
+      : null;
 
   return (
     <SurfaceCard
@@ -142,6 +160,41 @@ export function SiteSpeedCard({
           ) : null}
         </VStack>
       )}
+      {deliveryHealth ? (
+        <VStack gap={2} paddingInline={5} paddingBlockEnd={4}>
+          <Divider />
+          <HStack justify="between" align="center" gap={2} wrap="wrap">
+            <VStack gap={0.5}>
+              <Text weight="semibold" size="sm">
+                Salud de avisos (WhatsApp y correo)
+              </Text>
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                {deliverySuccessRate !== null
+                  ? `${deliverySuccessRate}% entregados (${deliveryHealth.sentCount} de ${totalAttempted})`
+                  : `${deliveryHealth.pendingCount} programados`}{' '}
+                · Cuota WhatsApp {deliveryHealth.whatsappQuotaUsed}/{deliveryHealth.whatsappQuotaLimit}
+              </Text>
+            </VStack>
+            <HStack gap={2} align="center">
+              <StatusTag
+                tone={deliveryHealth.failedCount > 0 ? 'warning' : 'success'}
+                label={
+                  deliveryHealth.failedCount > 0
+                    ? `${deliveryHealth.failedCount} sin enviar`
+                    : 'Sin fallos'
+                }
+                hasTabularNumbers
+              />
+              <Button
+                label="Ver avisos"
+                variant="ghost"
+                size="sm"
+                href={whatsappHref({ tab: 'recordatorios' })}
+              />
+            </HStack>
+          </HStack>
+        </VStack>
+      ) : null}
     </SurfaceCard>
   );
 }

@@ -9,14 +9,9 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Banner } from '@astryxdesign/core/Banner';
-import {
-  Check,
-  Images,
-  LayoutTemplate,
-  Palette,
-  RotateCcw,
-  Save,
-} from 'lucide-react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { TabList, Tab } from '@astryxdesign/core/TabList';
+import { Check, RotateCcw, Save } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { roleCanAccess } from '@/lib/rbac';
 import {
@@ -25,14 +20,13 @@ import {
 } from '@/lib/availability/weekly-hours';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
-  FilterPillBar,
   PageHeader,
   PageSkeleton,
   SkeletonBlock,
   StatusTag,
 } from '@/components/ui';
 import { BrandIdentitySection } from '@/components/admin/marca/BrandIdentitySection';
-import { BrandGallerySection } from '@/components/admin/marca/BrandGallerySection';
+import { BrandLivePreviewCard } from '@/components/admin/marca/BrandLivePreviewCard';
 import { LandingContentEditorSection } from '@/components/admin/marca/LandingContentEditorSection';
 import {
   areSettingsEqual,
@@ -44,7 +38,6 @@ import { useSalonAppearance } from '@/components/SalonThemeProvider';
 import {
   ajustesHref,
   fidelizacionHref,
-  integracionesHref,
   marcaHref,
   parseMarcaParams,
   type MarcaLinkParams,
@@ -58,6 +51,7 @@ import {
 } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
+import { useIsNarrowScreen } from '@/lib/hooks/useIsNarrowScreen';
 import {
   useResetOnUnmount,
   useUnsavedChangesGuard,
@@ -87,19 +81,16 @@ const BookingAppearanceSection = dynamic(
   },
 );
 
-const EmbedGeneratorCard = dynamic(
+const EmbedCodeDialog = dynamic(
   () =>
-    import('@/components/admin/config/EmbedGeneratorCard').then(
-      (mod) => mod.EmbedGeneratorCard,
+    import('@/components/admin/marca/EmbedGeneratorCard').then(
+      (mod) => mod.EmbedCodeDialog,
     ),
-  {
-    ssr: false,
-    loading: () => <SkeletonBlock width="100%" height="12rem" radius={3} />,
-  },
+  { ssr: false },
 );
 
 const QrShareCard = dynamic(
-  () => import('@/components/admin/QrShareCard').then((mod) => mod.QrShareCard),
+  () => import('@/components/admin/marca/QrShareCard').then((mod) => mod.QrShareCard),
   {
     ssr: false,
     loading: () => <SkeletonBlock width="100%" height="16rem" radius={3} />,
@@ -167,6 +158,7 @@ export default function AdminBrandPage() {
   const legacyRedirectHref = resolveLegacyMarcaRedirect(parsedParams);
   const { data, loading, refresh } = useAdminData();
   const { mode, setSettingsOverride } = useSalonAppearance();
+  const prefersSystemDark = useIsNarrowScreen('(prefers-color-scheme: dark)');
   const derivedVisitHours = useMemo(() => {
     if (!data) return null;
     const hours = salonWeeklyHours(
@@ -196,6 +188,7 @@ export default function AdminBrandPage() {
   const [draftOverride, setDraftOverride] = useState<SalonSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [embedOpen, setEmbedOpen] = useState(false);
   const saveNotice = useEphemeralMessage(3500);
 
   const canAccessBrand = Boolean(data && roleCanAccess(data.session.user.role, 'brand'));
@@ -240,14 +233,16 @@ export default function AdminBrandPage() {
   const baseLoyalty = data.loyaltyProgram ?? DEFAULT_LOYALTY_PROGRAM;
   const draft = draftOverride ?? baseSettings;
   const depositAmountCents = draft.depositAmountCents ?? 0;
-  const depositBeneficiary = draft.depositBeneficiary ?? draft.depositAccountHolder;
   const activeServiceMode: ActiveServiceMode = draft.serviceMode ?? 'studio';
   const soundAlertsEnabled = draft.soundAlertsEnabled ?? true;
   const hasOwnerPin = Boolean(baseSettings.hasOwnerPin);
   const activeServices = data.services.filter((s) => s.isActive);
   const galleryItems = brandDomainQuery.data?.gallery ?? data.gallery;
   const isDepositEnabled = draft.paymentMode !== 'none';
-  const brandLogo = mode === 'dark' ? LANDING_ASSETS.logoWhite : LANDING_ASSETS.logoBlack;
+  const brandLogo =
+    mode === 'dark' || (mode === 'system' && prefersSystemDark)
+      ? LANDING_ASSETS.logoWhite
+      : LANDING_ASSETS.logoBlack;
 
   const colorReadability = checkThemeAccentContrast({
     accentLight: draft.brandAccentLight,
@@ -323,12 +318,6 @@ export default function AdminBrandPage() {
               </Text>
             ) : undefined
           }
-          actions={
-            <>
-              <Button label="Ajustes" variant="ghost" size="sm" href={ajustesHref()} />
-              <Button label="Conexiones" variant="ghost" size="sm" href={integracionesHref()} />
-            </>
-          }
         />
 
         {brandDomainQuery.error ? (
@@ -350,30 +339,27 @@ export default function AdminBrandPage() {
           />
         ) : null}
 
-        <FilterPillBar<BrandEditorTab>
-          ariaLabel="Secciones del editor de Mi página"
-          className="ad-scroll-row"
+        <TabList
           value={activeTab}
-          onChange={handleChangeTab}
-          options={[
-            {
-              value: 'portada',
-              label: 'Portada e identidad',
-              icon: <LayoutTemplate size={14} aria-hidden="true" />,
-            },
-            {
-              value: 'galeria',
-              label: 'Galería y preguntas',
-              count: galleryItems.length,
-              icon: <Images size={14} aria-hidden="true" />,
-            },
-            {
-              value: 'estilo',
-              label: 'Colores, estilo y web',
-              icon: <Palette size={14} aria-hidden="true" />,
-            },
-          ]}
-        />
+          onChange={(next) => {
+            if (next === 'portada' || next === 'galeria' || next === 'estilo') {
+              handleChangeTab(next);
+            }
+          }}
+          hasDivider
+        >
+          <Tab value="portada" label="Portada e identidad" />
+          <Tab
+            value="galeria"
+            label="Galería y preguntas"
+            endContent={
+              galleryItems.length > 0 ? (
+                <Badge variant="neutral" label={String(galleryItems.length)} />
+              ) : undefined
+            }
+          />
+          <Tab value="estilo" label="Colores y estilo" />
+        </TabList>
 
         {errorMsg ? (
           <Banner
@@ -430,21 +416,12 @@ export default function AdminBrandPage() {
                       ) : null}
 
                       {activeTab === 'estilo' ? (
-                        <>
-                          <BookingAppearanceSection
-                            draft={draft}
-                            soundAlertsEnabled={soundAlertsEnabled}
-                            colorReadability={colorReadability}
-                            onUpdateDraft={updateDraft}
-                          />
-                          <EmbedGeneratorCard
-                            appUrl={data.integration.appUrl}
-                            salonName={draft.name}
-                            accentColor={draft.brandAccentLight}
-                            services={data.services}
-                            staff={data.staff}
-                          />
-                        </>
+                        <BookingAppearanceSection
+                          draft={draft}
+                          soundAlertsEnabled={soundAlertsEnabled}
+                          colorReadability={colorReadability}
+                          onUpdateDraft={updateDraft}
+                        />
                       ) : null}
                     </VStack>
                   </form>
@@ -452,18 +429,33 @@ export default function AdminBrandPage() {
               </VStack>
 
               <VStack gap={4} className="ad-live-sticky">
-                <BrandGallerySection
+                <BrandLivePreviewCard
                   draft={draft}
                   derivedHours={derivedVisitHours}
                   activeServiceMode={activeServiceMode}
                   isDepositEnabled={isDepositEnabled}
                   depositAmountCents={depositAmountCents}
-                  depositBeneficiary={depositBeneficiary}
                 />
-                <QrShareCard appUrl={data.integration.appUrl} salonName={draft.name} />
+                <QrShareCard
+                  appUrl={data.integration.appUrl}
+                  salonName={draft.name}
+                  onOpenEmbed={() => setEmbedOpen(true)}
+                />
               </VStack>
             </VStack>
           </VStack>
+
+        {embedOpen ? (
+          <EmbedCodeDialog
+            isOpen={embedOpen}
+            onOpenChange={setEmbedOpen}
+            appUrl={data.integration.appUrl}
+            salonName={draft.name}
+            accentColor={draft.brandAccentLight}
+            services={data.services}
+            staff={data.staff}
+          />
+        ) : null}
 
         {isBrandDirty ? (
           <HStack
@@ -478,7 +470,7 @@ export default function AdminBrandPage() {
             <HStack gap={2} align="center" wrap="wrap">
               <StatusTag label="Sin guardar" tone="warning" />
               <Text size="sm" weight="medium">
-                Tienes cambios pendientes en Mi página.
+                Cambios pendientes en Mi página
               </Text>
             </HStack>
             <HStack gap={2} align="center" wrap="wrap">

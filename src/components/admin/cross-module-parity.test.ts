@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildAdminOverviewPayload } from '@/lib/admin/overview-loader';
 import { buildExecutiveReport } from '@/lib/analytics/reports';
+import { normalizeTouchUpDays } from '@/lib/booking/recurrence';
+import { countPendingAdminAlerts } from '@/lib/metrics/action-queue';
 import {
   selectPendingDeposits,
   selectReceivablesSummary,
@@ -8,6 +10,7 @@ import {
 } from '@/lib/metrics/receivables';
 import type { MetricPeriod } from '@/lib/metrics/periods';
 import { computeClientLoyaltySummary } from '@/lib/loyalty/stamps';
+import { roleCanAccess } from '@/lib/rbac';
 import type { AdminUser, LoyaltyProgram } from '@/lib/types';
 import {
   computeCajaPeriodSummary,
@@ -201,5 +204,100 @@ describe('cross-module numeric parity on the demo salon', () => {
       'client-new',
     );
     expect(oneStamp.isNearReward).toBe(true);
+  });
+
+  it('keeps Bell alert count, Resumen totalPendingCount and role scoping aligned across owner, admin and specialist', async () => {
+    const ownerFull = await loadOwnerOverview();
+    const firstStaff = ownerFull.staff[0];
+    if (!firstStaff) throw new Error('Expected at least one seeded staff member');
+
+    const roles: AdminUser[] = [
+      OWNER,
+      {
+        id: 'parity-admin',
+        email: 'parity-admin@example.test',
+        fullName: 'Recepción',
+        role: 'admin',
+        staffMemberId: null,
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'parity-specialist',
+        email: 'parity-spec@example.test',
+        fullName: firstStaff.name,
+        role: 'specialist',
+        staffMemberId: firstStaff.id,
+        isActive: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    for (const user of roles) {
+      const overview = await buildAdminOverviewPayload({ user, isDemo: true }, { scope: 'lite' });
+      const metrics = buildDashboardMetrics(overview, 'today');
+      const role = overview.session.user.role;
+      const bellCount = countPendingAdminAlerts({
+        pendingDepositsCount: overview.pendingDeposits.length,
+        uncollectedCount: overview.uncollectedBookings.length,
+        waitingCount: overview.waitlist.filter((w) => w.status === 'waiting').length,
+        lowStockCount: overview.inventory.filter(
+          (item) => item.isActive && item.stockQuantity <= item.minStockAlert,
+        ).length,
+        whatsappInboxSummary: overview.whatsappInboxSummary,
+        whatsappUsage: overview.whatsappUsage,
+        canAccessInventory: roleCanAccess(role, 'inventory'),
+        canAccessWhatsApp: roleCanAccess(role, 'whatsapp'),
+        canAccessIntegrations: roleCanAccess(role, 'integrations'),
+      });
+      expect(metrics.totalAttentionCount).toBe(bellCount);
+      if (role === 'specialist') {
+        expect(bellCount).toBe(
+          overview.pendingDeposits.length + overview.uncollectedBookings.length,
+        );
+      }
+    }
+  });
+
+  it('preserves notificationDeliverySummary on lite overview and aligns retention threshold to touchUpDays', async () => {
+    const full = await buildAdminOverviewPayload({ user: OWNER, isDemo: true }, { scope: 'full' });
+    const lite = await buildAdminOverviewPayload({ user: OWNER, isDemo: true }, { scope: 'lite' });
+
+    expect(lite.notifications).toEqual([]);
+    expect(lite.notificationDeliverySummary).toBeDefined();
+    expect(lite.notificationDeliverySummary).toEqual(full.notificationDeliverySummary);
+    expect(lite.notificationDeliverySummary?.sentCount ?? -1).toBeGreaterThanOrEqual(0);
+
+    const expectedTouchUpDays = normalizeTouchUpDays(full.settings.landingContent?.touchUpDays);
+    for (const inactive of lite.retention.inactiveClients) {
+      expect(inactive.daysSinceLastVisit).toBeGreaterThanOrEqual(expectedTouchUpDays);
+    }
+  });
+
+  it('clamps negative manual cash entries to zero in dashboard dailySeries bars', async () => {
+    const overview = await loadOwnerOverview();
+    const withNegativeEntry = {
+      ...overview,
+      cashEntries: [
+        {
+          id: 'neg-entry-1',
+          bookingId: null,
+          staffId: null,
+          entryType: 'service_income' as const,
+          paymentMethod: 'cash' as const,
+          amountCents: -50_000,
+          tipCents: 0,
+          commissionCents: 0,
+          description: 'Ajuste negativo de prueba',
+          recordedBy: 'Dueña',
+          occurredAt: overview.serverNowIso,
+          createdAt: overview.serverNowIso,
+        },
+      ],
+    };
+    const metrics = buildDashboardMetrics(withNegativeEntry, '7d');
+    for (const day of metrics.dailySeries) {
+      expect(day.revenueCents).toBeGreaterThanOrEqual(0);
+    }
   });
 });

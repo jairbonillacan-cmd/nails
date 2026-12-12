@@ -8,13 +8,18 @@ import type {
 import {
   formatCajaDepositsBreakdown,
   resolveInitialCajaRoute,
+  resolveLegacyCajaFidelizacionHref,
   type SplitDetailRow,
 } from './cajaTypes';
+import {
+  classifyCouponStatus,
+  formatExpiryDateInput,
+  validateCouponEditorInput,
+} from '../fidelizacion/fidelizacionMetrics';
 import {
   filterUncollectedBookings,
   buildCommissionPayoutDraft,
   cajaPeriodLabel,
-  classifyCouponStatus,
   computeCajaPeriodSummary,
   computeCashReconciliation,
   computeCommissionsByStaff,
@@ -23,10 +28,8 @@ import {
   filterCashEntries,
   filterSplitDetails,
   formatCashCloseWhatsAppSummary,
-  formatExpiryDateInput,
   isCashEntryEditable,
   isIsoInCajaPeriod,
-  validateCouponEditorInput,
 } from './cajaMetrics';
 
 const TZ = 'America/Mexico_City';
@@ -809,56 +812,38 @@ describe('cajaMetrics coupon status, editor validation & cash reconciliation', (
     expect(text).toContain('Anticipos por confirmar: 2');
   });
 
-  it('resolves Caja route tabs including ?tab=promos and sub-tab aliases', () => {
-    expect(resolveInitialCajaRoute('promos')).toEqual({
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: 'coupons',
-    });
-    expect(resolveInitialCajaRoute('promos', 'packages')).toEqual({
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: 'packages',
-    });
-    expect(resolveInitialCajaRoute('promos', 'paquetes')).toEqual({
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: 'packages',
-    });
-    expect(resolveInitialCajaRoute('paquetes')).toEqual({
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: 'packages',
-    });
-    expect(resolveInitialCajaRoute('cupones')).toEqual({
-      tab: 'promos',
-      highlightUncollected: false,
-      promosView: 'coupons',
-    });
+  it('resolves Caja route tabs and legacy Fidelización redirect aliases', () => {
+    expect(resolveLegacyCajaFidelizacionHref({ tab: 'promos' })).toBe(
+      '/admin/fidelizacion?tab=cupones',
+    );
+    expect(resolveLegacyCajaFidelizacionHref({ tab: 'promos', sub: 'packages' })).toBe(
+      '/admin/fidelizacion?tab=paquetes',
+    );
+    expect(resolveLegacyCajaFidelizacionHref({ tab: 'paquetes' })).toBe(
+      '/admin/fidelizacion?tab=paquetes',
+    );
+    expect(resolveLegacyCajaFidelizacionHref({ tab: 'cupones' })).toBe(
+      '/admin/fidelizacion?tab=cupones',
+    );
     expect(resolveInitialCajaRoute('anticipos')).toEqual({
       tab: 'deposits',
       highlightUncollected: false,
-      promosView: 'coupons',
     });
     expect(resolveInitialCajaRoute('deposits')).toEqual({
       tab: 'deposits',
       highlightUncollected: false,
-      promosView: 'coupons',
     });
     expect(resolveInitialCajaRoute('sin-cobrar')).toEqual({
       tab: 'summary',
       highlightUncollected: true,
-      promosView: 'coupons',
     });
     expect(resolveInitialCajaRoute('comisiones')).toEqual({
       tab: 'commissions',
       highlightUncollected: false,
-      promosView: 'coupons',
     });
     expect(resolveInitialCajaRoute(null)).toEqual({
       tab: 'summary',
       highlightUncollected: false,
-      promosView: 'coupons',
     });
 
     expect(formatCajaDepositsBreakdown(1, 6)).toBe('1 por revisar · 6 sin comprobante');

@@ -62,7 +62,11 @@ export function SpecialistOccupancyCard({
           ? 'Tu ocupación y clientas que regresan'
           : 'Ocupación del equipo'
       }
-      subtitle="Qué tan llena estuvo la agenda, cuánto se cobró y cuántas clientas regresan."
+      subtitle={
+        isSpecialistScope
+          ? 'Qué tan llena estuvo tu agenda, cuánto cobraste y cuántas clientas regresan'
+          : 'Qué tan llena estuvo la agenda, cuánto se cobró y cuántas clientas regresan'
+      }
       badge={
         focusedRow ? (
           <StatusTag tone="accent" label={`Filtrado: ${focusedRow.staffName}`} />
@@ -85,8 +89,12 @@ export function SpecialistOccupancyCard({
           <EmptyStateCard
             framed={false}
             isCompact
-            title="Sin profesionales con actividad"
-            description="Configura turnos en Horarios para ver la ocupación de tu equipo."
+            title={isSpecialistScope ? 'Sin actividad en este periodo' : 'Sin profesionales con actividad'}
+            description={
+              isSpecialistScope
+                ? 'Configura tus turnos en Horarios para ver tu ocupación'
+                : 'Configura turnos en Horarios para ver la ocupación de tu equipo'
+            }
             actions={
               <Button label="Configurar horarios" variant="secondary" size="sm" href={horariosHref()} />
             }

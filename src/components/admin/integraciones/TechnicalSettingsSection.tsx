@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { ArrowRight, BarChart3, Bell, Save, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, BarChart3, Bell, Save } from 'lucide-react';
 import {
   ActionRow,
   CopyableField,
@@ -16,9 +16,8 @@ import {
   StatusTag,
   SurfaceCard,
   type StatusTagTone,
-  DisclosureCard,
 } from '@/components/ui';
-import { whatsappHref } from '@/lib/admin-links';
+import { ajustesHref, whatsappHref } from '@/lib/admin-links';
 import type {
   NotificationChannel,
   NotificationWorkflow,
@@ -37,7 +36,6 @@ interface TechnicalSettingsSectionProps {
   twilioSmsConfigured: boolean;
   timezone: string;
   googleCalendarTechUrl: string;
-  mercadoPagoTechUrl: string;
   workflows: NotificationWorkflow[];
   notifications: ScheduledNotification[];
   savingSettings: boolean;
@@ -70,7 +68,6 @@ export function TechnicalSettingsSection({
   twilioSmsConfigured,
   timezone,
   googleCalendarTechUrl,
-  mercadoPagoTechUrl,
   workflows,
   notifications,
   savingSettings,
@@ -267,46 +264,34 @@ export function TechnicalSettingsSection({
         <SurfaceCard
           id="technical-links-heading"
           title="Para soporte técnico"
-          subtitle="Solo necesitas estos enlaces si soporte te los pide para conectar Google Calendar o Mercado Pago."
+          subtitle="Enlace de webhook para conectar Google Calendar"
           actions={
-            <Button
-              label="Conexión de WhatsApp"
-              variant="ghost"
-              size="sm"
-              icon={<ArrowRight size={14} aria-hidden="true" />}
-              href={whatsappHref({ tab: 'conexion' })}
-            />
+            <HStack gap={2} wrap="wrap">
+              <Button
+                label="Cobro y Mercado Pago"
+                variant="ghost"
+                size="sm"
+                icon={<ArrowRight size={14} aria-hidden="true" />}
+                href={ajustesHref({ tab: 'cobro' })}
+              />
+              <Button
+                label="Conexión de WhatsApp"
+                variant="ghost"
+                size="sm"
+                icon={<ArrowRight size={14} aria-hidden="true" />}
+                href={whatsappHref({ tab: 'conexion' })}
+              />
+            </HStack>
           }
         >
-          <VStack gap={3} className="ad-card-body" paddingBlockStart={4}>
-            <DisclosureCard
-              defaultIsOpen={false}
-              trigger={
-                <HStack gap={2} align="center">
-                  <SlidersHorizontal size={14} aria-hidden="true" />
-                  <Text weight="semibold" size="sm">
-                    Configuración avanzada (solo soporte técnico)
-                  </Text>
-                </HStack>
-              }
-            >
-              <VStack gap={3} paddingBlockStart={3}>
-                <CopyableField
-                  label="Enlace de conexión para Google Calendar"
-                  value={googleCalendarTechUrl}
-                  feedbackMessage="Enlace de Google Calendar copiado."
-                  layout="stacked"
-                  monospace
-                />
-                <CopyableField
-                  label="Enlace de conexión para Mercado Pago"
-                  value={mercadoPagoTechUrl}
-                  feedbackMessage="Enlace de Mercado Pago copiado."
-                  layout="stacked"
-                  monospace
-                />
-              </VStack>
-            </DisclosureCard>
+          <VStack gap={3} className="ad-card-body" paddingBlockStart={3}>
+            <CopyableField
+              label="Webhook de Google Calendar"
+              value={googleCalendarTechUrl}
+              feedbackMessage="Enlace de Google Calendar copiado"
+              layout="stacked"
+              monospace
+            />
           </VStack>
         </SurfaceCard>
       </VStack>

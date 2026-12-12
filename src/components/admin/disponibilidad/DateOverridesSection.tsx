@@ -28,11 +28,14 @@ const overrideDateFormatter = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 });
 
-const HOLIDAY_YEAR_OPTIONS = [
-  { value: '2026', label: '2026' },
-  { value: '2027', label: '2027' },
-  { value: '2028', label: '2028' },
-];
+function buildHolidayYearOptions(serverTodayKey: string): { value: string; label: string }[] {
+  const parsedYear = Number.parseInt(serverTodayKey.slice(0, 4), 10);
+  const baseYear = Number.isFinite(parsedYear) && parsedYear >= 2024 ? parsedYear : 2026;
+  return [baseYear, baseYear + 1, baseYear + 2].map((year) => ({
+    value: String(year),
+    label: String(year),
+  }));
+}
 
 interface DateOverridesSectionProps {
   staffId: string;
@@ -57,7 +60,10 @@ export function DateOverridesSection({
   onSavedNotice,
   onMessage,
 }: DateOverridesSectionProps) {
-  const [holidayYear, setHolidayYear] = useState('2026');
+  const holidayYearOptions = buildHolidayYearOptions(serverTodayKey);
+  const [holidayYear, setHolidayYear] = useState(
+    () => holidayYearOptions[0]?.value ?? '2026',
+  );
   const [preloadingHolidays, setPreloadingHolidays] = useState(false);
   const [busyOverrideId, setBusyOverrideId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DateOverride | null>(null);
@@ -206,7 +212,7 @@ export function DateOverridesSection({
               value={holidayYear}
               isDisabled={preloadingHolidays}
               onChange={(v) => v && setHolidayYear(v)}
-              options={HOLIDAY_YEAR_OPTIONS}
+              options={holidayYearOptions}
             />
             <Button
               type="button"

@@ -16,6 +16,7 @@ import type {
   PaymentSplit,
   StaffMember,
 } from '@/lib/types';
+import type { BlockTimePrefill } from '@/components/admin/disponibilidad/BlockTimeForm';
 import type { NewBookingPrefill } from './NewBookingDialog';
 import type { CitasFeedbackState } from './useCitasBookingActions';
 
@@ -33,7 +34,7 @@ const BookingQuickPopover = dynamic(
 );
 
 const OwnerPinDialog = dynamic(
-  () => import('@/components/admin/config/OwnerPinDialog').then((mod) => mod.OwnerPinDialog),
+  () => import('@/components/admin/ajustes/OwnerPinDialog').then((mod) => mod.OwnerPinDialog),
   { ssr: false },
 );
 
@@ -59,6 +60,14 @@ const WaitlistPanel = dynamic(
 
 const AdminRescheduleDialog = dynamic(
   () => import('./AdminRescheduleDialog').then((mod) => mod.AdminRescheduleDialog),
+  { ssr: false },
+);
+
+const VisualTroubleshooterDialog = dynamic(
+  () =>
+    import('@/components/admin/disponibilidad/VisualTroubleshooterDialog').then(
+      (mod) => mod.VisualTroubleshooterDialog,
+    ),
   { ssr: false },
 );
 
@@ -90,6 +99,9 @@ interface CitasDialogState {
   rescheduleBooking: BookingWithRelations | null;
   blockOpen: boolean;
   blockSessionKey: number;
+  blockPrefill?: BlockTimePrefill | null;
+  diagnosticOpen: boolean;
+  diagnosticServiceId?: string | null;
   waitlistOpen: boolean;
   pendingCancelBooking: BookingWithRelations | null;
   busyAction: { bookingId: string; status: BookingStatus } | null;
@@ -116,11 +128,15 @@ interface CitasDialogHandlers {
     summaryLabel: string;
   }) => Promise<FormSubmitResult>;
   onBlockOpenChange: (open: boolean) => void;
+  onDiagnosticOpenChange: (open: boolean) => void;
   onWaitlistOpenChange: (open: boolean) => void;
   onDismissCancelPin: () => void;
   onOpenManualModal: (staffId?: string, prefill?: NewBookingPrefill | null) => void;
   onOpenCheckout: (booking: BookingWithRelations) => void;
-  onScheduleRetouch: (booking: BookingWithRelations) => void;
+  onScheduleRetouch: (
+    booking: BookingWithRelations,
+    options?: { recurring?: boolean },
+  ) => void;
   onUpdateStatus: (bookingId: string, status: BookingStatus, pin?: string) => Promise<boolean>;
   onCheckIn: (bookingId: string) => Promise<boolean>;
   onRejectDeposit: (bookingId: string, bookingCode: string, reason?: string) => Promise<boolean>;
@@ -318,15 +334,17 @@ export function CitasDialogsHost({
           allStaff={data.staff}
           lockedStaffId={lockedStaffId}
           todayKey={todayKey}
-          prefill={{
-            mode: 'closed',
-            staffId:
-              lockedStaffId ??
-              (selectedStaffFilter !== 'all'
-                ? selectedStaffFilter
-                : (visibleStaff[0]?.id ?? '')),
-            dateKey: activeVisualDate || todayKey,
-          }}
+          prefill={
+            state.blockPrefill ?? {
+              mode: 'closed',
+              staffId:
+                lockedStaffId ??
+                (selectedStaffFilter !== 'all'
+                  ? selectedStaffFilter
+                  : (visibleStaff[0]?.id ?? '')),
+              dateKey: activeVisualDate || todayKey,
+            }
+          }
           onSaved={async (notice) => {
             invalidateAdminDomain('availability');
             await handlers.onRefresh();
@@ -364,6 +382,7 @@ export function CitasDialogsHost({
                     services={data.services}
                     salonName={data.settings.name}
                     onStatusUpdated={async (message) => {
+                      invalidateAdminDomain('bookings');
                       await handlers.onRefresh();
                       handlers.onShowNotice(message);
                     }}
@@ -383,6 +402,26 @@ export function CitasDialogsHost({
             }
           />
         </Drawer>
+      ) : null}
+
+      {state.diagnosticOpen ? (
+        <VisualTroubleshooterDialog
+          isOpen={state.diagnosticOpen}
+          onOpenChange={handlers.onDiagnosticOpenChange}
+          staffId={
+            lockedStaffId ??
+            (selectedStaffFilter !== 'all'
+              ? selectedStaffFilter
+              : (visibleStaff[0]?.id ?? data.staff[0]?.id ?? ''))
+          }
+          staffMembers={lockedStaffId ? visibleStaff : data.staff}
+          services={data.services}
+          todayKey={todayKey}
+          initialDate={activeVisualDate || todayKey}
+          initialServiceId={state.diagnosticServiceId ?? null}
+          timezone={tz}
+          canEditSchedules={roleCanAccess(data.session.user.role, 'availability')}
+        />
       ) : null}
 
       {state.pendingCancelBooking && !state.popoverBooking ? (

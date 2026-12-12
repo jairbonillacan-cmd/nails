@@ -193,8 +193,13 @@
   transition: background-color 150ms var(--ad-ease);
 }
 
+.ad-cal-hour-slot-inert {
+  cursor: default;
+  pointer-events: none;
+}
+
 @media (hover: hover) {
-  .ad-cal-hour-slot:hover {
+  .ad-cal-hour-slot:not(.ad-cal-hour-slot-inert):hover {
     background: var(--ad-surface-alt);
   }
 }
@@ -605,7 +610,6 @@
 }
 
 @media (min-width: 47.501rem) {
-  .ad-agenda-default-mobile,
   .ad-agenda-mobile-only,
   .ad-agenda-search-toggle {
     display: none !important;
@@ -613,7 +617,6 @@
 }
 
 @media (max-width: 47.5rem) {
-  .ad-agenda-default-desktop,
   .ad-agenda-search-desktop {
     display: none !important;
   }

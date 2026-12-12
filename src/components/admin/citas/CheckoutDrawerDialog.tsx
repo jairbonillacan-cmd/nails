@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -59,7 +59,10 @@ interface CheckoutDrawerDialogProps {
   touchUpDays?: number;
   onClose: () => void;
   onCompleted: () => Promise<void>;
-  onScheduleRetouch: (booking: BookingWithRelations) => void;
+  onScheduleRetouch: (
+    booking: BookingWithRelations,
+    options?: { recurring?: boolean },
+  ) => void;
 }
 
 export function CheckoutDrawerDialog({
@@ -109,6 +112,7 @@ export function CheckoutDrawerDialog({
   const [redeemLoyaltyReward, setRedeemLoyaltyReward] = useState(false);
   const [redeemPackageId, setRedeemPackageId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [refreshWarning, setRefreshWarning] = useState<string | null>(null);
   const [completedState, setCompletedState] = useState<CompletedCheckoutState | null>(null);
@@ -227,7 +231,8 @@ export function CheckoutDrawerDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitLockRef.current || submitting) return;
+    submitLockRef.current = true;
     setSubmitting(true);
     setErrorText(null);
     setRefreshWarning(null);
@@ -258,6 +263,7 @@ export function CheckoutDrawerDialog({
     } catch {
       setErrorText('No se pudo registrar el cobro. Intenta de nuevo.');
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -309,6 +315,16 @@ export function CheckoutDrawerDialog({
                   }
                   stampsRequired={loyaltySummary?.stampsRequired ?? loyaltyProgram?.stampsRequired ?? null}
                   touchUpDays={touchUpDays}
+                  manageUrl={
+                    booking.manageToken
+                      ? `${(adminData?.integration.appUrl ?? (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/cita/${encodeURIComponent(booking.manageToken)}`
+                      : null
+                  }
+                  canPublishToGallery={
+                    adminData?.session.user.role === 'owner' ||
+                    adminData?.session.user.role === 'admin'
+                  }
+                  onResultPhotoSaved={onCompleted}
                   onScheduleRetouch={onScheduleRetouch}
                 />
               </VStack>

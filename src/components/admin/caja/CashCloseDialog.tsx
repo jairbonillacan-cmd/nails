@@ -11,6 +11,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { Check, ClipboardCheck, Scale } from 'lucide-react';
+import { cajaHref } from '@/lib/admin-links';
 import { formatCurrency, formatDateKeyDisplay } from '@/lib/format';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
 import type { CajaConfig, CashRegisterEntry } from '@/lib/types';
@@ -142,7 +143,7 @@ export function CashCloseDialog({
     <Dialog
       isOpen
       onOpenChange={handleClose}
-      width="min(50rem, 94vw)"
+      width="min(54rem, 94vw)"
       maxHeight="min(90dvh, calc(100dvh - 2rem))"
       padding={5}
     >
@@ -157,7 +158,34 @@ export function CashCloseDialog({
         }
         content={
           <LayoutContent>
-            <VStack gap={4} aria-busy={isRecording || undefined}>
+            <VStack gap={3} aria-busy={isRecording || undefined}>
+              {uncollectedCount > 0 || pendingDepositsCount > 0 ? (
+                <Banner
+                  collapsible={false}
+                  status="warning"
+                  role="status"
+                  title={
+                    uncollectedCount > 0
+                      ? `${uncollectedCount} ${uncollectedCount === 1 ? 'cita sin cobrar' : 'citas sin cobrar'} (${money(uncollectedTotalCents)})`
+                      : `${pendingDepositsCount} ${pendingDepositsCount === 1 ? 'anticipo por validar' : 'anticipos por validar'} (${money(pendingDepositsTotalCents)})`
+                  }
+                  description={
+                    uncollectedCount > 0 && pendingDepositsCount > 0
+                      ? `Además hay ${pendingDepositsCount} anticipo${pendingDepositsCount === 1 ? '' : 's'} por revisar antes de cerrar el día.`
+                      : 'Te conviene cerrar estos pendientes antes de copiar el corte.'
+                  }
+                  endContent={
+                    <Button
+                      label="Revisar"
+                      variant="secondary"
+                      size="sm"
+                      href={cajaHref({ tab: uncollectedCount > 0 ? 'sin-cobrar' : 'anticipos' })}
+                      onClick={() => handleClose(false)}
+                    />
+                  }
+                />
+              ) : null}
+
               {adjustment.status === 'error' ? (
                 <Banner
                   status="error"
@@ -172,47 +200,120 @@ export function CashCloseDialog({
               ) : null}
 
               <VStack className="ad-caja-close-split">
-                <VStack className="ad-subpanel ad-caja-reconcile ad-dialog-col" gap={0}>
-                  <HStack justify="between" align="center" className="ad-kv-row">
-                    <Text type="supporting" color="secondary">
-                      Fondo inicial
-                    </Text>
-                    <Text weight="medium" hasTabularNumbers>
-                      {money(drawer.openingFloatCents)}
-                    </Text>
-                  </HStack>
-                  <HStack justify="between" align="center" className="ad-kv-row">
-                    <Text type="supporting" color="secondary">
-                      Cobros en efectivo
-                    </Text>
-                    <Text weight="medium" hasTabularNumbers>
-                      +{money(drawer.cashSalesCents)}
-                    </Text>
-                  </HStack>
-                  {drawer.cashTipsCents > 0 ? (
+                <VStack gap={2} className="ad-dialog-col">
+                  <VStack className="ad-subpanel ad-caja-reconcile" gap={0}>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text weight="semibold" size="sm">
+                        Cobros del día por método
+                      </Text>
+                      <StatusTag
+                        size="sm"
+                        tone="accent"
+                        label={money(todaySummary.collectedCents)}
+                        hasTabularNumbers
+                      />
+                    </HStack>
                     <HStack justify="between" align="center" className="ad-kv-row">
                       <Text type="supporting" color="secondary">
-                        Propinas en efectivo
+                        Efectivo ({todaySummary.cashCount})
                       </Text>
                       <Text weight="medium" hasTabularNumbers>
-                        +{money(drawer.cashTipsCents)}
+                        {money(todaySummary.cashCents)}
                       </Text>
                     </HStack>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Tarjeta ({todaySummary.cardCount})
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        {money(todaySummary.cardCents)}
+                      </Text>
+                    </HStack>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Transferencia ({todaySummary.transferCount})
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        {money(todaySummary.transferCents)}
+                      </Text>
+                    </HStack>
+                    {todaySummary.giftCardCents > 0 ? (
+                      <HStack justify="between" align="center" className="ad-kv-row">
+                        <Text type="supporting" color="secondary">
+                          Tarjeta de regalo ({todaySummary.giftCardCount})
+                        </Text>
+                        <Text weight="medium" hasTabularNumbers>
+                          {money(todaySummary.giftCardCents)}
+                        </Text>
+                      </HStack>
+                    ) : null}
+                  </VStack>
+
+                  <VStack className="ad-subpanel ad-caja-reconcile" gap={0}>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Fondo inicial
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        {money(drawer.openingFloatCents)}
+                      </Text>
+                    </HStack>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Cobros en efectivo
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        +{money(drawer.cashSalesCents)}
+                      </Text>
+                    </HStack>
+                    {drawer.cashTipsCents > 0 ? (
+                      <HStack justify="between" align="center" className="ad-kv-row">
+                        <Text type="supporting" color="secondary">
+                          Propinas en efectivo
+                        </Text>
+                        <Text weight="medium" hasTabularNumbers>
+                          +{money(drawer.cashTipsCents)}
+                        </Text>
+                      </HStack>
+                    ) : null}
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text type="supporting" color="secondary">
+                        Gastos en efectivo
+                      </Text>
+                      <Text weight="medium" hasTabularNumbers>
+                        −{money(drawer.cashExpensesCents)}
+                      </Text>
+                    </HStack>
+                    <HStack justify="between" align="center" className="ad-kv-row">
+                      <Text weight="semibold">Efectivo esperado</Text>
+                      <Text weight="bold" hasTabularNumbers>
+                        {money(drawer.expectedCents)}
+                      </Text>
+                    </HStack>
+                  </VStack>
+
+                  {todayStaffRows.some((row) => row.totalPayout > 0) ? (
+                    <VStack className="ad-subpanel ad-caja-reconcile" gap={0}>
+                      <HStack justify="between" align="center" className="ad-kv-row">
+                        <Text weight="semibold" size="sm">
+                          Comisiones y propinas de hoy
+                        </Text>
+                      </HStack>
+                      {todayStaffRows
+                        .filter((row) => row.totalPayout > 0)
+                        .map((row) => (
+                          <HStack key={row.id} justify="between" align="center" className="ad-kv-row">
+                            <Text type="supporting" color="secondary">
+                              {row.name.split(' ')[0]}
+                            </Text>
+                            <Text weight="medium" size="sm" hasTabularNumbers>
+                              {money(row.commission)} com.
+                              {row.tips > 0 ? ` + ${money(row.tips)} prop.` : ''}
+                            </Text>
+                          </HStack>
+                        ))}
+                    </VStack>
                   ) : null}
-                  <HStack justify="between" align="center" className="ad-kv-row">
-                    <Text type="supporting" color="secondary">
-                      Gastos en efectivo
-                    </Text>
-                    <Text weight="medium" hasTabularNumbers>
-                      −{money(drawer.cashExpensesCents)}
-                    </Text>
-                  </HStack>
-                  <HStack justify="between" align="center" className="ad-kv-row">
-                    <Text weight="semibold">Efectivo esperado</Text>
-                    <Text weight="bold" hasTabularNumbers>
-                      {money(drawer.expectedCents)}
-                    </Text>
-                  </HStack>
                 </VStack>
 
                 <VStack gap={3} className="ad-dialog-col">

@@ -6,19 +6,23 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { Flame, Sparkles } from 'lucide-react';
+import { Clock, Flame, Tag } from 'lucide-react';
 import { EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
-import { agendaHref } from '@/lib/admin-links';
+import { agendaHref, fidelizacionHref } from '@/lib/admin-links';
 import type { DemandHeatmap } from '@/lib/analytics/reports';
 import { formatHour12h, formatTimeHHMM12h } from '@/lib/format';
 
 interface DemandHeatmapCardProps {
   heatmap: DemandHeatmap;
+  canManageLoyalty?: boolean;
 }
 
 const LEGEND_LEVELS: ReadonlyArray<0 | 1 | 2 | 3 | 4> = [0, 1, 2, 3, 4];
 
-export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
+export function DemandHeatmapCard({
+  heatmap,
+  canManageLoyalty = false,
+}: DemandHeatmapCardProps) {
   const [activeCellIdx, setActiveCellIdx] = useState(0);
   const rowCount = heatmap.days.length;
   const colCount = heatmap.hours.length;
@@ -65,21 +69,32 @@ export function DemandHeatmapCard({ heatmap }: DemandHeatmapCardProps) {
       ) : (
         <VStack className="ad-card-body" gap={3} paddingBlockStart={4}>
           {heatmap.peakSlot || heatmap.quietSlot ? (
-            <HStack gap={2} wrap="wrap" align="center">
-              {heatmap.peakSlot ? (
-                <StatusTag
-                  tone="accent"
-                  icon={<Flame size={12} aria-hidden="true" />}
-                  hasTabularNumbers
-                  label={`Más lleno: ${heatmap.peakSlot.dayShort} ${formatTimeHHMM12h(heatmap.peakSlot.hourLabel)}`}
-                />
-              ) : null}
-              {heatmap.quietSlot ? (
-                <StatusTag
-                  tone="neutral"
-                  icon={<Sparkles size={12} aria-hidden="true" />}
-                  hasTabularNumbers
-                  label={`Más tranquilo: ${heatmap.quietSlot.dayShort} ${formatTimeHHMM12h(heatmap.quietSlot.hourLabel)}`}
+            <HStack justify="between" align="center" gap={2} wrap="wrap">
+              <HStack gap={2} wrap="wrap" align="center">
+                {heatmap.peakSlot ? (
+                  <StatusTag
+                    tone="accent"
+                    icon={<Flame size={12} aria-hidden="true" />}
+                    hasTabularNumbers
+                    label={`Más lleno: ${heatmap.peakSlot.dayShort} ${formatTimeHHMM12h(heatmap.peakSlot.hourLabel)}`}
+                  />
+                ) : null}
+                {heatmap.quietSlot ? (
+                  <StatusTag
+                    tone="neutral"
+                    icon={<Clock size={12} aria-hidden="true" />}
+                    hasTabularNumbers
+                    label={`Más tranquilo: ${heatmap.quietSlot.dayShort} ${formatTimeHHMM12h(heatmap.quietSlot.hourLabel)}`}
+                  />
+                ) : null}
+              </HStack>
+              {heatmap.quietSlot && canManageLoyalty ? (
+                <Button
+                  label="Crear cupón para horas tranquilas"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Tag size={13} aria-hidden="true" />}
+                  href={fidelizacionHref({ tab: 'cupones' })}
                 />
               ) : null}
             </HStack>

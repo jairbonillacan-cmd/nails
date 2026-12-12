@@ -227,13 +227,20 @@ export function NewWhatsAppChatDialog({
     return FORM_SUBMIT_OK;
   };
 
+  const regularParams = activeSpec.parameterLabels
+    .map((paramLabel, idx) => ({ paramLabel, idx }))
+    .filter(({ paramLabel }) => !paramLabel.toLowerCase().includes('enlace'));
+  const linkParams = activeSpec.parameterLabels
+    .map((paramLabel, idx) => ({ paramLabel, idx }))
+    .filter(({ paramLabel }) => paramLabel.toLowerCase().includes('enlace'));
+
   return (
     <FormDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       title="Iniciar conversación por WhatsApp"
-      subtitle={`Para escribir por primera vez desde ${studioName}, elige un mensaje preaprobado.`}
-      width="min(44rem, 94vw)"
+      subtitle={`Para escribir por primera vez desde ${studioName}, elige una plantilla preaprobada.`}
+      width="min(58rem, 94vw)"
       submitFooter={{
         formId,
         submitLabel: 'Enviar mensaje',
@@ -276,74 +283,78 @@ export function NewWhatsAppChatDialog({
               />
             ) : null}
 
-            {fallbackWaMeUrl ? (
-              <HStack justify="end">
-                <Button
-                  label="Continuar en WhatsApp"
-                  variant="secondary"
+            <VStack className="ad-wa-dialog-cols" gap={0}>
+              <VStack gap={3} style={{ minWidth: 0 }}>
+                {clientOptions.length > 0 ? (
+                  <Selector
+                    label="Elegir clienta existente"
+                    size="sm"
+                    placeholder="Buscar en tu directorio (opcional)…"
+                    value={selectedClientId}
+                    options={clientOptions}
+                    hasSearch
+                    searchPlaceholder="Nombre o teléfono…"
+                    isOptional
+                    onChange={handleSelectClient}
+                  />
+                ) : null}
+
+                <Grid columns={{ minWidth: 160, max: 2 }} gap={2}>
+                  <TextInput
+                    label="WhatsApp"
+                    size="sm"
+                    type="tel"
+                    placeholder="+52 222 000 0000"
+                    description={hasValidPhone ? `Listo: ${canonicalPhone}` : '10 dígitos.'}
+                    status={
+                      !hasValidPhone &&
+                      (showPhoneError || (phoneBlurred && phoneInput.trim().length > 0))
+                        ? {
+                            type: 'error',
+                            message: 'Escribe un WhatsApp válido de 10 dígitos.',
+                          }
+                        : undefined
+                    }
+                    value={phoneInput}
+                    onChange={setPhoneInput}
+                    onBlur={() => setPhoneBlurred(true)}
+                    isRequired
+                  />
+                  <TextInput
+                    label="Nombre de la clienta"
+                    size="sm"
+                    placeholder="Ejemplo: Sofía Ramírez"
+                    value={contactName}
+                    onChange={handleContactNameChange}
+                    isOptional
+                  />
+                </Grid>
+
+                <Selector
+                  label="Plantilla preaprobada"
                   size="sm"
-                  icon={<ExternalLink size={14} aria-hidden="true" />}
-                  href={fallbackWaMeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  value={triggerKey}
+                  options={templateOptions}
+                  onChange={handleTemplateChange}
+                  isRequired
                 />
-              </HStack>
-            ) : null}
 
-            {clientOptions.length > 0 ? (
-              <Selector
-                label="Elegir clienta existente"
-                placeholder="Buscar en tu directorio (opcional)…"
-                value={selectedClientId}
-                options={clientOptions}
-                hasSearch
-                searchPlaceholder="Nombre o teléfono…"
-                isOptional
-                onChange={handleSelectClient}
-              />
-            ) : null}
+                {regularParams.length > 0 ? (
+                  <Grid columns={{ minWidth: 140, max: 2 }} gap={2}>
+                    {regularParams.map(({ paramLabel, idx }) => (
+                      <TextInput
+                        key={`${triggerKey}-param-${idx}`}
+                        label={paramLabel}
+                        size="sm"
+                        placeholder={activeSpec.exampleParameters[idx] ?? ''}
+                        value={parameters[idx] ?? ''}
+                        onChange={(nextVal) => handleParamChange(idx, nextVal)}
+                      />
+                    ))}
+                  </Grid>
+                ) : null}
 
-            <Grid columns={{ minWidth: 180, max: 2 }} gap={3}>
-              <TextInput
-                label="WhatsApp"
-                type="tel"
-                placeholder="+52 222 000 0000"
-                description={hasValidPhone ? `Número listo: ${canonicalPhone}` : '10 dígitos.'}
-                status={
-                  !hasValidPhone && (showPhoneError || (phoneBlurred && phoneInput.trim().length > 0))
-                    ? {
-                        type: 'error',
-                        message: 'Escribe un WhatsApp válido de 10 dígitos para enviar.',
-                      }
-                    : undefined
-                }
-                value={phoneInput}
-                onChange={setPhoneInput}
-                onBlur={() => setPhoneBlurred(true)}
-                isRequired
-              />
-              <TextInput
-                label="Nombre de la clienta"
-                placeholder="Ejemplo: Sofía Ramírez"
-                value={contactName}
-                onChange={handleContactNameChange}
-                isOptional
-              />
-            </Grid>
-
-            <Selector
-              label="Mensaje preaprobado"
-              value={triggerKey}
-              options={templateOptions}
-              onChange={handleTemplateChange}
-              isRequired
-            />
-
-            <Grid columns={{ minWidth: 160, max: 2 }} gap={2}>
-              {activeSpec.parameterLabels
-                .map((paramLabel, idx) => ({ paramLabel, idx }))
-                .filter(({ paramLabel }) => !paramLabel.toLowerCase().includes('enlace'))
-                .map(({ paramLabel, idx }) => (
+                {linkParams.map(({ paramLabel, idx }) => (
                   <TextInput
                     key={`${triggerKey}-param-${idx}`}
                     label={paramLabel}
@@ -353,39 +364,51 @@ export function NewWhatsAppChatDialog({
                     onChange={(nextVal) => handleParamChange(idx, nextVal)}
                   />
                 ))}
-            </Grid>
+              </VStack>
 
-            {activeSpec.parameterLabels
-              .map((paramLabel, idx) => ({ paramLabel, idx }))
-              .filter(({ paramLabel }) => paramLabel.toLowerCase().includes('enlace'))
-              .map(({ paramLabel, idx }) => (
-                <TextInput
-                  key={`${triggerKey}-param-${idx}`}
-                  label={paramLabel}
-                  size="sm"
-                  placeholder={activeSpec.exampleParameters[idx] ?? ''}
-                  value={parameters[idx] ?? ''}
-                  onChange={(nextVal) => handleParamChange(idx, nextVal)}
-                />
-              ))}
+              <VStack gap={3} style={{ minWidth: 0 }}>
+                <VStack className="ad-wa-template-preview" gap={2}>
+                  <HStack justify="between" align="center" gap={2} wrap="wrap">
+                    <Text type="supporting" color="secondary" weight="semibold">
+                      Vista previa en WhatsApp
+                    </Text>
+                    <Token size="sm" label={activeSpec.friendlyTitle} />
+                  </HStack>
+                  <Text size="sm" textWrap="pretty">
+                    {previewText}
+                  </Text>
+                  {activeSpec.quickReplyButtons && activeSpec.quickReplyButtons.length > 0 ? (
+                    <HStack gap={1.5} wrap="wrap">
+                      {activeSpec.quickReplyButtons.map((btnLabel) => (
+                        <Token key={btnLabel} size="sm" label={btnLabel} />
+                      ))}
+                    </HStack>
+                  ) : null}
+                </VStack>
 
-            <VStack className="ad-wa-template-preview" gap={1.5}>
-              <HStack justify="between" align="center" gap={2} wrap="wrap">
-                <Text type="supporting" color="secondary" weight="semibold">
-                  Vista previa en WhatsApp
-                </Text>
-                <Token size="sm" label={activeSpec.friendlyTitle} />
-              </HStack>
-              <Text size="sm" textWrap="pretty">
-                {previewText}
-              </Text>
-              {activeSpec.quickReplyButtons && activeSpec.quickReplyButtons.length > 0 ? (
-                <HStack gap={1.5} wrap="wrap">
-                  {activeSpec.quickReplyButtons.map((btnLabel) => (
-                    <Token key={btnLabel} size="sm" label={btnLabel} />
-                  ))}
-                </HStack>
-              ) : null}
+                {fallbackWaMeUrl || directWaMeUrl ? (
+                  <HStack
+                    justify="between"
+                    align="center"
+                    gap={2}
+                    wrap="wrap"
+                    className="ad-subpanel"
+                  >
+                    <Text type="supporting" color="secondary" size="sm">
+                      ¿Prefieres abrirlo en tu app?
+                    </Text>
+                    <Button
+                      label="Abrir en WhatsApp"
+                      variant="secondary"
+                      size="sm"
+                      icon={<ExternalLink size={14} aria-hidden="true" />}
+                      href={fallbackWaMeUrl ?? directWaMeUrl ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    />
+                  </HStack>
+                ) : null}
+              </VStack>
             </VStack>
           </VStack>
         </form>

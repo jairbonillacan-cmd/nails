@@ -15,7 +15,7 @@ import {
 import { roleCanAccess } from '@/lib/rbac';
 import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { AdminOverviewPayload } from '../AdminProvider';
-import type { NavGroupConfig, NavItemConfig } from './adminNavConfig';
+import type { NavGroupConfig } from './adminNavConfig';
 import { AdminSidebar } from './AdminSidebar';
 
 interface AdminBottomNavProps {
@@ -136,7 +136,6 @@ interface AdminMobileDrawerProps {
   brandLogo: string;
   mobileMenuOpen: boolean;
   primaryNavGroups: NavGroupConfig[];
-  footerNavItems: NavItemConfig[];
   soundActive: boolean;
   soundFeedbackMessage: string | null;
   isDark: boolean;
@@ -155,7 +154,6 @@ export function AdminMobileDrawer({
   brandLogo,
   mobileMenuOpen,
   primaryNavGroups,
-  footerNavItems,
   soundActive,
   soundFeedbackMessage,
   isDark,
@@ -199,7 +197,6 @@ export function AdminMobileDrawer({
         sidebarCollapsed={false}
         isDrawer
         primaryNavGroups={primaryNavGroups}
-        footerNavItems={footerNavItems}
         soundActive={soundActive}
         soundFeedbackMessage={soundFeedbackMessage}
         isDark={isDark}

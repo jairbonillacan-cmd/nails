@@ -2,6 +2,7 @@ import {
   agendaHref,
   ajustesHref,
   cajaHref,
+  equipoHref,
   fidelizacionHref,
   horariosHref,
   inventarioHref,
@@ -88,12 +89,15 @@ export function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       description: 'Filtra las citas con comprobante SPEI o confirmación pendiente',
       href: agendaHref({ status: 'pending' }),
       keywords: 'anticipos pendientes revisar comprobante spei transferencia',
-      visible: true,
+      visible: role === 'owner' || role === 'admin',
     },
     {
       id: 'agenda',
       label: 'Agenda',
-      description: 'Horarios por profesional, mover citas y cobrar (G A)',
+      description:
+        role === 'specialist'
+          ? 'Tus citas, mover horarios y cobrar (G A)'
+          : 'Horarios por profesional, mover citas y cobrar (G A)',
       href: '/admin/citas',
       keywords: 'citas agenda calendario horarios',
       visible: true,
@@ -125,24 +129,27 @@ export function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
     {
       id: 'cash',
       label: 'Caja',
-      description: 'Corte del día, cobros, anticipos y comisiones (G J)',
+      description:
+        role === 'specialist'
+          ? 'Tus cobros, comisiones y propinas (G J)'
+          : 'Corte del día, cobros, anticipos y comisiones (G J)',
       href: '/admin/caja',
       keywords: 'caja cobros gastos corte anticipos comisiones propinas',
       visible: roleCanAccess(role, 'cash'),
     },
     {
       id: 'services',
-      label: 'Servicios',
-      description: 'Precios, duraciones, fotos y extras (G S)',
+      label: 'Servicios y productos',
+      description: 'Precios, duraciones, extras e inventario del estudio (G S)',
       href: '/admin/servicios',
-      keywords: 'servicios catalogo precios extras disenos',
+      keywords: 'servicios catalogo precios extras disenos productos insumos',
       visible: roleCanAccess(role, 'services'),
     },
     {
       id: 'availability',
-      label: 'Horarios',
+      label: role === 'specialist' ? 'Mi horario' : 'Horarios y ausencias',
       description: 'Turnos de trabajo, descansos, vacaciones y festivos (G H)',
-      href: '/admin/disponibilidad',
+      href: equipoHref({ tab: 'horarios' }),
       keywords: 'horarios disponibilidad turnos descansos vacaciones festivos',
       visible: roleCanAccess(role, 'availability'),
     },
@@ -158,9 +165,9 @@ export function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
     {
       id: 'team',
       label: 'Equipo',
-      description: 'Profesionales, comisiones y accesos del salón (G Q)',
+      description: 'Profesionales, horarios, comisiones y accesos del salón (G Q)',
       href: '/admin/equipo',
-      keywords: 'equipo profesionales comisiones accesos roles',
+      keywords: 'equipo profesionales horarios comisiones accesos roles',
       visible: roleCanAccess(role, 'team'),
     },
     {
@@ -213,9 +220,9 @@ export function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
     },
     {
       id: 'inventory',
-      label: 'Inventario',
-      description: 'Productos, existencias y alertas de poco material (G I)',
-      href: '/admin/inventario',
+      label: 'Productos e insumos',
+      description: 'Stock de cabina, reventa y alertas de poco material (G I)',
+      href: inventarioHref(),
       keywords: 'inventario stock material productos insumos',
       visible: roleCanAccess(role, 'inventory'),
     },
@@ -232,16 +239,16 @@ export function getQuickNavTargets(role: AdminRole): QuickNavTarget[] {
       id: 'integrations',
       label: 'Conexiones',
       description: 'Google Calendar, resumen de WhatsApp y enlaces técnicos',
-      href: '/admin/integraciones',
+      href: ajustesHref({ tab: 'conexiones' }),
       keywords: 'conexiones google calendar mercado pago sms resenas pixel ga4',
       visible: roleCanAccess(role, 'integrations'),
     },
     {
       id: 'settings',
       label: 'Ajustes del salón',
-      description: 'Cobro y anticipo, CLABE, políticas de reserva, PIN de dueña y cambios (G X)',
+      description: 'Cobro y anticipo, políticas, conexiones, PIN de dueña y cambios (G X)',
       href: '/admin/ajustes',
-      keywords: 'ajustes configuracion cobro anticipo clabe politicas cancelacion noshow pin duena seguridad auditoria',
+      keywords: 'ajustes configuracion cobro anticipo clabe politicas conexiones cancelacion noshow pin duena seguridad auditoria',
       visible: roleCanAccess(role, 'settings'),
     },
     {

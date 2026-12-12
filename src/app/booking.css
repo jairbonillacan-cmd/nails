@@ -398,10 +398,11 @@
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--lk-suave);
+  color: var(--color-text-secondary);
 }
 
 .rb-cal-cell {
+  position: relative;
   min-width: 0;
   aspect-ratio: 1;
 }
@@ -470,6 +471,8 @@
   position: absolute;
   top: 0.2rem;
   left: 0.35rem;
+  z-index: 1;
+  pointer-events: none;
   font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1437,6 +1440,29 @@
   background: var(--color-background-surface);
   border: 1px solid var(--lk-linea, color-mix(in srgb, var(--lk-cereza) 14%, transparent));
   box-shadow: 0 0.75rem 2rem -1.5rem color-mix(in srgb, var(--lk-tinta, black) 35%, transparent);
+}
+
+.rb-removal-prompt {
+  padding: 0.625rem 0.9375rem;
+  border-radius: 1rem;
+  border: 1px solid var(--lk-tinte);
+  background: var(--lk-rosa);
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.rb-removal-prompt[data-selected='true'] {
+  border-color: color-mix(in srgb, var(--lk-cereza) 55%, var(--lk-tinte));
+  background: color-mix(in srgb, var(--lk-cereza) 6%, var(--color-background-surface));
+}
+
+.rb-removal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.875rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
 }
 
 .rb-extras {

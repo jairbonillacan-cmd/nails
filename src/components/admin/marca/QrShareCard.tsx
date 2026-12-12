@@ -5,13 +5,17 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Check, Download, ExternalLink, QrCode, Share2 } from 'lucide-react';
+import { Check, Code2, Download, ExternalLink, QrCode, Share2 } from 'lucide-react';
 import {
   CopyableField,
   FilterPillBar,
   StatusTag,
   SurfaceCard,
 } from '@/components/ui';
+import {
+  downloadBlobFile,
+  resolvePublicOrigin,
+} from '@/components/admin/shell/adminNavConfig';
 import { appendUtmParams } from '@/lib/attribution';
 import { generateQrSvg } from '@/lib/qr';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
@@ -21,6 +25,7 @@ import { useWebShare } from '@/lib/hooks/useWebShare';
 interface QrShareCardProps {
   appUrl: string;
   salonName: string;
+  onOpenEmbed?: () => void;
 }
 
 type QrTargetMode = 'reservar' | 'links';
@@ -45,7 +50,7 @@ function sanitizeFilenameSegment(value: string): string {
   return cleaned || 'salon';
 }
 
-export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
+export function QrShareCard({ appUrl, salonName, onOpenEmbed }: QrShareCardProps) {
   const [target, setTarget] = useState<QrTargetMode>('reservar');
   const [placement, setPlacement] = useState<QrPlacement>('qr_mostrador');
   const [lastAction, setLastAction] = useState<'svg' | 'png' | null>(null);
@@ -53,10 +58,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
   const isNarrow = useIsNarrowScreen();
   const { canShare, shareUrl } = useWebShare();
 
-  const baseOrigin = (
-    appUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://laikona.nails')
-  ).replace(/\/+$/, '');
+  const baseOrigin = resolvePublicOrigin(appUrl);
 
   const relativePath = target === 'links' ? '/links' : '/reservar';
   const baseTargetUrl = `${baseOrigin}${relativePath}`;
@@ -86,20 +88,9 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
       ? `qr-${sanitizeFilenameSegment(salonName)}-${placement}`
       : `qr-${sanitizeFilenameSegment(salonName)}-${target}`;
 
-  const triggerBlobDownload = (blob: Blob, filename: string) => {
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(objectUrl);
-  };
-
   const handleDownloadSvg = () => {
     const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-    triggerBlobDownload(blob, `${filePrefix}.svg`);
+    downloadBlobFile(blob, `${filePrefix}.svg`);
     setLastAction('svg');
     feedback.show('Archivo listo para imprimir descargado.');
   };
@@ -122,7 +113,7 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
           feedback.show('No se pudo descargar la imagen.');
           return;
         }
-        triggerBlobDownload(blob, `${filePrefix}.png`);
+        downloadBlobFile(blob, `${filePrefix}.png`);
         setLastAction('png');
         feedback.show('Imagen de alta calidad descargada.');
       }, 'image/png');
@@ -266,6 +257,16 @@ export function QrShareCard({ appUrl, salonName }: QrShareCardProps) {
             target="_blank"
             rel="noopener noreferrer"
           />
+          {onOpenEmbed ? (
+            <Button
+              type="button"
+              label="Incrustar en otra web"
+              variant="ghost"
+              size="sm"
+              icon={<Code2 size={14} aria-hidden="true" />}
+              onClick={onOpenEmbed}
+            />
+          ) : null}
         </HStack>
       </VStack>
     </SurfaceCard>

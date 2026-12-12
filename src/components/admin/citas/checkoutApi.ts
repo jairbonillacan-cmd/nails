@@ -167,6 +167,9 @@ export async function submitCheckoutSplitRequest(params: {
       stampAwarded: res.data.stampAwarded ?? null,
       redeemedReward: params.redeemLoyaltyReward,
       redeemedPackageName: params.selectedPackage?.packageName ?? null,
+      redeemedPackageRemainingSessions: params.selectedPackage
+        ? Math.max(0, params.selectedPackage.remainingSessions - 1)
+        : null,
     },
   };
 }

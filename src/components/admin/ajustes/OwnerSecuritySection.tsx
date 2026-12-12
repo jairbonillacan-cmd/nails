@@ -12,9 +12,10 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Divider } from '@astryxdesign/core/Divider';
 import { AlertTriangle, History, KeyRound, Trash2 } from 'lucide-react';
+import { OwnerPinDialog } from './OwnerPinDialog';
+import { cleanDisplayName } from '@/components/admin/shell/adminNavConfig';
 import {
   ActionRow,
-  ConfirmActionDialog,
   EmptyStateCard,
   StatusTag,
   SurfaceCard,
@@ -25,13 +26,6 @@ import { formatDateShortInTimezone, formatTimeInTimezone } from '@/lib/format';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 import { ADMIN_ROLE_LABELS } from '@/lib/rbac';
 import type { AdminUser, AuditAction, AuditLogEntry } from '@/lib/types';
-
-function cleanActorName(fullName: string): string {
-  const stripped = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim();
-  return stripped || fullName.trim();
-}
-
-const ROLE_LABELS = ADMIN_ROLE_LABELS;
 
 const HISTORY_ACTION_META: Record<
   AuditAction,
@@ -50,20 +44,36 @@ const HISTORY_ACTION_META: Record<
   whatsapp_message_sent: { label: 'Mensaje de WhatsApp enviado', tone: 'accent' },
   reminder_retried: { label: 'Recordatorio reintentado', tone: 'accent' },
   workflow_updated: { label: 'Recordatorio actualizado', tone: 'neutral' },
+  admin_login: { label: 'Sesión iniciada', tone: 'success' },
+  admin_login_failed: { label: 'Intento de acceso fallido', tone: 'warning' },
+  admin_logout: { label: 'Sesión cerrada', tone: 'neutral' },
+  owner_pin_updated: { label: 'PIN de dueña actualizado', tone: 'accent' },
+  owner_pin_failed: { label: 'PIN de dueña incorrecto', tone: 'warning' },
+  admin_user_updated: { label: 'Acceso de equipo actualizado', tone: 'accent' },
+  client_arco_exported: { label: 'Datos ARCO exportados', tone: 'neutral' },
+  client_deleted: { label: 'Clienta eliminada', tone: 'warning' },
+  settings_updated: { label: 'Ajustes guardados', tone: 'neutral' },
+  client_data_reset: { label: 'Datos operativos reiniciados', tone: 'warning' },
+  ops_alert_failed: { label: 'Alerta de cron o webhook', tone: 'danger' },
 };
 
 function friendlyEntityLabel(entityType: string): string {
   const lower = entityType.toLowerCase();
   if (lower === 'booking') return 'Cita';
   if (lower === 'client') return 'Clienta';
-  if (lower === 'report' || lower === 'cash') return 'Reporte';
+  if (lower === 'report' || lower === 'cash' || lower === 'cash_register') return 'Reporte';
   if (lower === 'settings') return 'Ajustes';
+  if (lower === 'caja_config') return 'Caja';
+  if (lower === 'onboarding') return 'Guía inicial';
+  if (lower === 'admin_session') return 'Acceso';
+  if (lower === 'admin_user') return 'Permisos';
   if (lower === 'loyalty') return 'Sellos';
   if (lower === 'media_asset') return 'Comprobante o foto';
   if (lower === 'whatsapp_message' || lower === 'whatsapp_thread') return 'WhatsApp';
   if (lower === 'scheduled_notification' || lower === 'notification_workflow') {
     return 'Recordatorio';
   }
+  if (lower === 'ops_alert') return 'Operación';
   return 'Registro';
 }
 
@@ -140,7 +150,6 @@ interface OwnerPinCardProps {
   hasOwnerPin: boolean;
   ownerPinEnabled: boolean;
   highlighted?: boolean;
-  onSyncOwnerPinEnabled: (enabled: boolean) => void;
   onRefresh: () => Promise<void>;
   onNotify: (message: string) => void;
 }
@@ -149,23 +158,28 @@ export function OwnerPinCard({
   hasOwnerPin,
   ownerPinEnabled,
   highlighted = false,
-  onSyncOwnerPinEnabled,
   onRefresh,
   onNotify,
 }: OwnerPinCardProps) {
+  const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [currentPinBlurred, setCurrentPinBlurred] = useState(false);
   const [newPinBlurred, setNewPinBlurred] = useState(false);
   const [confirmPinBlurred, setConfirmPinBlurred] = useState(false);
   const [hasTriedPinSubmit, setHasTriedPinSubmit] = useState(false);
   const [pinSaving, setPinSaving] = useState(false);
+  const [pinDialogBusy, setPinDialogBusy] = useState(false);
   const [pinSuccessMsg, setPinSuccessMsg] = useState<string | null>(null);
   const [pinErrorMsg, setPinErrorMsg] = useState<string | null>(null);
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [pendingPinAction, setPendingPinAction] = useState<'pause' | 'clear' | null>(null);
+  const [dialogPinError, setDialogPinError] = useState<string | null>(null);
+  const currentPinInputRef = useRef<HTMLInputElement>(null);
   const newPinInputRef = useRef<HTMLInputElement>(null);
   const confirmPinInputRef = useRef<HTMLInputElement>(null);
 
-  const handleToggleOwnerPin = (nextEnabled: boolean) => {
+  const handleToggleOwnerPin = async (nextEnabled: boolean) => {
+    if (pinSaving) return;
     setPinErrorMsg(null);
     setPinSuccessMsg(null);
     if (nextEnabled && !hasOwnerPin) {
@@ -173,7 +187,28 @@ export function OwnerPinCard({
       newPinInputRef.current?.focus();
       return;
     }
-    onSyncOwnerPinEnabled(nextEnabled);
+    if (!nextEnabled && hasOwnerPin && ownerPinEnabled) {
+      setDialogPinError(null);
+      setPendingPinAction('pause');
+      return;
+    }
+    setPinSaving(true);
+    try {
+      const result = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/brand', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ownerPinEnabled: nextEnabled }),
+      });
+      if (!result.ok) {
+        setPinErrorMsg(result.data?.error || result.error || 'No se pudo actualizar el PIN.');
+        return;
+      }
+      await onRefresh();
+      setPinSuccessMsg(nextEnabled ? 'PIN de dueña activado.' : 'PIN de dueña pausado.');
+      onNotify(nextEnabled ? 'PIN activado' : 'PIN pausado');
+    } finally {
+      setPinSaving(false);
+    }
   };
 
   const handleSaveOwnerPin = async () => {
@@ -181,6 +216,11 @@ export function OwnerPinCard({
     setHasTriedPinSubmit(true);
     setPinErrorMsg(null);
     setPinSuccessMsg(null);
+    if (hasOwnerPin && !/^\d{4,6}$/.test(currentPin)) {
+      setPinErrorMsg('Escribe tu PIN actual de 4 a 6 números para poder cambiarlo.');
+      currentPinInputRef.current?.focus();
+      return;
+    }
     if (!/^\d{4,6}$/.test(newPin)) {
       setPinErrorMsg('El PIN debe tener entre 4 y 6 números.');
       newPinInputRef.current?.focus();
@@ -193,22 +233,27 @@ export function OwnerPinCard({
     }
     setPinSaving(true);
     try {
-      const result = await fetchJsonWithTimeout('/api/admin/brand', {
+      const result = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/brand', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ownerPin: newPin, ownerPinEnabled: true }),
+        body: JSON.stringify({
+          ownerPin: newPin,
+          ownerPinEnabled: true,
+          ...(hasOwnerPin ? { currentOwnerPin: currentPin } : {}),
+        }),
       });
       if (!result.ok) {
-        setPinErrorMsg(result.error || 'No se pudo guardar el PIN de dueña.');
+        setPinErrorMsg(result.data?.error || result.error || 'No se pudo guardar el PIN de dueña.');
         return;
       }
       await onRefresh();
+      setCurrentPin('');
       setNewPin('');
       setConfirmPin('');
+      setCurrentPinBlurred(false);
       setNewPinBlurred(false);
       setConfirmPinBlurred(false);
       setHasTriedPinSubmit(false);
-      onSyncOwnerPinEnabled(true);
       setPinSuccessMsg(
         hasOwnerPin ? 'PIN de dueña actualizado y activado.' : 'PIN de dueña creado y activado.',
       );
@@ -218,44 +263,62 @@ export function OwnerPinCard({
     }
   };
 
-  const handleClearOwnerPin = async () => {
-    if (pinSaving) return;
+  const handleConfirmProtectedPinAction = async (verifiedCurrentPin: string) => {
+    if (pinSaving || pinDialogBusy || !pendingPinAction) return;
+    setPinDialogBusy(true);
+    setDialogPinError(null);
     setPinErrorMsg(null);
     setPinSuccessMsg(null);
-    setPinSaving(true);
     try {
-      const result = await fetchJsonWithTimeout('/api/admin/brand', {
+      const payload =
+        pendingPinAction === 'clear'
+          ? { clearOwnerPin: true, ownerPinEnabled: false, currentOwnerPin: verifiedCurrentPin }
+          : { ownerPinEnabled: false, currentOwnerPin: verifiedCurrentPin };
+      const result = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/brand', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clearOwnerPin: true, ownerPinEnabled: false }),
+        body: JSON.stringify(payload),
       });
       if (!result.ok) {
-        setPinErrorMsg(result.error || 'No se pudo borrar el PIN.');
+        setDialogPinError(
+          result.data?.error || result.error || 'El PIN actual no es correcto.',
+        );
         return;
       }
       await onRefresh();
+      setCurrentPin('');
       setNewPin('');
       setConfirmPin('');
+      setCurrentPinBlurred(false);
       setNewPinBlurred(false);
       setConfirmPinBlurred(false);
       setHasTriedPinSubmit(false);
-      onSyncOwnerPinEnabled(false);
-      setPinSuccessMsg('PIN de dueña borrado y desactivado.');
-      onNotify('PIN borrado');
+      const completedAction = pendingPinAction;
+      setPendingPinAction(null);
+      setPinSuccessMsg(
+        completedAction === 'clear'
+          ? 'PIN de dueña borrado y desactivado.'
+          : 'PIN de dueña pausado temporalmente.',
+      );
+      onNotify(completedAction === 'clear' ? 'PIN borrado' : 'PIN pausado');
     } finally {
-      setPinSaving(false);
+      setPinDialogBusy(false);
     }
   };
 
+  const isCurrentPinValid = !hasOwnerPin || /^\d{4,6}$/.test(currentPin);
   const isPinLengthValid = /^\d{4,6}$/.test(newPin);
   const doPinsMatch = newPin === confirmPin;
+  const showCurrentPinError =
+    hasOwnerPin && (hasTriedPinSubmit || currentPinBlurred) && !isCurrentPinValid;
   const showNewPinError = (hasTriedPinSubmit || newPinBlurred) && !isPinLengthValid;
   const showConfirmPinError =
     (hasTriedPinSubmit || confirmPinBlurred) &&
     (confirmPin.length > 0 || hasTriedPinSubmit) &&
     !doPinsMatch;
-  const pinValidationHint =
-    !isPinLengthValid || !doPinsMatch
+  const pinValidationHint = !isCurrentPinValid
+    ? 'Ingresa tu PIN actual para autorizar el cambio.'
+    : !isPinLengthValid || !doPinsMatch
       ? (hasTriedPinSubmit || confirmPinBlurred) && isPinLengthValid && !doPinsMatch
         ? 'Los dos PIN no coinciden. Escribe el mismo PIN en ambos campos.'
         : 'Escribe un PIN de 4 a 6 números y confírmalo igual en ambos campos.'
@@ -291,7 +354,7 @@ export function OwnerPinCard({
       >
         <VStack
           gap={3}
-          className={pinSaving ? 'ad-card-body fx-busy' : 'ad-card-body'}
+          className={pinSaving || pinDialogBusy ? 'ad-card-body fx-busy' : 'ad-card-body'}
           paddingBlockStart={4}
           aria-busy={pinSaving || undefined}
         >
@@ -318,7 +381,8 @@ export function OwnerPinCard({
             label="Pedir PIN de dueña en acciones importantes"
             description="Lo pedirá al cancelar citas, cambiar precios a mano o descargar reportes."
             value={ownerPinEnabled}
-            onChange={handleToggleOwnerPin}
+            isDisabled={pinSaving}
+            onChange={(next) => void handleToggleOwnerPin(next)}
           />
 
           <Divider />
@@ -331,7 +395,34 @@ export function OwnerPinCard({
             }}
           >
             <VStack gap={3}>
-              <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
+              <Grid columns={{ minWidth: 160, max: hasOwnerPin ? 3 : 2 }} gap={3}>
+                {hasOwnerPin ? (
+                  <TextInput
+                    ref={currentPinInputRef}
+                    type="password"
+                    label="PIN actual"
+                    placeholder="••••"
+                    inputMode="numeric"
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    hasAutoCorrect={false}
+                    hasSpellCheck={false}
+                    containerClassName="ad-pin-input"
+                    value={currentPin}
+                    isRequired
+                    status={
+                      showCurrentPinError
+                        ? { type: 'error', message: 'Escribe tu PIN actual (4 a 6 números).' }
+                        : undefined
+                    }
+                    onBlur={() => setCurrentPinBlurred(true)}
+                    onChange={(val) => {
+                      const next = val.replace(/\D/g, '').slice(0, 6);
+                      setCurrentPin(next);
+                      if (pinErrorMsg) setPinErrorMsg(null);
+                    }}
+                  />
+                ) : null}
                 <TextInput
                   ref={newPinInputRef}
                   type="password"
@@ -402,18 +493,21 @@ export function OwnerPinCard({
                   size="sm"
                   icon={<KeyRound size={14} aria-hidden="true" />}
                   isLoading={pinSaving}
-                  isDisabled={pinSaving}
+                  isDisabled={pinSaving || pinDialogBusy}
                 />
                 {hasOwnerPin ? (
                   <Button
                     type="button"
-                    label={pinSaving ? 'Borrando…' : 'Quitar PIN'}
+                    label={pinDialogBusy && pendingPinAction === 'clear' ? 'Borrando…' : 'Quitar PIN'}
                     variant="ghost"
                     size="sm"
                     icon={<Trash2 size={14} aria-hidden="true" />}
-                    isLoading={pinSaving}
-                    isDisabled={pinSaving}
-                    onClick={() => setConfirmClearOpen(true)}
+                    isLoading={pinDialogBusy && pendingPinAction === 'clear'}
+                    isDisabled={pinSaving || pinDialogBusy}
+                    onClick={() => {
+                      setDialogPinError(null);
+                      setPendingPinAction('clear');
+                    }}
                   />
                 ) : null}
               </HStack>
@@ -422,18 +516,28 @@ export function OwnerPinCard({
         </VStack>
       </SurfaceCard>
 
-      <ConfirmActionDialog
-        isOpen={confirmClearOpen}
-        onOpenChange={setConfirmClearOpen}
-        title="¿Quitar el PIN de dueña?"
-        description="Se desactivará la protección por PIN en cancelaciones, cambios de precio y descargas de reportes hasta que crees uno nuevo."
-        confirmLabel="Quitar PIN"
-        variant="destructive"
-        isLoading={pinSaving}
-        onConfirm={async () => {
-          await handleClearOwnerPin();
-          setConfirmClearOpen(false);
+      <OwnerPinDialog
+        isOpen={pendingPinAction !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingPinAction(null);
+            setDialogPinError(null);
+          }
         }}
+        title={
+          pendingPinAction === 'clear'
+            ? 'Confirma tu PIN para quitarlo'
+            : 'Confirma tu PIN para pausarlo'
+        }
+        description={
+          pendingPinAction === 'clear'
+            ? 'Se desactivará la protección por PIN en cancelaciones, cambios de precio y descargas hasta que crees uno nuevo.'
+            : 'Mientras esté pausado no se pedirá PIN en cancelaciones, precios manuales ni descargas.'
+        }
+        actionLabel={pendingPinAction === 'clear' ? 'Quitar PIN' : 'Pausar PIN'}
+        isSubmitting={pinDialogBusy}
+        error={dialogPinError}
+        onConfirm={handleConfirmProtectedPinAction}
       />
     </>
   );
@@ -451,7 +555,7 @@ export function OwnerAuditHistoryCard({
   timezone,
 }: OwnerAuditHistoryCardProps) {
   const actorNameByEmail = new Map(
-    adminUsers.map((user) => [user.email.trim().toLowerCase(), cleanActorName(user.fullName)]),
+    adminUsers.map((user) => [user.email.trim().toLowerCase(), cleanDisplayName(user.fullName)]),
   );
 
   return (
@@ -459,7 +563,7 @@ export function OwnerAuditHistoryCard({
       id="brand-history-heading"
       icon={<History size={16} aria-hidden="true" />}
       title="Historial de cambios"
-      subtitle="Cancelaciones, ajustes de precio, anticipos aprobados y premios canjeados."
+      subtitle="Accesos, cambios de PIN, cancelaciones, precios ajustados, anticipos y exportaciones."
       count={recentAuditLogs.length}
     >
       {recentAuditLogs.length === 0 ? (
@@ -476,7 +580,7 @@ export function OwnerAuditHistoryCard({
         <VStack as="ul" className="ad-row-list" gap={0}>
           {recentAuditLogs.slice(0, 12).map((entry) => {
             const meta = HISTORY_ACTION_META[entry.action];
-            const roleLabel = ROLE_LABELS[entry.actorRole] ?? 'Equipo';
+            const roleLabel = ADMIN_ROLE_LABELS[entry.actorRole] ?? 'Equipo';
             const resolvedName = actorNameByEmail.get(entry.actorEmail.trim().toLowerCase());
             const actorLabel =
               resolvedName && resolvedName.toLowerCase() !== roleLabel.toLowerCase()

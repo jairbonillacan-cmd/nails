@@ -3,30 +3,25 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Calculator } from 'lucide-react';
-import { formatCurrency } from '@/lib/format';
 
 interface CajaDailyCloseBannerProps {
-  collectedCents: number;
   uncollectedCount: number;
-  currency: 'MXN' | 'USD';
   onOpenClose: () => void;
 }
 
 export function CajaDailyCloseBanner({
-  collectedCents,
   uncollectedCount,
-  currency,
   onOpenClose,
 }: CajaDailyCloseBannerProps) {
   return (
     <Banner
       status="info"
       role="status"
-      title={`Caja del día en curso · ${formatCurrency(collectedCents, currency)} cobrados hoy`}
+      title="Corte de hoy pendiente"
       description={
         uncollectedCount > 0
-          ? `Tienes ${uncollectedCount} ${uncollectedCount === 1 ? 'cita sin cobrar' : 'citas sin cobrar'} antes de cerrar tu corte.`
-          : 'Cuando termines tus citas de hoy, registra el corte en un clic.'
+          ? 'Revisa las citas por cobrar antes de registrar el corte diario'
+          : 'Al terminar tus citas de hoy, registra el corte en un clic'
       }
       endContent={
         <Button

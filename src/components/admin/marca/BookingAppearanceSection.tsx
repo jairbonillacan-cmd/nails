@@ -122,7 +122,9 @@ export function BookingAppearanceSection({
                     }
                   >
                     <HStack justify="between" align="center" gap={2}>
-                      <Text className="ad-palette-wordmark">LAIKONA</Text>
+                      <Text className="ad-palette-wordmark">
+                        {(draft.name.trim() || 'Tu salón').slice(0, 14).toUpperCase()}
+                      </Text>
                       <Text className="ad-palette-cta">Agendar</Text>
                     </HStack>
                   </Card>

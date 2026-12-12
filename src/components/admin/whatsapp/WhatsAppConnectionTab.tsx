@@ -16,6 +16,7 @@ import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Token } from '@astryxdesign/core/Token';
 import {
   CheckCircle2,
+  FlaskConical,
   RefreshCw,
   Save,
   Send,
@@ -41,12 +42,9 @@ import { humanizeError } from '@/lib/errors/humanize';
 import { canonicalizeWhatsAppPhoneE164 } from '@/lib/notifications/whatsapp-inbox';
 import type { AdminRole } from '@/lib/types';
 
-const WhatsAppSimulatorCard = dynamic(
-  () => import('./WhatsAppSimulatorCard').then((mod) => mod.WhatsAppSimulatorCard),
-  {
-    ssr: false,
-    loading: () => <SkeletonBlock width="100%" height="10rem" radius={3} />,
-  },
+const WhatsAppSimulatorDialog = dynamic(
+  () => import('./WhatsAppSimulatorDialog').then((mod) => mod.WhatsAppSimulatorDialog),
+  { ssr: false },
 );
 
 const WhatsAppTemplatesTable = dynamic(
@@ -141,6 +139,7 @@ export function WhatsAppConnectionTab({
   const [quotaDraft, setQuotaDraft] = useState<number | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
   const [savingQuota, setSavingQuota] = useState(false);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [testFeedback, setTestFeedback] = useState<{
     status: 'success' | 'error';
     text: string;
@@ -288,11 +287,23 @@ export function WhatsAppConnectionTab({
         actions={
           <HStack gap={2} align="center" wrap="wrap">
             <Switch
-              label="Recibir citas por WhatsApp"
+              label={
+                isOwner
+                  ? 'Recibir citas por WhatsApp'
+                  : 'Recibir citas por WhatsApp (solo Dueña)'
+              }
               size="sm"
               value={settings.whatsappBookingEnabled}
               isDisabled={!isOwner || isSubmitting}
               onChange={handleToggleBooking}
+            />
+            <Button
+              type="button"
+              label="Simulador"
+              variant="secondary"
+              size="sm"
+              icon={<FlaskConical size={14} aria-hidden="true" />}
+              onClick={() => setSimulatorOpen(true)}
             />
             <Button
               type="button"
@@ -571,64 +582,69 @@ export function WhatsAppConnectionTab({
         onRunSettingsAction={onRunSettingsAction}
       />
 
-      <DisclosureCard
-        defaultIsOpen={false}
-        trigger={
-          <HStack gap={2} align="center" wrap="wrap">
-            <Wrench size={15} aria-hidden="true" />
-            <Text weight="semibold" size="sm">
-              Configuración avanzada (solo soporte técnico)
-            </Text>
-            <Text type="supporting" color="secondary" size="sm">
-              Enlace de recepción, datos de conexión y simulador de pruebas
-            </Text>
-          </HStack>
-        }
-      >
-        <VStack gap={4} paddingBlockStart={3}>
-          <VStack gap={3} className="ad-subpanel">
-            <CopyableField
-              label="Dirección de recepción para soporte técnico"
-              value={readiness.webhookUrl}
-              copyLabel="Copiar enlace"
-              copiedLabel="Enlace copiado"
-              feedbackMessage="Enlace técnico copiado."
-              monospace
-            />
-
-            <HStack gap={1.5} align="center" wrap="wrap">
-              <Text type="supporting" color="secondary" size="sm">
-                Eventos requeridos ({readiness.graphApiVersion}):
+      {isOwner ? (
+        <DisclosureCard
+          defaultIsOpen={false}
+          trigger={
+            <HStack gap={2} align="center" wrap="wrap">
+              <Wrench size={15} aria-hidden="true" />
+              <Text weight="semibold" size="sm">
+                Configuración avanzada (solo soporte técnico)
               </Text>
-              {readiness.requiredWebhookFields.map((field) => (
-                <Token key={field} size="sm" label={field} />
-              ))}
+              <Text type="supporting" color="secondary" size="sm">
+                Enlace de recepción y variables técnicas de conexión
+              </Text>
             </HStack>
+          }
+        >
+          <VStack gap={3} paddingBlockStart={3}>
+            <VStack gap={3} className="ad-subpanel">
+              <CopyableField
+                label="Dirección de recepción para soporte técnico"
+                value={readiness.webhookUrl}
+                copyLabel="Copiar enlace"
+                copiedLabel="Enlace copiado"
+                feedbackMessage="Enlace técnico copiado"
+                monospace
+              />
 
-            {readiness.missingVars.length > 0 ? (
-              <VStack gap={2}>
+              <HStack gap={1.5} align="center" wrap="wrap">
                 <Text type="supporting" color="secondary" size="sm">
-                  Variables técnicas pendientes ({readiness.missingVars.length}) — comparte esta lista con soporte para activar el envío directo:
+                  Eventos requeridos ({readiness.graphApiVersion}):
                 </Text>
-                <HStack gap={1.5} wrap="wrap">
-                  {readiness.missingVars.map((envVar) => (
-                    <Token key={envVar} size="sm" label={envVar} />
-                  ))}
-                </HStack>
-              </VStack>
-            ) : null}
-          </VStack>
+                {readiness.requiredWebhookFields.map((field) => (
+                  <Token key={field} size="sm" label={field} />
+                ))}
+              </HStack>
 
-          <WhatsAppSimulatorCard
-            simulatorAllowed={data.simulatorAllowed && (data.mode !== 'supabase' || isOwner)}
-            mode={data.mode}
-            isSimulating={isSimulating}
-            simulationResult={simulationResult}
-            onRunSimulation={onRunSimulation}
-            onOpenChat={onOpenChat}
-          />
-        </VStack>
-      </DisclosureCard>
+              {readiness.missingVars.length > 0 ? (
+                <VStack gap={2}>
+                  <Text type="supporting" color="secondary" size="sm">
+                    Variables técnicas pendientes ({readiness.missingVars.length}). Comparte esta lista con soporte para activar el envío directo:
+                  </Text>
+                  <HStack gap={1.5} wrap="wrap">
+                    {readiness.missingVars.map((envVar) => (
+                      <Token key={envVar} size="sm" label={envVar} />
+                    ))}
+                  </HStack>
+                </VStack>
+              ) : null}
+            </VStack>
+          </VStack>
+        </DisclosureCard>
+      ) : null}
+
+      {simulatorOpen ? (
+        <WhatsAppSimulatorDialog
+          isOpen={simulatorOpen}
+          onOpenChange={setSimulatorOpen}
+          simulatorAllowed={data.simulatorAllowed && (data.mode !== 'supabase' || isOwner)}
+          isSimulating={isSimulating}
+          simulationResult={simulationResult}
+          onRunSimulation={onRunSimulation}
+          onOpenChat={onOpenChat}
+        />
+      ) : null}
     </VStack>
   );
 }

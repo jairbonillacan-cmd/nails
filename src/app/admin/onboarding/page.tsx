@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Button } from '@astryxdesign/core/Button';
@@ -25,7 +25,9 @@ import {
 } from '@/components/admin/onboarding/onboardingActions';
 import { validateDepositClabe } from '@/components/admin/marca/brandFormUtils';
 import { OnboardingStepAlerts } from '@/components/admin/onboarding/OnboardingStepAlerts';
+import { resolvePublicOrigin } from '@/components/admin/shell/adminNavConfig';
 import { onboardingHref, parseOnboardingParams, resumenHref } from '@/lib/admin-links';
+import { describeWorkerNotificationEmail } from '@/lib/notifications/worker-email';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useBookingAlertSound } from '@/lib/hooks/useBookingAlertSound';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
@@ -68,6 +70,7 @@ export default function AdminOnboardingPage() {
     setMaxReachedStep((prev) => Math.max(prev, nextStep));
   }
   const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notifDialogOpen, setNotifDialogOpen] = useState(false);
 
@@ -156,7 +159,7 @@ export default function AdminOnboardingPage() {
 
   const handleStepSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saveLockRef.current || saving) return;
     if (stepIndex === 1 && depositEnabled) {
       const clabeError = validateDepositClabe(depositClabe);
       if (clabeError) {
@@ -164,6 +167,7 @@ export default function AdminOnboardingPage() {
         return;
       }
     }
+    saveLockRef.current = true;
     setErrorMessage(null);
     setSaving(true);
     try {
@@ -195,17 +199,20 @@ export default function AdminOnboardingPage() {
         setNotifDialogOpen(true);
       }
     } finally {
+      saveLockRef.current = false;
       setSaving(false);
     }
   };
 
   const handleActivateNotifications = async () => {
-    if (saving) return;
+    if (saveLockRef.current || saving) return;
+    saveLockRef.current = true;
     setErrorMessage(null);
-    const permission = await requestBrowserNotifications();
-    await playBookingChime();
     setSaving(true);
+    let permission: NotificationPermission | 'unsupported' = 'unsupported';
     try {
+      permission = await requestBrowserNotifications();
+      await playBookingChime();
       const res = await postOnboardingJson(
         '/api/admin/onboarding',
         'POST',
@@ -223,6 +230,7 @@ export default function AdminOnboardingPage() {
       invalidateAdminDomain('settings');
       await refresh();
     } finally {
+      saveLockRef.current = false;
       setSaving(false);
     }
     setNotifDialogOpen(false);
@@ -237,16 +245,13 @@ export default function AdminOnboardingPage() {
 
   const effectiveMaxReachedStep = data.settings.onboardingCompleted ? 3 : maxReachedStep;
 
-  const baseOrigin = (
-    data.integration.appUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://laikona.nails')
-  ).replace(/\/+$/, '');
+  const baseOrigin = resolvePublicOrigin(data.integration.appUrl);
 
   return (
     <VStack className="ad-page ad-wizard-shell">
       <PageHeader
         title="Guía inicial"
-        subtitle="Cuatro pasos para dejar listo tu salón."
+        subtitle="Cuatro pasos para dejar listo tu salón"
       />
 
       <OnboardingProgressCard
@@ -312,8 +317,11 @@ export default function AdminOnboardingPage() {
           notificationPermission={notificationPermission}
           activeStaffCount={data.staff.filter((member) => member.isActive).length}
           staffWithNotificationEmailCount={
-            data.staff.filter((member) => member.isActive && Boolean(member.notificationEmail?.trim()))
-              .length
+            data.staff.filter(
+              (member) =>
+                member.isActive &&
+                Boolean(describeWorkerNotificationEmail(member, data.adminUsers).email),
+            ).length
           }
           isDemoMode={data.integration.mode === 'demo'}
           notifDialogOpen={notifDialogOpen}

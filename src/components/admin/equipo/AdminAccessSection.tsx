@@ -17,6 +17,7 @@ import {
   SurfaceCard,
   type StatusTagTone,
 } from '@/components/ui';
+import { cleanDisplayName } from '@/components/admin/shell/adminNavConfig';
 import { FormDialog, type FormDialogControls } from '@/components/ui/FormDialog';
 import { FormDialogLauncher } from '@/components/ui/FormDialogLauncher';
 import {
@@ -44,11 +45,6 @@ const ROLE_HINT: Record<AdminRole, string> = {
   admin: 'Agenda, cobros, servicios y clientas.',
   specialist: 'Solo su agenda, horarios y comisiones.',
 };
-
-export function cleanAccessDisplayName(fullName: string): string {
-  const stripped = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim();
-  return stripped || fullName.trim();
-}
 
 interface AdminAccessSectionProps {
   adminUsers: AdminUser[];
@@ -80,7 +76,7 @@ function AccessFormBody({
   controls: FormDialogControls;
 }) {
   const [aName, setAName] = useState(
-    initialUser ? cleanAccessDisplayName(initialUser.fullName) : '',
+    initialUser ? cleanDisplayName(initialUser.fullName) : '',
   );
   const [aEmail, setAEmail] = useState(initialUser?.email ?? '');
   const [aRole, setARole] = useState<AdminRole>(initialUser?.role ?? 'admin');
@@ -309,7 +305,7 @@ export function AdminAccessSection({
         <VStack as="ul" className="ad-row-list" gap={0}>
           {adminUsers.map((u) => {
             const roleMeta = ROLE_META[u.role];
-            const displayName = cleanAccessDisplayName(u.fullName);
+            const displayName = cleanDisplayName(u.fullName);
             const isSelf = u.id === currentUserId;
             const linkedStaff = u.staffMemberId ? staffNameById.get(u.staffMemberId) : null;
             const isRowBusy = busyId === u.id;
@@ -370,7 +366,7 @@ export function AdminAccessSection({
         }}
         title={
           editingUser
-            ? `Editar acceso de ${cleanAccessDisplayName(editingUser.fullName)}`
+            ? `Editar acceso de ${cleanDisplayName(editingUser.fullName)}`
             : 'Editar acceso'
         }
         subtitle="Cambia su rol o vincula su agenda individual."

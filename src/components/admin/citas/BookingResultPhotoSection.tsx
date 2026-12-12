@@ -11,6 +11,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
 import { prepareClientImageFile, readFileAsDataUrl } from '@/components/booking/bookingHelpers';
 import { formatFileSize, validateProofImageFile } from '@/components/cita/types';
+import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { fetchJsonWithTimeout } from '@/lib/http/client-fetch';
 
 interface BookingResultPhotoSectionProps {
@@ -18,6 +19,7 @@ interface BookingResultPhotoSectionProps {
   bookingCode: string;
   currentResultPhotoUrl: string | null | undefined;
   canPublishToGallery: boolean;
+  embedded?: boolean;
   onSaved: () => Promise<void> | void;
 }
 
@@ -26,6 +28,7 @@ export function BookingResultPhotoSection({
   bookingCode,
   currentResultPhotoUrl,
   canPublishToGallery,
+  embedded = false,
   onSaved,
 }: BookingResultPhotoSectionProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -100,6 +103,11 @@ export function BookingResultPhotoSection({
           ? `Resultado guardado y publicado en galería (#${bookingCode}).`
           : `Resultado guardado en el expediente (#${bookingCode}).`,
       );
+      if (canPublishToGallery && publishToGallery) {
+        invalidateAdminDomain('bookings', 'settings');
+      } else {
+        invalidateAdminDomain('bookings');
+      }
       await onSaved();
     } catch {
       setErrorMessage('Error de conexión al guardar la foto del resultado.');
@@ -108,98 +116,106 @@ export function BookingResultPhotoSection({
     }
   };
 
+  const content = (
+    <VStack gap={3}>
+      {savedUrl ? (
+        <HStack gap={3} align="center" justify="between" wrap="wrap">
+          <VStack className="fx-upload-thumb" data-size="sm">
+            <img
+              src={savedUrl}
+              alt={`Resultado terminado cita ${bookingCode}`}
+              loading="lazy"
+              decoding="async"
+            />
+          </VStack>
+          <Button
+            label="Ver foto"
+            variant="secondary"
+            size="sm"
+            icon={<ExternalLink size={13} aria-hidden="true" />}
+            href={savedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        </HStack>
+      ) : null}
+
+      {errorMessage ? (
+        <Banner
+          status="error"
+          title="No se pudo guardar la foto"
+          description={errorMessage}
+          isDismissable
+          onDismiss={() => setErrorMessage(null)}
+        />
+      ) : null}
+
+      {savedNotice ? (
+        <Banner
+          status="success"
+          title={savedNotice}
+          isDismissable
+          onDismiss={() => setSavedNotice(null)}
+        />
+      ) : null}
+
+      <UploadDropzone
+        label={savedUrl ? 'Reemplazar foto' : 'Subir foto'}
+        previewUrl={dataUrl}
+        previewAlt={`Vista previa del set terminado ${bookingCode}`}
+        fileName={selectedFile?.name ?? null}
+        fileSizeLabel={selectedFile ? formatFileSize(selectedFile.size) : null}
+        progress={saving ? 85 : readProgress}
+        error={null}
+        isDisabled={isBusy}
+        placeholder="Elige o arrastra foto del set"
+        readyLabel="Lista para guardar"
+        clearLabel="Quitar"
+        onSelectFile={(file) => void handleSelectFile(file)}
+        onClear={() => {
+          setSelectedFile(null);
+          setDataUrl(null);
+          setErrorMessage(null);
+        }}
+      />
+
+      {dataUrl && canPublishToGallery ? (
+        <Switch
+          label="Publicar también en galería pública"
+          description="Se agregará a la galería visible en la página principal."
+          value={publishToGallery}
+          isDisabled={isBusy}
+          onChange={setPublishToGallery}
+        />
+      ) : null}
+
+      {dataUrl ? (
+        <Button
+          type="button"
+          label={saving ? 'Guardando foto...' : 'Guardar foto del resultado'}
+          variant="secondary"
+          size="sm"
+          width="100%"
+          icon={<Check size={14} aria-hidden="true" />}
+          isLoading={saving}
+          isDisabled={isBusy}
+          onClick={() => void handleSave()}
+        />
+      ) : null}
+    </VStack>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
   return (
     <SurfaceCard
       title="Foto del resultado"
       headingLevel={3}
       icon={<Camera size={14} aria-hidden="true" />}
     >
-      <VStack gap={3}>
-        {savedUrl ? (
-          <HStack gap={3} align="center" justify="between" wrap="wrap">
-            <VStack className="fx-upload-thumb" data-size="sm">
-              <img
-                src={savedUrl}
-                alt={`Resultado terminado cita ${bookingCode}`}
-                loading="lazy"
-                decoding="async"
-              />
-            </VStack>
-            <Button
-              label="Ver foto"
-              variant="secondary"
-              size="sm"
-              icon={<ExternalLink size={13} aria-hidden="true" />}
-              href={savedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            />
-          </HStack>
-        ) : null}
-
-        {errorMessage ? (
-          <Banner
-            status="error"
-            title="No se pudo guardar la foto"
-            description={errorMessage}
-            isDismissable
-            onDismiss={() => setErrorMessage(null)}
-          />
-        ) : null}
-
-        {savedNotice ? (
-          <Banner
-            status="success"
-            title={savedNotice}
-            isDismissable
-            onDismiss={() => setSavedNotice(null)}
-          />
-        ) : null}
-
-        <UploadDropzone
-          label={savedUrl ? 'Reemplazar foto' : 'Subir foto'}
-          previewUrl={dataUrl}
-          previewAlt={`Vista previa del set terminado ${bookingCode}`}
-          fileName={selectedFile?.name ?? null}
-          fileSizeLabel={selectedFile ? formatFileSize(selectedFile.size) : null}
-          progress={saving ? 85 : readProgress}
-          error={null}
-          isDisabled={isBusy}
-          placeholder="Elige o arrastra foto del set"
-          readyLabel="Lista para guardar"
-          clearLabel="Quitar"
-          onSelectFile={(file) => void handleSelectFile(file)}
-          onClear={() => {
-            setSelectedFile(null);
-            setDataUrl(null);
-            setErrorMessage(null);
-          }}
-        />
-
-        {dataUrl && canPublishToGallery ? (
-          <Switch
-            label="Publicar también en galería pública"
-            description="Se agregará a la galería visible en la página principal."
-            value={publishToGallery}
-            isDisabled={isBusy}
-            onChange={setPublishToGallery}
-          />
-        ) : null}
-
-        {dataUrl ? (
-          <Button
-            type="button"
-            label={saving ? 'Guardando foto...' : 'Guardar foto del resultado'}
-            variant="secondary"
-            size="sm"
-            width="100%"
-            icon={<Check size={14} aria-hidden="true" />}
-            isLoading={saving}
-            isDisabled={isBusy}
-            onClick={() => void handleSave()}
-          />
-        ) : null}
-      </VStack>
+      {content}
     </SurfaceCard>
   );
 }

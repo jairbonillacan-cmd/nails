@@ -5,9 +5,10 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { ExternalLink, Sparkles } from 'lucide-react';
-import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
+import { ExternalLink } from 'lucide-react';
+import { SurfaceCard } from '@/components/ui';
 import { LANDING_ASSETS } from '@/components/landing/landingContent';
+import { ajustesHref } from '@/lib/admin-links';
 import { formatCurrency } from '@/lib/format';
 import { resolveLandingContent, type DerivedVisitHours } from '@/lib/landing-config';
 import { countVisibleLandingSections } from './brandFormUtils';
@@ -15,13 +16,12 @@ import type { SalonSettings } from '@/lib/types';
 
 type ActiveServiceMode = NonNullable<SalonSettings['serviceMode']>;
 
-interface BrandGallerySectionProps {
+interface BrandLivePreviewCardProps {
   draft: SalonSettings;
   derivedHours: DerivedVisitHours | null;
   activeServiceMode: ActiveServiceMode;
   isDepositEnabled: boolean;
   depositAmountCents: number;
-  depositBeneficiary: string;
 }
 
 function serviceModeLabel(mode: ActiveServiceMode): string {
@@ -30,14 +30,13 @@ function serviceModeLabel(mode: ActiveServiceMode): string {
   return 'En estudio';
 }
 
-export function BrandGallerySection({
+export function BrandLivePreviewCard({
   draft,
   derivedHours,
   activeServiceMode,
   isDepositEnabled,
   depositAmountCents,
-  depositBeneficiary,
-}: BrandGallerySectionProps) {
+}: BrandLivePreviewCardProps) {
   const resolved = resolveLandingContent(draft, derivedHours);
   const visibleSections = countVisibleLandingSections(draft);
   const heroLogoSrc = resolved.customLogoUrl ?? LANDING_ASSETS.logoWhite;
@@ -51,9 +50,8 @@ export function BrandGallerySection({
       id="brand-live-preview-heading"
       tone="subtle"
       padded
-      icon={<Sparkles size={16} aria-hidden="true" />}
       title="Vista previa en vivo"
-      subtitle="Así se ve tu página con los cambios que estás haciendo."
+      subtitle="Refleja los cambios antes de guardar"
       actions={
         <Button
           label="Abrir"
@@ -132,27 +130,17 @@ export function BrandGallerySection({
           ) : null}
 
           {isDepositEnabled ? (
-            <VStack className="ad-subpanel" gap={2}>
-              <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                <Text type="label" color="accent" weight="semibold" hasTabularNumbers>
-                  ANTICIPO ({formatCurrency(depositAmountCents, draft.currency)})
-                </Text>
-                <StatusTag
-                  tone="neutral"
-                  label={draft.depositBankName || 'Mercado Pago'}
-                />
-              </HStack>
-              <Text type="supporting">Titular: {depositBeneficiary}</Text>
-              <CopyableField
-                label="CLABE"
-                value={draft.depositClabe}
-                copyLabel="Copiar CLABE"
-                copiedLabel="Copiada"
-                feedbackMessage="CLABE copiada al portapapeles."
-                monospace
-                layout="stacked"
+            <HStack justify="between" align="center" gap={2} wrap="wrap" className="ad-subpanel">
+              <Text type="supporting" weight="semibold" hasTabularNumbers>
+                Anticipo activo: {formatCurrency(depositAmountCents, draft.currency)}
+              </Text>
+              <Button
+                label="Editar cobro"
+                variant="ghost"
+                size="sm"
+                href={ajustesHref({ tab: 'cobro' })}
               />
-            </VStack>
+            </HStack>
           ) : null}
 
           <Text type="supporting" color="secondary">

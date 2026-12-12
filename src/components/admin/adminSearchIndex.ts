@@ -388,7 +388,10 @@ export function buildQuickSearchResults(
             id: `date-${todayKey}`,
             dateKey: todayKey,
             label: `Agenda de hoy · ${formatDateShortInTimezone(`${todayKey}T18:00:00Z`, tz)}`,
-            description: 'Ver calendario por profesional de hoy',
+            description:
+              role === 'specialist'
+                ? 'Ver tus citas de hoy'
+                : 'Ver calendario por profesional de hoy',
             href: agendaHref({ date: todayKey }),
           },
           {

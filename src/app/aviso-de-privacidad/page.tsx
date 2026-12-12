@@ -88,7 +88,7 @@ export default async function AvisoDePrivacidadPage() {
     <PublicShell
       hero={
         <VStack as="section" className="rb-hero ck-hero" aria-labelledby="privacidad-title">
-          <VStack gap={3} className="rb-wrap rb-hero-inner fx-fade-up" maxWidth={840}>
+          <VStack gap={3} className="rb-wrap rb-hero-inner" maxWidth={840}>
             <Text color="inherit" className="ck-eyebrow">
               Versión {policyVersion} · LFPDPPP · {cityLabel}
             </Text>

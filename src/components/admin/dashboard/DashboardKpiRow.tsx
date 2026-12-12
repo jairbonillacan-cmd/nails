@@ -38,9 +38,6 @@ export function DashboardKpiRow({ data, metrics }: DashboardKpiRowProps) {
   const canReports = roleCanAccess(data.session.user.role, 'reports');
   const { periodMetrics } = metrics;
 
-  const revenueSeries = metrics.dailySeries.map((day) => day.revenueCents);
-  const bookingsSeries = metrics.dailySeries.map((day) => day.bookingsCount);
-
   const revenueFallbackValue =
     periodMetrics.revenueCents > 0
       ? formatCurrency(periodMetrics.revenueCents, currency)
@@ -61,7 +58,6 @@ export function DashboardKpiRow({ data, metrics }: DashboardKpiRowProps) {
       label: periodMetrics.period === 'today' ? 'Ingresos hoy' : 'Ingresos',
       description: periodMetrics.periodLabel,
       value: revenueFallbackValue,
-      sparkline: revenueSeries,
       delta: formatDeltaBadge(periodMetrics.revenueDeltaPercent, periodMetrics.compareLabel),
       sub:
         periodMetrics.revenueDeltaPercent === null
@@ -78,7 +74,6 @@ export function DashboardKpiRow({ data, metrics }: DashboardKpiRowProps) {
         periodMetrics.bookingsCount > 0
           ? `${periodMetrics.confirmedCount} ${periodMetrics.confirmedCount === 1 ? 'confirmada' : 'confirmadas'}`
           : undefined,
-      sparkline: bookingsSeries,
       delta: formatDeltaBadge(periodMetrics.bookingsDeltaPercent, periodMetrics.compareLabel),
       sub: periodMetrics.bookingsDeltaPercent === null ? bookingsSub : undefined,
       tone: 'default',

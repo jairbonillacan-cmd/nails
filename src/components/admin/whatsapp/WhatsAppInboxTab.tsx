@@ -64,6 +64,7 @@ export interface WhatsAppInboxTabProps {
   onRetryMessage: (messageId: string) => Promise<WhatsAppInboxActionResult>;
   onStartNewChat: (input: WhatsAppStartNewChatInput) => Promise<WhatsAppInboxActionResult>;
   onRefresh: () => void;
+  onRefreshOverview?: () => Promise<void> | void;
 }
 
 export function WhatsAppInboxTab({
@@ -102,6 +103,7 @@ export function WhatsAppInboxTab({
   onRetryMessage,
   onStartNewChat,
   onRefresh,
+  onRefreshOverview,
 }: WhatsAppInboxTabProps) {
   const isNarrowScreen = useIsNarrowScreen('(max-width: 56rem)');
   const [internalNewChatOpen, setInternalNewChatOpen] = useState(false);
@@ -201,6 +203,7 @@ export function WhatsAppInboxTab({
           onBack={handleBackToList}
           onOpenNewChat={() => setDialogOpen(true)}
           onRetryDetail={onRefresh}
+          onRefreshOverview={onRefreshOverview}
           onSendMessage={onSendMessage}
           onRetryMessage={onRetryMessage}
         />

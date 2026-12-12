@@ -5,12 +5,12 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { shallowReplaceUrl } from '@/lib/hooks/useShallowUrlSync';
 import { VStack } from '@astryxdesign/core/VStack';
-import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { TabList, Tab } from '@astryxdesign/core/TabList';
-import { BarChart3, Boxes, Check, FolderTree, Package, Plus, Save } from 'lucide-react';
+import { Check, FolderTree, Plus, Save } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminProvider';
 import { AdminAccessGuard } from '@/components/admin/AdminAccessGuard';
 import {
@@ -34,13 +34,7 @@ import {
   buildNewServiceDraft,
   isServiceDraftDirty,
 } from '@/components/admin/servicios/ServiceThumbnail';
-import {
-  fidelizacionHref,
-  inventarioHref,
-  parseServiciosParams,
-  reportesHref,
-  serviciosHref,
-} from '@/lib/admin-links';
+import { parseServiciosParams, serviciosHref } from '@/lib/admin-links';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useEphemeralMessage } from '@/lib/hooks/useEphemeralMessage';
 import { useExternalSync } from '@/lib/hooks/useExternalSync';
@@ -90,12 +84,27 @@ const AddonsManagerSection = dynamic(
   },
 );
 
+const InventoryCatalogTab = dynamic(
+  () =>
+    import('@/components/admin/inventario/InventoryCatalogTab').then(
+      (mod) => mod.InventoryCatalogTab,
+    ),
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock width="100%" height="20rem" radius={3} />,
+  },
+);
+
 export default function AdminServicesPage() {
   const { data, loading, refresh } = useAdminData();
   const searchParams = useSearchParams();
   const parsedParams = parseServiciosParams(searchParams);
-  const [section, setSection] = useState(() =>
-    parsedParams.tab === 'extras' ? 'addons' : 'services',
+  const [section, setSection] = useState<'services' | 'addons' | 'products'>(() =>
+    parsedParams.tab === 'extras'
+      ? 'addons'
+      : parsedParams.tab === 'productos'
+        ? 'products'
+        : 'services',
   );
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
   const [nameSubmitted, setNameSubmitted] = useState(false);
@@ -106,6 +115,7 @@ export default function AdminServicesPage() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [optimisticActiveById, setOptimisticActiveById] = useState<Record<string, boolean>>({});
   const [pendingPauseService, setPendingPauseService] = useState<Service | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<number | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const saveNotice = useEphemeralMessage(3200);
@@ -115,7 +125,7 @@ export default function AdminServicesPage() {
   const lastUrlSyncKeyRef = useRef('');
 
   const urlSyncKey = data
-    ? `servicios-ready|${parsedParams.id ?? ''}|${parsedParams.tab ?? ''}|${parsedParams.q ?? ''}`
+    ? `servicios-ready|${parsedParams.id ?? ''}|${parsedParams.tab ?? ''}|${parsedParams.filter ?? ''}|${parsedParams.itemId ?? ''}|${parsedParams.q ?? ''}`
     : 'servicios-loading';
 
   useExternalSync(urlSyncKey, async (signal, key) => {
@@ -125,6 +135,8 @@ export default function AdminServicesPage() {
 
     if (parsedParams.tab === 'extras') {
       setSection('addons');
+    } else if (parsedParams.tab === 'productos') {
+      setSection('products');
     } else if (parsedParams.tab === 'categorias') {
       setSection('services');
       setCategoriesOpen(true);
@@ -215,17 +227,29 @@ export default function AdminServicesPage() {
     setMenuPosition(null);
   };
 
-  const handleChangeSection = (nextSection: string) => {
+  const handleChangeSection = (nextRaw: string) => {
+    const nextSection: 'services' | 'addons' | 'products' =
+      nextRaw === 'addons'
+        ? 'addons'
+        : nextRaw === 'products'
+          ? 'products'
+          : 'services';
     setSection(nextSection);
     shallowReplaceUrl(
       serviciosHref({
-        tab: nextSection === 'addons' ? 'extras' : 'servicios',
+        tab:
+          nextSection === 'addons'
+            ? 'extras'
+            : nextSection === 'products'
+              ? 'productos'
+              : 'servicios',
         ...(parsedParams.q ? { q: parsedParams.q } : {}),
       }),
     );
   };
 
   const closeEditor = () => {
+    setConfirmDiscardOpen(false);
     setEditing(null);
     setNameSubmitted(false);
     setCleanupEnabledOverride(null);
@@ -245,6 +269,14 @@ export default function AdminServicesPage() {
         }),
       );
     }
+  };
+
+  const requestCloseEditor = () => {
+    if (isServiceDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    closeEditor();
   };
 
   const applyMenuOrder = async (saved: Service, position: number): Promise<boolean> => {
@@ -350,22 +382,22 @@ export default function AdminServicesPage() {
     !activeDraft.depositRequired ||
     (activeDraft.depositAmountCents ?? defaultDepositCents) !== defaultDepositCents;
 
-  const canViewReports = roleCanAccess(data.session.user.role, 'reports');
-  const canViewLoyalty = roleCanAccess(data.session.user.role, 'loyalty');
-  const canViewInventory = roleCanAccess(data.session.user.role, 'inventory');
-
   const isServiceNameValid = (activeDraft.name ?? '').trim().length >= 2;
   const serviceNameError =
     nameSubmitted && !isServiceNameValid
       ? 'Escribe el nombre del servicio (mínimo 2 letras).'
       : null;
 
+  const canAccessInventory = roleCanAccess(data.session.user.role, 'inventory');
+  const activeSection = section === 'products' && !canAccessInventory ? 'services' : section;
+  const lowStockCount = data.kpis.lowStockCount;
+
   return (
     <AdminAccessGuard role={data.session.user.role} section="services" sectionLabel="Servicios">
       <VStack className="ad-page">
         <PageHeader
-          title="Servicios"
-          subtitle="Precios y duraciones tal como los ven tus clientas."
+          title="Servicios y productos"
+          subtitle="Catálogo de citas, extras e insumos del estudio"
           meta={
             togglingId ? (
               <Text className="fx-save-pill" data-state="saving" role="status" aria-live="polite">
@@ -379,63 +411,28 @@ export default function AdminServicesPage() {
             ) : undefined
           }
           actions={
-            <>
-              <Button
-                type="button"
-                label="Categorías"
-                variant="secondary"
-                size="md"
-                icon={<FolderTree size={16} aria-hidden="true" />}
-                onClick={() => setCategoriesOpen(true)}
-              />
-              <Button
-                type="button"
-                label="Nuevo servicio"
-                variant="primary"
-                size="md"
-                icon={<Plus size={16} aria-hidden="true" />}
-                onClick={startNewService}
-              />
-            </>
+            activeSection === 'products' ? undefined : (
+              <>
+                <Button
+                  type="button"
+                  label="Categorías"
+                  variant="secondary"
+                  size="md"
+                  icon={<FolderTree size={16} aria-hidden="true" />}
+                  onClick={() => setCategoriesOpen(true)}
+                />
+                <Button
+                  type="button"
+                  label="Nuevo servicio"
+                  variant="primary"
+                  size="md"
+                  icon={<Plus size={16} aria-hidden="true" />}
+                  onClick={startNewService}
+                />
+              </>
+            )
           }
         />
-
-        {canViewReports || canViewLoyalty || canViewInventory ? (
-          <HStack className="ad-toolbar" justify="between" align="center" gap={2} wrap="wrap">
-            <Text type="supporting" color="secondary">
-              Relacionado con tu menú
-            </Text>
-            <HStack gap={1.5} align="center" wrap="wrap">
-              {canViewReports ? (
-                <Button
-                  label="Rentabilidad"
-                  variant="ghost"
-                  size="sm"
-                  icon={<BarChart3 size={14} aria-hidden="true" />}
-                  href={reportesHref({ period: '30d' })}
-                />
-              ) : null}
-              {canViewLoyalty ? (
-                <Button
-                  label="Paquetes"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Package size={14} aria-hidden="true" />}
-                  href={fidelizacionHref({ tab: 'paquetes' })}
-                />
-              ) : null}
-              {canViewInventory ? (
-                <Button
-                  label="Insumos"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Boxes size={14} aria-hidden="true" />}
-                  href={inventarioHref({ filter: 'cabin' })}
-                />
-              ) : null}
-            </HStack>
-          </HStack>
-        ) : null}
 
         {categoriesOpen ? (
           <CategoryManagerDialog
@@ -460,12 +457,23 @@ export default function AdminServicesPage() {
           />
         ) : null}
 
-        <TabList value={section} onChange={handleChangeSection} hasDivider>
+        <TabList value={activeSection} onChange={handleChangeSection} hasDivider>
           <Tab value="services" label={`Servicios (${data.services.length})`} />
-          <Tab value="addons" label={`Extras / Diseños (${data.addons.length})`} />
+          <Tab value="addons" label={`Extras y diseños (${data.addons.length})`} />
+          {canAccessInventory ? (
+            <Tab
+              value="products"
+              label={`Productos e insumos (${data.inventory.length})`}
+              endContent={
+                lowStockCount > 0 ? (
+                  <Badge variant="warning" label={String(lowStockCount)} />
+                ) : undefined
+              }
+            />
+          ) : null}
         </TabList>
 
-        {section === 'services' ? (
+        {activeSection === 'services' ? (
           <VStack key="tab-services" gap={5}>
             <ServiceCatalogSection
               key={parsedParams.q ?? 'all'}
@@ -487,7 +495,7 @@ export default function AdminServicesPage() {
               onCopyError={(text) => setSavedMsg({ status: 'error', text })}
             />
           </VStack>
-        ) : (
+        ) : activeSection === 'addons' ? (
           <AddonsManagerSection
             addons={data.addons}
             services={data.services}
@@ -499,16 +507,25 @@ export default function AdminServicesPage() {
             onError={(text) => setSavedMsg({ status: 'error', text })}
             onNotice={saveNotice.show}
           />
+        ) : (
+          <InventoryCatalogTab
+            data={data}
+            initialFilter={parsedParams.filter}
+            initialItemId={parsedParams.itemId}
+            initialQuery={parsedParams.q}
+            onRefresh={refresh}
+            onNotice={saveNotice.show}
+          />
         )}
 
         <FormDialog
           isOpen={editing !== null}
           onOpenChange={(open) => {
-            if (!open) closeEditor();
+            if (!open) requestCloseEditor();
           }}
           title={activeDraft.id ? 'Editar servicio' : 'Nuevo servicio'}
           subtitle="Solo necesitas nombre, precio y duración."
-          width="min(40rem, 94vw)"
+          width="min(58rem, 94vw)"
           submitFooter={{
             formId: SERVICE_EDITOR_FORM_ID,
             submitLabel: activeDraft.id ? 'Guardar cambios' : 'Crear servicio',
@@ -520,50 +537,61 @@ export default function AdminServicesPage() {
           }}
         >
           {(controls) => (
-            <VStack gap={4}>
-              <ServiceLivePreview
-                draft={activeDraft}
-                categoryName={previewCategoryName}
-                currency={currency}
-                appUrl={data.integration.appUrl}
-              />
-              <ServiceEditorPanel
-                formId={SERVICE_EDITOR_FORM_ID}
-                draft={activeDraft}
-                categoryOptions={categoryOptions}
-                currency={currency}
-                defaultDepositCents={defaultDepositCents}
-                hasCleanupTime={hasCleanupTime}
-                hasCustomAdvancedValues={hasCustomAdvancedValues}
-                saving={controls.isSubmitting}
-                nameError={serviceNameError}
-                menuPosition={menuPosition}
-                menuPositionCount={orderedServices.length}
-                onChangeMenuPosition={setMenuPosition}
-                onChangeDraft={setEditing}
-                onToggleCleanupTime={(checked) => {
-                  setCleanupEnabledOverride(checked);
-                  if (!checked) {
-                    setEditing({ ...activeDraft, bufferBeforeMinutes: 0, bufferAfterMinutes: 0 });
-                  } else if (
-                    (activeDraft.bufferBeforeMinutes ?? 0) === 0 &&
-                    (activeDraft.bufferAfterMinutes ?? 0) === 0
-                  ) {
-                    setEditing({ ...activeDraft, bufferAfterMinutes: 15 });
-                  }
-                }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!isServiceNameValid) {
-                    setNameSubmitted(true);
-                    return;
-                  }
-                  controls.submit(saveService);
-                }}
-              />
-            </VStack>
+            <ServiceEditorPanel
+              formId={SERVICE_EDITOR_FORM_ID}
+              draft={activeDraft}
+              categoryOptions={categoryOptions}
+              currency={currency}
+              defaultDepositCents={defaultDepositCents}
+              hasCleanupTime={hasCleanupTime}
+              hasCustomAdvancedValues={hasCustomAdvancedValues}
+              saving={controls.isSubmitting}
+              nameError={serviceNameError}
+              menuPosition={menuPosition}
+              menuPositionCount={orderedServices.length}
+              previewSlot={
+                <ServiceLivePreview
+                  draft={activeDraft}
+                  categoryName={previewCategoryName}
+                  currency={currency}
+                  appUrl={data.integration.appUrl}
+                />
+              }
+              onChangeMenuPosition={setMenuPosition}
+              onChangeDraft={setEditing}
+              onToggleCleanupTime={(checked) => {
+                setCleanupEnabledOverride(checked);
+                if (!checked) {
+                  setEditing({ ...activeDraft, bufferBeforeMinutes: 0, bufferAfterMinutes: 0 });
+                } else if (
+                  (activeDraft.bufferBeforeMinutes ?? 0) === 0 &&
+                  (activeDraft.bufferAfterMinutes ?? 0) === 0
+                ) {
+                  setEditing({ ...activeDraft, bufferAfterMinutes: 15 });
+                }
+              }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!isServiceNameValid) {
+                  setNameSubmitted(true);
+                  return;
+                }
+                controls.submit(saveService);
+              }}
+            />
           )}
         </FormDialog>
+
+        <ConfirmActionDialog
+          isOpen={confirmDiscardOpen}
+          onOpenChange={setConfirmDiscardOpen}
+          title="¿Descartar cambios sin guardar?"
+          description="Editaste este servicio. Si cierras ahora, perderás los cambios."
+          confirmLabel="Descartar y cerrar"
+          cancelLabel="Seguir editando"
+          variant="destructive"
+          onConfirm={closeEditor}
+        />
 
         <ConfirmActionDialog
           isOpen={Boolean(pendingPauseService)}

@@ -4,7 +4,7 @@ import NextLink from 'next/link';
 import { SideNav } from '@astryxdesign/core/SideNav';
 import { LANDING_ASSETS } from '../../landing/landingContent';
 import type { AdminOverviewPayload } from '../AdminProvider';
-import type { NavGroupConfig, NavItemConfig } from './adminNavConfig';
+import type { NavGroupConfig } from './adminNavConfig';
 import { AdminNavGroups } from './AdminNavGroups';
 import { AdminFooterControls } from './AdminFooterControls';
 
@@ -15,7 +15,6 @@ interface AdminSidebarProps {
   sidebarCollapsed: boolean;
   isDrawer?: boolean;
   primaryNavGroups: NavGroupConfig[];
-  footerNavItems: NavItemConfig[];
   soundActive: boolean;
   soundFeedbackMessage: string | null;
   isDark: boolean;
@@ -36,7 +35,6 @@ export function AdminSidebar({
   sidebarCollapsed,
   isDrawer = false,
   primaryNavGroups,
-  footerNavItems,
   soundActive,
   soundFeedbackMessage,
   isDark,
@@ -108,7 +106,6 @@ export function AdminSidebar({
       <AdminNavGroups
         pathname={pathname}
         primaryNavGroups={primaryNavGroups}
-        footerNavItems={footerNavItems}
         onPrefetchRoute={onPrefetchRoute}
         onItemClick={onItemClick}
       />

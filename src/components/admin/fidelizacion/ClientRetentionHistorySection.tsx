@@ -12,7 +12,7 @@ import {
   formatCampaignPreviewDisplay,
   formatInstagramDisplay,
   formatInstagramUrl,
-} from './clientasTypes';
+} from '@/components/admin/clientas/clientasTypes';
 
 interface ClientRetentionHistorySectionProps {
   canManageClients: boolean;

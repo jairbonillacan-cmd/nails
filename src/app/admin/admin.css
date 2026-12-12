@@ -14,17 +14,17 @@ html[data-astryx-theme='nails-admin'],
 .ad-contact-head,
 .ad-subpanel,
 .ad-qr-stage,
-.ad-embed-preview,
 .ad-alerts-popover,
 .ad-user-popover {
-  --font-family-body: var(--font-admin-sans), 'Inter', system-ui, -apple-system, sans-serif;
-  --font-family-heading: var(--font-admin-display), var(--font-admin-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-family-body: var(--font-admin-sans), 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-family-heading: var(--font-admin-sans), 'DM Sans', system-ui, sans-serif;
   --ad-surface-alt: light-dark(#FAFAFA, #161619);
   --ad-bar-muted: light-dark(#E4E4E7, rgba(255, 255, 255, 0.11));
   --ad-card-radius: var(--radius-container);
   --ad-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ad-border-soft: light-dark(#EFEFF1, rgba(255, 255, 255, 0.06));
   --ad-cherry: light-dark(#8B1E2B, #C73A4D);
+  --ad-cherry-surface: light-dark(#8B1E2B, #8E1B30);
   --ad-cherry-on-white: #8B1E2B;
   --ad-cherry-soft: light-dark(#FDF2F4, rgba(217, 76, 93, 0.14));
   --ad-card-shadow: light-dark(
@@ -565,6 +565,31 @@ html:has(.ad-login-wrap) {
   transition: background-color 140ms var(--ease-standard), box-shadow 140ms var(--ease-standard);
 }
 
+.ad-search-option-btn {
+  display: flex;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  padding: 0.625rem 0.875rem;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ad-search-option-btn:focus-visible {
+  outline: 2px solid var(--focus-outline-color, var(--color-accent));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .ad-search-option-btn:hover {
+    background: var(--color-overlay-hover);
+  }
+}
+
 .ad-search-item[data-active='true'] {
   background: var(
     --ad-cherry-soft,
@@ -1005,7 +1030,7 @@ section:first-child > .ad-letter-divider {
   flex-direction: column;
   height: 100%;
   box-sizing: border-box;
-  background: var(--ad-cherry);
+  background: var(--ad-cherry-surface, var(--ad-cherry));
   color: var(--color-on-dark);
   border-radius: var(--ad-card-radius);
   padding: 1.25rem;
@@ -1018,7 +1043,7 @@ section:first-child > .ad-letter-divider {
 .ad-live-label {
   letter-spacing: 0.14em;
   font-size: 0.6875rem;
-  opacity: 0.82;
+  opacity: 0.94;
 }
 
 .ad-cherry-title {
@@ -1035,12 +1060,12 @@ section:first-child > .ad-letter-divider {
 .ad-cherry-desc {
   font-size: 0.84375rem;
   line-height: 1.45;
-  opacity: 0.9;
+  opacity: 0.96;
 }
 
 .ad-cherry-link {
-  background: color-mix(in srgb, var(--color-on-dark) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-on-dark) 16%, transparent);
+  background: color-mix(in srgb, var(--color-on-light) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-on-dark) 18%, transparent);
   border-radius: var(--radius-container);
   padding: 0.375rem 0.375rem 0.375rem 0.75rem;
 }
@@ -1395,8 +1420,8 @@ section:first-child > .ad-letter-divider {
   aspect-ratio: 244 / 286;
   opacity: 0.09;
   background-color: var(--color-on-dark);
-  -webkit-mask: url('/landing/cerezas-blanco.svg') no-repeat center / contain;
-  mask: url('/landing/cerezas-blanco.svg') no-repeat center / contain;
+  -webkit-mask: var(--lk-cerezas-mask) no-repeat center / contain;
+  mask: var(--lk-cerezas-mask) no-repeat center / contain;
   pointer-events: none;
 }
 
@@ -1463,8 +1488,8 @@ section:first-child > .ad-letter-divider {
   aspect-ratio: 244 / 286;
   opacity: 0.08;
   background-color: var(--color-on-dark);
-  -webkit-mask: url('/landing/cerezas-blanco.svg') no-repeat center / contain;
-  mask: url('/landing/cerezas-blanco.svg') no-repeat center / contain;
+  -webkit-mask: var(--lk-cerezas-mask) no-repeat center / contain;
+  mask: var(--lk-cerezas-mask) no-repeat center / contain;
   pointer-events: none;
 }
 
@@ -1532,6 +1557,41 @@ section:first-child > .ad-letter-divider {
 .ad-login-foot {
   padding-top: 1rem;
   border-top: 1px solid var(--ad-border-soft);
+}
+
+.ad-login-confirm-card {
+  width: 100%;
+  padding: 1.125rem;
+  border-radius: var(--radius-container);
+  border: 1px solid var(--color-border);
+  background: var(--ad-surface-alt);
+  box-sizing: border-box;
+}
+
+.ad-login-confirm-role {
+  color: var(--color-text-primary);
+  border-inline-start: 2px solid var(--ad-cherry);
+  padding-inline-start: 0.625rem;
+}
+
+.ad-login-confirm-meta {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--ad-border-soft);
+}
+
+@media (max-height: 48rem) {
+  .ad-login-wrap {
+    padding: 1rem 1.25rem;
+  }
+
+  .ad-login-brand {
+    min-height: 30rem;
+    padding: 1.75rem;
+  }
+
+  .ad-login-panel {
+    padding: 1.5rem 1.75rem 1.25rem;
+  }
 }
 
 .ad-demo-user-btn {
@@ -1850,23 +1910,6 @@ input.ad-pin-input,
   letter-spacing: 0.35em;
   text-align: center;
   font-weight: 700;
-}
-
-.ad-embed-preview {
-  position: relative;
-  width: 100%;
-  min-height: 11.5rem;
-  padding: 1.25rem;
-  border-radius: 0.875rem;
-  background: var(--color-background-body);
-  border: 1px dashed var(--color-border-emphasized);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 .ad-pkg-pips {
@@ -2489,18 +2532,6 @@ input.ad-pin-input,
     padding-bottom: 0.25rem;
   }
 
-  .ad-scroll-row,
-  .ad-scroll-row > * {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    scrollbar-width: none;
-    max-width: 100%;
-  }
-
-  .ad-scroll-row * {
-    flex-shrink: 0;
-  }
-
   .ad-page-actions {
     width: 100%;
     flex-wrap: nowrap !important;
@@ -2557,11 +2588,6 @@ input.ad-pin-input,
 
   .ad-boundary-body {
     padding: 1.5rem 1.25rem 1.75rem;
-  }
-
-  .ad-embed-preview {
-    min-height: 9.5rem;
-    padding: 1rem;
   }
 
 }
@@ -2660,7 +2686,7 @@ input.ad-pin-input,
   flex: 0 0 auto;
 }
 
-.ad-cl-filter-card {
+.ad-filter-card {
   padding: 0.875rem 1rem !important;
 }
 
@@ -2736,7 +2762,8 @@ input.ad-pin-input,
 
 @media (max-width: 47.5rem) {
 
-  .ad-caja-touch-btn {
+  .ad-caja-touch-btn,
+  .ad-cl-touch-btn {
     min-block-size: 2.75rem !important;
   }
 
@@ -2763,10 +2790,26 @@ input.ad-pin-input,
     justify-content: flex-start;
   }
 
-  .ad-cl-touch-btn {
-    min-block-size: 2.75rem !important;
-  }
+}
 
+@media (min-width: 47.501rem) {
+  .ad-agenda-default-mobile {
+    display: none !important;
+  }
+}
+
+@media (max-width: 47.5rem) {
+  .ad-agenda-default-desktop {
+    display: none !important;
+  }
+}
+
+.ad-caja-reconcile {
+  padding: 0.75rem 0.875rem;
+}
+
+.ad-caja-preset-chip {
+  font-size: 0.78125rem;
 }
 
 .ad-row-highlight {

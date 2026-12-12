@@ -130,7 +130,11 @@ export function CajaCommissionsTab({
               framed={false}
               isCompact
               title="Sin movimientos para calcular"
-              description="Cuando cobres citas verás aquí el desglose de comisión y propinas de cada profesional."
+              description={
+                isSpecialistView
+                  ? 'Cuando se cobren tus citas verás aquí tus comisiones y propinas'
+                  : 'Cuando cobres citas verás aquí el desglose de comisión y propinas de cada profesional'
+              }
               actions={
                 <Button label="Ir a agenda" variant="secondary" size="sm" href="/admin/citas" />
               }
@@ -356,27 +360,25 @@ export function CajaCommissionsTab({
       {splitSummaryByMethod.length > 0 ? (
         <SurfaceCard
           title="Propinas y cobros por forma de pago"
-          subtitle="Totales recibidos en pagos combinados junto con las propinas registradas."
+          subtitle="Totales recibidos en pagos combinados y propinas registradas"
           headingLevel={3}
           padded
         >
           <Grid columns={{ minWidth: 160, max: 5 }} gap={3}>
             {splitSummaryByMethod.map((item) => (
-              <SurfaceCard key={item.method} tone="subtle" padded>
-                <VStack gap={1}>
-                  <Token
-                    size="sm"
-                    color={splitMethodTokenColor(item.method)}
-                    label={item.label}
-                  />
-                  <Text className="lk-serif ad-h3 fx-tabular" hasTabularNumbers>
-                    {formatCurrency(item.amountCents, currency)}
-                  </Text>
-                  <Text type="supporting" color="secondary" hasTabularNumbers>
-                    Propinas: {formatCurrency(item.tipCents, currency)}
-                  </Text>
-                </VStack>
-              </SurfaceCard>
+              <VStack key={item.method} className="ad-subpanel" gap={1}>
+                <Token
+                  size="sm"
+                  color={splitMethodTokenColor(item.method)}
+                  label={item.label}
+                />
+                <Text className="lk-serif ad-h3 fx-tabular" hasTabularNumbers>
+                  {formatCurrency(item.amountCents, currency)}
+                </Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  Propinas: {formatCurrency(item.tipCents, currency)}
+                </Text>
+              </VStack>
             ))}
           </Grid>
         </SurfaceCard>

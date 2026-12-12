@@ -29,7 +29,6 @@ import { LANDING_ASSETS } from '../landing/landingContent';
 import { useSalonAppearance } from '../SalonThemeProvider';
 import { useAdminData, type AdminOverviewPayload } from './AdminProvider';
 import {
-  buildFooterNavItems,
   buildPrimaryNavGroups,
   getTopBarNewBookingVariant,
   prefetchAdminRoute,
@@ -66,6 +65,7 @@ export function AdminShell({
   const soundFeedback = useEphemeralMessage(2200);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isCompactNavViewport = useIsNarrowScreen('(max-width: 64rem)');
+  const prefersSystemDark = useIsNarrowScreen('(prefers-color-scheme: dark)');
   const effectiveMobileMenuOpen = isCompactNavViewport && mobileMenuOpen;
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [dismissedCacheError, setDismissedCacheError] = useState<string | null>(null);
@@ -135,11 +135,6 @@ export function AdminShell({
     [data],
   );
 
-  const footerNavItems = useMemo(
-    () => (data ? buildFooterNavItems(data) : []),
-    [data],
-  );
-
   const idlePrefetchRoutes = useMemo(
     () =>
       primaryNavGroups
@@ -179,11 +174,10 @@ export function AdminShell({
 
   const allowedShortcutRoutes = useMemo(
     () =>
-      new Set([
-        ...primaryNavGroups.flatMap((group) => group.items).map((item) => item.href),
-        ...footerNavItems.map((item) => item.href),
-      ]),
-    [primaryNavGroups, footerNavItems],
+      new Set(
+        primaryNavGroups.flatMap((group) => group.items).map((item) => item.matchPath),
+      ),
+    [primaryNavGroups],
   );
 
   const handleOpenQuickSearch = useCallback(() => setQuickSearchOpen(true), []);
@@ -206,7 +200,7 @@ export function AdminShell({
     allowedRoutes: allowedShortcutRoutes,
   });
 
-  const isDark = mode === 'dark';
+  const isDark = mode === 'dark' || (mode === 'system' && prefersSystemDark);
 
   const handleTestSound = useCallback(() => {
     void playBookingChime().then((played) => {
@@ -278,7 +272,6 @@ export function AdminShell({
     pathname,
     brandLogo,
     primaryNavGroups,
-    footerNavItems,
     soundActive,
     soundFeedbackMessage: soundFeedback.message,
     isDark,
@@ -328,7 +321,7 @@ export function AdminShell({
           onToggleMute={toggleMute}
         />
 
-        <VStack className="ad-sheet" gap={5}>
+        <VStack as="main" id="main-content" tabIndex={-1} className="ad-sheet" gap={5}>
           <VStack gap={5} width="100%" className="ad-content-inner">
             {overviewError ? (
               <Banner

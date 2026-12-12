@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { VStack } from '@astryxdesign/core/VStack';
 import { Text } from '@astryxdesign/core/Text';
 import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Check } from 'lucide-react';
@@ -24,13 +25,13 @@ import { DashboardAgendaCard } from '@/components/admin/dashboard/DashboardAgend
 import { DashboardRightColumn } from '@/components/admin/dashboard/DashboardRightColumn';
 import { SpecialistDayCard } from '@/components/admin/dashboard/SpecialistDayCard';
 import { AdminPushPromptBanner } from '@/components/admin/AdminPushPromptBanner';
-import { agendaHref, parseResumenParams, resumenHref } from '@/lib/admin-links';
+import { agendaHref, onboardingHref, parseResumenParams, resumenHref } from '@/lib/admin-links';
 import { buildRetouchPrefill, normalizeTouchUpDays } from '@/lib/booking/recurrence';
 import { humanizeError } from '@/lib/errors/humanize';
 import {
+  countPendingAdminAlerts,
   DASHBOARD_PERIOD_OPTIONS,
   isMetricPeriod,
-  selectWhatsAppAttentionCounts,
 } from '@/lib/metrics';
 import {
   ADMIN_CACHE_KEYS,
@@ -68,6 +69,7 @@ export default function AdminOverviewPage() {
   const [confirmingBookingId, setConfirmingBookingId] = useState<string | null>(null);
   const [completingBookingId, setCompletingBookingId] = useState<string | null>(null);
   const [rejectingBookingId, setRejectingBookingId] = useState<string | null>(null);
+  const [remindingBookingId, setRemindingBookingId] = useState<string | null>(null);
   const [notifyingWaitlistId, setNotifyingWaitlistId] = useState<string | null>(null);
   const [checkoutBookingId, setCheckoutBookingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -119,32 +121,28 @@ export default function AdminOverviewPage() {
 
   if (!data || !metrics) return null;
 
-  const firstName = data.session.user.fullName.trim().split(/\s+/)[0] ?? 'Equipo';
   const todayCount = data.kpis.todayBookingsCount;
-  const canSeeWhatsApp = roleCanAccess(data.session.user.role, 'whatsapp');
-  const hasWhatsAppQuotaAlert =
-    (canSeeWhatsApp || roleCanAccess(data.session.user.role, 'integrations')) &&
-    (data.whatsappUsage?.alertLevel === 'warning_80' ||
-      data.whatsappUsage?.alertLevel === 'limit_100');
-  const whatsappCounts = canSeeWhatsApp
-    ? selectWhatsAppAttentionCounts(data.whatsappInboxSummary)
-    : selectWhatsAppAttentionCounts(null);
-  const hasUnreadWhatsApp = whatsappCounts.unreadCount > 0;
-  const hasFailedWhatsApp = whatsappCounts.totalFailedCount > 0;
-  const pendingCount =
-    metrics.totalAttentionCount +
-    (hasWhatsAppQuotaAlert ? 1 : 0) +
-    (hasUnreadWhatsApp ? 1 : 0) +
-    (hasFailedWhatsApp ? 1 : 0);
+  const role = data.session.user.role;
+  const pendingCount = countPendingAdminAlerts({
+    pendingDepositsCount: data.pendingDeposits.length,
+    uncollectedCount: data.uncollectedBookings.length,
+    waitingCount: metrics.waitingList.length,
+    lowStockCount: metrics.lowStock.length,
+    whatsappInboxSummary: data.whatsappInboxSummary,
+    whatsappUsage: data.whatsappUsage,
+    canAccessInventory: roleCanAccess(role, 'inventory'),
+    canAccessWhatsApp: roleCanAccess(role, 'whatsapp'),
+    canAccessIntegrations: roleCanAccess(role, 'integrations'),
+  });
 
   const headline =
     todayCount > 0 && pendingCount > 0
-      ? `${metrics.headerDateLabel} · ${todayCount} cita${todayCount === 1 ? '' : 's'} hoy y ${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}`
+      ? `${todayCount} cita${todayCount === 1 ? '' : 's'} hoy · ${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}`
       : todayCount > 0
-        ? `${metrics.headerDateLabel} · ${todayCount} cita${todayCount === 1 ? '' : 's'} hoy, todo al día`
+        ? `${todayCount} cita${todayCount === 1 ? '' : 's'} hoy · Todo al día`
         : pendingCount > 0
-          ? `${metrics.headerDateLabel} · Sin citas hoy · ${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}`
-          : `${metrics.headerDateLabel} · Sin citas hoy, todo al día`;
+          ? `Sin citas hoy · ${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}`
+          : 'Sin citas hoy · Todo al día';
 
   const handleConfirmDeposit = async (bookingId: string, clientName: string): Promise<boolean> => {
     if (confirmingBookingId === bookingId) return false;
@@ -234,6 +232,29 @@ export default function AdminOverviewPage() {
       return true;
     } finally {
       setRejectingBookingId(null);
+    }
+  };
+
+  const handleSendReminder = async (bookingId: string, clientName: string): Promise<boolean> => {
+    if (remindingBookingId === bookingId) return false;
+    setRemindingBookingId(bookingId);
+    setErrorMessage(null);
+    try {
+      const res = await fetchJsonWithTimeout<{ error?: string }>('/api/admin/bookings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_reminder', bookingId, channel: 'whatsapp' }),
+      });
+      if (!res.ok) {
+        setErrorMessage(res.error || 'No se pudo enviar el recordatorio.');
+        return false;
+      }
+      invalidateAdminDomain('whatsapp', 'bookings');
+      savedNotice.show(`Recordatorio enviado a ${clientName}`);
+      void refresh();
+      return true;
+    } finally {
+      setRemindingBookingId(null);
     }
   };
 
@@ -338,8 +359,11 @@ export default function AdminOverviewPage() {
     await refresh();
   };
 
-  const handleScheduleRetouchFromCheckout = (booking: BookingWithRelations) => {
-    const prefill = buildRetouchPrefill(booking, data.settings);
+  const handleScheduleRetouchFromCheckout = (
+    booking: BookingWithRelations,
+    options?: { recurring?: boolean },
+  ) => {
+    const prefill = buildRetouchPrefill(booking, data.settings, undefined, options);
     setCheckoutBookingId(null);
     router.push(
       agendaHref({
@@ -350,6 +374,9 @@ export default function AdminOverviewPage() {
         clientName: prefill.clientName,
         clientPhone: prefill.clientPhone,
         clientInstagram: prefill.clientInstagram || undefined,
+        recurring: prefill.isRecurring,
+        recurrenceWeeks: prefill.recurrenceIntervalWeeks,
+        recurrenceCount: prefill.recurrenceCount,
       }),
     );
   };
@@ -357,7 +384,7 @@ export default function AdminOverviewPage() {
   return (
     <VStack gap={5} className="ad-dashboard">
       <PageHeader
-        eyebrow={`${metrics.greetingLabel}, ${firstName}`}
+        eyebrow={metrics.headerDateLabel}
         title="Resumen"
         subtitle={headline}
         meta={statusMeta}
@@ -394,32 +421,57 @@ export default function AdminOverviewPage() {
 
       <AdminPushPromptBanner />
 
-      {data.session.user.role === 'specialist' ? (
-        <SpecialistDayCard
-          data={data}
-          busyBookingId={completingBookingId}
-          onCompleteBooking={handleCompleteBooking}
-          onRefresh={async () => {
-            invalidateAdminDomain('bookings', 'availability', 'cash');
-            await refresh();
-          }}
-          onNotify={(message) => savedNotice.show(message)}
+      {role === 'owner' &&
+      (!data.settings.onboardingCompleted ||
+        (data.onboardingChecklist.totalCount > 0 &&
+          data.onboardingChecklist.completedCount < data.onboardingChecklist.totalCount)) ? (
+        <Banner
+          collapsible={false}
+          status="info"
+          role="status"
+          title={`Guía inicial pendiente (${data.onboardingChecklist.completedCount}/${data.onboardingChecklist.totalCount})`}
+          description="Termina los pasos básicos de cobro, catálogo y horarios para recibir citas sin fricción."
+          endContent={
+            <Button
+              label="Continuar guía"
+              variant="secondary"
+              size="sm"
+              href={onboardingHref()}
+            />
+          }
         />
       ) : null}
 
       <DashboardKpiRow data={data} metrics={metrics} />
 
       <VStack className="ad-main ad-main-top" gap={4}>
-        <DashboardAgendaCard
-          data={data}
-          metrics={metrics}
-          confirmingBookingId={confirmingBookingId}
-          onConfirmDeposit={handleConfirmDeposit}
-          onOpenCheckout={(bookingId) => setCheckoutBookingId(bookingId)}
-        />
+        {role === 'specialist' ? (
+          <SpecialistDayCard
+            data={data}
+            period={period}
+            busyBookingId={completingBookingId}
+            onCompleteBooking={handleCompleteBooking}
+            onRefresh={async () => {
+              invalidateAdminDomain('bookings', 'availability', 'cash');
+              await refresh();
+            }}
+            onNotify={(message) => savedNotice.show(message)}
+          />
+        ) : (
+          <DashboardAgendaCard
+            data={data}
+            metrics={metrics}
+            confirmingBookingId={confirmingBookingId}
+            remindingBookingId={remindingBookingId}
+            onConfirmDeposit={handleConfirmDeposit}
+            onSendReminder={handleSendReminder}
+            onOpenCheckout={(bookingId) => setCheckoutBookingId(bookingId)}
+          />
+        )}
         <DashboardAttentionCard
           data={data}
           metrics={metrics}
+          totalPendingCount={pendingCount}
           confirmingBookingId={confirmingBookingId}
           rejectingBookingId={rejectingBookingId}
           notifyingWaitlistId={notifyingWaitlistId}

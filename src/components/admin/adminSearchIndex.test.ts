@@ -65,7 +65,7 @@ describe('parseAdminDateJump & quick search', () => {
     );
 
     expect(buildQuickSearchInventoryHref({ id: 'inv-1', name: 'Rubber Base' })).toBe(
-      '/admin/inventario?itemId=inv-1&q=Rubber+Base',
+      '/admin/servicios?tab=productos&itemId=inv-1&q=Rubber+Base',
     );
     expect(buildQuickSearchStaffHref({ id: 'stf-1' })).toBe('/admin/citas?staff=stf-1');
   });
@@ -147,7 +147,7 @@ describe('parseAdminDateJump & quick search', () => {
 
     const invResults = buildQuickSearchResults(payload, 'Top Coat');
     expect(invResults.matchedInventory).toHaveLength(1);
-    expect(invResults.flatOptions.some((o) => o.href.includes('inventario'))).toBe(true);
+    expect(invResults.flatOptions.some((o) => o.href.includes('/admin/servicios?tab=productos'))).toBe(true);
 
     const firstStaff = db.staff.find((s) => s.isActive);
     if (!firstStaff) throw new Error('Expected active staff member');
@@ -166,7 +166,9 @@ describe('parseAdminDateJump & quick search', () => {
     const soldOutResults = buildQuickSearchResults(payload, 'agotado');
     expect(
       soldOutResults.matchedNav.some(
-        (n) => n.id === 'inventory-low' && n.href === '/admin/inventario?filter=low_stock',
+        (n) =>
+          n.id === 'inventory-low' &&
+          n.href === '/admin/servicios?tab=productos&filter=low_stock',
       ),
     ).toBe(true);
 
@@ -175,7 +177,7 @@ describe('parseAdminDateJump & quick search', () => {
       missingSlotResults.matchedNav.some(
         (n) =>
           n.id === 'availability-diagnostic' &&
-          n.href === '/admin/disponibilidad?tab=diagnostico',
+          n.href === '/admin/citas?diagnostico=1',
       ),
     ).toBe(true);
 

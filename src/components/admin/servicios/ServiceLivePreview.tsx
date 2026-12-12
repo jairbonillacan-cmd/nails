@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Clock, Lock } from 'lucide-react';
 import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
+import { resolvePublicOrigin } from '@/components/admin/shell/adminNavConfig';
 import {
   formatServicePriceLabel,
   ServiceThumbnail,
@@ -27,10 +28,7 @@ export function ServiceLivePreview({
   currency,
   appUrl,
 }: ServiceLivePreviewProps) {
-  const baseOrigin = (
-    appUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://laikona.nails')
-  ).replace(/\/+$/, '');
+  const baseOrigin = resolvePublicOrigin(appUrl);
   const directUrl = draft.slug ? `${baseOrigin}/reservar/${draft.slug}` : null;
 
   return (

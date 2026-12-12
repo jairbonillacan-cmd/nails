@@ -22,7 +22,7 @@ export function AcquisitionChannelsCard({
     <SurfaceCard
       id="reports-channels-heading"
       title="De dónde llegan tus citas"
-      subtitle="Canales que generan reservas desde tus enlaces (/links, Reels, códigos QR del salón y retoques)."
+      subtitle="Canales que generan reservas desde tu enlace de bio en Instagram, Reels, códigos QR del salón y retoques."
       badge={
         <StatusTag
           tone={rows.length > 0 ? 'accent' : 'neutral'}
@@ -41,7 +41,7 @@ export function AcquisitionChannelsCard({
             framed={false}
             isCompact
             title="Sin citas registradas en este período"
-            description="Comparte tu enlace de Instagram (/links) o el QR del salón para ver qué canal te trae más clientas."
+            description="Comparte tu enlace de bio en Instagram o el QR del salón para ver qué canal te trae más clientas."
           />
         </VStack>
       ) : (

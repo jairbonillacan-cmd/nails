@@ -4,10 +4,11 @@ import { clearAdminCacheForTests } from '@/lib/hooks/useAdminCache';
 import { selectWhatsAppAttentionCounts } from '@/lib/metrics';
 import type { AdminUser } from '@/lib/types';
 import {
-  buildFooterNavItems,
   buildPrimaryNavGroups,
+  cleanDisplayName,
   getTopBarNewBookingVariant,
   prefetchAdminRoute,
+  resolvePublicOrigin,
   ROUTES_WITH_OWN_PRIMARY_CTA,
 } from './adminNavConfig';
 
@@ -28,7 +29,8 @@ describe('adminNavConfig CTA hierarchy and RBAC navigation', () => {
       expect(getTopBarNewBookingVariant(route)).toBe('secondary');
     }
     expect(getTopBarNewBookingVariant('/admin')).toBe('primary');
-    expect(getTopBarNewBookingVariant('/admin/whatsapp')).toBe('primary');
+    expect(getTopBarNewBookingVariant('/admin/whatsapp')).toBe('secondary');
+    expect(getTopBarNewBookingVariant('/admin/onboarding')).toBe('secondary');
     expect(getTopBarNewBookingVariant('/admin/reportes')).toBe('primary');
     expect(getTopBarNewBookingVariant('/admin/marca')).toBe('primary');
   });
@@ -55,28 +57,60 @@ describe('adminNavConfig CTA hierarchy and RBAC navigation', () => {
       { scope: 'lite' },
     );
 
-    const ownerIds = buildPrimaryNavGroups(ownerOverview)
+    const ownerGroups = buildPrimaryNavGroups(ownerOverview);
+    expect(ownerGroups.map((g) => g.title)).toEqual(['Operación', 'Estudio']);
+    const ownerIds = ownerGroups
       .flatMap((g) => g.items)
       .map((i) => i.id);
-    expect(ownerIds).toContain('overview');
-    expect(ownerIds).toContain('bookings');
-    expect(ownerIds).toContain('whatsapp');
-    expect(ownerIds).toContain('cash');
-    expect(ownerIds).toContain('inventory');
+    expect(ownerIds).toEqual([
+      'overview',
+      'bookings',
+      'whatsapp',
+      'clients',
+      'cash',
+      'reports',
+      'services',
+      'team',
+      'loyalty',
+      'brand',
+      'settings',
+    ]);
 
-    const specIds = buildPrimaryNavGroups(specOverview)
+    const adminUser: AdminUser = {
+      id: 'nav-test-admin',
+      email: 'nav-admin@example.test',
+      fullName: 'Recepción',
+      role: 'admin',
+      staffMemberId: null,
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const adminOverview = await buildAdminOverviewPayload(
+      { user: adminUser, isDemo: true },
+      { scope: 'lite' },
+    );
+    const adminIds = buildPrimaryNavGroups(adminOverview)
       .flatMap((g) => g.items)
       .map((i) => i.id);
-    expect(specIds).toContain('overview');
-    expect(specIds).toContain('bookings');
-    expect(specIds).toContain('cash');
-    expect(specIds).toContain('availability');
-    expect(specIds).not.toContain('whatsapp');
-    expect(specIds).not.toContain('clients');
-    expect(specIds).not.toContain('inventory');
-    expect(specIds).not.toContain('loyalty');
-    expect(specIds).not.toContain('team');
-    expect(buildFooterNavItems(specOverview)).toHaveLength(0);
+    expect(adminIds).toEqual([
+      'overview',
+      'bookings',
+      'whatsapp',
+      'clients',
+      'cash',
+      'reports',
+      'services',
+      'team',
+      'loyalty',
+    ]);
+
+    const specItems = buildPrimaryNavGroups(specOverview).flatMap((g) => g.items);
+    const specIds = specItems.map((i) => i.id);
+    expect(specIds).toEqual(['overview', 'bookings', 'cash', 'reports', 'availability']);
+    const specScheduleNav = specItems.find((i) => i.id === 'availability');
+    expect(specScheduleNav?.label).toBe('Mi horario');
+    expect(specScheduleNav?.href).toBe('/admin/equipo?tab=horarios');
+    expect(specScheduleNav?.matchPath).toBe('/admin/equipo');
   });
 
   it('unifies WhatsApp sidebar badge with unread, failed messages, and failed reminders and avoids invalid report prefetches', async () => {
@@ -124,5 +158,24 @@ describe('adminNavConfig CTA hierarchy and RBAC navigation', () => {
       fetchSpy.mockRestore();
       clearAdminCacheForTests();
     }
+  });
+
+  it('surfaces Caja uncollected badge on desktop nav and normalizes origins and display names', async () => {
+    const ownerOverview = await buildAdminOverviewPayload(
+      { user: OWNER_USER, isDemo: true },
+      { scope: 'lite' },
+    );
+    const cashNavItem = buildPrimaryNavGroups(ownerOverview)
+      .flatMap((g) => g.items)
+      .find((i) => i.id === 'cash');
+    expect(cashNavItem?.badge).toBe(
+      ownerOverview.uncollectedBookings.length > 0
+        ? String(ownerOverview.uncollectedBookings.length)
+        : undefined,
+    );
+
+    expect(resolvePublicOrigin('https://laikona.mx///')).toBe('https://laikona.mx');
+    expect(cleanDisplayName('Karla Carrillo (Dueña)')).toBe('Karla Carrillo');
+    expect(cleanDisplayName('  Sofía Méndez  ')).toBe('Sofía Méndez');
   });
 });

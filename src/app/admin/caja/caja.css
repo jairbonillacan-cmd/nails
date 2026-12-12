@@ -19,26 +19,14 @@
   min-width: 0;
 }
 
-.ad-caja-filter-card {
-  padding: 0.875rem 1rem !important;
-}
-
 .ad-caja-search {
   flex: 1 1 15rem;
   max-width: 22rem;
   min-width: 0;
 }
 
-.ad-caja-reconcile {
-  padding: 0.75rem 0.875rem;
-}
-
 .ad-caja-expense-amt {
   color: var(--color-text-error);
-}
-
-.ad-caja-preset-chip {
-  font-size: 0.78125rem;
 }
 
 .ad-caja-row-amount {

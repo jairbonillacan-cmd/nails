@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
-import { Sparkles } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui';
 import {
   NAIL_ALERTS,
@@ -110,7 +110,7 @@ export function ClientNailTechEditor({
     <SurfaceCard
       title="Ficha técnica de uñas"
       headingLevel={3}
-      icon={<Sparkles size={15} aria-hidden="true" />}
+      icon={<SlidersHorizontal size={15} aria-hidden="true" />}
       tone="subtle"
       padded
     >

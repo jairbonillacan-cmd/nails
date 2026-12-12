@@ -126,7 +126,7 @@ async function resolveAdminDemoAuth() {
   const specLogin = await fetchJson('/api/admin/session', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'camila@nails.studio' }),
+    body: JSON.stringify({ email: 'tere@laikonanails.mx' }),
   });
   assert.equal(specLogin.status, 200);
   const specCookie = extractCookieHeader(specLogin);
@@ -162,6 +162,26 @@ async function testPublicRoutesAndSeo() {
     false,
     'Landing no debe exponer commissionPercent',
   );
+  assert.equal(
+    landing.text.includes('/landing/sets/'),
+    false,
+    'Landing debe usar rutas canónicas /landing/fotos-v2/ sin duplicados /landing/sets/',
+  );
+
+  const legacySetRedirect = await fetch(`${BASE_URL}/landing/sets/foto-010.webp`, {
+    redirect: 'manual',
+  });
+  assert.ok(
+    legacySetRedirect.status === 308 || legacySetRedirect.status === 301,
+    `GET /landing/sets/foto-010.webp debe redirigir permanentemente a /landing/fotos-v2/, recibido ${legacySetRedirect.status}`,
+  );
+  assert.ok(
+    (legacySetRedirect.headers.get('location') || '').endsWith('/landing/fotos-v2/foto-010.webp'),
+    `Redirect de /landing/sets/ debe apuntar a /landing/fotos-v2/foto-010.webp, recibido: ${legacySetRedirect.headers.get('location')}`,
+  );
+  const canonicalAsset = await fetchBinary('/landing/fotos-v2/foto-010.webp');
+  assert.equal(canonicalAsset.status, 200, 'Asset canónico /landing/fotos-v2/foto-010.webp debe responder 200');
+  assert.ok(canonicalAsset.byteLength > 0, 'Asset canónico debe tener contenido');
 
   const rootOg = await fetchBinary('/opengraph-image');
   assert.equal(
@@ -233,6 +253,10 @@ async function testPublicRoutesAndSeo() {
   assert.ok(
     servicePage.text.includes('"@type":"BreadcrumbList"'),
     '/reservar/rubber debe incluir JSON-LD BreadcrumbList',
+  );
+  assert.ok(
+    servicePage.text.includes('initialAvailability'),
+    '/reservar/rubber debe incluir disponibilidad inicial pre-sembrada desde SSR',
   );
   assert.equal(servicePage.text.includes('commissionPercent'), false);
 
@@ -525,7 +549,7 @@ async function testAdminRbacAndSpecialistIsolation() {
     const blockedSpecLogin = await fetchJson('/api/admin/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'camila@nails.studio' }),
+      body: JSON.stringify({ email: 'tere@laikonanails.mx' }),
     });
     assert.equal(
       blockedSpecLogin.status,
@@ -2101,40 +2125,430 @@ async function testWave2WaitlistOfferAndHoldApi(slots) {
   }
 }
 
+async function testAdminLoginCsrfAndOpenRedirect() {
+  const openRedirectA = await fetchText('/admin/login?next=//evil.example/phish', {
+    redirect: 'manual',
+  });
+  assert.equal(openRedirectA.status, 200);
+  const locA = openRedirectA.headers.get('location') || '';
+  assert.equal(locA.includes('evil.example'), false, 'Open redirect //evil.example bloqueado');
+
+  const openRedirectB = await fetchText('/admin/login?next=https://evil.example/steal', {
+    redirect: 'manual',
+  });
+  assert.equal(openRedirectB.status, 200);
+  const locB = openRedirectB.headers.get('location') || '';
+  assert.equal(locB.includes('evil.example'), false, 'Open redirect https://evil.example bloqueado');
+
+  const adminAuth = await resolveAdminDemoAuth();
+  if (!adminAuth.isDemoEnabled) {
+    const csrfBlockedNoAuth = await fetchJson('/api/admin/services', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ kind: 'service', data: {} }),
+    });
+    assert.ok(
+      csrfBlockedNoAuth.status === 403 || csrfBlockedNoAuth.status === 401,
+      `CSRF cross-origin debe bloquearse con 403/401, recibido ${csrfBlockedNoAuth.status}`,
+    );
+    return;
+  }
+
+  const { ownerCookie } = adminAuth;
+
+  const csrfCrossOrigin = await fetchJson('/api/admin/brand', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+      Origin: 'https://evil.example',
+      'Sec-Fetch-Site': 'cross-site',
+    },
+    body: JSON.stringify({ name: 'Cross Site Hijack' }),
+  });
+  assert.equal(
+    csrfCrossOrigin.status,
+    403,
+    `CSRF cross-origin en /api/admin/brand debe responder 403, recibido ${csrfCrossOrigin.status}: ${csrfCrossOrigin.text}`,
+  );
+  assert.equal(csrfCrossOrigin.json?.code, 'CSRF_ORIGIN_MISMATCH');
+
+  const csrfCrossArco = await fetchJson('/api/admin/clients?exportClientId=client-sofia', {
+    method: 'GET',
+    headers: {
+      Cookie: ownerCookie,
+      Origin: 'https://evil.example',
+    },
+  });
+  assert.equal(
+    csrfCrossArco.status,
+    403,
+    `CSRF cross-origin en exportación ARCO debe responder 403, recibido ${csrfCrossArco.status}`,
+  );
+
+  const sessionCheck = await fetchJson('/api/admin/session', {
+    headers: { Cookie: ownerCookie },
+  });
+  assert.equal(sessionCheck.status, 200);
+  assert.equal(sessionCheck.json?.session?.user?.role, 'owner');
+  assert.ok(
+    (sessionCheck.headers.get('cache-control') || '').toLowerCase().includes('no-store'),
+    '/api/admin/session debe emitir Cache-Control private, no-store',
+  );
+}
+
+async function testClosedOperationalLoopAcrossModules(slot) {
+  const adminAuth = await resolveAdminDemoAuth();
+  if (!adminAuth.isDemoEnabled) {
+    console.log('  (modo producción fail-closed detectado: omitiendo ciclo operativo Demo)');
+    return;
+  }
+
+  const { ownerCookie } = adminAuth;
+  const suffix = crypto.randomInt(1000, 9999);
+  const phone = `+52222960${suffix}`;
+
+  const invBeforeRes = await fetchJson('/api/admin/inventory', {
+    headers: { Cookie: ownerCookie },
+  });
+  assert.equal(invBeforeRes.status, 200);
+  const retailItem = (invBeforeRes.json?.inventory ?? []).find(
+    (item) => item.isActive && item.isForRetail && item.stockQuantity > 1 && item.retailPriceCents > 0,
+  );
+  assert.ok(retailItem, 'Debe existir al menos un producto retail activo con stock > 1');
+  const stockBefore = retailItem.stockQuantity;
+
+  const reportsBeforeRes = await fetchJson('/api/admin/reports?period=all', {
+    headers: { Cookie: ownerCookie },
+  });
+  assert.equal(reportsBeforeRes.status, 200);
+  const revenueBefore = reportsBeforeRes.json?.summary?.totalRevenueCollectedCents ?? 0;
+
+  const created = await fetchJson('/api/bookings', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': `e2e-closed-loop-${crypto.randomUUID()}`,
+    },
+    body: JSON.stringify({
+      serviceId: RUBBER_SERVICE_ID,
+      addonIds: [],
+      staffId: slot.staffId,
+      startAt: slot.startAt,
+      clientName: 'Clienta Ciclo Cerrado E2E',
+      clientPhone: phone,
+      couponCode: 'BIENVENIDA10',
+      proofDeliveryMethod: 'web_link',
+      privacyConsentAccepted: true,
+    }),
+  });
+  assert.equal(created.status, 201, `Reserva ciclo cerrado falló: ${created.status} ${created.text}`);
+  const booking = created.json?.booking;
+  assert.ok(booking?.id && booking?.manageToken);
+  assert.ok(booking.discountCents > 0, 'Cupón BIENVENIDA10 debe aplicar descuento');
+
+  const proofRes = await fetchJson(`/api/bookings/manage/${booking.manageToken}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'upload_proof',
+      paymentProofUrl: 'https://www.mercadopago.com.mx/comprobantes/spei-e2e-closed',
+      speiTrackingKey: 'SPEI-E2E-998877',
+    }),
+  });
+  assert.equal(proofRes.status, 200, `Envío de comprobante SPEI falló: ${proofRes.status} ${proofRes.text}`);
+
+  const approveRes = await fetchJson('/api/admin/bookings', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+    },
+    body: JSON.stringify({
+      bookingId: booking.id,
+      status: 'confirmed',
+    }),
+  });
+  assert.equal(approveRes.status, 200, `Aprobación de cita falló: ${approveRes.status} ${approveRes.text}`);
+
+  const checkInRes = await fetchJson('/api/admin/bookings', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+    },
+    body: JSON.stringify({
+      action: 'check_in',
+      bookingId: booking.id,
+    }),
+  });
+  assert.equal(checkInRes.status, 200, `Check-in falló: ${checkInRes.status} ${checkInRes.text}`);
+
+  const remainingCents =
+    Math.max(0, booking.totalPriceCents - booking.depositAmountCents) +
+    retailItem.retailPriceCents;
+  const splitCash = Math.floor(remainingCents / 2);
+  const splitCard = remainingCents - splitCash;
+
+  const checkoutRes = await fetchJson('/api/admin/bookings', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+    },
+    body: JSON.stringify({
+      action: 'checkout_split',
+      bookingId: booking.id,
+      splits: [
+        { method: 'cash', amountCents: Math.max(splitCash, 100), tipCents: 3000 },
+        ...(splitCard > 0 ? [{ method: 'card', amountCents: splitCard, tipCents: 0 }] : []),
+      ],
+      extraItem: {
+        inventoryItemId: retailItem.id,
+        quantity: 1,
+      },
+      markCompleted: true,
+    }),
+  });
+  assert.equal(
+    checkoutRes.status,
+    200,
+    `Cobro mixto + retail falló: ${checkoutRes.status} ${checkoutRes.text}`,
+  );
+
+  const [invAfterRes, cashAfterRes, manageAfterRes, reportsAfterRes] = await Promise.all([
+    fetchJson('/api/admin/inventory', { headers: { Cookie: ownerCookie } }),
+    fetchJson('/api/admin/cash', { headers: { Cookie: ownerCookie } }),
+    fetchJson(`/api/bookings/manage/${booking.manageToken}`),
+    fetchJson('/api/admin/reports?period=all', { headers: { Cookie: ownerCookie } }),
+  ]);
+
+  assert.equal(invAfterRes.status, 200);
+  const updatedRetail = (invAfterRes.json?.inventory ?? []).find(
+    (item) => item.id === retailItem.id,
+  );
+  assert.equal(
+    updatedRetail?.stockQuantity,
+    stockBefore - 1,
+    `El inventario de "${retailItem.name}" debe descontarse exactamente en 1 (${stockBefore} -> ${stockBefore - 1})`,
+  );
+
+  assert.equal(cashAfterRes.status, 200);
+  const linkedCashEntries = (cashAfterRes.json?.cashEntries ?? []).filter(
+    (e) => e.bookingId === booking.id,
+  );
+  assert.ok(
+    linkedCashEntries.length >= 1,
+    'Caja debe reflejar el movimiento vinculado a la cita cobrada',
+  );
+
+  assert.equal(manageAfterRes.status, 200);
+  assert.equal(manageAfterRes.json?.booking?.status, 'completed');
+  assert.ok(
+    (manageAfterRes.json?.loyaltySummary?.currentStamps ?? 0) >= 1,
+    'Fidelización debe acreditar sello al completar la cita',
+  );
+
+  assert.equal(reportsAfterRes.status, 200);
+  assert.ok(
+    (reportsAfterRes.json?.summary?.totalRevenueCollectedCents ?? 0) > revenueBefore,
+    'Reportes debe reflejar el incremento de ingresos cobrados sin F5',
+  );
+}
+
+async function testWhatsAppInboxAndIdempotentDoubleSubmit(slot) {
+  const idemKey = `e2e-double-submit-${crypto.randomUUID()}`;
+  const suffix = crypto.randomInt(1000, 9999);
+  const body = JSON.stringify({
+    serviceId: RUBBER_SERVICE_ID,
+    addonIds: [],
+    staffId: slot.staffId,
+    startAt: slot.startAt,
+    clientName: 'Clienta Doble Clic E2E',
+    clientPhone: `+52222970${suffix}`,
+    proofDeliveryMethod: 'instagram_dm',
+    privacyConsentAccepted: true,
+  });
+
+  const [first, second] = await Promise.all([
+    fetchJson('/api/bookings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idemKey,
+      },
+      body,
+    }),
+    fetchJson('/api/bookings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idemKey,
+      },
+      body,
+    }),
+  ]);
+
+  assert.ok(
+    (first.status === 201 || first.status === 200) &&
+      (second.status === 201 || second.status === 200),
+    `Doble submit con misma Idempotency-Key debe deduplicarse limpiamente: ${first.status}, ${second.status}`,
+  );
+  assert.equal(
+    first.json?.booking?.id,
+    second.json?.booking?.id,
+    'Doble clic simultáneo debe devolver la MISMA cita sin duplicar',
+  );
+  const token = first.json?.booking?.manageToken;
+  if (token) {
+    await fetchJson(`/api/bookings/manage/${token}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel', reason: 'Limpieza doble submit E2E' }),
+    });
+  }
+
+  const adminAuth = await resolveAdminDemoAuth();
+  if (!adminAuth.isDemoEnabled) return;
+  const { ownerCookie } = adminAuth;
+
+  const waSimPhone = `+52222988${suffix}`;
+  const simRes = await fetchJson('/api/admin/whatsapp/simulate', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+    },
+    body: JSON.stringify({
+      event: 'inbound_text',
+      phone: waSimPhone,
+      clientName: 'Clienta WhatsApp E2E',
+      bodyText: 'Hola, quiero confirmar disponibilidad de rubber',
+    }),
+  });
+  assert.equal(simRes.status, 200, `Simulador WhatsApp falló: ${simRes.status} ${simRes.text}`);
+
+  const threadsRes = await fetchJson('/api/admin/whatsapp/threads?filter=unread', {
+    headers: { Cookie: ownerCookie },
+  });
+  assert.equal(threadsRes.status, 200);
+  const createdThread = (threadsRes.json?.threads ?? []).find(
+    (t) => t.phoneE164 === waSimPhone,
+  );
+  assert.ok(createdThread, 'El hilo simulado debe aparecer en el filtro Sin leer');
+
+  const sendRes = await fetchJson('/api/admin/whatsapp/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: ownerCookie,
+    },
+    body: JSON.stringify({
+      threadId: createdThread.id,
+      phoneE164: waSimPhone,
+      mode: 'text',
+      bodyText: 'Hola, claro que sí tenemos lugar mañana a las 11:00 am.',
+    }),
+  });
+  assert.equal(sendRes.status, 200, `Envío en /api/admin/whatsapp/send falló: ${sendRes.status} ${sendRes.text}`);
+}
+
+async function testConsolidatedAdminRoutesAndLegacyRedirects() {
+  const canonicalAndLegacyRoutes = [
+    '/admin/servicios?tab=productos',
+    '/admin/equipo?tab=horarios',
+    '/admin/ajustes?tab=conexiones',
+    '/admin/citas?diagnostico=1',
+    '/admin/inventario?filter=low_stock',
+    '/admin/disponibilidad?tab=bloqueos',
+    '/admin/disponibilidad?tab=diagnostico',
+    '/admin/integraciones?focus=google',
+    '/admin/onboarding',
+  ];
+
+  for (const path of canonicalAndLegacyRoutes) {
+    const res = await fetchText(path);
+    assert.equal(
+      res.status,
+      200,
+      `GET ${path} debe responder 200 sin 404/500, recibido ${res.status}`,
+    );
+    assert.equal(
+      res.text.includes('__next_error__'),
+      false,
+      `GET ${path} no debe renderizar __next_error__`,
+    );
+  }
+}
+
 async function main() {
   const startedAt = Date.now();
   const steps = [
-    ['1. Public routes, SEO & zero-PII/commission boundaries', testPublicRoutesAndSeo],
-    [
-      '2. LFPDPPP consent gate, happy-path booking ($200 SPEI), manage view & RFC 5545 ICS',
-      async () => {
+    {
+      label: '1. Public routes, SEO & zero-PII/commission boundaries',
+      fn: testPublicRoutesAndSeo,
+      supabaseSafe: true,
+    },
+    {
+      label: '2. LFPDPPP consent gate, happy-path booking ($200 SPEI), manage view & RFC 5545 ICS',
+      fn: async () => {
         const [slot] = await findFarFutureSlots(1);
         await testHappyPathConsentSpeiAndIcs(slot);
       },
-    ],
-    [
-      '3. Concurrent double-booking race (1x201 + 1x409 SLOT_TAKEN recovery)',
-      async () => {
+      supabaseSafe: true,
+    },
+    {
+      label: '3. Concurrent double-booking race (1x201 + 1x409 SLOT_TAKEN recovery)',
+      fn: async () => {
         const [slot] = await findFarFutureSlots(1);
         await testConcurrentDoubleBookingRace(slot);
       },
-    ],
-    ['4. Admin RBAC, specialist isolation & ARCO JSON export', testAdminRbacAndSpecialistIsolation],
-    ['5. Optional Playwright browser verification (routes + Wave 2/3 A1/A2/A3/B1/B2/B3/B4/B6/B7/C2)', testOptionalPlaywrightBrowser],
-    ['6. PWA Service Worker (/sw.js) & compact embed mode (/reservar?embed=1)', testPwaServiceWorkerAndEmbedMode],
-    ['7. Client portal /mis-citas OTP flow, isolation & logout', testClientPortalOtpFlow],
-    ['8. Executive reports (/api/admin/reports) RBAC & specialist scoping', testAdminReportsRbac],
-    ['9. Session packages & retention campaigns RBAC + seeded cohorts', testAdminPackagesAndCampaignsRbac],
-    [
-      '10. Phase 3 lifecycle: reschedule, proof link, reject/approve deposit, attendance confirm, waitlist & funnel',
-      async () => {
+      supabaseSafe: true,
+    },
+    {
+      label: '4. Admin RBAC, specialist isolation & ARCO JSON export',
+      fn: testAdminRbacAndSpecialistIsolation,
+      supabaseSafe: false,
+    },
+    {
+      label: '5. Optional Playwright browser verification (routes + Wave 2/3 A1/A2/A3/B1/B2/B3/B4/B6/B7/C2)',
+      fn: testOptionalPlaywrightBrowser,
+      supabaseSafe: false,
+    },
+    {
+      label: '6. PWA Service Worker (/sw.js) & compact embed mode (/reservar?embed=1)',
+      fn: testPwaServiceWorkerAndEmbedMode,
+      supabaseSafe: true,
+    },
+    {
+      label: '7. Client portal /mis-citas OTP flow, isolation & logout',
+      fn: testClientPortalOtpFlow,
+      supabaseSafe: true,
+    },
+    {
+      label: '8. Executive reports (/api/admin/reports) RBAC & specialist scoping',
+      fn: testAdminReportsRbac,
+      supabaseSafe: false,
+    },
+    {
+      label: '9. Session packages & retention campaigns RBAC + seeded cohorts',
+      fn: testAdminPackagesAndCampaignsRbac,
+      supabaseSafe: false,
+    },
+    {
+      label: '10. Phase 3 lifecycle: reschedule, proof link, reject/approve deposit, attendance confirm, waitlist & funnel',
+      fn: async () => {
         const slots = await findFarFutureSlots(2);
         await testPhase3EndToEndFlows(slots);
       },
-    ],
-    [
-      '11. Booking Wave 1/2 API & SSR contracts: cookie-only holds (C4), waitlist offer exclusivity (A2) & deep-link SSR',
-      async () => {
+      supabaseSafe: false,
+    },
+    {
+      label: '11. Booking Wave 1/2 API & SSR contracts: cookie-only holds (C4), waitlist offer exclusivity (A2) & deep-link SSR',
+      fn: async () => {
         const holdCandidate = await findAvailabilityCandidate(() => true, {
           offsetDays: 8,
         });
@@ -2151,10 +2565,36 @@ async function main() {
           offerCandidate.slot,
         ]);
       },
-    ],
+      supabaseSafe: false,
+    },
+    {
+      label: '12. Admin login confirmation session, CSRF cross-origin rejection & Open-Redirect guard',
+      fn: testAdminLoginCsrfAndOpenRedirect,
+      supabaseSafe: true,
+    },
+    {
+      label: '13. Closed operational loop: booking -> SPEI proof -> approve -> check-in -> mixed checkout + retail -> inventory + cash + loyalty + reports',
+      fn: async () => {
+        const [slot] = await findFarFutureSlots(1);
+        await testClosedOperationalLoopAcrossModules(slot);
+      },
+      supabaseSafe: false,
+    },
+    {
+      label: '14. WhatsApp inbox simulate/filter/send & idempotent concurrent double-submit protection',
+      fn: async () => {
+        const [slot] = await findFarFutureSlots(1);
+        await testWhatsAppInboxAndIdempotentDoubleSubmit(slot);
+      },
+      supabaseSafe: true,
+    },
+    {
+      label: '15. Consolidated /admin workspaces & zero-404 legacy redirects',
+      fn: testConsolidatedAdminRoutesAndLegacyRedirects,
+      supabaseSafe: true,
+    },
   ];
 
-  const backendAgnosticSuites = 3;
   if (E2E_BACKEND === 'supabase') {
     const bootstrap = await fetchJson('/api/public/bootstrap');
     assert.equal(bootstrap.status, 200, `bootstrap falló: ${bootstrap.status} ${bootstrap.text}`);
@@ -2162,11 +2602,14 @@ async function main() {
     assert.ok(rubber?.id, 'supabase/seed.sql debe incluir el servicio con slug rubber');
     RUBBER_SERVICE_ID = rubber.id;
   }
-  const selected = E2E_BACKEND === 'supabase' ? steps.slice(0, backendAgnosticSuites) : steps;
+  const selected =
+    E2E_BACKEND === 'supabase'
+      ? steps.filter((step) => step.supabaseSafe)
+      : steps;
 
-  for (const [label, fn] of selected) {
-    await fn();
-    console.log(`✔ ${label}`);
+  for (const step of selected) {
+    await step.fn();
+    console.log(`✔ ${step.label}`);
   }
 
   console.log(

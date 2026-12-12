@@ -35,7 +35,10 @@ export function GoogleCalendarSection({
   onToggleConnection,
 }: GoogleCalendarSectionProps) {
   const [pendingDisconnect, setPendingDisconnect] = useState<StaffMember | null>(null);
-  const connectedCount = calendarConnections.filter((c) => c.isConnected).length;
+  const activeStaff = staff.filter((member) => member.isActive);
+  const connectedCount = calendarConnections.filter(
+    (c) => c.isConnected && activeStaff.some((member) => member.id === c.staffId),
+  ).length;
 
   return (
     <>
@@ -43,7 +46,7 @@ export function GoogleCalendarSection({
       id="gcal-heading"
       icon={<Calendar size={18} aria-hidden="true" />}
       title="Google Calendar"
-      subtitle="Para que tus pendientes personales y las citas no se encimen."
+      subtitle="Evita que se encimen compromisos personales con las citas"
       badge={
         <StatusTag
           tone={connectedCount > 0 ? 'success' : 'neutral'}
@@ -68,7 +71,7 @@ export function GoogleCalendarSection({
         ) : null}
 
         <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
-          {staff.map((st) => {
+          {activeStaff.map((st) => {
             const conn = calendarConnections.find((c) => c.staffId === st.id);
             const isBusy = busyCalendarStaffId === st.id;
             const isConnected = Boolean(conn?.isConnected);

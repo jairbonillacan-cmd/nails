@@ -30,6 +30,7 @@ import {
   computeElapsedMinutesForDate,
   computeElapsedPercent,
   computeNowIndicator,
+  computeObscuredCalendarHours,
   formatMinutesHHMM,
   getDayOfWeekFromDateKey,
   groupScheduleItemsByKey,
@@ -253,6 +254,14 @@ export function ScheduleDayView({
           const staffBlocks = activeBlocksByStaff.get(st.id) ?? [];
           const openSlots = openSlotsByStaffId.get(st.id) ?? EMPTY_OPEN_SLOTS;
           const closedOverride = unavailableOverrideByStaffId.get(st.id) ?? null;
+          const obscuredHours = closedOverride
+            ? null
+            : computeObscuredCalendarHours({
+                bookings: staffBookings,
+                blocks: staffBlocks,
+                openSlots,
+                timezone,
+              });
           const isDropTarget =
             Boolean(drag.activeDrag?.isDragging) &&
             drag.activeDrag?.targetStaffId === st.id &&
@@ -274,6 +283,16 @@ export function ScheduleDayView({
               gap={0}
             >
               {CALENDAR_HOURS.map((hour) => {
+                if (closedOverride || obscuredHours?.has(hour)) {
+                  return (
+                    <VStack
+                      key={hour}
+                      className="ad-cal-hour-slot ad-cal-hour-slot-inert"
+                      aria-hidden="true"
+                      gap={0}
+                    />
+                  );
+                }
                 const hourHHMM = formatMinutesHHMM(hour * 60);
                 const hourLabel = formatTimeHHMM12h(hourHHMM);
                 return (
@@ -281,13 +300,10 @@ export function ScheduleDayView({
                     key={hour}
                     type="button"
                     className="ad-cal-hour-slot"
-                    disabled={Boolean(closedOverride)}
                     aria-label={
-                      closedOverride
-                        ? `${st.name} sin disponibilidad (${closedOverride.reason || 'Día bloqueado'})`
-                        : hasEmptySlotHandler
-                          ? `Opciones para ${st.name} a las ${hourLabel}`
-                          : `Agendar con ${st.name} a las ${hourLabel}`
+                      hasEmptySlotHandler
+                        ? `Opciones para ${st.name} a las ${hourLabel}`
+                        : `Agendar con ${st.name} a las ${hourLabel}`
                     }
                     onClick={() =>
                       onTriggerEmptySlot({
@@ -299,11 +315,9 @@ export function ScheduleDayView({
                       })
                     }
                   >
-                    {!closedOverride ? (
-                      <Text type="supporting" className="ad-cal-slot-hover-hint">
-                        + {hourLabel}
-                      </Text>
-                    ) : null}
+                    <Text type="supporting" className="ad-cal-slot-hover-hint">
+                      + {hourLabel}
+                    </Text>
                   </button>
                 );
               })}

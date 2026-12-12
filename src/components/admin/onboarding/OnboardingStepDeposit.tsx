@@ -20,6 +20,7 @@ interface OnboardingStepDepositProps {
   depositHolder: string;
   depositClabe: string;
   instagramHandle: string;
+  currency?: 'MXN' | 'USD';
   onChangeDepositEnabled: (value: boolean) => void;
   onChangeDepositAmountMxn: (value: number) => void;
   onChangeDepositBank: (value: string) => void;
@@ -35,6 +36,7 @@ export function OnboardingStepDeposit({
   depositHolder,
   depositClabe,
   instagramHandle,
+  currency = 'MXN',
   onChangeDepositEnabled,
   onChangeDepositAmountMxn,
   onChangeDepositBank,
@@ -71,7 +73,7 @@ export function OnboardingStepDeposit({
         <VStack gap={3}>
           <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
             <NumberInput
-              label="Monto de anticipo (MXN)"
+              label={`Monto de anticipo (${currency})`}
               value={depositAmountMxn}
               min={0}
               step={50}
@@ -80,22 +82,22 @@ export function OnboardingStepDeposit({
             />
             <TextInput
               label="Banco"
-              placeholder="Mercado Pago"
+              placeholder="Ej. BBVA o Mercado Pago"
               value={depositBank}
               onChange={onChangeDepositBank}
             />
           </Grid>
           <TextInput
             label="Titular de la cuenta"
-            placeholder="Karla Patricia Carrillo Rodríguez"
+            placeholder="Nombre completo del titular"
             value={depositHolder}
             onChange={onChangeDepositHolder}
           />
           <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
             <TextInput
               label="Cuenta CLABE"
-              description="18 dígitos sin guiones (los espacios no afectan)."
-              placeholder="7229 6901 3959 779869"
+              description="18 dígitos sin guiones (los espacios no afectan)"
+              placeholder="0000 0000 0000 000000"
               inputMode="numeric"
               value={depositClabe}
               status={clabeError ? { type: 'error', message: clabeError } : undefined}
@@ -103,7 +105,7 @@ export function OnboardingStepDeposit({
             />
             <TextInput
               label="Instagram para comprobantes"
-              placeholder="@laikona.nailsss"
+              placeholder="@tu.salon"
               value={instagramHandle}
               onChange={onChangeInstagramHandle}
             />

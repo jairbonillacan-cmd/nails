@@ -11,13 +11,13 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Divider } from '@astryxdesign/core/Divider';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Save, UserPlus } from 'lucide-react';
 import { CopyableField, StatusTag, SurfaceCard } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { UploadDropzone } from '@/components/ui/UploadDropzone';
-import { updateCajaStaffCommission } from '@/components/admin/caja/cajaActions';
+import { updateStaffCommissionRate } from './staffCommissionActions';
+import { resolvePublicOrigin } from '@/components/admin/shell/adminNavConfig';
 import { prepareClientImageFile, readFileAsDataUrl } from '@/components/booking/bookingHelpers';
 import { invalidateAdminDomain } from '@/lib/hooks/useAdminCache';
 import { useCopyToClipboard } from '@/lib/hooks/useCopyToClipboard';
@@ -137,10 +137,7 @@ export function StaffEditorSection({
   const allServiceIds = services.map((s) => s.id);
   const orderedStaff = staff.toSorted((a, b) => a.displayOrder - b.displayOrder);
   const effectiveServiceIds = sServiceIds ?? allServiceIds;
-  const baseOrigin = (
-    appUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://laikona.nails')
-  ).replace(/\/+$/, '');
+  const baseOrigin = resolvePublicOrigin(appUrl);
   const editingStaff = editingStaffId
     ? (staff.find((item) => item.id === editingStaffId) ?? null)
     : null;
@@ -152,7 +149,7 @@ export function StaffEditorSection({
     staffMember: StaffMember,
     nextPercent: number,
   ): Promise<FormSubmitResult> => {
-    const result = await updateCajaStaffCommission(staffMember, nextPercent);
+    const result = await updateStaffCommissionRate(staffMember, nextPercent);
     if (!result.ok) {
       return formSubmitError(result.error ?? 'No se pudo actualizar la comisión.');
     }
@@ -297,7 +294,7 @@ export function StaffEditorSection({
           notificationEmail: trimmedNotificationEmail || null,
           bio: sBio.trim(),
           avatarUrl: sAvatarUrl,
-          commissionPercent: sCommission,
+          ...(canManageCommissions ? { commissionPercent: sCommission } : {}),
           serviceIds: effectiveServiceIds.length > 0 ? effectiveServiceIds : allServiceIds,
         },
       }),
@@ -311,12 +308,12 @@ export function StaffEditorSection({
     if (existing && sPosition !== null && sPosition !== currentPosition) {
       const reordered = await applyStaffOrder(existing.id, sPosition);
       if (!reordered) {
-        invalidateAdminDomain('staff');
+        invalidateAdminDomain('staff', ...(canManageCommissions ? (['cash'] as const) : []));
         await onRefresh();
         return formSubmitError('Se guardaron los cambios, pero no se pudo cambiar su lugar en tu página.');
       }
     }
-    invalidateAdminDomain('staff');
+    invalidateAdminDomain('staff', ...(canManageCommissions ? (['cash'] as const) : []));
     await onRefresh();
     onNotice(existing ? 'Cambios guardados' : 'Profesional agregada');
     return FORM_SUBMIT_OK;
@@ -385,7 +382,7 @@ export function StaffEditorSection({
         }}
         title={editingStaffId ? `Editar a ${editingStaff?.name ?? 'profesional'}` : 'Agregar profesional'}
         subtitle="Perfil, comisión, foto y servicios que atiende."
-        width="min(48rem, 94vw)"
+        width="min(60rem, 94vw)"
         submitFooter={{
           formId: 'staff-editor-form',
           submitLabel: editingStaffId ? 'Guardar cambios' : 'Agregar',
@@ -409,24 +406,12 @@ export function StaffEditorSection({
               controls.submit(saveStaff);
             }}
           >
-            <VStack gap={4}>
-              {editingStaff ? (
-                <CopyableField
-                  label="Enlace directo para agendar con ella"
-                  value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
-                  displayValue={`Agenda personal de ${editingStaff.name}`}
-                  copyLabel="Copiar enlace"
-                  copiedLabel="Enlace copiado"
-                  feedbackMessage="Enlace copiado"
-                  layout="stacked"
-                />
-              ) : null}
-
-              <VStack gap={3}>
+            <VStack className="ad-popover-split">
+              <VStack gap={3} className="ad-dialog-col">
                 <Text type="label" weight="semibold" color="secondary">
                   Datos principales
                 </Text>
-                <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
                   <TextInput
                     label="Nombre"
                     placeholder="Ejemplo: Fernanda Ruiz"
@@ -459,8 +444,8 @@ export function StaffEditorSection({
                     label="Correo para avisos de citas"
                     description={
                       !trimmedNotificationEmail && accessFallbackEmail
-                        ? `Si lo dejas vacío, los avisos llegan a ${accessFallbackEmail} (su correo de acceso).`
-                        : 'Recibe correo cuando le agendan, confirman, mueven o cancelan una cita.'
+                        ? `Vacío usa ${accessFallbackEmail} (su acceso).`
+                        : 'Recibe correo de sus citas agendadas o cambios.'
                     }
                     placeholder="ejemplo@gmail.com"
                     type="email"
@@ -490,11 +475,11 @@ export function StaffEditorSection({
                   />
                 </VStack>
 
-                {sPosition !== null && orderedStaff.length > 1 ? (
-                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                {canManageCommissions && sPosition !== null && orderedStaff.length > 1 ? (
+                  <Grid columns={{ minWidth: 160, max: 2 }} gap={3}>
                     <NumberInput
                       label="Comisión (%)"
-                      description="Lo que gana de cada servicio."
+                      description="Porcentaje que gana de cada servicio"
                       value={sCommission}
                       min={0}
                       max={100}
@@ -503,7 +488,7 @@ export function StaffEditorSection({
                     />
                     <NumberInput
                       label="Lugar en tu página"
-                      description="1 aparece como destacada."
+                      description="1 aparece como destacada"
                       value={sPosition}
                       min={1}
                       max={orderedStaff.length}
@@ -513,17 +498,29 @@ export function StaffEditorSection({
                       }
                     />
                   </Grid>
-                ) : (
+                ) : canManageCommissions ? (
                   <NumberInput
                     label="Comisión (%)"
-                    description="Lo que gana de cada servicio."
+                    description="Porcentaje que gana de cada servicio"
                     value={sCommission}
                     min={0}
                     max={100}
                     isIntegerOnly
                     onChange={setSCommission}
                   />
-                )}
+                ) : sPosition !== null && orderedStaff.length > 1 ? (
+                  <NumberInput
+                    label="Lugar en tu página"
+                    description="1 aparece como destacada"
+                    value={sPosition}
+                    min={1}
+                    max={orderedStaff.length}
+                    isIntegerOnly
+                    onChange={(v) =>
+                      setSPosition(Math.min(orderedStaff.length, Math.max(1, Math.round(v))))
+                    }
+                  />
+                ) : null}
 
                 <TextArea
                   label="Presentación"
@@ -536,30 +533,39 @@ export function StaffEditorSection({
                 />
               </VStack>
 
-              <Divider />
+              <VStack gap={3} className="ad-dialog-col">
+                {editingStaff ? (
+                  <CopyableField
+                    label="Enlace directo para agendar con ella"
+                    value={`${baseOrigin}/reservar?staff=${editingStaff.bookingSlug}`}
+                    displayValue={`Agenda personal de ${editingStaff.name}`}
+                    copyLabel="Copiar enlace"
+                    copiedLabel="Enlace copiado"
+                    feedbackMessage="Enlace copiado"
+                    layout="inline"
+                  />
+                ) : null}
 
-              <UploadDropzone
-                label="Foto de perfil"
-                helperText={
-                  sAvatarUrl
-                    ? 'Aparece en tu página y al elegir profesional.'
-                    : 'Sin foto se usa una imagen de la marca. Una foto real genera más confianza.'
-                }
-                previewUrl={sAvatarUrl}
-                previewAlt={sName ? `Foto de ${sName}` : 'Foto de la profesional'}
-                placeholder="Elige una foto de su rostro o de su trabajo"
-                readyLabel="Foto lista"
-                replaceLabel="Cambiar foto"
-                clearLabel="Quitar foto"
-                error={avatarError}
-                isOptional
-                onSelectFile={(file) => void handleAvatarFile(file)}
-                onClear={() => setSAvatarUrl(null)}
-              />
+                <UploadDropzone
+                  label="Foto de perfil"
+                  helperText={
+                    sAvatarUrl
+                      ? 'Aparece en tu página y al elegir profesional.'
+                      : 'Sin foto se usa una imagen de la marca.'
+                  }
+                  previewUrl={sAvatarUrl}
+                  previewAlt={sName ? `Foto de ${sName}` : 'Foto de la profesional'}
+                  placeholder="Elige una foto de su rostro o trabajo"
+                  readyLabel="Foto lista"
+                  replaceLabel="Cambiar foto"
+                  clearLabel="Quitar foto"
+                  error={avatarError}
+                  isOptional
+                  onSelectFile={(file) => void handleAvatarFile(file)}
+                  onClear={() => setSAvatarUrl(null)}
+                />
 
-              {services.length > 0 ? (
-                <>
-                  <Divider />
+                {services.length > 0 ? (
                   <VStack gap={2}>
                     <HStack justify="between" align="center" gap={2} wrap="wrap">
                       <HStack gap={2} align="center">
@@ -593,7 +599,7 @@ export function StaffEditorSection({
                       ) : null}
                     </HStack>
                     <VStack className="ad-subpanel" gap={0}>
-                      <Grid columns={{ minWidth: 190, max: 2 }} gap={2}>
+                      <Grid columns={{ minWidth: 160, max: 2 }} gap={1.5}>
                         {services.map((srv) => (
                           <CheckboxInput
                             key={srv.id}
@@ -606,8 +612,8 @@ export function StaffEditorSection({
                       </Grid>
                     </VStack>
                   </VStack>
-                </>
-              ) : null}
+                ) : null}
+              </VStack>
             </VStack>
           </form>
         )}

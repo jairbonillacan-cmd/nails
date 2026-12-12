@@ -2,6 +2,7 @@ import { getDateKeyInTimezone } from '@/lib/format';
 import {
   computeCashPeriodSummary,
   computePercentDelta,
+  countPendingAdminAlerts,
   formatMetricCompareLabel,
   formatMetricPeriodLabel,
   formatPendingDepositsBreakdown,
@@ -71,7 +72,6 @@ export interface DashboardMetrics {
   serverNowMs: number;
   todayKey: string;
   tomorrowKey: string;
-  greetingLabel: string;
   headerDateLabel: string;
   activeStaff: StaffMember[];
   staffColorIndex: Map<string, number>;
@@ -110,32 +110,12 @@ function formatHeaderDate(iso: string, timeZone: string): string {
   return capitalizeFirst(formatted.replace(/,/g, ''));
 }
 
-function resolveGreeting(iso: string, timeZone: string): string {
-  const hourStr = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    hour12: false,
-  }).format(new Date(iso));
-  const hour = Number.parseInt(hourStr, 10);
-  if (!Number.isFinite(hour) || hour < 12) return 'Buenos días';
-  if (hour < 19) return 'Buenas tardes';
-  return 'Buenas noches';
-}
-
 function shortWeekdayLabel(dateKey: string): string {
   const formatted = new Intl.DateTimeFormat('es-MX', {
     timeZone: 'UTC',
     weekday: 'short',
   }).format(new Date(`${dateKey}T12:00:00Z`));
   return capitalizeFirst(formatted.replace(/\./g, '').slice(0, 3));
-}
-
-export function getDisplayBookingUrl(appUrl: string): string {
-  const cleaned = appUrl.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-  if (!cleaned || cleaned.startsWith('localhost') || cleaned.startsWith('127.0.0.1')) {
-    return '/reservar';
-  }
-  return `${cleaned}/reservar`;
 }
 
 export function isDisplayableProofUrl(url: string | null): url is string {
@@ -230,7 +210,7 @@ export function buildDashboardMetrics(
     if (entry.entryType === 'expense') continue;
     const key = entryDateKey(entry.occurredAt);
     if (key < windowStartKey || key > todayKey) continue;
-    revenueByDateKey.set(key, (revenueByDateKey.get(key) ?? 0) + entry.amountCents);
+    revenueByDateKey.set(key, (revenueByDateKey.get(key) ?? 0) + Math.max(0, entry.amountCents));
   }
   const bookingsCountByDateKey = new Map<string, number>();
   for (const booking of nonCanceledBookings) {
@@ -265,18 +245,23 @@ export function buildDashboardMetrics(
     };
   });
 
-  const totalAttentionCount =
-    data.pendingDeposits.length +
-    data.uncollectedBookings.length +
-    waitingList.length +
-    lowStock.length;
+  const totalAttentionCount = countPendingAdminAlerts({
+    pendingDepositsCount: data.pendingDeposits.length,
+    uncollectedCount: data.uncollectedBookings.length,
+    waitingCount: waitingList.length,
+    lowStockCount: lowStock.length,
+    whatsappInboxSummary: data.whatsappInboxSummary,
+    whatsappUsage: data.whatsappUsage,
+    canAccessInventory: roleCanAccess(role, 'inventory'),
+    canAccessWhatsApp: roleCanAccess(role, 'whatsapp'),
+    canAccessIntegrations: roleCanAccess(role, 'integrations'),
+  });
 
   return {
     tz,
     serverNowMs,
     todayKey,
     tomorrowKey,
-    greetingLabel: resolveGreeting(data.serverNowIso, tz),
     headerDateLabel: formatHeaderDate(data.serverNowIso, tz),
     activeStaff,
     staffColorIndex,

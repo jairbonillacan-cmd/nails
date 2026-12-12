@@ -543,6 +543,67 @@ export function groupScheduleItemsByKey<T>(
   return map;
 }
 
+export function computeObscuredCalendarHours(params: {
+  bookings: readonly Pick<BookingWithRelations, 'startAt' | 'totalDurationMinutes'>[];
+  blocks: readonly Pick<RecurringBlock, 'startTime' | 'endTime'>[];
+  openSlots?: readonly Pick<CalendarOpenSlot, 'startMinutes' | 'durationMinutes' | 'isFixedTurn'>[];
+  timezone: string;
+  minExposedMinutes?: number;
+}): Set<number> {
+  const { bookings, blocks, openSlots = [], timezone, minExposedMinutes = 30 } = params;
+  const intervals: Array<{ start: number; end: number }> = [];
+
+  for (const booking of bookings) {
+    const start = getLocalMinutesInTimezone(booking.startAt, timezone);
+    const end = start + Math.max(30, booking.totalDurationMinutes);
+    intervals.push({ start, end });
+  }
+  for (const blk of blocks) {
+    const start = parseTimeMinutes(blk.startTime);
+    const end = Math.max(start + 30, parseTimeMinutes(blk.endTime));
+    intervals.push({ start, end });
+  }
+  for (const slot of openSlots) {
+    if (!slot.isFixedTurn) continue;
+    intervals.push({
+      start: slot.startMinutes,
+      end: slot.startMinutes + Math.max(30, slot.durationMinutes),
+    });
+  }
+
+  const obscured = new Set<number>();
+  if (intervals.length === 0) return obscured;
+
+  const sorted = intervals.toSorted((a, b) => a.start - b.start);
+
+  for (const hour of CALENDAR_HOURS) {
+    const slotStart = hour * 60;
+    const slotEnd = slotStart + 60;
+    let cursor = slotStart;
+    let maxExposed = 0;
+
+    for (const iv of sorted) {
+      if (iv.end <= slotStart) continue;
+      if (iv.start >= slotEnd) break;
+      const clippedStart = Math.max(slotStart, iv.start);
+      const clippedEnd = Math.min(slotEnd, iv.end);
+      if (clippedStart > cursor) {
+        maxExposed = Math.max(maxExposed, clippedStart - cursor);
+      }
+      cursor = Math.max(cursor, clippedEnd);
+      if (cursor >= slotEnd) break;
+    }
+    if (cursor < slotEnd) {
+      maxExposed = Math.max(maxExposed, slotEnd - cursor);
+    }
+    if (maxExposed < minExposedMinutes) {
+      obscured.add(hour);
+    }
+  }
+
+  return obscured;
+}
+
 export function buildScheduleDragProposalCopy(
   proposal: ScheduleDragProposal,
   activeStaff: readonly StaffMember[],

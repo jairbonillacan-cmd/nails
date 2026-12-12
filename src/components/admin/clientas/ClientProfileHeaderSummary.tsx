@@ -229,7 +229,7 @@ export function ClientProfileHeaderSummary({
             <HStack justify="between" align="center" wrap="wrap" gap={2}>
               <Text type="supporting" color="secondary">
                 {loyalty.isRewardReady
-                  ? `¡Premio listo para canjear! (${loyalty.rewardLabel})`
+                  ? `Premio listo para canjear (${loyalty.rewardLabel})`
                   : `Le ${loyalty.remainingForReward === 1 ? 'falta 1 visita' : `faltan ${loyalty.remainingForReward} visitas`} para: ${loyalty.rewardLabel}`}
               </Text>
               <Button

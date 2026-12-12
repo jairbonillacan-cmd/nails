@@ -353,7 +353,7 @@ export function LandingGalleryFaqSection({
             <EmptyStateCard
               icon={<Images size={18} aria-hidden="true" />}
               title="Aún no subes fotos propias"
-              description="Mientras subes tus primeros sets, tu portada muestra las fotos editoriales base de LAIKONA."
+              description="Mientras subes tus primeros sets, tu portada muestra las fotos editoriales base del salón"
             />
           ) : (
             <VStack className="ad-gallery-grid" role="list" aria-label="Fotos publicadas">

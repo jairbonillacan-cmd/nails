@@ -9,7 +9,7 @@ import { Avatar } from '@astryxdesign/core/Avatar';
 import { Link } from '@astryxdesign/core/Link';
 import { Award, CalendarPlus, MessageCircle } from 'lucide-react';
 import { ActionRow, EmptyStateCard, StatusTag, SurfaceCard } from '@/components/ui';
-import { LoyaltySettingsSection } from '@/components/admin/marca/LoyaltySettingsSection';
+import { LoyaltySettingsSection } from './LoyaltySettingsSection';
 import { buildClientNewBookingUrl } from '@/components/admin/clientas/clientasMetrics';
 import {
   formatInstagramDisplay,
@@ -80,7 +80,7 @@ export function FidelizacionStampsTab({
 
       <SurfaceCard
         title="Clientas cerca de su premio"
-        subtitle="Clientas a 2 visitas o menos de completar su tarjeta o listas para canjear."
+        subtitle="A 2 visitas o menos de completar su tarjeta o listas para canjear"
         count={filteredNearRewardClients.length}
       >
         {filteredNearRewardClients.length === 0 ? (
@@ -159,7 +159,7 @@ export function FidelizacionStampsTab({
                       hasTabularNumbers
                       label={
                         entry.summary.isRewardReady
-                          ? '¡Premio listo!'
+                          ? 'Premio listo'
                           : `Faltan ${entry.summary.remainingForReward}`
                       }
                     />

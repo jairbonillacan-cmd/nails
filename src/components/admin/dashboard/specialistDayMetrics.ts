@@ -1,14 +1,18 @@
 import { resolveCajaConfig } from '@/lib/caja/caja-config';
-import { computeCommissionsByStaff } from '@/lib/metrics';
+import {
+  computeCommissionsByStaff,
+  formatMetricPeriodLabel,
+  type MetricPeriod,
+} from '@/lib/metrics';
 import { getDateKeyInTimezone } from '@/lib/format';
 import type { BookingWithRelations, StaffMember } from '@/lib/types';
 import type { AdminOverviewPayload } from '../AdminProvider';
 
-export interface SpecialistDaySummary {
+interface SpecialistDaySummary {
   staffMember: StaffMember | null;
   todayBookings: BookingWithRelations[];
-  nextBooking: BookingWithRelations | null;
   completedTodayCount: number;
+  periodLabel: string;
   weekServicesCount: number;
   weekCommissionCents: number;
   weekTipsCents: number;
@@ -18,10 +22,10 @@ export interface SpecialistDaySummary {
 
 export function buildSpecialistDaySummary(
   data: AdminOverviewPayload,
+  period: MetricPeriod = '7d',
 ): SpecialistDaySummary {
   const staffMemberId = data.session.user.staffMemberId;
   const tz = data.settings.timezone || 'America/Mexico_City';
-  const serverNowMs = new Date(data.serverNowIso).getTime();
   const todayKey =
     data.serverTodayKey || getDateKeyInTimezone(new Date(data.serverNowIso), tz);
 
@@ -41,14 +45,6 @@ export function buildSpecialistDaySummary(
       (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
     );
 
-  const nextBooking =
-    todayBookings.find(
-      (booking) =>
-        booking.status !== 'completed' &&
-        booking.status !== 'no_show' &&
-        new Date(booking.endAt).getTime() >= serverNowMs,
-    ) ?? null;
-
   const completedTodayCount = todayBookings.filter(
     (booking) => booking.status === 'completed',
   ).length;
@@ -60,7 +56,7 @@ export function buildSpecialistDaySummary(
     paymentSplits: data.paymentSplits,
     todayKey,
     tz,
-    period: '7d',
+    period,
     retailCommissionPercent: cajaConfig.retailCommissionPercent,
     viewerRole: 'specialist',
     viewerStaffId: staffMemberId,
@@ -70,8 +66,8 @@ export function buildSpecialistDaySummary(
   return {
     staffMember,
     todayBookings,
-    nextBooking,
     completedTodayCount,
+    periodLabel: formatMetricPeriodLabel(period, null, todayKey),
     weekServicesCount: ownRow?.servicesCount ?? 0,
     weekCommissionCents: ownRow?.commission ?? 0,
     weekTipsCents: ownRow?.tips ?? 0,
